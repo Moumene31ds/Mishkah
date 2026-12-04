@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="shortcut_quran_short">Coran</string>
+    <string name="shortcut_quran_long">Ouvrir le Moushaf</string>
+    <string name="shortcut_qibla_short">Qibla AR</string>
+    <string name="shortcut_qibla_long">Boussole Qibla &amp; Lune</string>
+    <string name="shortcut_majlis_short">Majlis</string>
+    <string name="shortcut_majlis_long">Cercle de Khatmah</string>
+    <string name="shortcut_worship_short">Adoration</string>
+    <string name="shortcut_worship_long">Tasbih, Sunnah &amp; Zakat</string>
+    <string name="widget_prayer_desc">Horaires de prière en direct, compte à rebours et date hégirienne</string>
+    <string name="qs_tile_label">Mishkah</string>
+    <string name="live_channel_name">Compte à rebours de prière en direct</string>
+    <string name="live_channel_desc">Notification en direct Android 16 pour la prochaine prière</string>
+</resources>

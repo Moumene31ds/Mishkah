@@ -1,0 +1,479 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --font-cairo: "Cairo";
+    --font-amiri: "Amiri";
+    --font-mono: "JetBrains Mono";
+
+    /* Unified Hardware Safe-Area Insets (iOS Notch/Dynamic Island + Capacitor 8 SystemBars CSS vars) */
+    --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+    --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+    --safe-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+    --safe-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+    --ios-kb-offset: 0px;
+  }
+
+  html,
+  body {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #05070e;
+    color: #f8fafc;
+    font-family: var(--font-cairo), system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overscroll-behavior: none;
+  }
+
+  button,
+  [role="button"],
+  a {
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  /* Keep Quran verses, Tafsir & AI prose cleanly selectable on iOS Safari */
+  .font-quran,
+  p,
+  blockquote {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* Prevent iOS Safari & mobile WebView forced viewport zoom on input/select focus */
+  @media (max-width: 639px), (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+.safe-area-shell {
+  padding-top: max(0.5rem, var(--safe-top));
+  padding-bottom: max(0.5rem, var(--safe-bottom));
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+
+.safe-modal-inset {
+  padding-top: max(0.5rem, var(--safe-top));
+  padding-bottom: max(0.5rem, var(--safe-bottom));
+  padding-left: max(0.5rem, var(--safe-left));
+  padding-right: max(0.5rem, var(--safe-right));
+}
+
+/* Native Bottom-Sheet Frame on Phones -> Centered Floating Glass Card on Tablet/Desktop */
+.mobile-sheet-frame {
+  max-height: calc(100dvh - var(--safe-top) - var(--dock-clearance, 0px) - 0.5rem);
+  contain: layout style;
+}
+
+@media (max-width: 639px) {
+  .mobile-sheet-frame {
+    max-width: calc(100vw - var(--safe-left) - var(--safe-right));
+  }
+}
+
+@media (min-width: 640px) {
+  .mobile-sheet-frame {
+    max-height: min(92dvh, calc(100dvh - var(--safe-top) - var(--safe-bottom) - var(--dock-clearance, 0px) - 1.5rem));
+  }
+}
+
+/* Ultra-Fast Zero-Lag GPU Sheet Entrance (Compositor-only transform + opacity, 110ms) */
+@keyframes mishkah-sheet-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.mishkah-sheet-enter {
+  animation: mishkah-sheet-in 115ms cubic-bezier(0.2, 0, 0, 1) both;
+  will-change: transform, opacity;
+}
+
+.mishkah-modal-backdrop {
+  background-color: rgba(3, 6, 15, 0.84);
+  padding-bottom: var(--dock-clearance, 0px);
+}
+
+.mobile-sheet-scroll {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+  transform: translateZ(0);
+}
+
+.mobile-sheet-bottom-pad {
+  padding-bottom: max(1.25rem, calc(var(--safe-bottom) + var(--dock-clearance, 0px) * 0.35 + 0.85rem));
+}
+
+.mobile-modal-scroll-pad {
+  padding-bottom: max(1.5rem, calc(var(--safe-bottom) + var(--dock-clearance, 0px) * 0.45 + 1rem));
+}
+
+.mobile-top-fixed {
+  top: calc(var(--safe-top) + 0.65rem);
+}
+
+.mobile-bottom-fixed {
+  bottom: calc(var(--safe-bottom) + 0.75rem);
+}
+
+.font-quran {
+  font-family: var(--font-amiri), "Amiri", Georgia, serif;
+}
+
+.font-mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Hide scrollbars cleanly for horizontal pill tab strips on mobile */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Tactile Glass Range Sliders for Finger Precision on Phones */
+.mishkah-range,
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  outline: none;
+  cursor: pointer;
+}
+
+.mishkah-range::-webkit-slider-thumb,
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #fde68a;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s ease;
+}
+
+.mishkah-range:active::-webkit-slider-thumb,
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.16);
+}
+
+.mishkah-range::-moz-range-thumb,
+input[type="range"]::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #fde68a;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+/* Subtle refined scrollbars inside glass sheets */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+/* ============================================================================
+   Modern Android 15/16 & iOS 18/26 Display, Accessibility & Foldable Support
+   ============================================================================ */
+
+/* Wide-Gamut Display-P3 vibrant gold & emerald accents on modern OLED iPhone/Android flagships */
+@media (color-gamut: p3) {
+  :root {
+    --mishkah-gold-p3: color(display-p3 0.98 0.84 0.52);
+    --mishkah-emerald-p3: color(display-p3 0.28 0.92 0.68);
+  }
+  .mishkah-range::-webkit-slider-thumb,
+  input[type="range"]::-webkit-slider-thumb {
+    background: var(--mishkah-gold-p3, #fde68a);
+  }
+}
+
+/* Android 15/16 & iOS 18/26 High-Contrast Accessibility Mode */
+@media (prefers-contrast: more) {
+  .mobile-sheet-frame,
+  button,
+  [role="button"] {
+    border-color: rgba(255, 255, 255, 0.42) !important;
+  }
+}
+
+/* Respect OS Reduced Motion preference on Android & iOS */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================================
+   True Optical Liquid Glass Central Circular Orb (Zero Frosted Glassmorphism)
+   ============================================================================ */
+@keyframes mishkah-orb-caustic-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.mishkah-orb-caustic-spin {
+  animation: mishkah-orb-caustic-spin 22s linear infinite;
+}
+
+.mishkah-liquid-lens {
+  isolation: isolate;
+}
+
+/* WebGL Pass 2A active: keep DOM orb crystal-clear so Snell refraction & prism dispersion shine */
+.mishkah-liquid-lens-webgl-clear {
+  background: radial-gradient(circle at 50% 48%, rgba(4, 8, 20, 0.22) 0%, rgba(4, 8, 20, 0.08) 64%, transparent 100%);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.56),
+    inset 0 -2px 4px rgba(255, 255, 255, 0.18),
+    inset 2px 0 8px rgba(125, 211, 252, 0.22),
+    inset -2px 0 8px rgba(253, 230, 138, 0.22),
+    0 24px 68px rgba(0, 0, 0, 0.48),
+    0 0 42px rgba(251, 191, 36, 0.12);
+}
+
+.mishkah-liquid-lens-webgl-tinted {
+  background: radial-gradient(circle at 50% 48%, rgba(4, 9, 22, 0.44) 0%, rgba(4, 9, 22, 0.30) 68%, rgba(4, 9, 22, 0.14) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.40);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.54),
+    inset 0 -2px 4px rgba(255, 255, 255, 0.20),
+    inset 2px 0 8px rgba(125, 211, 252, 0.22),
+    inset -2px 0 8px rgba(253, 230, 138, 0.22),
+    0 26px 72px rgba(0, 0, 0, 0.58);
+}
+
+/* CSS/Lite optical fallback: jewel droplet clarity & refraction sheen WITHOUT blurry frosting */
+.mishkah-liquid-lens-css-clear {
+  background:
+    radial-gradient(95% 75% at 28% 18%, rgba(255, 255, 255, 0.18) 0%, transparent 52%),
+    radial-gradient(90% 70% at 75% 86%, rgba(253, 230, 138, 0.11) 0%, transparent 58%),
+    radial-gradient(circle at 50% 50%, rgba(5, 10, 24, 0.34) 0%, rgba(5, 10, 24, 0.14) 72%, rgba(255, 255, 255, 0.04) 100%);
+  -webkit-backdrop-filter: saturate(195%) contrast(1.12) brightness(1.03);
+  backdrop-filter: saturate(195%) contrast(1.12) brightness(1.03);
+  border: 1.35px solid rgba(255, 255, 255, 0.48);
+  box-shadow:
+    inset 0 2px 2.5px rgba(255, 255, 255, 0.68),
+    inset 0 -2.5px 6px rgba(255, 255, 255, 0.24),
+    inset 3px 0 10px rgba(125, 211, 252, 0.28),
+    inset -3px 0 10px rgba(251, 191, 36, 0.28),
+    0 26px 70px rgba(0, 0, 0, 0.52),
+    0 0 46px rgba(56, 189, 248, 0.12);
+}
+
+.mishkah-liquid-lens-css-tinted {
+  background:
+    radial-gradient(95% 75% at 28% 18%, rgba(255, 255, 255, 0.14) 0%, transparent 52%),
+    radial-gradient(circle at 50% 50%, rgba(4, 9, 22, 0.56) 0%, rgba(4, 9, 22, 0.38) 76%, rgba(4, 9, 22, 0.22) 100%);
+  -webkit-backdrop-filter: saturate(185%) contrast(1.14) brightness(0.96);
+  backdrop-filter: saturate(185%) contrast(1.14) brightness(0.96);
+  border: 1.35px solid rgba(255, 255, 255, 0.50);
+  box-shadow:
+    inset 0 2px 2.5px rgba(255, 255, 255, 0.62),
+    inset 0 -2.5px 6px rgba(255, 255, 255, 0.22),
+    inset 3px 0 10px rgba(125, 211, 252, 0.24),
+    inset -3px 0 10px rgba(251, 191, 36, 0.24),
+    0 28px 74px rgba(0, 0, 0, 0.64);
+}
+
+/* High contrast keeps the center lens pure Liquid Glass while sharpening inner text contrast */
+.mishkah-high-contrast .mishkah-liquid-lens {
+  border-color: rgba(255, 255, 255, 0.52) !important;
+}
+
+/* ============================================================================
+   Samsung One UI Edge Lighting+ & Foldable Dual-Screen Edition
+   ============================================================================ */
+@keyframes mishkah-edge-sweep {
+  0% {
+    background-position: 0% 50%;
+    opacity: 0.45;
+  }
+  50% {
+    background-position: 100% 50%;
+    opacity: 1;
+  }
+  100% {
+    background-position: 0% 50%;
+    opacity: 0.45;
+  }
+}
+
+@keyframes mishkah-edge-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(0.996);
+    opacity: 1;
+  }
+}
+
+.mishkah-edge-lighting-ring {
+  background-size: 240% 240%;
+  animation: mishkah-edge-sweep 2.2s ease-in-out infinite, mishkah-edge-pulse 1.6s ease-in-out infinite;
+}
+
+/* Android 15/16 Foldables & Dual-Screen Hinge-Aware Safe Layout */
+.foldable-book-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.foldable-flex-split {
+  display: grid;
+  grid-template-rows: minmax(0, auto) minmax(0, auto);
+  row-gap: 1rem;
+  align-items: stretch;
+}
+
+@media (horizontal-viewport-segments: 2) {
+  .safe-area-shell {
+    padding-left: max(var(--safe-left), 1rem);
+    padding-right: max(var(--safe-right), 1rem);
+  }
+  .mobile-sheet-frame {
+    max-width: env(viewport-segment-width 0 0, 48vw);
+  }
+  .foldable-book-grid {
+    grid-template-columns: env(viewport-segment-width 0 0, 48%) env(viewport-segment-width 1 0, 48%);
+    column-gap: max(1.25rem, calc(env(viewport-segment-left 1 0, 50%) - env(viewport-segment-right 0 0, 50%)));
+  }
+}
+
+@media (vertical-viewport-segments: 2), (device-posture: folded) {
+  .foldable-flex-split {
+    display: grid;
+    grid-template-rows: env(viewport-segment-height 0 0, 48%) env(viewport-segment-height 0 1, 48%);
+    row-gap: max(1rem, calc(env(viewport-segment-top 0 1, 50%) - env(viewport-segment-bottom 0 0, 50%)));
+  }
+}
+
+/* ============================================================================
+   iOS 18 / iOS 26 Safari & Standalone WebApp Exclusive Liquid Glass Polish
+   ============================================================================ */
+.ios-device .ios-glass-surface {
+  -webkit-backdrop-filter: saturate(190%) blur(28px);
+  backdrop-filter: saturate(190%) blur(28px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    0 20px 54px rgba(0, 0, 0, 0.45);
+}
+
+.ios-device .mobile-sheet-frame {
+  max-height: calc(100dvh - var(--safe-top) - var(--ios-kb-offset, 0px) - var(--dock-clearance, 0px) - 0.5rem);
+  transition: max-height 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.ios-device .mobile-sheet-bottom-pad,
+.ios-device .mobile-modal-scroll-pad {
+  padding-bottom: max(1.35rem, calc(var(--safe-bottom) + var(--ios-kb-offset, 0px) + var(--dock-clearance, 0px) * 0.4 + 0.9rem));
+}
+
+/* Crisp contrast safeguard for dark glass overlays over bright daytime shaders or custom wallpapers */
+.mishkah-high-contrast .mishkah-glass-legible {
+  background-color: rgba(4, 7, 17, 0.78) !important;
+  border-color: rgba(255, 255, 255, 0.34) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  backdrop-filter: saturate(180%) blur(22px);
+}
+
+.ios-device button,
+.ios-device [role="button"] {
+  transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.ios-device .ios-dock-pill {
+  -webkit-backdrop-filter: saturate(200%) blur(32px);
+  backdrop-filter: saturate(200%) blur(32px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 0 22px rgba(255, 255, 255, 0.04),
+    0 18px 46px rgba(0, 0, 0, 0.55);
+}
+
+.ios-standalone .ios-dock-nav {
+  padding-bottom: max(0.35rem, calc(var(--safe-bottom) * 0.45));
+}
+
+@keyframes ios-island-pulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      0 10px 30px rgba(0, 0, 0, 0.52),
+      0 0 0 0 rgba(251, 191, 36, 0.16);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.36),
+      0 12px 34px rgba(0, 0, 0, 0.6),
+      0 0 22px 2px rgba(251, 191, 36, 0.18);
+  }
+}
+
+.ios-dynamic-island {
+  -webkit-backdrop-filter: saturate(200%) blur(30px);
+  backdrop-filter: saturate(200%) blur(30px);
+  animation: ios-island-pulse 4.5s ease-in-out infinite;
+}

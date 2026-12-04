@@ -1,0 +1,20 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "auth": {
+    "providers": {
+      "anonymous": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Mishkah | مشكاة",
+        "supportEmail": "attouabdelmoumene2009@gmail.com",
+        "authorizedRedirectUris": [
+          "https://studio-7347493026-4fe78.firebaseapp.com/__/auth/handler",
+          "https://mishkah-six.vercel.app/__/auth/handler",
+          "https://mishkah-moumenes-projects-25833f08.vercel.app/__/auth/handler",
+          "http://localhost:3000/__/auth/handler"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,137 @@
+'use client';
+
+import React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { BellRing, MoonStar } from 'lucide-react';
+import type { SamsungEdgeColorMode, SamsungEdgeStyle } from '@/lib/notifications';
+
+export interface EdgeLightingEventPayload {
+  id: string;
+  title: string;
+  subtitle?: string;
+  accentHex?: string;
+}
+
+interface SamsungEdgeLightingOverlayProps {
+  activeEvent: EdgeLightingEventPayload | null;
+  styleMode: SamsungEdgeStyle;
+  colorMode: SamsungEdgeColorMode;
+  circadianAccentHex: string;
+  showBriefPill?: boolean;
+}
+
+function resolveEdgeGradient(colorMode: SamsungEdgeColorMode, styleMode: SamsungEdgeStyle, accentHex: string): string {
+  const primary =
+    colorMode === 'gold'
+      ? '#fbbf24'
+      : colorMode === 'emerald'
+        ? '#34d399'
+        : colorMode === 'cyan'
+          ? '#38bdf8'
+          : accentHex || '#fbbf24';
+
+  switch (styleMode) {
+    case 'prism':
+      return 'linear-gradient(125deg, #38bdf8, #a78bfa, #f472b6, #fbbf24, #34d399, #38bdf8)';
+    case 'crescent':
+      return `linear-gradient(180deg, ${primary} 0%, #fde68a 35%, rgba(255,255,255,0.85) 50%, ${primary} 100%)`;
+    case 'fireflies':
+      return `radial-gradient(circle at 12% 18%, #fde68a 0%, transparent 25%), radial-gradient(circle at 88% 22%, #34d399 0%, transparent 28%), radial-gradient(circle at 18% 85%, #38bdf8 0%, transparent 26%), linear-gradient(135deg, ${primary}, #34d399, ${primary})`;
+    case 'spotlight':
+      return `radial-gradient(ellipse at 50% 0%, #ffffff 0%, ${primary} 40%, transparent 78%)`;
+    case 'eclipse':
+    default:
+      return `linear-gradient(135deg, ${primary} 0%, #fde68a 32%, #34d399 68%, ${primary} 100%)`;
+  }
+}
+
+export const SamsungEdgeLightingOverlay = React.memo(function SamsungEdgeLightingOverlay({
+  activeEvent,
+  styleMode,
+  colorMode,
+  circadianAccentHex,
+  showBriefPill = true,
+}: SamsungEdgeLightingOverlayProps) {
+  const edgeGradient = resolveEdgeGradient(
+    colorMode,
+    styleMode,
+    activeEvent?.accentHex || circadianAccentHex
+  );
+
+  return (
+    <AnimatePresence>
+      {activeEvent && (
+        <motion.div
+          key={activeEvent.id}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25 }}
+          aria-hidden="true"
+          className="fixed inset-0 z-[85] pointer-events-none overflow-hidden"
+        >
+          {/* Outer Curved Samsung Edge Lighting+ Glowing Border Ring */}
+          <div
+            className="mishkah-edge-lighting-ring absolute inset-0 rounded-[28px] sm:rounded-[36px] p-[3px] sm:p-[4px]"
+            style={{
+              backgroundImage: edgeGradient,
+              WebkitMask:
+                'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+              WebkitMaskComposite: 'xor',
+              maskComposite: 'exclude',
+              boxShadow: `inset 0 0 28px ${activeEvent.accentHex || circadianAccentHex}aa`,
+            }}
+          />
+
+          {/* Soft Perimeter Diffusion Aura */}
+          <div
+            className="absolute inset-0 rounded-[28px] sm:rounded-[36px]"
+            style={{
+              boxShadow: `inset 0 0 42px ${activeEvent.accentHex || circadianAccentHex}48`,
+            }}
+          />
+
+          {/* Firefly / Particle Accents when 'fireflies' style is selected */}
+          {styleMode === 'fireflies' && (
+            <>
+              <span className="absolute top-6 start-6 w-2.5 h-2.5 rounded-full bg-amber-200 animate-ping shadow-[0_0_16px_#fde68a]" />
+              <span className="absolute top-12 end-8 w-2 h-2 rounded-full bg-emerald-300 animate-pulse shadow-[0_0_14px_#34d399]" />
+              <span className="absolute bottom-14 start-10 w-2 h-2 rounded-full bg-sky-300 animate-ping shadow-[0_0_14px_#38bdf8]" />
+            </>
+          )}
+
+          {/* Samsung One UI Brief Edge Pop-Up Pill */}
+          {showBriefPill && (
+            <motion.div
+              initial={{ opacity: 0, y: -22, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -16, scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              className="fixed mobile-top-fixed inset-x-0 flex justify-center px-4"
+            >
+              <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-black/85 backdrop-blur-2xl border border-white/30 shadow-[0_14px_40px_rgba(0,0,0,0.75)] max-w-[92vw]">
+                <span className="w-6 h-6 rounded-full bg-amber-400/20 border border-amber-300/50 flex items-center justify-center text-amber-200 shrink-0">
+                  {styleMode === 'crescent' ? (
+                    <MoonStar className="w-3.5 h-3.5 animate-pulse" />
+                  ) : (
+                    <BellRing className="w-3.5 h-3.5 animate-bounce" />
+                  )}
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-white truncate">
+                    {activeEvent.title}
+                  </div>
+                  {activeEvent.subtitle && (
+                    <div className="text-[10px] text-amber-100/80 truncate">
+                      {activeEvent.subtitle}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+});

@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="shortcut_quran_short">Mushaf</string>
+    <string name="shortcut_quran_long">Open Quran &amp; Tafsir</string>
+    <string name="shortcut_qibla_short">AR Qibla</string>
+    <string name="shortcut_qibla_long">Qibla &amp; Crescent Lens</string>
+    <string name="shortcut_majlis_short">Majlis</string>
+    <string name="shortcut_majlis_long">Join Khatmah Circle</string>
+    <string name="shortcut_worship_short">Worship</string>
+    <string name="shortcut_worship_long">Tasbih, Sunnah &amp; Zakat</string>
+    <string name="widget_prayer_desc">Live next-prayer countdown, Hijri date and daily schedule</string>
+    <string name="qs_tile_label">Mishkah</string>
+    <string name="live_channel_name">Live Prayer Countdown</string>
+    <string name="live_channel_desc">Ongoing Android 16 Live Update for the upcoming prayer</string>
+</resources>

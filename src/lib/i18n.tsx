@@ -1,0 +1,214 @@
+'use client';
+
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from 'react';
+import {
+  APP_LOCALES_META,
+  isRtlLocale,
+  isSupportedLocale,
+  pickLocaleText,
+  UI_STRINGS,
+  type AppLocale,
+  type AppLocaleMeta,
+  type UIStrings,
+} from '@/data/translations';
+import { getSetting, setSetting } from '@/lib/offlineStore';
+
+interface I18nContextValue {
+  locale: AppLocale;
+  dir: 'rtl' | 'ltr';
+  isRtl: boolean;
+  setLocale: (next: AppLocale) => void;
+  t: UIStrings;
+  intlLocale: string;
+  availableLocales: AppLocaleMeta[];
+  L: (map: {
+    ar: string;
+    en: string;
+    fr?: string;
+    tr?: string;
+    id?: string;
+    ur?: string;
+  }) => string;
+}
+
+const I18nContext = createContext<I18nContextValue | null>(null);
+
+const LOCALE_STORAGE_KEY = 'mishkah_app_locale';
+
+function detectBrowserPreferredLocale(): AppLocale {
+  if (typeof navigator === 'undefined') return 'ar';
+  const candidates = [
+    ...(Array.isArray(navigator.languages) ? navigator.languages : []),
+    navigator.language,
+  ].filter(Boolean);
+
+  for (const raw of candidates) {
+    const code = String(raw).toLowerCase().split('-')[0];
+    if (isSupportedLocale(code)) {
+      return code;
+    }
+  }
+  return 'ar';
+}
+
+function syncAndroidPerAppLocale(next: AppLocale) {
+  if (typeof window === 'undefined') return;
+  try {
+    const bridge = (
+      window as unknown as {
+        MishkahNativeOS?: { setAppLanguage?: (langTag: string) => void };
+      }
+    ).MishkahNativeOS;
+    bridge?.setAppLanguage?.(next);
+  } catch {
+    // Ignore when running on web or unsupported OS
+  }
+}
+
+export function I18nProvider({ children }: { children: React.ReactNode }) {
+  const [locale, setLocaleState] = useState<AppLocale>('ar');
+
+  const applyDomLocale = useCallback((next: AppLocale) => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = next;
+      document.documentElement.dir = isRtlLocale(next) ? 'rtl' : 'ltr';
+      document.title = UI_STRINGS[next].metaTitle;
+    }
+  }, []);
+
+  useEffect(() => {
+    let initial: AppLocale = 'ar';
+    let hasExplicitStored = false;
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+        if (isSupportedLocale(stored)) {
+          initial = stored;
+          hasExplicitStored = true;
+        } else {
+          initial = detectBrowserPreferredLocale();
+        }
+      } catch {
+        initial = detectBrowserPreferredLocale();
+      }
+    }
+    setLocaleState(initial);
+    applyDomLocale(initial);
+
+    void getSetting<AppLocale | null>('appLocale', null).then((saved) => {
+      if (isSupportedLocale(saved)) {
+        setLocaleState(saved);
+        applyDomLocale(saved);
+        try {
+          window.localStorage.setItem(LOCALE_STORAGE_KEY, saved);
+        } catch {
+          // Ignore storage error
+        }
+      } else if (!hasExplicitStored) {
+        setLocaleState(initial);
+        applyDomLocale(initial);
+      }
+    });
+
+    const onRestored = (ev: Event) => {
+      const next = (ev as CustomEvent<{ locale?: string }>).detail?.locale;
+      if (isSupportedLocale(next)) {
+        setLocaleState(next);
+        applyDomLocale(next);
+        syncAndroidPerAppLocale(next);
+        try {
+          window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
+        } catch {
+          // Ignore storage error
+        }
+      }
+    };
+    window.addEventListener('mishkah-locale-restored', onRestored);
+    return () => window.removeEventListener('mishkah-locale-restored', onRestored);
+  }, [applyDomLocale]);
+
+  const setLocale = useCallback(
+    (next: AppLocale) => {
+      if (!isSupportedLocale(next)) return;
+      setLocaleState(next);
+      applyDomLocale(next);
+      syncAndroidPerAppLocale(next);
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
+        } catch {
+          // Ignore storage error
+        }
+      }
+      void setSetting('appLocale', next);
+    },
+    [applyDomLocale]
+  );
+
+  const rtl = isRtlLocale(locale);
+  const dir: 'rtl' | 'ltr' = rtl ? 'rtl' : 'ltr';
+
+  const L = useCallback(
+    (map: {
+      ar: string;
+      en: string;
+      fr?: string;
+      tr?: string;
+      id?: string;
+      ur?: string;
+    }) => pickLocaleText(locale, map),
+    [locale]
+  );
+
+  return (
+    <I18nContext.Provider
+      value={{
+        locale,
+        dir,
+        isRtl: rtl,
+        setLocale,
+        t: UI_STRINGS[locale],
+        intlLocale: UI_STRINGS[locale].intlLocale,
+        availableLocales: APP_LOCALES_META,
+        L,
+      }}
+    >
+      {children}
+    </I18nContext.Provider>
+  );
+}
+
+export function useI18n(): I18nContextValue {
+  const ctx = useContext(I18nContext);
+  if (!ctx) {
+    return {
+      locale: 'ar',
+      dir: 'rtl',
+      isRtl: true,
+      setLocale: () => {},
+      t: UI_STRINGS.ar,
+      intlLocale: UI_STRINGS.ar.intlLocale,
+      availableLocales: APP_LOCALES_META,
+      L: (map) => map.ar,
+    };
+  }
+  return ctx;
+}
+
+export function formatLocalizedNumber(
+  value: number,
+  locale: AppLocale
+): string {
+  const tag = UI_STRINGS[locale]?.intlLocale || 'ar-EG';
+  try {
+    return value.toLocaleString(tag);
+  } catch {
+    return String(value);
+  }
+}

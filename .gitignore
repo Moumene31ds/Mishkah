@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Next.js & Capacitor build outputs
+.next/
+.vercel/
+out/
+.capacitor_api_stash/
+android/.kotlin/
+tsconfig.tsbuildinfo
+next-env.d.ts
+
+# Local environment secrets
+.env
+.env.local
+.env.*.local
+.vapid-keys.json
+
+# OS & logs
+.DS_Store
+*.log
+npm-debug.log*
+
+# Android built artifacts & release signing credentials
+*.apk
+*.aab
+*.jks
+*.keystore
+android/keystore.properties
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+.idea/

@@ -1,0 +1,775 @@
+import type { AppLocale } from '@/data/translations';
+
+export type PropheticTheme = 'intention' | 'ethics' | 'heart' | 'worship' | 'mercy';
+
+export interface PropheticWisdomCard {
+  id: string;
+  number: number;
+  theme: PropheticTheme;
+  titleAr: string;
+  titleFr: string;
+  titleEn: string;
+  maximAr: string;
+  maximFr: string;
+  maximEn: string;
+  reflectionAr: string;
+  reflectionFr: string;
+  reflectionEn: string;
+  actionAr: string;
+  actionFr: string;
+  actionEn: string;
+  referenceAr: string;
+  referenceEn: string;
+}
+
+export const PROPHETIC_WISDOM_LIBRARY: readonly PropheticWisdomCard[] = [
+  {
+    id: 'nw-01',
+    number: 1,
+    theme: 'intention',
+    titleAr: 'مدار الأعمال على النيات',
+    titleFr: 'La valeur des actes selon l’intention',
+    titleEn: 'Actions Depend Upon Intentions',
+    maximAr: '«إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى»',
+    maximFr: '« Les actes ne valent que par les intentions, et chacun n’a pour lui que ce qu’il a eu l’intention de faire. »',
+    maximEn: '“Actions are judged by intentions, and every person shall have what they intended.”',
+    reflectionAr: 'النية الصالحة تحوّل العادات اليومية من سعيٍ دنيوي عابر إلى عبادة متصلة ترفع الدرجات.',
+    reflectionFr: 'L’intention sincère transforme les habitudes quotidiennes ordinaires en actes d’adoration élevés.',
+    reflectionEn: 'Sincere intention elevates ordinary daily routines into continuous acts of devotion.',
+    actionAr: 'استحضر نية طيبة واحدة قبل عملك أو دراستك اليوم تقرباً إلى الله.',
+    actionFr: 'Formulez une intention consciente de bienveillance avant de commencer votre travail aujourd’hui.',
+    actionEn: 'Pause for five seconds before starting your main task today to renew a sincere intention.',
+    referenceAr: 'متفق عليه (الأربعون النووية — ١)',
+    referenceEn: 'Bukhari & Muslim (Nawawi #1)',
+  },
+  {
+    id: 'nw-02',
+    number: 2,
+    theme: 'worship',
+    titleAr: 'مراتب الدين: الإسلام والإيمان والإحسان',
+    titleFr: 'Islam, Foi et Excellence spirituelle (Ihsan)',
+    titleEn: 'Islam, Iman & Spiritual Excellence (Ihsan)',
+    maximAr: '«الإِحْسَانُ أَنْ تَعْبُدَ اللَّهَ كَأَنَّكَ تَرَاهُ، فَإِنْ لَمْ تَكُنْ تَرَاهُ فَإِنَّهُ يَرَاكَ»',
+    maximFr: '« L’Ihsan consiste à adorer Allah comme si tu Le voyais ; car si tu ne Le vois pas, Lui te voit. »',
+    maximEn: '“Ihsan is to worship Allah as though you see Him, and knowing that He sees you.”',
+    reflectionAr: 'مقام المراقبة والمشاهدة يمنح القلب طمأنينة في الخلوة وإتقاناً في كل عمل.',
+    reflectionFr: 'La conscience de la présence divine apporte sérénité intérieure et excellence dans l’action.',
+    reflectionEn: 'Mindfulness of the Divine presence instills serenity in solitude and excellence in every deed.',
+    actionAr: 'صلِّ ركعتين اليوم بتأنٍّ تام مستحضراً نظر الله إليك ورحمته بك.',
+    actionFr: 'Accomplissez deux unités de prière aujourd’hui avec une lenteur et une présence totales.',
+    actionEn: 'Pray one prayer today slowly, savoring every pause with full awareness of Allah’s closeness.',
+    referenceAr: 'صحيح مسلم (الأربعون النووية — ٢)',
+    referenceEn: 'Sahih Muslim (Nawawi #2)',
+  },
+  {
+    id: 'nw-06',
+    number: 3,
+    theme: 'heart',
+    titleAr: 'صلاح القلب والبعد عن الشبهات',
+    titleFr: 'La pureté du cœur et la prudence spirituelle',
+    titleEn: 'Guarding the Heart & Avoiding Doubtful Matters',
+    maximAr: '«أَلَا وَإِنَّ فِي الْجَسَدِ مُضْغَةً إِذَا صَلَحَتْ صَلَحَ الْجَسَدُ كُلُّهُ... أَلَا وَهِيَ الْقَلْبُ»',
+    maximFr: '« Il y a dans le corps un organe : s’il est sain, tout le corps est sain ; c’est le cœur. »',
+    maximEn: '“Within the body is a morsel: if it is sound, the whole body is sound—truly, it is the heart.”',
+    reflectionAr: 'زكاة الجوارح فرع عن صفاء القلب، وترك ما يريبك إلى ما لا يريبك حصن للسكينة.',
+    reflectionFr: 'La paix extérieure découle de la clarté du cœur et de l’éloignement des zones grises.',
+    reflectionEn: 'Outward uprightness flows from an unclouded heart that chooses clarity over doubt.',
+    actionAr: 'اترك اليوم أمراً واحداً مشتبهاً أو نقاشاً عقيمًا صيانةً لصفاء قلبك.',
+    actionFr: 'Écartez aujourd’hui une distraction douteuse ou une polémique inutile pour préserver votre cœur.',
+    actionEn: 'Step back from one doubtful habit or unproductive argument today to protect your inner peace.',
+    referenceAr: 'متفق عليه (الأربعون النووية — ٦)',
+    referenceEn: 'Bukhari & Muslim (Nawawi #6)',
+  },
+  {
+    id: 'nw-07',
+    number: 4,
+    theme: 'ethics',
+    titleAr: 'الدين النصيحة وصفاء الإرادة',
+    titleFr: 'La religion est sincérité et bienveillance',
+    titleEn: 'Religion Is Sincere Goodwill (Nasihah)',
+    maximAr: '«الدِّينُ النَّصِيحَةُ: لِلَّهِ وَلِكِتَابِهِ وَلِرَسُولِهِ وَلِأَئِمَّةِ الْمُسْلِمِينَ وَعَامَّتِهِمْ»',
+    maximFr: '« La religion, c’est la loyauté sincère envers Allah, Son Livre, Son Messager et l’ensemble des gens. »',
+    maximEn: '“Religion is sincere goodwill: toward Allah, His Book, His Messenger, and all people.”',
+    reflectionAr: 'النصيحة في جوهرها إرادة الخير للغير بلطفٍ وسترٍ وإخلاص، لا بتعيير أو استعلاء.',
+    reflectionFr: 'La vraie Nasihah consiste à vouloir sincèrement le bien d’autrui avec douceur et discrétion.',
+    reflectionEn: 'True Nasihah means genuinely wishing well for others with gentleness, privacy, and humility.',
+    actionAr: 'ادعُ بظهر الغيب لشخص تحبه أو زميل يمر بضيق دون أن تخبره.',
+    actionFr: 'Faites une invocation secrète en faveur d’un proche ou d’un collègue en difficulté.',
+    actionEn: 'Make a quiet, unseen Dua today for someone facing difficulty.',
+    referenceAr: 'صحيح مسلم (الأربعون النووية — ٧)',
+    referenceEn: 'Sahih Muslim (Nawawi #7)',
+  },
+  {
+    id: 'nw-12',
+    number: 5,
+    theme: 'ethics',
+    titleAr: 'ترك ما لا يعني من حسن الإسلام',
+    titleFr: 'Délaisser le futile par excellence de foi',
+    titleEn: 'Leaving What Does Not Concern You',
+    maximAr: '«مِنْ حُسْنِ إِسْلَامِ الْمَرْءِ تَرْكُهُ مَا لَا يَعْنِيهِ»',
+    maximFr: '« Parmi la beauté de l’Islam d’une personne figure le fait de délaisser ce qui ne la regarde pas. »',
+    maximEn: '“Part of the beauty of a person’s Islam is leaving aside what does not concern them.”',
+    reflectionAr: 'حفظ الوقت والسمع والفكر عما لا يثمر في الدنيا والآخرة يضاعف التركيز والبركة.',
+    reflectionFr: 'Épargner son temps et son esprit du superflu libère une énergie précieuse pour l’essentiel.',
+    reflectionEn: 'Protecting your attention from noise unlocks deep spiritual focus and barakah in time.',
+    actionAr: 'خفّف تصفح الأخبار المشتتة لمدة ساعة كاملة واستثمرها في وردٍ أو عمل نافع.',
+    actionFr: 'Coupez les flux distrayants pendant une heure pour lire ou accomplir une tâche utile.',
+    actionEn: 'Turn off non-essential feeds for one full hour and invest it in Quran or meaningful work.',
+    referenceAr: 'سنن الترمذي (الأربعون النووية — ١٢)',
+    referenceEn: 'Tirmidhi (Nawawi #12)',
+  },
+  {
+    id: 'nw-13',
+    number: 6,
+    theme: 'mercy',
+    titleAr: 'محبة الخير للناس كما تحبه لنفسك',
+    titleFr: 'Aimer pour autrui ce que l’on aime pour soi',
+    titleEn: 'Loving Good for Others as for Yourself',
+    maximAr: '«لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ مَا يُحِبُّ لِنَفْسِهِ»',
+    maximFr: '« Aucun de vous ne croit pleinement tant qu’il n’aime pas pour son frère ce qu’il aime pour lui-même. »',
+    maximEn: '“None of you truly attains complete faith until they love for their brother what they love for themselves.”',
+    reflectionAr: 'سلامة الصدر من الحسد وفرحك بنعمة الله على غيرك باب واسع لزيادة النعم عليك.',
+    reflectionFr: 'Un cœur pur d’envie qui se réjouit du bonheur d’autrui attire la bénédiction divine.',
+    reflectionEn: 'A heart free of envy that celebrates others’ blessings opens the gates of grace.',
+    actionAr: 'بارك اليوم لشخص حقق نجاحاً أو شجّعه بكلمة صادقة تبهج قلبه.',
+    actionFr: 'Félicitez chaleureusement quelqu’un pour sa réussite aujourd’hui.',
+    actionEn: 'Offer genuine congratulations or encouragement to someone today.',
+    referenceAr: 'متفق عليه (الأربعون النووية — ١٣)',
+    referenceEn: 'Bukhari & Muslim (Nawawi #13)',
+  },
+  {
+    id: 'nw-16',
+    number: 7,
+    theme: 'ethics',
+    titleAr: 'وصية الحلم وضبط الغضب',
+    titleFr: 'Maîtrise de soi et sérénité face à la colère',
+    titleEn: 'Mastering Anger Through Composure',
+    maximAr: '«أَوْصِنِي، قَالَ: لَا تَغْضَبْ — فَرَدَّدَ مِرَارًا: لَا تَغْضَبْ»',
+    maximFr: '« Conseille-moi ! — Ne te mets pas en colère, répéta-t-il à plusieurs reprises. »',
+    maximEn: '“Advise me! He said: Do not give in to anger—repeating it several times.”',
+    reflectionAr: 'القوة الحقيقية ليست في الغلبة عند الخصومة، بل في ملك النفس عند فورة الانفعال.',
+    reflectionFr: 'La vraie force réside dans la maîtrise de son âme au moment de l’émotion vive.',
+    reflectionEn: 'True strength is holding the reins of the soul when provoked.',
+    actionAr: 'عند أي توتر اليوم: استعذ بالله، وخذ نفساً عميقاً، وغيّر جلستك قبل الرد.',
+    actionFr: 'Face à une contrariété : cherchez refuge auprès d’Allah, respirez et différez votre réponse.',
+    actionEn: 'If provoked today, seek refuge in Allah, pause quietly, and change posture before replying.',
+    referenceAr: 'صحيح البخاري (الأربعون النووية — ١٦)',
+    referenceEn: 'Sahih al-Bukhari (Nawawi #16)',
+  },
+  {
+    id: 'nw-18',
+    number: 8,
+    theme: 'heart',
+    titleAr: 'التقوى والحسنة الماحية والخلق الحسن',
+    titleFr: 'Piété, bonne action réparatrice et noble caractère',
+    titleEn: 'Taqwa, Restorative Good Deeds & Good Character',
+    maximAr: '«اتَّقِ اللَّهَ حَيْثُمَا كُنْتَ، وَأَتْبِعِ السَّيِّئَةَ الْحَسَنَةَ تَمْحُهَا، وَخَالِقِ النَّاسَ بِخُلُقٍ حَسَنٍ»',
+    maximFr: '« Crains Allah où que tu sois, fais suivre la faute d’une bonne action qui l’effacera, et traite les gens avec bonté. »',
+    maximEn: '“Be mindful of Allah wherever you are, follow a slip with a good deed to erase it, and treat people with noble character.”',
+    reflectionAr: 'منهج ثلاثي متكامل يجمع علاقتك بربك، وجبر تقصيرك مع نفسك، ولطفك مع الخلق.',
+    reflectionFr: 'Une boussole complète : lien avec Allah, réparation envers soi-même et douceur envers autrui.',
+    reflectionEn: 'A three-part compass aligning your bond with Allah, self-renewal, and kindness to humanity.',
+    actionAr: 'بادر اليوم بصدقة يسيرة أو استغفار مباشر عقب أي هفوة، وابتسم في وجه أهلك.',
+    actionFr: 'Offrez un sourire sincère à votre entourage et compensez tout oubli par un bien immédiat.',
+    actionEn: 'Follow any shortcoming immediately with Istighfar or charity, and greet your family warmly.',
+    referenceAr: 'سنن الترمذي (الأربعون النووية — ١٨)',
+    referenceEn: 'Tirmidhi (Nawawi #18)',
+  },
+  {
+    id: 'nw-19',
+    number: 9,
+    theme: 'heart',
+    titleAr: 'احفظ الله يحفظك — يقين التوكل',
+    titleFr: 'Préserve les droits d’Allah, Il te préservera',
+    titleEn: 'Be Mindful of Allah & He Will Protect You',
+    maximAr: '«احْفَظِ اللَّهَ يَحْفَظْكَ، احْفَظِ اللَّهَ تَجِدْهُ تُجَاهَكَ، إِذَا سَأَلْتَ فَاسْأَلِ اللَّهَ»',
+    maximFr: '« Préserve Allah et Il te préservera ; quand tu demandes, demande à Allah. »',
+    maximEn: '“Be mindful of Allah and He will protect you; when you ask, ask of Allah.”',
+    reflectionAr: 'اعتماد القلب على الله وحده يحرره من الخوف والقلق على الرزق والمستقبل.',
+    reflectionFr: 'S’appuyer sur Allah libère le cœur de l’angoisse face à l’avenir et aux créatures.',
+    reflectionEn: 'Anchoring reliance in Allah liberates the heart from anxiety over tomorrow.',
+    actionAr: 'اجعل أول من تبثه حاجتك وهمّك في سجودك اليوم هو الله سبحانه.',
+    actionFr: 'Confiez votre besoin principal directement à Allah dans votre prosternation aujourd’hui.',
+    actionEn: 'Bring your deepest concern directly to Allah in Sujud today before speaking to anyone else.',
+    referenceAr: 'سنن الترمذي (الأربعون النووية — ١٩)',
+    referenceEn: 'Tirmidhi (Nawawi #19)',
+  },
+  {
+    id: 'nw-21',
+    number: 10,
+    theme: 'worship',
+    titleAr: 'الإيمان والاستقامة الثابتة',
+    titleFr: 'La foi suivie de la constance (Istiqamah)',
+    titleEn: 'Say “I Believe in Allah” Then Stand Firm',
+    maximAr: '«قُلْ آمَنْتُ بِاللَّهِ، ثُمَّ اسْتَقِمْ»',
+    maximFr: '« Dis : J’ai foi en Allah, puis tiens-toi droit avec constance. »',
+    maximEn: '“Say: I believe in Allah—and then remain steadfast.”',
+    reflectionAr: 'قليلٌ دائم على جادة الحق خيرٌ من اندفاعٍ منقطع؛ الاستقامة سر الوصول.',
+    reflectionFr: 'Une pratique régulière et équilibrée vaut mieux qu’un élan intense mais éphémère.',
+    reflectionEn: 'Small, steady consistency on the path outshines sporadic bursts of effort.',
+    actionAr: 'التزم بورد يومي ثابت وإن كان صفحة واحدة أو تسبيحاً معدوداً لا تقطعه.',
+    actionFr: 'Maintenez aujourd’hui votre habitude spirituelle minimale sans l’interrompre.',
+    actionEn: 'Honor your daily minimum spiritual habit today, even if just five focused minutes.',
+    referenceAr: 'صحيح مسلم (الأربعون النووية — ٢١)',
+    referenceEn: 'Sahih Muslim (Nawawi #21)',
+  },
+  {
+    id: 'nw-23',
+    number: 11,
+    theme: 'worship',
+    titleAr: 'الطهور شطر الإيمان والصلاة نور',
+    titleFr: 'La pureté moitié de la foi et la prière lumière',
+    titleEn: 'Purity Is Half of Faith & Prayer Is Light',
+    maximAr: '«الطُّهُورُ شَطْرُ الإِيمَانِ، وَالْحَمْدُ لِلَّهِ تَمْلأُ الْمِيزَانَ، وَالصَّلَاةُ نُورٌ، وَالصَّبْرُ ضِيَاءٌ»',
+    maximFr: '« La pureté est la moitié de la foi, Al-Hamdulillah remplit la balance, et la prière est lumière. »',
+    maximEn: '“Purity is half of faith, Al-Hamdulillah fills the scale, prayer is light, and patience is radiance.”',
+    reflectionAr: 'يجمع هذا الأصل أنوار الباطن والظاهر: طهارة، وحمد يملأ الميزان، وصلاة تضيء البصيرة.',
+    reflectionFr: 'Un condensé de lumière unissant pureté corporelle, gratitude du cœur et éclat de la prière.',
+    reflectionEn: 'A luminous synthesis uniting outer cleanliness, inner gratitude, prayer, and patient endurance.',
+    actionAr: 'جدّد وضوءك اليوم على طهارة وردِّد «الحمد لله» باستشعار لنعمه عليك.',
+    actionFr: 'Renouvelez vos ablutions et prononcez « Al-Hamdulillah » avec pleine gratitude.',
+    actionEn: 'Renew your Wudu mindfully today and say “Al-Hamdulillah” counting three blessings.',
+    referenceAr: 'صحيح مسلم (الأربعون النووية — ٢٣)',
+    referenceEn: 'Sahih Muslim (Nawawi #23)',
+  },
+  {
+    id: 'nw-36',
+    number: 12,
+    theme: 'mercy',
+    titleAr: 'تفريج الكرب وطلب العلم والسكينة',
+    titleFr: 'Soulager autrui et fréquenter les cercles du Coran',
+    titleEn: 'Relieving Hardship & Circles of Tranquility',
+    maximAr: '«مَنْ نَفَّسَ عَنْ مُؤْمِنٍ كُرْبَةً نَفَّسَ اللَّهُ عَنْهُ كُرْبَةً... وَمَا اجْتَمَعَ قَوْمٌ يَتْلُونَ كِتَابَ اللَّهِ إِلَّا نَزَلَتْ عَلَيْهِمُ السَّكِينَةُ»',
+    maximFr: '« Allah est au secours du serviteur tant que celui-ci aide son frère, et la Sakina descend sur ceux qui méditent Son Livre. »',
+    maximEn: '“Allah aids the servant so long as they aid their brother; and tranquility descends upon those who gather over Allah’s Book.”',
+    reflectionAr: 'عطاء اليد للخلق وتلاوة القلب للوحي هما جناحا السكينة وتيسير العسير.',
+    reflectionFr: 'La générosité envers autrui et la fréquentation du Coran attirent la paix céleste.',
+    reflectionEn: 'Serving others and gathering around the Quran draw down heavenly tranquility.',
+    actionAr: 'يسّر أمراً على محتاج اليوم أو شارك جزءاً في مجلس الختمة مع أحبتك.',
+    actionFr: 'Facilitez la tâche d’une personne aujourd’hui ou rejoignez un cercle de lecture.',
+    actionEn: 'Ease someone’s burden today or read a portion of Quran in a shared Khatmah circle.',
+    referenceAr: 'صحيح مسلم (الأربعون النووية — ٣٦)',
+    referenceEn: 'Sahih Muslim (Nawawi #36)',
+  },
+];
+
+export interface RuqyahStation {
+  id: string;
+  kind: 'quran' | 'sunnah';
+  titleAr: string;
+  titleFr: string;
+  titleEn: string;
+  surahId?: number;
+  ayahStart?: number;
+  ayahEnd?: number;
+  sunnahTextAr?: string;
+  meaningFr: string;
+  meaningEn: string;
+  targetCount: number;
+  sourceLabelAr: string;
+}
+
+export const RUQYAH_STATIONS: readonly RuqyahStation[] = [
+  {
+    id: 'ruqyah-fatihah',
+    kind: 'quran',
+    titleAr: 'سورة الفاتحة — الشافية الكافية',
+    titleFr: 'Sourate Al-Fatihah (La Guérison)',
+    titleEn: 'Surah Al-Fatihah (The Opening Cure)',
+    surahId: 1,
+    ayahStart: 1,
+    ayahEnd: 7,
+    meaningFr: 'Louange, recours exclusif à Allah et demande de guidance droite ; la plus grande sourate de guérison.',
+    meaningEn: 'Praise, exclusive reliance on Allah, and guidance—honored in the Sunnah as Ash-Shafiyah.',
+    targetCount: 3,
+    sourceLabelAr: 'القرآن الكريم (١: ١-٧)',
+  },
+  {
+    id: 'ruqyah-kursi',
+    kind: 'quran',
+    titleAr: 'آية الكرسي — الحفظ الأعظم',
+    titleFr: 'Ayat Al-Kursi (Protection Suprême)',
+    titleEn: 'Ayat al-Kursi (Verse of the Throne)',
+    surahId: 2,
+    ayahStart: 255,
+    ayahEnd: 255,
+    meaningFr: 'Affirmation de la souveraineté vivante et éternelle d’Allah qui ne connaît ni somnolence ni sommeil.',
+    meaningEn: 'Affirmation of Allah’s Ever-Living, Self-Sustaining guardianship over heavens and earth.',
+    targetCount: 1,
+    sourceLabelAr: 'سورة البقرة (٢٥٥)',
+  },
+  {
+    id: 'ruqyah-baqarah-end',
+    kind: 'quran',
+    titleAr: 'خواتيم سورة البقرة — الكفاية التامة',
+    titleFr: 'Derniers versets d’Al-Baqarah (Suffisance)',
+    titleEn: 'Closing Verses of Al-Baqarah (Sufficiency)',
+    surahId: 2,
+    ayahStart: 285,
+    ayahEnd: 286,
+    meaningFr: 'Deux versets bénis : quiconque les récite la nuit, ils lui suffisent contre toute inquiétude.',
+    meaningEn: 'Whoever recites these two closing verses at night, they suffice them in peace and protection.',
+    targetCount: 1,
+    sourceLabelAr: 'سورة البقرة (٢٨٥-٢٨٦)',
+  },
+  {
+    id: 'ruqyah-ikhlas',
+    kind: 'quran',
+    titleAr: 'سورة الإخلاص (ثلاثاً)',
+    titleFr: 'Sourate Al-Ikhlas (3 fois)',
+    titleEn: 'Surah Al-Ikhlas (3 times)',
+    surahId: 112,
+    ayahStart: 1,
+    ayahEnd: 4,
+    meaningFr: 'Pureté du monothéisme absolu envers Allah l’Unique, le Refuge éternel.',
+    meaningEn: 'Pure monotheism affirming Allah, the One and Eternal Refuge.',
+    targetCount: 3,
+    sourceLabelAr: 'سورة الإخلاص (١١٢)',
+  },
+  {
+    id: 'ruqyah-falaq',
+    kind: 'quran',
+    titleAr: 'سورة الفلق (ثلاثاً)',
+    titleFr: 'Sourate Al-Falaq (3 fois)',
+    titleEn: 'Surah Al-Falaq (3 times)',
+    surahId: 113,
+    ayahStart: 1,
+    ayahEnd: 5,
+    meaningFr: 'Refuge auprès du Seigneur de l’aube naissante contre tout mal extérieur et toute envie.',
+    meaningEn: 'Seeking refuge in the Lord of Daybreak from hidden harms and envy.',
+    targetCount: 3,
+    sourceLabelAr: 'سورة الفلق (١١٣)',
+  },
+  {
+    id: 'ruqyah-nas',
+    kind: 'quran',
+    titleAr: 'سورة الناس (ثلاثاً)',
+    titleFr: 'Sourate An-Nas (3 fois)',
+    titleEn: 'Surah An-Nas (3 times)',
+    surahId: 114,
+    ayahStart: 1,
+    ayahEnd: 6,
+    meaningFr: 'Refuge auprès du Seigneur des hommes contre lessuggestions furtives dans les poitrines.',
+    meaningEn: 'Seeking refuge in the Lord of humankind from whispering anxieties of the chest.',
+    targetCount: 3,
+    sourceLabelAr: 'سورة الناس (١١٤)',
+  },
+  {
+    id: 'ruqyah-shafi',
+    kind: 'sunnah',
+    titleAr: 'دعاء الشفاء النبوي الجامع',
+    titleFr: 'Invocation prophétique de guérison complète',
+    titleEn: 'Prophetic Supplication for Complete Healing',
+    sunnahTextAr: 'اللَّهُمَّ رَبَّ النَّاسِ، أَذْهِبِ الْبَأْسَ، اشْفِ أَنْتَ الشَّافِي، لَا شِفَاءَ إِلَّا شِفَاؤُكَ، شِفَاءً لَا يُغَادِرُ سَقَمًا.',
+    meaningFr: 'Ô Allah, Seigneur des hommes, dissipe le mal et guéris, Tu es le Guérisseur, d’une guérison qui ne laisse aucune trace de maladie.',
+    meaningEn: 'O Allah, Lord of humankind, remove the affliction and heal—You are the Healer; grant a cure leaving no illness behind.',
+    targetCount: 3,
+    sourceLabelAr: 'متفق عليه',
+  },
+  {
+    id: 'ruqyah-pain-hand',
+    kind: 'sunnah',
+    titleAr: 'رقية موضع الألم باليد اليمنى (سبعاً)',
+    titleFr: 'Invocation sur la zone douloureuse (7 fois)',
+    titleEn: 'Supplication Over Pain (Bismillah x3, Refuge x7)',
+    sunnahTextAr: 'بِسْمِ اللَّهِ (ثَلَاثًا) — أَعُوذُ بِاللَّهِ وَقُدْرَتِهِ مِنْ شَرِّ مَا أَجِدُ وَأُحَاذِرُ.',
+    meaningFr: 'Au nom d’Allah (3 fois) — Je cherche refuge auprès d’Allah et de Sa puissance contre la douleur que je ressens et que je crains.',
+    meaningEn: 'In the Name of Allah (x3)—I seek refuge in Allah and His power from the harm of what I feel and fear.',
+    targetCount: 7,
+    sourceLabelAr: 'صحيح مسلم',
+  },
+  {
+    id: 'ruqyah-jibril',
+    kind: 'sunnah',
+    titleAr: 'رقية التحصين من كل أذى',
+    titleFr: 'Formule de préservation contre tout mal',
+    titleEn: 'Comprehensive Shield Formula',
+    sunnahTextAr: 'بِسْمِ اللَّهِ أَرْقِيكَ، مِنْ كُلِّ شَيْءٍ يُؤْذِيكَ، مِنْ شَرِّ كُلِّ نَفْسٍ أَوْ عَيْنِ حَاسِدٍ، اللَّهُ يَشْفِيكَ، بِسْمِ اللَّهِ أَرْقِيكَ.',
+    meaningFr: 'Au nom d’Allah, qu’Il te préserve de tout ce qui te nuit et qu’Allah t’accorde la guérison.',
+    meaningEn: 'In the Name of Allah I seek protection from everything that harms you; may Allah heal you.',
+    targetCount: 3,
+    sourceLabelAr: 'صحيح مسلم',
+  },
+];
+
+export interface SahwCaseOption {
+  id: 'extra_action' | 'missed_wajib' | 'doubt_resolved' | 'doubt_unresolved' | 'missed_pillar';
+  labelAr: string;
+  labelFr: string;
+  labelEn: string;
+  timingAr: string;
+  timingFr: string;
+  timingEn: string;
+  rulingAr: string;
+  rulingFr: string;
+  rulingEn: string;
+}
+
+export const SUJUD_SAHW_CASES: readonly SahwCaseOption[] = [
+  {
+    id: 'missed_wajib',
+    labelAr: 'نقص واجب سهواً (مثل نسيان التشهد الأول وقام للثالثة)',
+    labelFr: 'Oubli d’un acte obligatoire (ex. premier Tachahhud omis)',
+    labelEn: 'Omitted an Obligatory Act (e.g., stood up forgetting first Tashahhud)',
+    timingAr: 'قبل السلام (سجدتان ثم التسليم)',
+    timingFr: 'Avant le Salam final (2 prosternations puis Salam)',
+    timingEn: 'Before the final Salam (2 prostrations, then Salam)',
+    rulingAr: 'إذا استتم قائماً لا يرجع للتشهد الأول، بل يُتم صلاته ويسجد سجدتين للسهو قبل التسليم جبراً للنقص.',
+    rulingFr: 'Une fois complètement levé, terminez la prière puis effectuez deux prosternations juste avant le Salam.',
+    rulingEn: 'Once fully standing, continue the prayer and perform two prostrations of forgetfulness right before Salam.',
+  },
+  {
+    id: 'extra_action',
+    labelAr: 'زيادة فعلية سهواً (ركوع أو سجود زائد أو سلم قبل التمام فتذكر قريباً)',
+    labelFr: 'Ajout involontaire (prosternation en plus ou Salam prématuré corrigé)',
+    labelEn: 'Unintentional Addition (extra bowing/prostration or premature Salam)',
+    timingAr: 'بعد السلام (يسلم ثم يسجد سجدتين ويسلم)',
+    timingFr: 'Après le Salam final (Salam, puis 2 prosternations et Salam)',
+    timingEn: 'After the final Salam (Salam, 2 prostrations, then Salam)',
+    rulingAr: 'متى تذكر أثناء الزيادة رجع فوراً، وإن سلم عن نقصٍ ناسياً أتم ما بقي ثم سلم وسجد للسهو بعد السلام.',
+    rulingFr: 'Corrigez dès que vous vous en rappelez, achevez la prière, saluez puis faites deux prosternations suivies d’un Salam.',
+    rulingEn: 'Complete any remaining unit if Salam was premature, say Salam, then perform two prostrations and say Salam again.',
+  },
+  {
+    id: 'doubt_resolved',
+    labelAr: 'شكَّ في عدد الركعات (أصلّى ٣ أم ٤؟) وترجّح عنده أحد الأمرين',
+    labelFr: 'Doute sur le nombre d’unités avec prépondérance claire',
+    labelEn: 'Doubt in Rak‘ah Count Where One Side Prevails',
+    timingAr: 'بعد السلام (يبني على غلبة ظنه ثم يسجد بعد السلام)',
+    timingFr: 'Après le Salam final (suivre sa conviction dominante)',
+    timingEn: 'After the final Salam (act upon prevailing conviction)',
+    rulingAr: 'يتحرّى الصواب ويبني على ما ترجّح في قلبه، ثم يُتم صلاته ويسلم، ثم يسجد سجدتين بعد السلام.',
+    rulingFr: 'Suivez ce qui vous paraît le plus probable, terminez et saluez, puis faites deux prosternations après le Salam.',
+    rulingEn: 'Follow your strongest conviction, complete the prayer and say Salam, then perform two prostrations after Salam.',
+  },
+  {
+    id: 'doubt_unresolved',
+    labelAr: 'شكَّ في عدد الركعات ولم يترجح عنده شيء أبداً',
+    labelFr: 'Doute total sans aucune certitude dominante',
+    labelEn: 'Equal Doubt With No Prevailing Certainty',
+    timingAr: 'قبل السلام (يبني على اليقين الأقل ثم يسجد قبل السلام)',
+    timingFr: 'Avant le Salam final (retenir le nombre minimal certain)',
+    timingEn: 'Before the final Salam (build upon the lesser certain count)',
+    rulingAr: 'يبني على اليقين وهو العدد الأقل (فيجعلها ثلاثاً ويأتي بالرابعة)، ثم يسجد سجدتين قبل أن يسلم.',
+    rulingFr: 'Prenez le nombre inférieur certain (ex. 3 au lieu de 4), complétez la prière et prosternez-vous deux fois avant le Salam.',
+    rulingEn: 'Take the lesser certain count (e.g., count as 3 and pray the 4th), then perform two prostrations before Salam.',
+  },
+  {
+    id: 'missed_pillar',
+    labelAr: 'نسيان ركن أساسي (كترك سجدة أو ركوع ولم يتذكره حتى وصل لمثله في الركعة التالية)',
+    labelFr: 'Oubli d’un pilier essentiel (Rukn)',
+    labelEn: 'Omitted an Essential Pillar (Rukn, e.g. missed a bowing or prostration)',
+    timingAr: 'الركن لا يجبره السجود وحده — لا بد من الإتيان به',
+    timingFr: 'Le pilier doit obligatoirement être accompli puis suivi du Sahw',
+    timingEn: 'A pillar must be performed (cannot be replaced by Sujud alone)',
+    rulingAr: 'إن تذكره قبل الوصول لمثله من الركعة التالية رجع فأتى به وما بعده، وإن وصل لمثله أُلغيت الركعة الناقصة وقامت التالية مقامها ثم يسجد للسهو.',
+    rulingFr: 'Revenez l’accomplir si vous n’avez pas atteint le même pilier à l’unité suivante ; sinon l’unité suivante la remplace, puis faites le Sahw.',
+    rulingEn: 'Return to perform it if before reaching the same point in the next Rak‘ah; otherwise the next Rak‘ah replaces it, followed by Sujud as-Sahw.',
+  },
+];
+
+export interface ManasikStep {
+  id: string;
+  rite: 'umrah' | 'hajj';
+  dayBadgeAr: string;
+  dayBadgeFr: string;
+  dayBadgeEn: string;
+  titleAr: string;
+  titleFr: string;
+  titleEn: string;
+  guideAr: string;
+  guideFr: string;
+  guideEn: string;
+  duaAr: string;
+}
+
+export const MANASIK_STEPS: readonly ManasikStep[] = [
+  {
+    id: 'umrah-ihram',
+    rite: 'umrah',
+    dayBadgeAr: 'الميقات — الركن ١',
+    dayBadgeFr: 'Miqat — Étape 1',
+    dayBadgeEn: 'Miqat — Step 1',
+    titleAr: 'الاغتسال والإحرام والتلبية من الميقات',
+    titleFr: 'Entrée en état d’Ihram et Talbiyah au Miqat',
+    titleEn: 'Entering Ihram & Chanting Talbiyah at Miqat',
+    guideAr: 'الاغتسال والتطيب في البدن قبل عقد النية، ولبس إزار ورداء أبيضين للرجل، ثم إعلان النية والتلبية بخشوع.',
+    guideFr: 'Purification, intention d’accomplir la ‘Omra au Miqat et récitation continue de la Talbiyah jusqu’à la Kaaba.',
+    guideEn: 'Cleanse, form the intention at the Miqat boundary, and recite the Talbiyah until beginning Tawaf.',
+    duaAr: 'لَبَّيْكَ اللَّهُمَّ عُمْرَةً — لَبَّيْكَ اللَّهُمَّ لَبَّيْكَ، لَبَّيْكَ لَا شَرِيكَ لَكَ لَبَّيْكَ، إِنَّ الْحَمْدَ وَالنِّعْمَةَ لَكَ وَالْمُلْكَ، لَا شَرِيكَ لَكَ.',
+  },
+  {
+    id: 'umrah-tawaf',
+    rite: 'umrah',
+    dayBadgeAr: 'الكعبة المشرفة — الركن ٢',
+    dayBadgeFr: 'Kaaba — Étape 2',
+    dayBadgeEn: 'Kaaba — Step 2',
+    titleAr: 'الطواف بالبيت العتيق سبعة أشواط + ركعتا المقام',
+    titleFr: 'Tawaf en 7 tours autour de la Kaaba + 2 Rak‘at',
+    titleEn: 'Seven Circuits of Tawaf & Two Rak‘ahs Behind Maqam',
+    guideAr: 'البدء من الحجر الأسود بجعل الكعبة عن يسارك ٧ أشواط متتالية، والدعاء بما تيسر، ثم صلاة ركعتين خلف مقام إبراهيم والشرب من زمزم.',
+    guideFr: '7 tours à partir de la Pierre Noire, invocations libres, puis 2 unités derrière Maqam Ibrahim et eau de Zamzam.',
+    guideEn: 'Complete 7 counter-clockwise circuits starting at the Black Stone, pray 2 Rak‘ahs behind Maqam Ibrahim, and drink Zamzam.',
+    duaAr: 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ (بين الركن اليماني والحجر الأسود).',
+  },
+  {
+    id: 'umrah-sai',
+    rite: 'umrah',
+    dayBadgeAr: 'المسعى — الركن ٣',
+    dayBadgeFr: 'Safa & Marwah — Étape 3',
+    dayBadgeEn: 'Safa & Marwah — Step 3',
+    titleAr: 'السعي بين الصفا والمروة سبعة أشواط',
+    titleFr: 'Sa‘i en 7 parcours entre As-Safa et Al-Marwah',
+    titleEn: 'Seven Laps of Sa‘i Between Safa & Marwah',
+    guideAr: 'يبدأ الشوط الأول من الصفا إلى المروة (١)، والعودة من المروة إلى الصفا شوط ثانٍ (٢)، حتى يختم الشوط السابع عند المروة.',
+    guideFr: 'Aller de Safa à Marwah compte pour 1, le retour pour 2, jusqu’au 7e parcours qui s’achève à Al-Marwah.',
+    guideEn: 'Safa to Marwah is lap 1, Marwah back to Safa is lap 2, finishing the 7th lap atop Al-Marwah.',
+    duaAr: 'إِنَّ الصَّفَا وَالْمَرْوَةَ مِن شَعَائِرِ اللَّهِ — لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ، أَنْجَزَ وَعْدَهُ، وَنَصَرَ عَبْدَهُ.',
+  },
+  {
+    id: 'umrah-tahallul',
+    rite: 'umrah',
+    dayBadgeAr: 'التمام — الواجب ٤',
+    dayBadgeFr: 'Clôture — Étape 4',
+    dayBadgeEn: 'Completion — Step 4',
+    titleAr: 'الحلق أو التقصير والتحلل التام',
+    titleFr: 'Coupe des cheveux et sortie d’Ihram (Tahallul)',
+    titleEn: 'Trimming or Shaving Hair (Tahallul)',
+    guideAr: 'الحلق أو التقصير الشامل للرجل (والحلق أفضل)، وتأخذ المرأة قدر أنملة من أطراف شعرها، وبذلك تتم العمرة بفضل الله.',
+    guideFr: 'Rasage ou raccourcissement pour les hommes, et coupe d’une phalange des pointes pour les femmes.',
+    guideEn: 'Men shave or evenly trim their hair; women trim a fingertip’s length, completing the blessed Umrah.',
+    duaAr: 'الْحَمْدُ لِلَّهِ الَّذِي بِنِعْمَتِهِ تَتِمُّ الصَّالِحَاتُ، اللَّهُمَّ تَقَبَّلْ مِنَّا وَأَعِنَّا عَلَى ذِكْرِكَ وَشُكْرِكَ.',
+  },
+  {
+    id: 'hajj-tarwiyah',
+    rite: 'hajj',
+    dayBadgeAr: '٨ ذو الحجة — يوم التروية',
+    dayBadgeFr: '8 Dhou al-Hijjah — Tarwiyah',
+    dayBadgeEn: '8th Dhu al-Hijjah — Tarwiyah',
+    titleAr: 'الإحرام بالحج والتوجه إلى منى',
+    titleFr: 'Ihram du Hajj et séjour à Mina',
+    titleEn: 'Entering Hajj Ihram & Staying at Mina',
+    guideAr: 'الإحرام بالحج ضحى اليوم الثامن، والتوجه إلى منى لصلاة الظهر والعصر والمغرب والعشاء وفجر التاسع قصراً للصلاة الرباعية دون جمع.',
+    guideFr: 'Entrée en Ihram, départ vers Mina et raccourcissement des prières de 4 unités à leur heure sans les regrouper.',
+    guideEn: 'Enter Ihram for Hajj, proceed to Mina, and pray each 4-unit prayer shortened (2 Rak‘ahs) at its own time.',
+    duaAr: 'لَبَّيْكَ اللَّهُمَّ حَجًّا — اللَّهُمَّ اجْعَلْهُ حَجًّا مَبْرُورًا وَسَعْيًا مَشْكُورًا وَذَنْبًا مَغْفُورًا.',
+  },
+  {
+    id: 'hajj-arafah',
+    rite: 'hajj',
+    dayBadgeAr: '٩ ذو الحجة — عرفة ومزدلفة',
+    dayBadgeFr: '9 Dhou al-Hijjah — ‘Arafat & Muzdalifah',
+    dayBadgeEn: '9th Dhu al-Hijjah — ‘Arafah & Muzdalifah',
+    titleAr: 'الوقوف بعرفة (ركن الحج الأعظم) والمبيت بمزدلفة',
+    titleFr: 'Station à ‘Arafat (Pilier suprême) puis nuit à Muzdalifah',
+    titleEn: 'Standing at ‘Arafah & Night at Muzdalifah',
+    guideAr: 'صلاة الظهر والعصر جمع تقديم وقصراً بعرفة، والتفرغ التام للدعاء حتى الغروب، ثم النفرة لمزدلفة لصلاة المغرب والعشاء جمعاً والمبيت بها.',
+    guideFr: 'Regroupement de Dhuhr et ‘Asr à ‘Arafat, invocations intenses jusqu’au coucher du soleil, puis départ calme vers Muzdalifah.',
+    guideEn: 'Combine & shorten Dhuhr and ‘Asr, devote the afternoon to heartfelt Dua until sunset, then proceed to Muzdalifah.',
+    duaAr: 'لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ.',
+  },
+  {
+    id: 'hajj-nahr',
+    rite: 'hajj',
+    dayBadgeAr: '١٠ ذو الحجة — يوم النحر',
+    dayBadgeFr: '10 Dhou al-Hijjah — Jour du Sacrifice',
+    dayBadgeEn: '10th Dhu al-Hijjah — Day of Nahr',
+    titleAr: 'رمي جمرة العقبة، الهدي، الحلق، وطواف الإفاضة',
+    titleFr: 'Jamarat al-‘Aqabah, Hady, Coupe et Tawaf al-Ifadah',
+    titleEn: 'Jamarat al-‘Aqabah, Sacrifice, Shaving & Tawaf al-Ifadah',
+    guideAr: 'أعمال يوم العيد الأربعة: رمي جمرة العقبة الكبرى بـ ٧ حصيات، ثم نحر الهدي، ثم الحلق أو التقصير، ثم طواف الإفاضة والسعي (ولا حرج في التقديم والتأخير).',
+    guideFr: 'Les quatre rites du 10 : lapidation de la grande stèle (7 cailloux), sacrifice, rasage et Tawaf al-Ifadah.',
+    guideEn: 'Four rites of Eid: cast 7 pebbles at Jamarat al-‘Aqabah, offer Hady, shave/trim, and perform Tawaf al-Ifadah (order flexible).',
+    duaAr: 'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، لَا إِلَٰهَ إِلَّا اللَّهُ، اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ وَلِلَّهِ الْحَمْدُ.',
+  },
+  {
+    id: 'hajj-tashreeq',
+    rite: 'hajj',
+    dayBadgeAr: '١١ - ١٣ ذو الحجة — التشريق والوداع',
+    dayBadgeFr: '11-13 Dhou al-Hijjah — Tachriq & Adieu',
+    dayBadgeEn: '11–13th Dhu al-Hijjah — Tashreeq & Farewell',
+    titleAr: 'المبيت بمنى ورمي الجمرات الثلاث وطواف الوداع',
+    titleFr: 'Nuits à Mina, les trois stèles et Tawaf d’Adieu',
+    titleEn: 'Nights at Mina, Three Jamarat & Farewell Tawaf',
+    guideAr: 'رمي الصغرى فالوسطى فالكبرى بعد الزوال مع الدعاء بعد الصغرى والوسطى، ويجوز التعجل في اليوم ١٢ قبل الغروب، ويُختم الحج بطواف الوداع.',
+    guideFr: 'Lapidation des trois stèles après le zénith, invocation après les deux premières, et clôture par le Tawaf d’Adieu.',
+    guideEn: 'Cast pebbles at the Small, Middle, and Large pillars after zenith, pausing for Dua after the first two, concluding with Farewell Tawaf.',
+    duaAr: 'آيِبُونَ تَائِبُونَ عَابِدُونَ لِرَبِّنَا حَامِدُونَ.',
+  },
+];
+
+export interface EmotionalRemedy {
+  id: string;
+  emoji: string;
+  labelAr: string;
+  labelFr: string;
+  labelEn: string;
+  surahId: number;
+  ayahNumber: number;
+  comfortAr: string;
+  comfortFr: string;
+  comfortEn: string;
+  duaAr: string;
+  practicalStepAr: string;
+  practicalStepFr: string;
+  practicalStepEn: string;
+}
+
+export const EMOTIONAL_HEART_COMPASS: readonly EmotionalRemedy[] = [
+  {
+    id: 'anxious',
+    emoji: '🌊',
+    labelAr: 'قلق وتفكير في المستقبل',
+    labelFr: 'Anxiété & Peur de l’avenir',
+    labelEn: 'Anxious About the Future',
+    surahId: 65,
+    ayahNumber: 3,
+    comfortAr: 'الذي دبّر شأنك قبل أن توجد لن يضيّعك اليوم؛ فوض الأمر لمن بيده خزائن السماوات والأرض.',
+    comfortFr: 'Celui qui a orchestré votre vie jusqu’ici ne vous abandonnera pas ; confiez-Lui demain en paix.',
+    comfortEn: 'The One who cared for you before you knew how to ask holds tomorrow securely in His hands.',
+    duaAr: 'حَسْبِيَ اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ ۖ عَلَيْهِ تَوَكَّلْتُ ۖ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ.',
+    practicalStepAr: 'تنفّس ببطء، واكتب ما تقلق بشأنه في سطر واحد ثم قل بقلبك: «اللهم إني أستودعك هذا الأمر».',
+    practicalStepFr: 'Respirez lentement et remettez explicitement cette préoccupation entre les mains d’Allah.',
+    practicalStepEn: 'Breathe slowly and entrust that exact worry by name to Allah’s care.',
+  },
+  {
+    id: 'sad',
+    emoji: '🌧️',
+    labelAr: 'حزن وضيق في الصدر',
+    labelFr: 'Tristesse & Cœur serré',
+    labelEn: 'Heavy Heart & Sadness',
+    surahId: 94,
+    ayahNumber: 5,
+    comfortAr: 'ما ضاق أمرٌ إلا اقترن به يسران من الله؛ الحزن ضيفٌ عابر واللطف الإلهي باقٍ ومحيط بك.',
+    comfortFr: 'Chaque difficulté est entourée de deux facilités ; la douceur divine enveloppe votre épreuve.',
+    comfortEn: 'Every single hardship is paired with double ease; gentle relief is already on its way.',
+    duaAr: 'اللَّهُمَّ اجْعَلِ الْقُرْآنَ رَبِيعَ قَلْبِي، وَنُورَ صَدْرِي، وَجَلَاءَ حُزْنِي، وَذَهَابَ هَمِّي.',
+    practicalStepAr: 'استمع لهذه الآية بصوت هادئ مغمض العينين، وتوضأ بماء معتدل يجدد نشاط روحك.',
+    practicalStepFr: 'Écoutez ce verset les yeux fermés puis faites des ablutions apaisantes.',
+    practicalStepEn: 'Listen to this Ayah with eyes closed, then refresh yourself with calm Wudu.',
+  },
+  {
+    id: 'weary',
+    emoji: '🕯️',
+    labelAr: 'فتور وإرهاق روحي',
+    labelFr: 'Fatigue & Baisse d’élan',
+    labelEn: 'Spiritually Drained & Tired',
+    surahId: 2,
+    ayahNumber: 286,
+    comfortAr: 'الله أرحم بك من نفسك، لا يكلفك فوق طاقتك، ويقبل منك القليل الصادق ويجبر ضعفك.',
+    comfortFr: 'Allah ne vous impose rien au-delà de vos forces et accueille même le plus petit pas sincère.',
+    comfortEn: 'Allah never burdens a soul beyond its capacity and cherishes your smallest sincere step.',
+    duaAr: 'اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ.',
+    practicalStepAr: 'اكتفِ اليوم بفرضك وثلاث آيات فقط بتدبر دون لوم للنفس، وامنح جسدك قسطاً من الراحة.',
+    practicalStepFr: 'Contentez-vous de l’essentiel et de trois versets médités sans culpabilité.',
+    practicalStepEn: 'Keep to the essentials plus just three unhurried verses today without self-blame.',
+  },
+  {
+    id: 'confused',
+    emoji: '🧭',
+    labelAr: 'حيرة أمام قرار مهم',
+    labelFr: 'Hésitation devant un choix',
+    labelEn: 'Uncertain Before a Decision',
+    surahId: 20,
+    ayahNumber: 25,
+    comfortAr: 'حين تستشير العليم الحكيم بالاستخارة فلن تندم أبداً؛ إما أن ييسّر لك الأمر أو يصرفك إلى ما هو خير.',
+    comfortFr: 'En consultant l’Omniscient par l’Istikhara, tout dénouement devient un bien pour vous.',
+    comfortEn: 'When you seek counsel from the All-Knowing through Istikharah, every outcome becomes a blessing.',
+    duaAr: 'اللَّهُمَّ خِرْ لِي وَاخْتَرْ لِي، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ.',
+    practicalStepAr: 'صلِّ ركعتي الاستخارة الليلة، واستشر صاحب خبرة أميناً، ثم امضِ فيما ينشرح له صدرك.',
+    practicalStepFr: 'Priez deux unités d’Istikhara ce soir et prenez conseil auprès d’une personne fiable.',
+    practicalStepEn: 'Pray two Rak‘ahs of Istikharah tonight and consult one trustworthy advisor.',
+  },
+  {
+    id: 'repentant',
+    emoji: '🌱',
+    labelAr: 'ندم ورغبة في صفحة جديدة',
+    labelFr: 'Regret & Renouveau sincère',
+    labelEn: 'Regret & Seeking a Fresh Start',
+    surahId: 39,
+    ayahNumber: 53,
+    comfortAr: 'ندمك علامة حياة قلبك؛ وباب رحمة الله أوسع من كل خطأ، بل يبدل السيئات لمن تاب حسنات.',
+    comfortFr: 'Votre regret prouve la vie de votre cœur ; la miséricorde d’Allah transforme la chute en élévation.',
+    comfortEn: 'Your remorse is proof of a living heart; Allah’s mercy turns sincere return into fresh light.',
+    duaAr: 'رَبِّ إِنِّي ظَلَمْتُ نَفْسِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ.',
+    practicalStepAr: 'توضأ الآن وصلِّ ركعتي توبة، وأتبعها بصدقة خفية تطوي بها الماضي بسلام.',
+    practicalStepFr: 'Faites vos ablutions, priez deux unités de retour à Allah et offrez une aumône discrète.',
+    practicalStepEn: 'Make Wudu, pray two quiet Rak‘ahs of renewal, and give a small secret charity.',
+  },
+  {
+    id: 'grateful',
+    emoji: '✨',
+    labelAr: 'امتنان وشعور بالنعمة',
+    labelFr: 'Gratitude & Joie sereine',
+    labelEn: 'Grateful & Blessed',
+    surahId: 14,
+    ayahNumber: 7,
+    comfortAr: 'الشكر قيد النعم الموجودة وصيد النعم المفقودة؛ فهنيئاً لقلبٍ أبصر فضل الله عليه.',
+    comfortFr: 'La gratitude préserve les bienfaits présents et attire de nouvelles grâces.',
+    comfortEn: 'Gratitude anchors present blessings and invites unseen abundance.',
+    duaAr: 'رَبِّ أَوْزِعْنِي أَنْ أَشْكُرَ نِعْمَتَكَ الَّتِي أَنْعَمْتَ عَلَيَّ وَعَلَىٰ وَالِدَيَّ.',
+    practicalStepAr: 'اسجد سجدة شكر لله الآن، وشارك جزءاً من فرحتك بإدخال السرور على غيرك.',
+    practicalStepFr: 'Faites une prosternation de gratitude (Sujud ash-Shukr) et partagez votre joie.',
+    practicalStepEn: 'Perform a brief Sujud of Gratitude and share kindness with someone today.',
+  },
+  {
+    id: 'lonely',
+    emoji: '🌙',
+    labelAr: 'وحدة أو شعور بالغربة',
+    labelFr: 'Solitude & Isolement',
+    labelEn: 'Lonely or Misunderstood',
+    surahId: 2,
+    ayahNumber: 186,
+    comfortAr: 'لست وحدك؛ فالله أقرب إليك من كل أحد، يسمع همسك ويعلم ما في صدرك دون أن تنطق به.',
+    comfortFr: 'Vous n’êtes jamais seul : Allah est tout proche, attentif au moindre murmure de votre cœur.',
+    comfortEn: 'You are never truly alone—Allah is nearer than any companion, hearing even your silent sighs.',
+    duaAr: 'اللَّهُمَّ آنِسْ وَحْشَتِي، وَاشْرَحْ صَدْرِي، وَاجْعَلْ أُنْسِي بِقُرْبِكَ وَذِكْرِكَ.',
+    practicalStepAr: 'افتح المصحف على هذه الآية أو ادخل «مجلس الختمة» لتستشعر أخوة القلوب حول كتاب الله.',
+    practicalStepFr: 'Méditez ce verset ou rejoignez un cercle du Majlis pour ressentir la fraternité spirituelle.',
+    practicalStepEn: 'Reflect on this Ayah or step into the Majlis Khatmah room to connect in shared devotion.',
+  },
+  {
+    id: 'provision',
+    emoji: '🌾',
+    labelAr: 'ضيق رزق أو سعي للتوفيق',
+    labelFr: 'Quête de subsistance & Réussite',
+    labelEn: 'Seeking Provision & Barakah',
+    surahId: 51,
+    ayahNumber: 58,
+    comfortAr: 'رزقك مقسوم ومكتوب في السماء كما أن اسمك لك، والسعي عبادة والبركة في الاستغفار وبكور الصباح.',
+    comfortFr: 'Votre subsistance est garantie auprès du Pourvoyeur suprême ; alliez effort serein et Istighfar.',
+    comfortEn: 'Your provision is written by the Supreme Provider; pair diligent effort with steady Istighfar.',
+    duaAr: 'اللَّهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ، وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ.',
+    practicalStepAr: 'الزم ١٠٠ استغفارة في مسبحة مِشكاة اليوم مع التبكير في إنجاز أول مهمة عملية.',
+    practicalStepFr: 'Récitez 100 Istighfar sur le chapelet de Mishkah et entamez tôt votre tâche prioritaire.',
+    practicalStepEn: 'Complete 100 Istighfar on Mishkah’s Tasbih lens and tackle your top priority early.',
+  },
+];
+
+export function getLocalizedPropheticWisdom(card: PropheticWisdomCard, locale: AppLocale) {
+  if (locale === 'fr') {
+    return {
+      title: card.titleFr,
+      maxim: card.maximFr,
+      reflection: card.reflectionFr,
+      action: card.actionFr,
+      reference: card.referenceEn,
+    };
+  }
+  if (locale === 'en') {
+    return {
+      title: card.titleEn,
+      maxim: card.maximEn,
+      reflection: card.reflectionEn,
+      action: card.actionEn,
+      reference: card.referenceEn,
+    };
+  }
+  return {
+    title: card.titleAr,
+    maxim: card.maximAr,
+    reflection: card.reflectionAr,
+    action: card.actionAr,
+    reference: card.referenceAr,
+  };
+}

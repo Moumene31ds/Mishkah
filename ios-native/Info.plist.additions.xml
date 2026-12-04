@@ -1,0 +1,78 @@
+<!-- Merge these entries into ios/App/App/Info.plist after running `npx cap add ios` -->
+<dict>
+    <!-- iOS 18 / 26 Dynamic Island & Live Activities -->
+    <key>NSSupportsLiveActivities</key>
+    <true/>
+    <key>NSSupportsLiveActivitiesFrequentUpdates</key>
+    <true/>
+
+    <!-- Face ID / Touch ID Hardware Unlock -->
+    <key>NSFaceIDUsageDescription</key>
+    <string>يستخدم مِشكاة Face ID لفتح درع الخصوصية وحماية سجلات العبادة والزكاة.</string>
+
+    <!-- Location, AR Qibla Camera & Tajweed Microphone -->
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>لحساب مواقيت الصلاة الفلكية واتجاه القبلة بدقة عالية لموقعك.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>لعرض عدسة القبلة بالواقع المعزز (AR Qibla Lens).</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>لتشغيل معلم التجويد الذكي بالذكاء الاصطناعي.</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>لاختيار صورة خلفية بجودتها الحقيقية دون ضغط.</string>
+
+    <!-- Background Audio (Quran Recitation & Adhan Lock Screen / Dynamic Island Controls) -->
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>audio</string>
+    </array>
+
+    <!-- URL Scheme for Widgets, Control Center & Siri App Intents -->
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>app.mishkah.spiritual</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>mishkah</string>
+            </array>
+        </dict>
+    </array>
+
+    <!-- iOS Home Screen Long-Press Quick Actions -->
+    <key>UIApplicationShortcutItems</key>
+    <array>
+        <dict>
+            <key>UIApplicationShortcutItemType</key>
+            <string>quran</string>
+            <key>UIApplicationShortcutItemTitle</key>
+            <string>المصحف والتدبر</string>
+            <key>UIApplicationShortcutItemIconSymbolName</key>
+            <string>book.closed.fill</string>
+        </dict>
+        <dict>
+            <key>UIApplicationShortcutItemType</key>
+            <string>qibla</string>
+            <key>UIApplicationShortcutItemTitle</key>
+            <string>بوصلة القبلة AR</string>
+            <key>UIApplicationShortcutItemIconSymbolName</key>
+            <string>safari.fill</string>
+        </dict>
+        <dict>
+            <key>UIApplicationShortcutItemType</key>
+            <string>majlis</string>
+            <key>UIApplicationShortcutItemTitle</key>
+            <string>مجلس الختمة</string>
+            <key>UIApplicationShortcutItemIconSymbolName</key>
+            <string>person.3.fill</string>
+        </dict>
+        <dict>
+            <key>UIApplicationShortcutItemType</key>
+            <string>worship</string>
+            <key>UIApplicationShortcutItemTitle</key>
+            <string>رفيق العبادة</string>
+            <key>UIApplicationShortcutItemIconSymbolName</key>
+            <string>sparkles</string>
+        </dict>
+    </array>
+</dict>

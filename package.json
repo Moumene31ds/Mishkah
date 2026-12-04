@@ -1,0 +1,52 @@
+{
+  "name": "mishkah",
+  "version": "6.4.0",
+  "private": true,
+  "description": "مِشكاة — رفيقك الروحي بتقنية الزجاج السائل، المواقيت الفلكية، المصحف التفاعلي، التجويد الذكي، ومجالس الختمة",
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "build:capacitor": "node scripts/capacitor-export.mjs",
+    "start": "next start",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "generate:vapid": "node scripts/generate-vapid.mjs",
+    "release:manifest": "node scripts/publish-update-manifest.mjs",
+    "cap:sync": "npm run build:capacitor && npx cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.2",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/cli": "^8.6.2",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/filesystem": "^8.1.5",
+    "@capacitor/geolocation": "^8.2.4",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/local-notifications": "^8.0.0",
+    "@capacitor/share": "^8.0.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4",
+    "@google/genai": "^2.17.1",
+    "@react-three/fiber": "^9.7.0",
+    "adhan": "^4.4.3",
+    "dexie": "^4.0.11",
+    "firebase": "^11.6.0",
+    "framer-motion": "^12.6.0",
+    "hijri-converter": "^1.1.1",
+    "lucide-react": "^0.511.0",
+    "next": "16.4.3",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "three": "^0.175.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.175.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.8.3"
+  }
+}

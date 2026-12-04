@@ -1,0 +1,255 @@
+import type { AppLocale } from '@/data/translations';
+
+export type SeerahEra = 'makkah' | 'madinah';
+
+export interface SeerahMilestone {
+  id: string;
+  era: SeerahEra;
+  yearLabelAr: string;
+  yearLabelFr: string;
+  yearLabelEn: string;
+  titleAr: string;
+  titleFr: string;
+  titleEn: string;
+  locationAr: string;
+  locationFr: string;
+  locationEn: string;
+  summaryAr: string;
+  summaryFr: string;
+  summaryEn: string;
+  lessonAr: string;
+  lessonFr: string;
+  lessonEn: string;
+  relatedSurahId?: number;
+}
+
+export const SEERAH_TIMELINE: readonly SeerahMilestone[] = [
+  {
+    id: 'birth-makkah',
+    era: 'makkah',
+    yearLabelAr: 'عام الفيل • 571 م',
+    yearLabelFr: 'Année de l’Éléphant • 571 EC',
+    yearLabelEn: 'Year of the Elephant • 571 CE',
+    titleAr: 'المولد النبوي الشريف بمكة المكرمة',
+    titleFr: 'Naissance du Prophète ﷺ à La Mecque',
+    titleEn: 'Birth of the Prophet ﷺ in Makkah',
+    locationAr: 'مكة المكرمة',
+    locationFr: 'La Mecque',
+    locationEn: 'Makkah',
+    summaryAr: 'إشراق نور النبوة في فجر ربيع الأول، ونشأته ﷺ على الصدق والأمانة وحفظ الفطرة السليمة قبل البعثة.',
+    summaryFr: 'Naissance bénie à l’aube de Rabi‘ al-Awwal et jeunesse marquée par la véracité et la loyauté (Al-Amin).',
+    summaryEn: 'Blessed birth in Rabi‘ al-Awwal, growing up renowned across Makkah for trustworthiness and integrity.',
+    lessonAr: 'بناء الخُلق المتين والأمانة في المعاملات أساس كل رسالة وإصلاح.',
+    lessonFr: 'L’intégrité morale précède et porte toute mission spirituelle.',
+    lessonEn: 'Trustworthiness and noble character form the bedrock of spiritual leadership.',
+    relatedSurahId: 105,
+  },
+  {
+    id: 'hira-revelation',
+    era: 'makkah',
+    yearLabelAr: '13 ق.هـ • 610 م',
+    yearLabelFr: '13 av. H • 610 EC',
+    yearLabelEn: '13 BH • 610 CE',
+    titleAr: 'بدء الوحي في غار حراء',
+    titleFr: 'Première Révélation dans la grotte de Hira',
+    titleEn: 'First Revelation in Cave Hira',
+    locationAr: 'جبل النور — مكة',
+    locationFr: 'Mont An-Nour — La Mecque',
+    locationEn: 'Jabal an-Nour — Makkah',
+    summaryAr: 'نزول جبريل عليه السلام بأول آيات سورة العلق إعلاناً لبدء الرسالة الخاتمة القائمة على العلم والتوحيد.',
+    summaryFr: 'Descente des premiers versets de Sourate Al-‘Alaq, inaugurant le message par la lecture et la connaissance.',
+    summaryEn: 'Descent of the opening verses of Surah Al-‘Alaq, inaugurating the final message through knowledge and Tawhid.',
+    lessonAr: 'الخلوة الصادقة للتفكر تهيئ القلب لاستقبال أنوار الهداية والعلم باسم الله.',
+    lessonFr: 'La méditation sincère prépare le cœur à recevoir la lumière et le savoir utile.',
+    lessonEn: 'Quiet contemplation prepares the heart for divine guidance and purposeful knowledge.',
+    relatedSurahId: 96,
+  },
+  {
+    id: 'abyssinia-migration',
+    era: 'makkah',
+    yearLabelAr: '8 ق.هـ • 615 م',
+    yearLabelFr: '8 av. H • 615 EC',
+    yearLabelEn: '8 BH • 615 CE',
+    titleAr: 'الهجرة الأولى إلى أرض الحبشة',
+    titleFr: 'Émigration vers l’Abyssinie',
+    titleEn: 'Migration to Abyssinia',
+    locationAr: 'الحبشة',
+    locationFr: 'Abyssinie',
+    locationEn: 'Abyssinia',
+    summaryAr: 'خروج الصحابة المستضعفين حفاظاً على دينهم إلى ملك عادل لا يُظلم عنده أحد، وتلاوة جعفر لسورة مريم.',
+    summaryFr: 'Départ des compagnons vers un roi juste pour préserver leur foi, illustré par le discours lumineux de Ja‘far.',
+    summaryEn: 'Companions sought refuge under a just ruler, presenting the message of Islam with wisdom through Surah Maryam.',
+    lessonAr: 'الحكمة في الحوار والبحث عن مساحات العدل لحفظ الإيمان والكرامة الإنسانية.',
+    lessonFr: 'Dialoguer avec sagesse et rechercher la justice pour préserver sa foi.',
+    lessonEn: 'Speaking with clarity, grace, and seeking just environments when facing hardship.',
+    relatedSurahId: 19,
+  },
+  {
+    id: 'isra-miraj',
+    era: 'makkah',
+    yearLabelAr: '2 ق.هـ • 620 م',
+    yearLabelFr: '2 av. H • 620 EC',
+    yearLabelEn: '2 BH • 620 CE',
+    titleAr: 'رحلة الإسراء والمعراج وفرض الصلاة',
+    titleFr: 'Al-Isra wal-Mi‘raj et l’institution de la Prière',
+    titleEn: 'Al-Isra wal-Mi‘raj & the Gift of Prayer',
+    locationAr: 'المسجد الحرام ← المسجد الأقصى ← السماوات العلا',
+    locationFr: 'La Mecque ← Jérusalem ← Cieux',
+    locationEn: 'Makkah ← Al-Aqsa ← Seven Heavens',
+    summaryAr: 'تسلية ربانية كبرى بعد عام الحزن، وإمامة الأنبياء في المسجد الأقصى، وفرض الصلوات الخمس في السماء.',
+    summaryFr: 'Consolation céleste après l’année du chagrin, lien sacré avec Al-Aqsa et don des cinq prières quotidiennes.',
+    summaryEn: 'Divine consolation after the Year of Sorrow, uniting the prophetic legacy at Al-Aqsa and gifting the five daily prayers.',
+    lessonAr: 'بعد أشد المحن تأتي المنح الربانية، والصلاة معراج المؤمن اليومي لسكينة روحه.',
+    lessonFr: 'Après l’épreuve vient l’élévation, et la prière demeure l’ascension quotidienne du croyant.',
+    lessonEn: 'After deepest trials comes spiritual elevation; Salah is the believer’s daily ascension.',
+    relatedSurahId: 17,
+  },
+  {
+    id: 'hijrah-madinah',
+    era: 'madinah',
+    yearLabelAr: '1 هـ • 622 م',
+    yearLabelFr: '1 H • 622 EC',
+    yearLabelEn: '1 AH • 622 CE',
+    titleAr: 'الهجرة النبوية المباركة وتأسيس المدينة',
+    titleFr: 'L’Hégire et la fondation de Médine',
+    titleEn: 'The Hijrah & Foundation of Madinah',
+    locationAr: 'غار ثور ← قباء ← المدينة المنورة',
+    locationFr: 'Médine l’Illuminée',
+    locationEn: 'Al-Madinah Al-Munawwarah',
+    summaryAr: 'رحلة التخطيط المتقن والتوكل الكامل في غار ثور، ثم بناء المسجد النبوي والمؤاخاة ووثيقة التعايش المدني.',
+    summaryFr: 'Alliance parfaite entre planification rigoureuse et confiance en Allah, suivie de la fraternité et de la charte de Médine.',
+    summaryEn: 'Harmonizing meticulous planning with complete reliance on Allah, establishing the Mosque, brotherhood, and civic charter.',
+    lessonAr: 'الأخذ بكل الأسباب الممكنة مع يقين القلب بأن الله مع الصادقين، وبناء المجتمع على المسجد والأخوة.',
+    lessonFr: 'Unir l’effort méthodique à la confiance absolue, et bâtir la communauté sur l’entraide.',
+    lessonEn: 'Combine thorough preparation with unwavering trust in Allah, anchoring community in brotherhood.',
+    relatedSurahId: 9,
+  },
+  {
+    id: 'badr-furqan',
+    era: 'madinah',
+    yearLabelAr: '17 رمضان 2 هـ • 624 م',
+    yearLabelFr: '17 Ramadan 2 H • 624 EC',
+    yearLabelEn: '17 Ramadan 2 AH • 624 CE',
+    titleAr: 'يوم الفرقان ببدر الكبرى',
+    titleFr: 'Jour du Discernement à Badr',
+    titleEn: 'Day of Criterion at Badr',
+    locationAr: 'بدر',
+    locationFr: 'Vallée de Badr',
+    locationEn: 'Valley of Badr',
+    summaryAr: 'تضرع صادق في العريش وشورى مباركة أثمرت تأييداً إلهياً في شهر رمضان رغم قلة العدد والعدة.',
+    summaryFr: 'Consultation, invocation fervente et soutien divin décisif au cœur du mois de Ramadan.',
+    summaryEn: 'Mutual consultation, heartfelt supplication, and divine support during Ramadan despite overwhelming odds.',
+    lessonAr: 'النصر الحقيقي يبدأ من انكسار القلب لله بالدعاء والشورى ووحدة الصف.',
+    lessonFr: 'La réussite naît de l’humilité dans l’invocation, de la concertation et de l’unité.',
+    lessonEn: 'True breakthrough stems from humble supplication, consultation, and unity of purpose.',
+    relatedSurahId: 8,
+  },
+  {
+    id: 'uhud-khandaq',
+    era: 'madinah',
+    yearLabelAr: '3 – 5 هـ • 625 – 627 م',
+    yearLabelFr: '3 – 5 H • 625 – 627 EC',
+    yearLabelEn: '3 – 5 AH • 625 – 627 CE',
+    titleAr: 'دروس أُحُد وثبات الأحزاب (الخندق)',
+    titleFr: 'Leçons d’Uhud et résilience du Fossé (Al-Khandaq)',
+    titleEn: 'Lessons of Uhud & Steadfastness at the Trench',
+    locationAr: 'جبل أحد • المدينة المنورة',
+    locationFr: 'Mont Uhud • Médine',
+    locationEn: 'Mount Uhud • Madinah',
+    summaryAr: 'تربية قرآنية على الانضباط وتجاوز الانكسار في أحد، يعقبها إبداع حفر الخندق وثبات القلوب أمام الحصار.',
+    summaryFr: 'Éducation sur la discipline à Uhud, suivie de l’ingéniosité collective et de la constance lors du siège des Coalisés.',
+    summaryEn: 'Divine pedagogy on discipline at Uhud, followed by creative collective resilience during the siege of the Trench.',
+    lessonAr: 'التعثر محطة مراجعة لا يأس فيها، والابتكار العملي مع الصبر يبدد أشد الأزمات.',
+    lessonFr: 'Transformer l’épreuve en apprentissage sans désespoir et innover avec patience.',
+    lessonEn: 'Turn setbacks into growth without despair, pairing practical innovation with steadfast patience.',
+    relatedSurahId: 33,
+  },
+  {
+    id: 'hudaybiyyah-peace',
+    era: 'madinah',
+    yearLabelAr: '6 هـ • 628 م',
+    yearLabelFr: '6 H • 628 EC',
+    yearLabelEn: '6 AH • 628 CE',
+    titleAr: 'صلح الحديبية والفتح المبين',
+    titleFr: 'Pacte d’Al-Hudaybiyyah (La Victoire Éclatante)',
+    titleEn: 'Treaty of Hudaybiyyah — The Clear Opening',
+    locationAr: 'الحديبية — مشارف مكة',
+    locationFr: 'Al-Hudaybiyyah',
+    locationEn: 'Al-Hudaybiyyah',
+    summaryAr: 'بيعة الرضوان تحت الشجرة، وإبرام هدنة السلم التي سماها القرآن «فتحاً مبيناً» فانتشر الإسلام أضعاف ما سبق.',
+    summaryFr: 'Serment d’agrément sous l’arbre et trêve pacifique qualifiée par le Coran d’ouverture manifeste.',
+    summaryEn: 'Pledge beneath the tree and a strategic peace treaty named by the Quran "a clear victory," allowing peaceful outreach to flourish.',
+    lessonAr: 'بُعد النظر وتغليب السلم والحكمة قد يفتح من أبواب الخير ما لا تفتحه المواجهة.',
+    lessonFr: 'La vision à long terme et la paix ouvrent des horizons insoupçonnés.',
+    lessonEn: 'Long-term wisdom and peace unlock doors of good that confrontation never could.',
+    relatedSurahId: 48,
+  },
+  {
+    id: 'fath-makkah',
+    era: 'madinah',
+    yearLabelAr: 'رمضان 8 هـ • 630 م',
+    yearLabelFr: 'Ramadan 8 H • 630 EC',
+    yearLabelEn: 'Ramadan 8 AH • 630 CE',
+    titleAr: 'فتح مكة والعفو النبوي الأعظم',
+    titleFr: 'Ouverture de La Mecque et le Grand Pardon',
+    titleEn: 'Opening of Makkah & Supreme Forgiveness',
+    locationAr: 'مكة المكرمة',
+    locationFr: 'La Mecque',
+    locationEn: 'Makkah',
+    summaryAr: 'دخول مكة خاشعاً مطأطئ الرأس شكراً لله، وتطهير البيت الحرام، وإعلان العفو العام عند المقدرة.',
+    summaryFr: 'Entrée humble par gratitude envers Allah et amnistie générale accordée au sommet de la capacité.',
+    summaryEn: 'Entering Makkah with bowed head in gratitude to Allah and granting universal amnesty at the height of victory.',
+    lessonAr: 'التواضع عند النجاح والعفو عند المقدرة يمتلكان القلوب ويطويان صفحات العداوة.',
+    lessonFr: 'L’humilité dans la réussite et le pardon sincère transforment les cœurs.',
+    lessonEn: 'Humility in triumph and forgiveness from strength win hearts and heal divisions.',
+    relatedSurahId: 110,
+  },
+  {
+    id: 'farewell-pilgrimage',
+    era: 'madinah',
+    yearLabelAr: 'ذو الحجة 10 هـ • 632 م',
+    yearLabelFr: 'Dhou al-Hijjah 10 H • 632 EC',
+    yearLabelEn: 'Dhu al-Hijjah 10 AH • 632 CE',
+    titleAr: 'حجة الوداع وميثاق الكرامة الإنسانية',
+    titleFr: 'Pèlerinage d’Adieu et charte universelle',
+    titleEn: 'Farewell Pilgrimage & Universal Charter',
+    locationAr: 'عرفات — مكة المكرمة',
+    locationFr: 'Mont ‘Arafat',
+    locationEn: 'Mount ‘Arafat',
+    summaryAr: 'إرساء مبادئ المساواة وحرمة الدماء والأموال وحقوق النساء، ونزول آية إكمال الدين وإتمام النعمة.',
+    summaryFr: 'Proclamation de l’égalité humaine, de la sacralité des droits et achèvement de la grâce divine.',
+    summaryEn: 'Proclaiming human equality, sanctity of life and rights, and witnessing the verse of completion of faith.',
+    lessonAr: 'التمسك بالكتاب والسنة والعدل والرحمة بالخلق وصية النبي ﷺ الخالدة لأمته.',
+    lessonFr: 'S’attacher au Coran, à la Sounnah, à la justice et à la bienveillance universelle.',
+    lessonEn: 'Upholding the Quran, Sunnah, justice, and compassion is our enduring prophetic trust.',
+    relatedSurahId: 5,
+  },
+];
+
+export function getLocalizedSeerahItem(item: SeerahMilestone, locale: AppLocale) {
+  if (locale === 'fr') {
+    return {
+      year: item.yearLabelFr,
+      title: item.titleFr,
+      location: item.locationFr,
+      summary: item.summaryFr,
+      lesson: item.lessonFr,
+    };
+  }
+  if (locale === 'en') {
+    return {
+      year: item.yearLabelEn,
+      title: item.titleEn,
+      location: item.locationEn,
+      summary: item.summaryEn,
+      lesson: item.lessonEn,
+    };
+  }
+  return {
+    year: item.yearLabelAr,
+    title: item.titleAr,
+    location: item.locationAr,
+    summary: item.summaryAr,
+    lesson: item.lessonAr,
+  };
+}

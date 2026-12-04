@@ -1,0 +1,358 @@
+import AppIntents
+import SwiftUI
+import WidgetKit
+
+// MARK: - Shared App Group Store (configure group.app.mishkah.spiritual in Xcode Signing & Capabilities)
+
+public enum MishkahSharedStore {
+    public static let suiteName = "group.app.mishkah.spiritual"
+
+    public struct Snapshot {
+        public let city: String
+        public let hijri: String
+        public let nextName: String
+        public let nextTime: String
+        public let strip: String
+        public let nextDate: Date
+        public let tasbihCount: Int
+        public let khatmahPage: Int
+        public let mosqueQuietActive: Bool
+    }
+
+    public static func load() -> Snapshot {
+        let ud = UserDefaults(suiteName: suiteName) ?? .standard
+        let epoch = ud.double(forKey: "mishkah_nextEpochMs") / 1000.0
+        let quietUntil = ud.double(forKey: "mishkah_mosque_quiet_until_ms") / 1000.0
+        return Snapshot(
+            city: ud.string(forKey: "mishkah_city") ?? "مِشكاة",
+            hijri: ud.string(forKey: "mishkah_hijri") ?? "",
+            nextName: ud.string(forKey: "mishkah_nextName") ?? "--",
+            nextTime: ud.string(forKey: "mishkah_nextTime") ?? "--:--",
+            strip: ud.string(forKey: "mishkah_strip") ?? "",
+            nextDate: epoch > 0 ? Date(timeIntervalSince1970: epoch) : Date().addingTimeInterval(3600),
+            tasbihCount: ud.integer(forKey: "mishkah_tasbihCount"),
+            khatmahPage: max(1, ud.integer(forKey: "mishkah_khatmahPage")),
+            mosqueQuietActive: quietUntil > Date().timeIntervalSince1970
+        )
+    }
+}
+
+// MARK: - 1. iOS 18 / 26 Home Screen, Lock Screen & StandBy Prayer Widget
+
+struct MishkahPrayerEntry: TimelineEntry {
+    let date: Date
+    let snapshot: MishkahSharedStore.Snapshot
+}
+
+struct MishkahPrayerProvider: TimelineProvider {
+    func placeholder(in context: Context) -> MishkahPrayerEntry {
+        MishkahPrayerEntry(date: Date(), snapshot: MishkahSharedStore.load())
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (MishkahPrayerEntry) -> Void) {
+        completion(MishkahPrayerEntry(date: Date(), snapshot: MishkahSharedStore.load()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<MishkahPrayerEntry>) -> Void) {
+        let snap = MishkahSharedStore.load()
+        let entry = MishkahPrayerEntry(date: Date(), snapshot: snap)
+        let refresh = max(Date().addingTimeInterval(900), snap.nextDate.addingTimeInterval(30))
+        completion(Timeline(entries: [entry], policy: .after(refresh)))
+    }
+}
+
+struct MishkahPrayerWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: MishkahPrayerEntry
+
+    var body: some View {
+        switch family {
+        case .accessoryInline:
+            Text("\(entry.snapshot.nextName) · \(entry.snapshot.nextTime)")
+        case .accessoryCircular:
+            VStack(spacing: 1) {
+                Image(systemName: "moon.stars.fill")
+                    .font(.caption2)
+                Text(entry.snapshot.nextTime)
+                    .font(.caption2.monospacedDigit().bold())
+            }
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.snapshot.nextName)
+                    .font(.headline.bold())
+                Text(entry.snapshot.nextTime)
+                    .font(.caption.monospacedDigit())
+                Text(timerInterval: Date()...max(Date(), entry.snapshot.nextDate), countsDown: true)
+                    .font(.caption2.monospacedDigit())
+            }
+        default:
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(entry.snapshot.city)
+                        .font(.caption.bold())
+                        .foregroundStyle(Color(red: 0.99, green: 0.90, blue: 0.54))
+                    Spacer()
+                    Text(entry.snapshot.hijri)
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.snapshot.nextName)
+                            .font(.title3.bold())
+                            .foregroundStyle(.white)
+                        Text(entry.snapshot.nextTime)
+                            .font(.subheadline.monospacedDigit().bold())
+                            .foregroundStyle(Color(red: 0.99, green: 0.90, blue: 0.54))
+                    }
+                    Spacer()
+                    Text(timerInterval: Date()...max(Date(), entry.snapshot.nextDate), countsDown: true)
+                        .font(.subheadline.monospacedDigit().bold())
+                        .foregroundStyle(Color(red: 0.43, green: 0.91, blue: 0.72))
+                        .multilineTextAlignment(.trailing)
+                }
+
+                if !entry.snapshot.strip.isEmpty {
+                    Text(entry.snapshot.strip)
+                        .font(.system(size: 9, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .lineLimit(1)
+                }
+            }
+            .padding(14)
+            .containerBackground(for: .widget) {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.06, green: 0.11, blue: 0.22),
+                        Color(red: 0.02, green: 0.03, blue: 0.06),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
+            .widgetURL(URL(string: "mishkah://open?sheet=none"))
+        }
+    }
+}
+
+public struct MishkahPrayerHomeWidget: Widget {
+    public let kind = "MishkahPrayerHomeWidget"
+
+    public init() {}
+
+    public var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: MishkahPrayerProvider()) { entry in
+            MishkahPrayerWidgetView(entry: entry)
+        }
+        .configurationDisplayName("مواقيت مِشكاة")
+        .description("العدّ التنازلي الحي للصلاة القادمة والتاريخ الهجري")
+        .supportedFamilies([
+            .systemSmall,
+            .systemMedium,
+            .accessoryInline,
+            .accessoryCircular,
+            .accessoryRectangular,
+        ])
+    }
+}
+
+// MARK: - 2. iOS 17+ Interactive Home & Lock Screen Tasbih Bead Widget (No App Launch Needed!)
+
+@available(iOS 17.0, *)
+struct MishkahTasbihWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: MishkahPrayerEntry
+
+    var body: some View {
+        switch family {
+        case .accessoryCircular:
+            Button(intent: IncrementTasbihWidgetIntent()) {
+                VStack(spacing: 1) {
+                    Image(systemName: "sparkles")
+                        .font(.caption2)
+                    Text("\(entry.snapshot.tasbihCount)")
+                        .font(.caption.monospacedDigit().bold())
+                }
+            }
+            .buttonStyle(.plain)
+        default:
+            VStack(spacing: 8) {
+                HStack {
+                    Label("مسبحة مِشكاة", systemImage: "sparkles")
+                        .font(.caption2.bold())
+                        .foregroundStyle(Color(red: 0.99, green: 0.90, blue: 0.54))
+                    Spacer()
+                    Button(intent: ResetTasbihWidgetIntent()) {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.6))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button(intent: IncrementTasbihWidgetIntent()) {
+                    VStack(spacing: 2) {
+                        Text("\(entry.snapshot.tasbihCount)")
+                            .font(.system(size: 32, weight: .black, design: .monospaced))
+                            .foregroundStyle(.white)
+                        Text("سبحان الله · المس للعد")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.43, green: 0.91, blue: 0.72))
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(12)
+            .containerBackground(for: .widget) {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.05, green: 0.12, blue: 0.18),
+                        Color(red: 0.02, green: 0.03, blue: 0.06),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
+    }
+}
+
+@available(iOS 17.0, *)
+public struct MishkahInteractiveTasbihWidget: Widget {
+    public let kind = "MishkahInteractiveTasbihWidget"
+
+    public init() {}
+
+    public var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: MishkahPrayerProvider()) { entry in
+            MishkahTasbihWidgetView(entry: entry)
+        }
+        .configurationDisplayName("مسبحة مِشكاة التفاعلية")
+        .description("سبّح مباشرة من شاشتك الرئيسية أو شاشة القفل بلمسة واحدة")
+        .supportedFamilies([.systemSmall, .accessoryCircular])
+    }
+}
+
+// MARK: - 3. Khatmah Progress Ring Widget (Lock Screen & Home Screen)
+
+@available(iOS 16.0, *)
+struct MishkahKhatmahWidgetView: View {
+    let entry: MishkahPrayerEntry
+    private var ratio: Double {
+        min(1.0, max(0.0, Double(entry.snapshot.khatmahPage) / 604.0))
+    }
+
+    var body: some View {
+        Gauge(value: ratio) {
+            Image(systemName: "book.closed.fill")
+        } currentValueLabel: {
+            Text("\(Int(ratio * 100))%")
+                .font(.caption2.monospacedDigit().bold())
+        }
+        .gaugeStyle(.accessoryCircular)
+        .widgetURL(URL(string: "mishkah://open?sheet=quran"))
+    }
+}
+
+@available(iOS 16.0, *)
+public struct MishkahKhatmahRingWidget: Widget {
+    public let kind = "MishkahKhatmahRingWidget"
+
+    public init() {}
+
+    public var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: MishkahPrayerProvider()) { entry in
+            MishkahKhatmahWidgetView(entry: entry)
+        }
+        .configurationDisplayName("حلقة الختمة القرآنية")
+        .description("متابعة نسبة إنجاز ختمة المصحف الشريف على شاشة القفل")
+        .supportedFamilies([.accessoryCircular])
+    }
+}
+
+// MARK: - 4. iOS 18 & iOS 26 Control Center Controls (ControlWidget)
+
+@available(iOS 18.0, *)
+public struct MishkahQiblaControlWidget: ControlWidget {
+    public init() {}
+
+    public var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "app.mishkah.control.qibla") {
+            ControlWidgetButton(action: OpenMishkahQiblaIntent()) {
+                Label("قبلة مِشكاة", systemImage: "safari.fill")
+            }
+        }
+        .displayName("بوصلة القبلة AR")
+        .description("فتح عدسة القبلة والهلال مباشرة من مركز التحكم")
+    }
+}
+
+@available(iOS 18.0, *)
+public struct MishkahQuranControlWidget: ControlWidget {
+    public init() {}
+
+    public var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "app.mishkah.control.quran") {
+            ControlWidgetButton(action: OpenMishkahQuranIntent()) {
+                Label("مصحف مِشكاة", systemImage: "book.closed.fill")
+            }
+        }
+        .displayName("المصحف الشريف")
+        .description("متابعة الورد والمصحف فوراً من مركز التحكم أو شاشة القفل")
+    }
+}
+
+@available(iOS 18.0, *)
+public struct MishkahStandByControlWidget: ControlWidget {
+    public init() {}
+
+    public var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "app.mishkah.control.standby") {
+            ControlWidgetButton(action: OpenMishkahStandByIntent()) {
+                Label("استعداد مِشكاة", systemImage: "bed.double.fill")
+            }
+        }
+        .displayName("وضع الاستعداد الليلي")
+        .description("تشغيل شاشة السرير الليلية بالطيف الأحمر المريح للعين")
+    }
+}
+
+@available(iOS 18.0, *)
+public struct MishkahMosqueQuietValueProvider: ControlValueProvider {
+    public var previewValue: Bool { false }
+
+    public func currentValue() async throws -> Bool {
+        MishkahSharedStore.load().mosqueQuietActive
+    }
+}
+
+@available(iOS 18.0, *)
+public struct MishkahMosqueQuietControlToggle: ControlWidget {
+    public init() {}
+
+    public var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(
+            kind: "app.mishkah.control.mosqueQuiet",
+            provider: MishkahMosqueQuietValueProvider()
+        ) { isQuiet in
+            ControlWidgetToggle(
+                "سكون المسجد",
+                isOn: isQuiet,
+                action: ToggleMosqueQuietControlIntent()
+            ) { active in
+                Label(
+                    active ? "سكون المسجد مفعّل" : "سكون المسجد",
+                    systemImage: active ? "bell.slash.fill" : "bell.fill"
+                )
+            }
+        }
+        .displayName("سكون المسجد (٣٠د)")
+        .description("تفعيل الصمت التلقائي في المسجد لمدة ٣٠ دقيقة بلمسة واحدة من مركز التحكم")
+    }
+}

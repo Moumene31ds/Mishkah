@@ -1,0 +1,83 @@
+{
+  "id": "/",
+  "name": "مِشكاة — الرفيق الروحي",
+  "short_name": "مِشكاة",
+  "description": "مِشكاة: رفيقك الروحي بتقنية الزجاج السائل لمواقيت الصلاة الفلكية، القرآن التفاعلي، التجويد الذكي، ومجالس الختمة",
+  "dir": "rtl",
+  "lang": "ar",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#05070e",
+  "theme_color": "#05070e",
+  "categories": ["lifestyle", "books", "education"],
+  "launch_handler": {
+    "client_mode": ["navigate-existing", "auto"]
+  },
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/mishkah-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/mishkah-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/mishkah-icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/mishkah-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "المصحف والتدبر",
+      "short_name": "المصحف",
+      "url": "/?sheet=quran",
+      "icons": [{ "src": "/icons/mishkah-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "عدسة القبلة والهلال",
+      "short_name": "القبلة",
+      "url": "/?sheet=qibla",
+      "icons": [{ "src": "/icons/mishkah-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "مجلس الختمة",
+      "short_name": "المجلس",
+      "url": "/?sheet=majlis",
+      "icons": [{ "src": "/icons/mishkah-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "رفيق العبادة والمسبحة",
+      "short_name": "العبادة",
+      "url": "/?sheet=worship",
+      "icons": [{ "src": "/icons/mishkah-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "وضع الاستعداد الليلي StandBy",
+      "short_name": "StandBy",
+      "url": "/?sheet=standby",
+      "icons": [{ "src": "/icons/mishkah-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

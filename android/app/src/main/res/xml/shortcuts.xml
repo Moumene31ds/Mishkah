@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="open_quran"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_quran"
+        android:shortcutShortLabel="@string/shortcut_quran_short"
+        android:shortcutLongLabel="@string/shortcut_quran_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.mishkah.spiritual"
+            android:targetClass="app.mishkah.spiritual.MainActivity"
+            android:data="mishkah://open?sheet=quran" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="open_qibla"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_qibla"
+        android:shortcutShortLabel="@string/shortcut_qibla_short"
+        android:shortcutLongLabel="@string/shortcut_qibla_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.mishkah.spiritual"
+            android:targetClass="app.mishkah.spiritual.MainActivity"
+            android:data="mishkah://open?sheet=qibla" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="open_majlis"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_majlis"
+        android:shortcutShortLabel="@string/shortcut_majlis_short"
+        android:shortcutLongLabel="@string/shortcut_majlis_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.mishkah.spiritual"
+            android:targetClass="app.mishkah.spiritual.MainActivity"
+            android:data="mishkah://open?sheet=majlis" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="open_worship"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_worship"
+        android:shortcutShortLabel="@string/shortcut_worship_short"
+        android:shortcutLongLabel="@string/shortcut_worship_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.mishkah.spiritual"
+            android:targetClass="app.mishkah.spiritual.MainActivity"
+            android:data="mishkah://open?sheet=worship" />
+    </shortcut>
+</shortcuts>

@@ -1,0 +1,131 @@
+export type GpuTier = 'high' | 'medium' | 'lite';
+
+export interface DeviceGraphicsProfile {
+  webgl2Supported: boolean;
+  gpuTier: GpuTier;
+  recommendedDpr: [number, number];
+  shouldForceLiteMode: boolean;
+  batteryLevel: number | null;
+  batteryCharging: boolean | null;
+  rendererName: string;
+}
+
+interface BatteryManagerLike {
+  level: number;
+  charging: boolean;
+  addEventListener: (type: string, listener: () => void) => void;
+  removeEventListener: (type: string, listener: () => void) => void;
+}
+
+export async function detectDeviceGraphicsProfile(): Promise<DeviceGraphicsProfile> {
+  if (typeof window === 'undefined') {
+    return {
+      webgl2Supported: true,
+      gpuTier: 'high',
+      recommendedDpr: [1, 2],
+      shouldForceLiteMode: false,
+      batteryLevel: null,
+      batteryCharging: null,
+      rendererName: 'ssr',
+    };
+  }
+
+  let webgl2Supported = false;
+  let rendererName = 'unknown';
+  let maxTextureSize = 2048;
+
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2', { powerPreference: 'default' });
+    if (gl) {
+      webgl2Supported = true;
+      maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      if (ext) {
+        rendererName = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || 'WebGL2');
+      }
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  } catch {
+    webgl2Supported = false;
+  }
+
+  let batteryLevel: number | null = null;
+  let batteryCharging: boolean | null = null;
+  try {
+    const nav = navigator as Navigator & {
+      getBattery?: () => Promise<BatteryManagerLike>;
+    };
+    if (typeof nav.getBattery === 'function') {
+      const bat = await nav.getBattery();
+      batteryLevel = bat.level;
+      batteryCharging = bat.charging;
+    }
+  } catch {
+    // Battery API unavailable on iOS/Firefox
+  }
+
+  const lowBattery =
+    batteryLevel !== null && batteryLevel <= 0.15 && batteryCharging === false;
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const cores = navigator.hardwareConcurrency || 4;
+  const softwareRenderer = /swiftshader|llvmpipe|software|mesa offscreen/i.test(rendererName);
+
+  let gpuTier: GpuTier = 'high';
+  if (!webgl2Supported || softwareRenderer || lowBattery) {
+    gpuTier = 'lite';
+  } else if (cores <= 4 || maxTextureSize < 4096 || (batteryLevel !== null && batteryLevel <= 0.3 && !batteryCharging)) {
+    gpuTier = 'medium';
+  }
+
+  const recommendedDpr: [number, number] =
+    gpuTier === 'high' && !reducedMotion ? [1, 2] : [1, 1];
+
+  return {
+    webgl2Supported,
+    gpuTier,
+    recommendedDpr,
+    shouldForceLiteMode: !webgl2Supported || lowBattery || softwareRenderer,
+    batteryLevel,
+    batteryCharging,
+    rendererName,
+  };
+}
+
+export function subscribeBatterySaver(
+  onLowBatteryChange: (isLowBattery: boolean, level: number) => void
+): () => void {
+  if (typeof navigator === 'undefined') return () => {};
+  const nav = navigator as Navigator & {
+    getBattery?: () => Promise<BatteryManagerLike>;
+  };
+  if (typeof nav.getBattery !== 'function') return () => {};
+
+  let battery: BatteryManagerLike | null = null;
+  let cancelled = false;
+
+  const evaluate = () => {
+    if (!battery || cancelled) return;
+    const isLow = battery.level <= 0.15 && !battery.charging;
+    onLowBatteryChange(isLow, battery.level);
+  };
+
+  nav
+    .getBattery()
+    .then((b) => {
+      if (cancelled) return;
+      battery = b;
+      evaluate();
+      b.addEventListener('levelchange', evaluate);
+      b.addEventListener('chargingchange', evaluate);
+    })
+    .catch(() => {});
+
+  return () => {
+    cancelled = true;
+    if (battery) {
+      battery.removeEventListener('levelchange', evaluate);
+      battery.removeEventListener('chargingchange', evaluate);
+    }
+  };
+}

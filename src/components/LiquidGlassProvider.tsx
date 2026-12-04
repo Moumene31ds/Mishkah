@@ -1,0 +1,658 @@
+'use client';
+
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  CIRCADIAN_PALETTES,
+  type CircadianPalette,
+} from '@/lib/prayerEngine';
+import {
+  detectDeviceGraphicsProfile,
+  subscribeBatterySaver,
+  type DeviceGraphicsProfile,
+} from '@/lib/gpuProfile';
+import {
+  clearCustomBackgroundBlob,
+  DEFAULT_CUSTOM_BG_CONFIG,
+  getCustomBackgroundBlob,
+  getCustomBackgroundConfig,
+  getSetting,
+  saveCustomBackgroundBlob,
+  saveCustomBackgroundConfig,
+  setSetting,
+  type CustomBackgroundConfig,
+} from '@/lib/offlineStore';
+import type { MajlisParticipant } from '@/lib/firebaseMajlis';
+
+export type GlassLegibilityMode = 'clear' | 'tinted';
+
+export interface RippleEvent {
+  x: number; // local [0..1] on central lens
+  y: number;
+  createdAt: number; // performance.now() seconds
+  strength: number;
+}
+
+export interface RegisteredPanel {
+  id: string;
+  el: HTMLElement;
+  radiusPx: number;
+  layerOrder: number;
+  hover: number;
+  opacity: number;
+}
+
+export interface TiltState {
+  currentX: number;
+  currentY: number;
+  targetX: number;
+  targetY: number;
+}
+
+export interface OrbVisualState {
+  x: number;
+  y: number;
+  radius: number;
+  active: boolean;
+  color: [number, number, number];
+  mergeProgress: number;
+  merging: boolean;
+}
+
+interface LiquidGlassContextValue {
+  glassMode: GlassLegibilityMode;
+  toggleGlassMode: () => void;
+  liteMode: boolean;
+  toggleLiteMode: () => void;
+  webglContextLost: boolean;
+  setWebglContextLost: (lost: boolean) => void;
+  gpuProfile: DeviceGraphicsProfile;
+  palette: CircadianPalette;
+  setAtmosphere: (opts: {
+    palette: CircadianPalette;
+    solarElevationDeg: number;
+    lunarIlluminationPct: number;
+    fluidLevel: number;
+  }) => void;
+  atmosphereRef: React.MutableRefObject<{
+    palette: CircadianPalette;
+    solarElevationNorm: number;
+    lunarIlluminationNorm: number;
+    fluidLevel: number;
+  }>;
+  tiltRef: React.MutableRefObject<TiltState>;
+  ripplesRef: React.MutableRefObject<RippleEvent[]>;
+  lensElRef: React.MutableRefObject<HTMLElement | null>;
+  lensHoverRef: React.MutableRefObject<number>;
+  panelsRef: React.MutableRefObject<Map<string, RegisteredPanel>>;
+  orbsRef: React.MutableRefObject<OrbVisualState[]>;
+  crescentPulseRef: React.MutableRefObject<number>;
+  registerLensElement: (el: HTMLElement | null) => void;
+  registerPanel: (id: string, el: HTMLElement, radiusPx: number, layerOrder: number) => void;
+  unregisterPanel: (id: string) => void;
+  setPanelHover: (id: string, hovered: boolean) => void;
+  triggerShockwave: (clientX?: number, clientY?: number, strength?: number) => void;
+  syncMajlisParticipants: (participants: MajlisParticipant[]) => void;
+  triggerCrescentMerge: (hexColor?: string) => void;
+  gyroSupported: boolean;
+  gyroGranted: boolean;
+  requestGyroPermission: () => Promise<boolean>;
+  backgroundConfig: CustomBackgroundConfig;
+  /** Live object URL (for untouched binary Blob) or preset/legacy data URL */
+  resolvedBackgroundUrl: string | null;
+  uploadOriginalBackground: (file: File) => Promise<{
+    width: number;
+    height: number;
+    byteSize: number;
+    mimeType: string;
+  }>;
+  updateBackgroundConfig: (next: CustomBackgroundConfig) => void;
+  resetBackgroundConfig: () => void;
+  focusMode: boolean;
+  toggleFocusMode: () => void;
+}
+
+const LiquidGlassContext = createContext<LiquidGlassContextValue | null>(null);
+
+function inferImageMimeType(file: File): string {
+  if (file.type && file.type.startsWith('image/')) return file.type;
+  const lower = (file.name || '').toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.avif')) return 'image/avif';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  if (lower.endsWith('.bmp')) return 'image/bmp';
+  if (lower.endsWith('.svg')) return 'image/svg+xml';
+  if (lower.endsWith('.heic')) return 'image/heic';
+  if (lower.endsWith('.heif')) return 'image/heif';
+  return 'image/jpeg';
+}
+
+function measureImageDimensionsFromUrl(
+  objectUrl: string
+): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = async () => {
+      try {
+        if (typeof img.decode === 'function') {
+          await img.decode().catch(() => {});
+        }
+      } catch {
+        // Proceed with loaded natural dimensions
+      }
+      const width = img.naturalWidth || img.width;
+      const height = img.naturalHeight || img.height;
+      if (width > 0 && height > 0) {
+        resolve({ width, height });
+      } else {
+        reject(new Error('Invalid image dimensions'));
+      }
+    };
+    img.onerror = () => reject(new Error('Invalid or unsupported image file'));
+    img.src = objectUrl;
+  });
+}
+
+function hexToRgb01(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return [0.95, 0.78, 0.42];
+  const n = parseInt(clean, 16);
+  if (Number.isNaN(n)) return [0.95, 0.78, 0.42];
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+export function LiquidGlassProvider({ children }: { children: React.ReactNode }) {
+  const [glassMode, setGlassMode] = useState<GlassLegibilityMode>('clear');
+  const [liteMode, setLiteMode] = useState(false);
+  const [webglContextLost, setWebglContextLost] = useState(false);
+  const manualLiteOverrideRef = useRef<boolean | null>(null);
+  const gyroGrantedRef = useRef(false);
+  const [palette, setPalette] = useState<CircadianPalette>(CIRCADIAN_PALETTES.isha);
+  const [gyroSupported, setGyroSupported] = useState(false);
+  const [gyroGranted, setGyroGranted] = useState(false);
+  const [backgroundConfig, setBackgroundConfig] = useState<CustomBackgroundConfig>(
+    DEFAULT_CUSTOM_BG_CONFIG
+  );
+  const [resolvedBackgroundUrl, setResolvedBackgroundUrl] = useState<string | null>(null);
+  const activeObjectUrlRef = useRef<string | null>(null);
+  const [focusMode, setFocusMode] = useState(false);
+  const [gpuProfile, setGpuProfile] = useState<DeviceGraphicsProfile>({
+    webgl2Supported: true,
+    gpuTier: 'high',
+    recommendedDpr: [1, 2],
+    shouldForceLiteMode: false,
+    batteryLevel: null,
+    batteryCharging: null,
+    rendererName: 'detecting',
+  });
+
+  const atmosphereRef = useRef({
+    palette: CIRCADIAN_PALETTES.isha,
+    solarElevationNorm: -0.25,
+    lunarIlluminationNorm: 0.35,
+    fluidLevel: 0.45,
+  });
+
+  const tiltRef = useRef<TiltState>({
+    currentX: 0,
+    currentY: 0,
+    targetX: 0,
+    targetY: 0,
+  });
+
+  const ripplesRef = useRef<RippleEvent[]>([]);
+  const lensElRef = useRef<HTMLElement | null>(null);
+  const lensHoverRef = useRef(0);
+  const panelsRef = useRef<Map<string, RegisteredPanel>>(new Map());
+  const crescentPulseRef = useRef(0);
+
+  // Pre-seed serene ambient bioluminescent orbs behind the horizon lens
+  const orbsRef = useRef<OrbVisualState[]>(
+    Array.from({ length: 12 }, (_, idx) => {
+      const angle = (idx / 6) * Math.PI * 2;
+      const active = idx < 4;
+      return {
+        x: 0.5 + Math.cos(angle) * (0.22 + (idx % 3) * 0.06),
+        y: 0.54 + Math.sin(angle) * 0.16,
+        radius: 0.032 + (idx % 3) * 0.008,
+        active,
+        color:
+          idx === 0
+            ? [0.21, 0.83, 0.6]
+            : idx === 1
+            ? [0.98, 0.75, 0.15]
+            : idx === 2
+            ? [0.65, 0.55, 0.98]
+            : [0.38, 0.65, 0.98],
+        mergeProgress: 0,
+        merging: false,
+      };
+    })
+  );
+
+  const swapActiveObjectUrl = useCallback((nextObjectUrl: string | null) => {
+    const prev = activeObjectUrlRef.current;
+    activeObjectUrlRef.current = nextObjectUrl;
+    setResolvedBackgroundUrl(nextObjectUrl);
+    if (prev && prev !== nextObjectUrl && prev.startsWith('blob:')) {
+      // Delay revocation slightly so in-flight WebGL/DOM swaps never hit a revoked blob URL
+      window.setTimeout(() => {
+        try {
+          URL.revokeObjectURL(prev);
+        } catch {
+          // Ignore
+        }
+      }, 1500);
+    }
+  }, []);
+
+  // Restore user preferences + detect GPU & Battery status
+  useEffect(() => {
+    let active = true;
+    getSetting<GlassLegibilityMode>('glassMode', 'clear').then((saved) => {
+      if (active) setGlassMode(saved);
+    });
+    void (async () => {
+      const savedBg = await getCustomBackgroundConfig();
+      if (!active || !savedBg) return;
+
+      if (savedBg.mode === 'image' && savedBg.hasOriginalBlob) {
+        const blob = await getCustomBackgroundBlob();
+        if (!active) return;
+        if (blob) {
+          const objUrl = URL.createObjectURL(blob);
+          swapActiveObjectUrl(objUrl);
+          setBackgroundConfig(savedBg);
+          return;
+        }
+        // Fallback if blob was evicted by OS storage cleanup
+        if (savedBg.imageDataUrl) {
+          setResolvedBackgroundUrl(savedBg.imageDataUrl);
+          setBackgroundConfig(savedBg);
+        } else {
+          setBackgroundConfig(DEFAULT_CUSTOM_BG_CONFIG);
+        }
+        return;
+      }
+
+      setBackgroundConfig(savedBg);
+      setResolvedBackgroundUrl(savedBg.mode === 'circadian' ? null : savedBg.imageDataUrl);
+    })();
+
+    detectDeviceGraphicsProfile().then((profile) => {
+      if (!active) return;
+      setGpuProfile(profile);
+      if (profile.shouldForceLiteMode) {
+        setLiteMode(true);
+      }
+    });
+
+    const unsubBattery = subscribeBatterySaver((isLowBattery, level) => {
+      if (!active) return;
+      setGpuProfile((prev) => ({
+        ...prev,
+        batteryLevel: level,
+        shouldForceLiteMode: !prev.webgl2Supported || isLowBattery,
+      }));
+      if (manualLiteOverrideRef.current === null) {
+        setLiteMode((prev) => prev || isLowBattery);
+      }
+    });
+
+    if (typeof window !== 'undefined' && 'DeviceOrientationEvent' in window) {
+      setGyroSupported(true);
+    }
+
+    return () => {
+      active = false;
+      unsubBattery();
+      if (activeObjectUrlRef.current?.startsWith('blob:')) {
+        try {
+          URL.revokeObjectURL(activeObjectUrlRef.current);
+        } catch {
+          // Ignore
+        }
+        activeObjectUrlRef.current = null;
+      }
+    };
+  }, [swapActiveObjectUrl]);
+
+  // Smooth desktop pointer tracking (strictly ignore touch drags so mobile scrolling never jerks tilt)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      const nx = (e.clientX / Math.max(window.innerWidth, 1) - 0.5) * 2;
+      const ny = (e.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2;
+      tiltRef.current.targetX = Math.max(-1, Math.min(1, nx));
+      tiltRef.current.targetY = Math.max(-1, Math.min(1, -ny));
+    };
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onPointerMove);
+  }, []);
+
+  // DeviceOrientation gyroscope tracking
+  useEffect(() => {
+    if (typeof window === 'undefined' || !gyroSupported) return;
+    const onOrientation = (ev: DeviceOrientationEvent) => {
+      if (ev.gamma === null || ev.beta === null) return;
+      if (!gyroGrantedRef.current) {
+        gyroGrantedRef.current = true;
+        setGyroGranted(true);
+      }
+      const gx = Math.max(-1, Math.min(1, ev.gamma / 35));
+      const gy = Math.max(-1, Math.min(1, (ev.beta - 45) / 35));
+      tiltRef.current.targetX = gx;
+      tiltRef.current.targetY = gy;
+    };
+    window.addEventListener('deviceorientation', onOrientation, { passive: true });
+    return () => window.removeEventListener('deviceorientation', onOrientation);
+  }, [gyroSupported]);
+
+  const requestGyroPermission = useCallback(async () => {
+    if (typeof window === 'undefined') return false;
+    const DevOrient = window.DeviceOrientationEvent as unknown as {
+      requestPermission?: () => Promise<'granted' | 'denied'>;
+    };
+    if (DevOrient && typeof DevOrient.requestPermission === 'function') {
+      try {
+        const res = await DevOrient.requestPermission();
+        const ok = res === 'granted';
+        setGyroGranted(ok);
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+    setGyroGranted(true);
+    return true;
+  }, []);
+
+  const toggleGlassMode = useCallback(() => {
+    setGlassMode((prev) => {
+      const next = prev === 'clear' ? 'tinted' : 'clear';
+      void setSetting('glassMode', next);
+      return next;
+    });
+  }, []);
+
+  const toggleLiteMode = useCallback(() => {
+    setLiteMode((prev) => {
+      const next = !prev;
+      manualLiteOverrideRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const uploadOriginalBackground = useCallback(
+    async (file: File) => {
+      // Read exact bit-for-bit original bytes (ZERO compression, ZERO resizing, ZERO canvas re-encoding).
+      // Copying into an owned Blob also protects against Android WebView content:// URI revocation.
+      const mimeType = inferImageMimeType(file);
+      const buffer = await file.arrayBuffer();
+      const rawBlob = new Blob([buffer], { type: mimeType });
+      const objectUrl = URL.createObjectURL(rawBlob);
+
+      let dims: { width: number; height: number };
+      try {
+        dims = await measureImageDimensionsFromUrl(objectUrl);
+      } catch (err) {
+        URL.revokeObjectURL(objectUrl);
+        throw err;
+      }
+
+      const persisted = await saveCustomBackgroundBlob(rawBlob);
+      const nextConfig: CustomBackgroundConfig = {
+        mode: 'image',
+        presetId: undefined,
+        imageDataUrl: null,
+        hasOriginalBlob: persisted,
+        originalWidth: dims.width,
+        originalHeight: dims.height,
+        originalByteSize: rawBlob.size,
+        originalMimeType: mimeType,
+        originalFileName: file.name || 'wallpaper',
+        aspect: dims.width / Math.max(dims.height, 1),
+        // Preserve 100% true-to-original visual clarity by default (user can optionally adjust sliders)
+        dim: 0,
+        blur: 0,
+        atmosphereMix: 0,
+      };
+
+      swapActiveObjectUrl(objectUrl);
+      setBackgroundConfig(nextConfig);
+      if (persisted) {
+        void saveCustomBackgroundConfig(nextConfig);
+      }
+
+      return {
+        width: dims.width,
+        height: dims.height,
+        byteSize: rawBlob.size,
+        mimeType,
+      };
+    },
+    [swapActiveObjectUrl]
+  );
+
+  const updateBackgroundConfig = useCallback(
+    (next: CustomBackgroundConfig) => {
+      if (next.mode === 'circadian') {
+        swapActiveObjectUrl(null);
+        void clearCustomBackgroundBlob();
+      } else if (next.mode === 'preset') {
+        swapActiveObjectUrl(null);
+        setResolvedBackgroundUrl(next.imageDataUrl);
+        void clearCustomBackgroundBlob();
+      } else if (next.mode === 'image' && !next.hasOriginalBlob && next.imageDataUrl) {
+        setResolvedBackgroundUrl(next.imageDataUrl);
+      }
+      setBackgroundConfig(next);
+      void saveCustomBackgroundConfig(next);
+    },
+    [swapActiveObjectUrl]
+  );
+
+  const resetBackgroundConfig = useCallback(() => {
+    swapActiveObjectUrl(null);
+    setBackgroundConfig(DEFAULT_CUSTOM_BG_CONFIG);
+    void clearCustomBackgroundBlob();
+    void saveCustomBackgroundConfig(DEFAULT_CUSTOM_BG_CONFIG);
+  }, [swapActiveObjectUrl]);
+
+  const toggleFocusMode = useCallback(() => {
+    setFocusMode((prev) => !prev);
+  }, []);
+
+  const setAtmosphere = useCallback(
+    (opts: {
+      palette: CircadianPalette;
+      solarElevationDeg: number;
+      lunarIlluminationPct: number;
+      fluidLevel: number;
+    }) => {
+      setPalette((prev) => (prev.phase === opts.palette.phase ? prev : opts.palette));
+      atmosphereRef.current = {
+        palette: opts.palette,
+        solarElevationNorm: Math.max(-1, Math.min(1, opts.solarElevationDeg / 45)),
+        lunarIlluminationNorm: Math.max(0, Math.min(1, opts.lunarIlluminationPct / 100)),
+        fluidLevel: Math.max(0.04, Math.min(0.96, opts.fluidLevel)),
+      };
+    },
+    []
+  );
+
+  const registerLensElement = useCallback((el: HTMLElement | null) => {
+    lensElRef.current = el;
+  }, []);
+
+  const registerPanel = useCallback(
+    (id: string, el: HTMLElement, radiusPx: number, layerOrder: number) => {
+      panelsRef.current.set(id, {
+        id,
+        el,
+        radiusPx,
+        layerOrder,
+        hover: 0,
+        opacity: 1,
+      });
+    },
+    []
+  );
+
+  const unregisterPanel = useCallback((id: string) => {
+    panelsRef.current.delete(id);
+  }, []);
+
+  const setPanelHover = useCallback((id: string, hovered: boolean) => {
+    const p = panelsRef.current.get(id);
+    if (p) p.hover = hovered ? 1 : 0;
+  }, []);
+
+  const triggerShockwave = useCallback(
+    (clientX?: number, clientY?: number, strength = 1.0) => {
+      let x = 0.5;
+      let y = 0.5;
+      if (
+        typeof clientX === 'number' &&
+        typeof clientY === 'number' &&
+        lensElRef.current
+      ) {
+        const rect = lensElRef.current.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          x = Math.max(0.05, Math.min(0.95, (clientX - rect.left) / rect.width));
+          y = Math.max(0.05, Math.min(0.95, 1 - (clientY - rect.top) / rect.height));
+        }
+      }
+      const nowSec = typeof performance !== 'undefined' ? performance.now() * 0.001 : 0;
+      const next = [...ripplesRef.current, { x, y, createdAt: nowSec, strength }];
+      ripplesRef.current = next.slice(-4);
+    },
+    []
+  );
+
+  const syncMajlisParticipants = useCallback((participants: MajlisParticipant[]) => {
+    const activeOnline = participants.filter((p) => p.isOnline).slice(0, 12);
+    orbsRef.current = orbsRef.current.map((existing, idx) => {
+      const p = activeOnline[idx];
+      if (!p) {
+        return { ...existing, active: false, merging: false, mergeProgress: 0 };
+      }
+      const angle = (idx / Math.max(activeOnline.length, 1)) * Math.PI * 2 + 0.3;
+      const distX = 0.22 + (idx % 3) * 0.065;
+      const distY = 0.14 + (idx % 2) * 0.06;
+      return {
+        x: 0.5 + Math.cos(angle) * distX,
+        y: 0.54 + Math.sin(angle) * distY,
+        radius: 0.03 + Math.min(p.completedJuzCount, 5) * 0.004,
+        active: true,
+        color: hexToRgb01(p.orbColor),
+        mergeProgress: existing.merging ? existing.mergeProgress : 0,
+        merging: existing.merging,
+      };
+    });
+  }, []);
+
+  const triggerCrescentMerge = useCallback((hexColor?: string) => {
+    crescentPulseRef.current = 1.0;
+    const list = orbsRef.current;
+    const targetIdx = list.findIndex((o) => o.active && !o.merging);
+    const idx = targetIdx >= 0 ? targetIdx : 0;
+    list[idx] = {
+      ...list[idx],
+      active: true,
+      merging: true,
+      mergeProgress: 0.01,
+      ...(hexColor ? { color: hexToRgb01(hexColor) } : {}),
+    };
+    triggerShockwave(undefined, undefined, 1.35);
+  }, [triggerShockwave]);
+
+  const value = useMemo<LiquidGlassContextValue>(
+    () => ({
+      glassMode,
+      toggleGlassMode,
+      liteMode,
+      toggleLiteMode,
+      webglContextLost,
+      setWebglContextLost,
+      gpuProfile,
+      palette,
+      setAtmosphere,
+      atmosphereRef,
+      tiltRef,
+      ripplesRef,
+      lensElRef,
+      lensHoverRef,
+      panelsRef,
+      orbsRef,
+      crescentPulseRef,
+      registerLensElement,
+      registerPanel,
+      unregisterPanel,
+      setPanelHover,
+      triggerShockwave,
+      syncMajlisParticipants,
+      triggerCrescentMerge,
+      gyroSupported,
+      gyroGranted,
+      requestGyroPermission,
+      backgroundConfig,
+      resolvedBackgroundUrl,
+      uploadOriginalBackground,
+      updateBackgroundConfig,
+      resetBackgroundConfig,
+      focusMode,
+      toggleFocusMode,
+    }),
+    [
+      glassMode,
+      toggleGlassMode,
+      liteMode,
+      toggleLiteMode,
+      webglContextLost,
+      gpuProfile,
+      palette,
+      setAtmosphere,
+      registerLensElement,
+      registerPanel,
+      unregisterPanel,
+      setPanelHover,
+      triggerShockwave,
+      syncMajlisParticipants,
+      triggerCrescentMerge,
+      gyroSupported,
+      gyroGranted,
+      requestGyroPermission,
+      backgroundConfig,
+      resolvedBackgroundUrl,
+      uploadOriginalBackground,
+      updateBackgroundConfig,
+      resetBackgroundConfig,
+      focusMode,
+      toggleFocusMode,
+    ]
+  );
+
+  return (
+    <LiquidGlassContext.Provider value={value}>
+      {children}
+    </LiquidGlassContext.Provider>
+  );
+}
+
+export function useLiquidGlass() {
+  const ctx = useContext(LiquidGlassContext);
+  if (!ctx) {
+    throw new Error('useLiquidGlass must be used within LiquidGlassProvider');
+  }
+  return ctx;
+}

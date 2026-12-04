@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "appId": "app.mishkah.spiritual",
+  "generatedAt": "2026-12-04T14:56:19.809Z",
+  "channels": {
+    "stable": {
+      "version": "6.3.0",
+      "versionCode": 630,
+      "channel": "stable",
+      "releasedAt": "2026-12-04T14:56:19.810Z",
+      "minSupportedVersion": "5.0.0",
+      "mandatory": false,
+      "title": {
+        "ar": "نظام التحديث المباشر المتقدم من داخل التطبيق",
+        "fr": "Système avancé de mise à jour en direct intégrée",
+        "en": "Advanced In-App Live Update Center"
+      },
+      "summary": {
+        "ar": "تحديثات فورية سلسة للويب وتطبيق أندرويد مع التحقق التشفيري SHA-256، تتبع سرعة التحميل الحي، وقنوات الإصدارات المستقرة والتجريبية.",
+        "fr": "Mises à jour fluides pour le Web et Android avec vérification cryptographique SHA-256, suivi en temps réel et canaux Stable/Bêta.",
+        "en": "Seamless live updates for Web PWA and Android Native with SHA-256 verification, real-time download telemetry, and Stable/Beta channels."
+      },
+      "changelog": [
+        {
+          "type": "feature",
+          "ar": "مركز التحديث المباشر داخل التطبيق بواجهة الزجاج السائل وسجل التغييرات التفصيلي",
+          "fr": "Centre de mises à jour en direct Liquid Glass avec journal détaillé des nouveautés",
+          "en": "Liquid Glass In-App Live Update Center with rich categorized release notes"
+        },
+        {
+          "type": "feature",
+          "ar": "محرك تحميل وتثبيت APK أصلي لأندرويد مع شريط تقدم حي، سرعة التحميل، والوقت المتبقي",
+          "fr": "Téléchargeur et installateur APK natif Android avec progression, débit et temps restant en direct",
+          "en": "Native Android APK streaming downloader & installer with live progress, speed, and ETA telemetry"
+        },
+        {
+          "type": "security",
+          "ar": "تحقق تشفيري تلقائي ببصمة SHA-256 وفحص هوية الحزمة قبل تثبيت أي تحديث",
+          "fr": "Vérification cryptographique SHA-256 et contrôle d'identité du paquet avant installation",
+          "en": "Automatic SHA-256 cryptographic checksum and package identity verification before installation"
+        },
+        {
+          "type": "improvement",
+          "ar": "إدارة احترافية لدورة حياة Service Worker مع تحديث فوري وإصلاح ذكي للذاكرة دون مساس بتلاوات القرآن المحفوظة",
+          "fr": "Gestion avancée du Service Worker avec application instantanée et réparation du cache sans perdre les récitations hors ligne",
+          "en": "Controlled Service Worker lifecycle with instant hot-apply and smart cache repair preserving offline Quran audio"
+        },
+        {
+          "type": "performance",
+          "ar": "دعم قنوات التحديث (المستقرة / التجريبية) ومصادر التحديث المخصصة وروابط GitHub Releases",
+          "fr": "Prise en charge des canaux Stable/Bêta, serveurs miroirs personnalisés et GitHub Releases",
+          "en": "Support for Stable/Beta update channels, custom manifest mirrors, and GitHub Releases auto-detection"
+        }
+      ],
+      "android": {
+        "apkUrl": "",
+        "storeUrl": "",
+        "sha256": "b6bb5a942013a318e7e781bfeb11cfafab1e5db0c1f4d2d0154e63a609272bd5",
+        "fileSizeBytes": 40224468,
+        "minSdk": 24
+      },
+      "ios": {
+        "appStoreUrl": "",
+        "testFlightUrl": "",
+        "pwaRefreshSupported": true
+      },
+      "web": {
+        "swVersion": "mishkah-v6.3.0",
+        "forceReload": false
+      }
+    },
+    "beta": {
+      "version": "6.3.0",
+      "versionCode": 630,
+      "channel": "beta",
+      "releasedAt": "2026-12-04T15:00:00Z",
+      "minSupportedVersion": "5.0.0",
+      "mandatory": false,
+      "title": {
+        "ar": "قناة مِشكاة التجريبية (Beta)",
+        "fr": "Canal Bêta Mishkah",
+        "en": "Mishkah Beta Channel"
+      },
+      "summary": {
+        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v6.3.0.",
+        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v6.3.0.",
+        "en": "You are on the latest available build in the Beta channel v6.3.0."
+      },
+      "changelog": [
+        {
+          "type": "feature",
+          "ar": "نظام التحديث المباشر المتقدم مع التحقق التشفيري SHA-256",
+          "fr": "Système de mise à jour en direct avancé avec vérification SHA-256",
+          "en": "Advanced In-App Live Update system with SHA-256 verification"
+        }
+      ],
+      "android": {
+        "apkUrl": "",
+        "storeUrl": "",
+        "sha256": "",
+        "fileSizeBytes": 0,
+        "minSdk": 24
+      },
+      "ios": {
+        "appStoreUrl": "",
+        "testFlightUrl": "",
+        "pwaRefreshSupported": true
+      },
+      "web": {
+        "swVersion": "mishkah-v6.3.0",
+        "forceReload": false
+      }
+    }
+  }
+}

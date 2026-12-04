@@ -1,0 +1,16 @@
+node_modules/
+.next/
+out/
+.capacitor_api_stash/
+android/
+ios-native/
+*.apk
+*.aab
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
+.vapid-keys.json
+*.log
+tsconfig.tsbuildinfo

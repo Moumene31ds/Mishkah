@@ -1,0 +1,612 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import { RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
+import { useLiquidGlass } from '@/components/LiquidGlassProvider';
+import { audioEngine } from '@/lib/audioEngine';
+import {
+  formatClockAr,
+  formatLocalizedHijriDate,
+  getLocalizedPhaseLabel,
+  getLocalizedPrayerName,
+  type PrayerScheduleSnapshot,
+} from '@/lib/prayerEngine';
+import { formatLocalizedNumber, useI18n } from '@/lib/i18n';
+
+const TASBIH_PHRASES = [
+  { id: 'subhan', label: 'سبحان الله', target: 33 },
+  { id: 'hamd', label: 'الحمد لله', target: 33 },
+  { id: 'akbar', label: 'الله أكبر', target: 34 },
+  { id: 'istighfar', label: 'أستغفر الله العظيم', target: 100 },
+  { id: 'afw', label: 'اللهم إنك عفو تحب العفو فاعف عنا', target: 33 },
+];
+
+function resolvePostSalahChainStage(stepInHundred: number, locale: string) {
+  if (stepInHundred < 33) {
+    return {
+      stageIdx: 1,
+      arabic: 'سُبْحَانَ اللَّهِ',
+      translation: locale === 'fr' ? 'Gloire à Allah (Étape 1/4)' : 'Glory be to Allah (1/4)',
+      stageCurrent: stepInHundred + 1,
+      stageTarget: 33,
+    };
+  }
+  if (stepInHundred < 66) {
+    return {
+      stageIdx: 2,
+      arabic: 'الْحَمْدُ لِلَّهِ',
+      translation: locale === 'fr' ? 'Louange à Allah (Étape 2/4)' : 'All Praise to Allah (2/4)',
+      stageCurrent: stepInHundred - 33 + 1,
+      stageTarget: 33,
+    };
+  }
+  if (stepInHundred < 99) {
+    return {
+      stageIdx: 3,
+      arabic: 'اللَّهُ أَكْبَرُ',
+      translation: locale === 'fr' ? 'Allah est le Plus Grand (Étape 3/4)' : 'Allah is Greatest (3/4)',
+      stageCurrent: stepInHundred - 66 + 1,
+      stageTarget: 33,
+    };
+  }
+  return {
+    stageIdx: 4,
+    arabic: 'لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ (ختم ١٠٠)',
+    translation: locale === 'fr' ? 'Sceau des 100 — Unicité absolue (4/4)' : 'Seal of 100 — Tawhid (4/4)',
+    stageCurrent: 1,
+    stageTarget: 1,
+  };
+}
+
+interface FluidHorizonLensProps {
+  schedule: PrayerScheduleSnapshot;
+  mounted?: boolean;
+  tasbihCount: number;
+  dailyTasbihTotal?: number;
+  customPhrases?: Array<{ id: string; label: string; target: number }>;
+  externalPhraseSelection?: { label: string; seq: number } | null;
+  onIncrementTasbih: () => void;
+  onResetTasbih: () => void;
+  compactCover?: boolean;
+}
+
+export const FluidHorizonLens = React.memo(function FluidHorizonLens({
+  schedule,
+  mounted = true,
+  tasbihCount,
+  dailyTasbihTotal = 0,
+  customPhrases = [],
+  externalPhraseSelection = null,
+  onIncrementTasbih,
+  onResetTasbih,
+  compactCover = false,
+}: FluidHorizonLensProps) {
+  const lensRef = useRef<HTMLDivElement | null>(null);
+  const {
+    liteMode,
+    webglContextLost,
+    glassMode,
+    registerLensElement,
+    lensHoverRef,
+    triggerShockwave,
+    triggerCrescentMerge,
+  } = useLiquidGlass();
+  const useCssGlass = liteMode || webglContextLost;
+  const { locale, t } = useI18n();
+
+  const [phraseIdx, setPhraseIdx] = useState(0);
+  const [chain100Mode, setChain100Mode] = useState(false);
+  const [chainStep, setChainStep] = useState(0);
+  const [cssRipples, setCssRipples] = useState<number[]>([]);
+  const [showFastingTimer, setShowFastingTimer] = useState(false);
+
+  const allPhrases = customPhrases.length > 0 ? [...TASBIH_PHRASES, ...customPhrases] : TASBIH_PHRASES;
+  const activePhrase = allPhrases[phraseIdx % allPhrases.length];
+
+  useEffect(() => {
+    if (!externalPhraseSelection) return;
+    const foundIdx = allPhrases.findIndex((p) => p.label === externalPhraseSelection.label);
+    if (foundIdx >= 0) {
+      setChain100Mode(false);
+      setPhraseIdx(foundIdx);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalPhraseSelection?.seq, customPhrases.length]);
+
+  const chainInCycle = chainStep % 100;
+  const chainStage = resolvePostSalahChainStage(chainInCycle, locale);
+
+  const cycleCount = chain100Mode
+    ? chainStep === 0
+      ? 0
+      : ((chainStep - 1) % 100) + 1
+    : tasbihCount === 0
+      ? 0
+      : ((tasbihCount - 1) % Math.max(1, activePhrase.target)) + 1;
+  const effectiveTarget = chain100Mode ? 100 : Math.max(1, activePhrase.target);
+  const cycleProgress = cycleCount / effectiveTarget;
+
+  useEffect(() => {
+    registerLensElement(lensRef.current);
+    return () => registerLensElement(null);
+  }, [registerLensElement]);
+
+  const handleLensTap = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const clientX =
+      e.clientX ||
+      (lensRef.current ? lensRef.current.getBoundingClientRect().left + 140 : undefined);
+    const clientY =
+      e.clientY ||
+      (lensRef.current ? lensRef.current.getBoundingClientRect().top + 140 : undefined);
+    triggerShockwave(clientX, clientY, 1.2);
+
+    if (chain100Mode) {
+      const nextStep = chainStep + 1;
+      const mod = nextStep % 100;
+      const isStageMilestone = mod === 33 || mod === 66 || mod === 99 || mod === 0;
+      audioEngine.playCrystalDroplet(chainStep, true, isStageMilestone ? 1 : 999);
+      if (mod === 0) {
+        triggerCrescentMerge('#fde68a');
+      }
+      setChainStep(nextStep);
+    } else {
+      audioEngine.playCrystalDroplet(tasbihCount, true, activePhrase.target);
+    }
+    onIncrementTasbih();
+
+    if (useCssGlass) {
+      const id = Date.now();
+      setCssRipples((prev) => [...prev.slice(-3), id]);
+      setTimeout(() => {
+        setCssRipples((prev) => prev.filter((item) => item !== id));
+      }, 850);
+    }
+  };
+
+  const showingFasting = schedule.ramadanFasting.active && showFastingTimer;
+  const countdownText = showingFasting
+    ? schedule.ramadanFasting.formattedCountdown
+    : schedule.nextPrayer.formattedCountdown;
+
+  const progressRatio = Math.max(0, Math.min(1, schedule.nextPrayer.progressRatio || 0));
+  const progressPct = Math.round(progressRatio * 100);
+  const prayerOrbitCircumference = 2 * Math.PI * 95;
+  const tasbihOrbitCircumference = 2 * Math.PI * 89;
+  const prayerAngleRad = progressRatio * 2 * Math.PI;
+  const prayerTipX = 100 + 95 * Math.cos(prayerAngleRad);
+  const prayerTipY = 100 + 95 * Math.sin(prayerAngleRad);
+
+  return (
+    <div className="relative flex flex-col items-center justify-center my-1 sm:my-2 select-none max-w-full">
+      {/* Subtle Ambient Halo Aura behind the Circular Liquid Glass Orb */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-4 rounded-full opacity-55 blur-2xl"
+        style={{
+          background: `radial-gradient(circle at 50% 45%, ${schedule.palette.accentHex}38 0%, rgba(56, 189, 248, 0.14) 45%, transparent 72%)`,
+        }}
+      />
+
+      {/* Main True Circular Optical Liquid Glass Orb (Zero Glassmorphism Frosting) */}
+      <motion.div
+        ref={lensRef}
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse') lensHoverRef.current = 1;
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'mouse') lensHoverRef.current = 0;
+        }}
+        whileTap={{ scale: 0.985 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+        className={`mishkah-liquid-lens relative aspect-square rounded-full flex flex-col items-center justify-between touch-manipulation transition-all duration-300 ${
+          compactCover
+            ? 'w-[min(88vw,286px)] px-5 py-4 gap-1'
+            : 'w-[clamp(312px,min(90vw,412px),392px)] px-6 py-5 sm:px-7 sm:py-6 gap-1.5'
+        } ${
+          useCssGlass
+            ? glassMode === 'tinted'
+              ? 'mishkah-liquid-lens-css-tinted'
+              : 'mishkah-liquid-lens-css-clear'
+            : glassMode === 'tinted'
+              ? 'mishkah-liquid-lens-webgl-tinted'
+              : 'mishkah-liquid-lens-webgl-clear'
+        }`}
+      >
+        {/* Dedicated Optical Specular, Caustic Halo & Circular Astrolabe Rings (clipped cleanly inside circle, NEVER clipping text!) */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 rounded-full overflow-hidden pointer-events-none z-0"
+        >
+          {/* Rotating Ultra-Fine Prismatic Caustic Sheen */}
+          <div
+            className="mishkah-orb-caustic-spin absolute -inset-2 rounded-full opacity-75"
+            style={{
+              background:
+                'conic-gradient(from 35deg, rgba(255,255,255,0.16) 0deg, transparent 58deg, rgba(125,211,252,0.10) 135deg, transparent 210deg, rgba(253,230,138,0.12) 290deg, rgba(255,255,255,0.16) 360deg)',
+            }}
+          />
+
+          {/* Curved Top Convex Crystal Dome Reflection */}
+          <div
+            className="absolute top-[3%] left-1/2 -translate-x-1/2 w-[78%] h-[36%] rounded-full opacity-80"
+            style={{
+              background:
+                'linear-gradient(175deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.08) 44%, transparent 76%)',
+            }}
+          />
+
+          {/* Subtle Lower Internal Caustic Bounce */}
+          <div
+            className="absolute bottom-[2%] left-1/2 -translate-x-1/2 w-[74%] h-[30%] rounded-full opacity-70"
+            style={{
+              background: `radial-gradient(ellipse at 50% 85%, ${schedule.palette.accentHex}4d 0%, rgba(255,255,255,0.10) 44%, transparent 74%)`,
+            }}
+          />
+
+          {/* Precision Concentric Astronomical & Tasbih Orbital Progress Rings */}
+          <svg
+            viewBox="0 0 200 200"
+            className="absolute inset-0 w-full h-full"
+          >
+            <g transform="rotate(-90 100 100)">
+              {/* Outer Prayer Horizon Track */}
+              <circle
+                cx="100"
+                cy="100"
+                r="95"
+                fill="none"
+                stroke="rgba(255,255,255,0.11)"
+                strokeWidth="1.25"
+              />
+              {mounted && (
+                <>
+                  <circle
+                    cx="100"
+                    cy="100"
+                    r="95"
+                    fill="none"
+                    stroke={schedule.palette.accentHex}
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeDasharray={prayerOrbitCircumference}
+                    strokeDashoffset={prayerOrbitCircumference * (1 - progressRatio)}
+                    opacity="0.88"
+                  />
+                  <circle
+                    cx={prayerTipX}
+                    cy={prayerTipY}
+                    r="3.2"
+                    fill="#ffffff"
+                    stroke={schedule.palette.accentHex}
+                    strokeWidth="1.4"
+                  />
+                </>
+              )}
+
+              {/* Inner Tasbih Cycle Whisper Ring */}
+              <circle
+                cx="100"
+                cy="100"
+                r="89"
+                fill="none"
+                stroke="rgba(255,255,255,0.06)"
+                strokeWidth="1"
+              />
+              <circle
+                cx="100"
+                cy="100"
+                r="89"
+                fill="none"
+                stroke={chain100Mode ? '#34d399' : 'rgba(125,211,252,0.82)'}
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeDasharray={tasbihOrbitCircumference}
+                strokeDashoffset={
+                  tasbihOrbitCircumference * (1 - Math.max(0.02, cycleProgress))
+                }
+                opacity="0.82"
+              />
+            </g>
+          </svg>
+
+          {/* Double-Wall Chromatic Optical Rim (Cyan/White/Amber Prism Edge) */}
+          <div
+            className="absolute inset-[1px] rounded-full"
+            style={{
+              boxShadow:
+                'inset 0 2px 2.5px rgba(255,255,255,0.58), inset 0 -2px 3px rgba(255,255,255,0.22), inset 2.5px 0 8px rgba(125,211,252,0.28), inset -2.5px 0 8px rgba(253,230,138,0.28)',
+            }}
+          />
+
+          {/* CSS/SVG Liquid Meniscus & Ripple Rings when WebGL is paused/lite */}
+          {useCssGlass && (
+            <>
+              <div
+                className="absolute inset-x-0 bottom-0 transition-all duration-700"
+                style={{
+                  height: `${Math.max(8, Math.round(progressRatio * 100))}%`,
+                  background: `linear-gradient(180deg, ${schedule.palette.accentHex}2e 0%, ${schedule.palette.accentHex}0e 100%)`,
+                  borderTop: `1.5px solid ${schedule.palette.accentHex}85`,
+                  boxShadow: `inset 0 6px 20px ${schedule.palette.accentHex}28`,
+                }}
+              />
+              {cssRipples.map((rid) => (
+                <span
+                  key={rid}
+                  className="absolute inset-6 rounded-full border border-white/55 animate-ping"
+                />
+              ))}
+            </>
+          )}
+        </div>
+
+        {/* Dedicated sibling Tasbih button so inner controls are never nested inside role="button" */}
+        <button
+          type="button"
+          onClick={handleLensTap}
+          aria-label={t.lens.ariaLabel}
+          className="absolute inset-0 z-[1] rounded-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80"
+        />
+
+        {/* Top Crescent & Circadian Phase Telemetry + Always-Visible Texts */}
+        <TopPhaseBlock
+          schedule={schedule}
+          mounted={mounted}
+          tasbihCount={chain100Mode ? chainStep : tasbihCount}
+          cycleCount={cycleCount}
+          dailyTasbihTotal={dailyTasbihTotal}
+          chain100Mode={chain100Mode}
+          chainStage={chainStage}
+          onToggleChain100={() => {
+            setChain100Mode((v) => !v);
+            setChainStep(0);
+          }}
+          activePhraseId={activePhrase.id}
+          activePhraseLabel={activePhrase.label}
+          activePhraseTarget={effectiveTarget}
+          progressPct={progressPct}
+          showFastingTimer={showFastingTimer}
+          setShowFastingTimer={setShowFastingTimer}
+          onCyclePhrase={() => {
+            if (chain100Mode) {
+              setChain100Mode(false);
+              setPhraseIdx(0);
+            } else {
+              setPhraseIdx((i) => (i + 1) % allPhrases.length);
+            }
+          }}
+          onResetTasbih={() => {
+            setChainStep(0);
+            onResetTasbih();
+          }}
+          formattedCountdown={countdownText}
+          compactCover={compactCover}
+        />
+      </motion.div>
+    </div>
+  );
+});
+
+function TopPhaseBlock({
+  schedule,
+  mounted,
+  tasbihCount,
+  cycleCount,
+  dailyTasbihTotal,
+  chain100Mode,
+  chainStage,
+  onToggleChain100,
+  activePhraseId,
+  activePhraseLabel,
+  activePhraseTarget,
+  progressPct,
+  showFastingTimer,
+  setShowFastingTimer,
+  onCyclePhrase,
+  onResetTasbih,
+  formattedCountdown,
+  compactCover,
+}: {
+  schedule: PrayerScheduleSnapshot;
+  mounted: boolean;
+  tasbihCount: number;
+  cycleCount: number;
+  dailyTasbihTotal: number;
+  chain100Mode: boolean;
+  chainStage: ReturnType<typeof resolvePostSalahChainStage>;
+  onToggleChain100: () => void;
+  activePhraseId: string;
+  activePhraseLabel: string;
+  activePhraseTarget: number;
+  progressPct: number;
+  showFastingTimer: boolean;
+  setShowFastingTimer: React.Dispatch<React.SetStateAction<boolean>>;
+  onCyclePhrase: () => void;
+  onResetTasbih: () => void;
+  formattedCountdown: string;
+  compactCover: boolean;
+}) {
+  const { locale, t } = useI18n();
+  const localizedPhrase = t.lens.tasbihPhrases.find((p) => p.id === activePhraseId);
+  const rounds = Math.floor(tasbihCount / Math.max(1, activePhraseTarget));
+  const nextPrayerName = getLocalizedPrayerName(schedule.nextPrayer.key, locale);
+  const nextPrayerClock = mounted
+    ? formatClockAr(schedule.nextPrayer.time, schedule.coordinates.timeZone)
+    : '--:--';
+
+  const fastingTargetLabel =
+    locale === 'fr'
+      ? schedule.ramadanFasting.isFastingWindow
+        ? 'Jusqu’à l’Iftar (Maghrib)'
+        : 'Jusqu’au Souhour (Fajr)'
+      : locale === 'en'
+        ? schedule.ramadanFasting.isFastingWindow
+          ? 'Until Iftar (Maghrib)'
+          : 'Until Suhoor (Fajr)'
+        : schedule.ramadanFasting.targetLabelAr;
+
+  const isShowingFasting = showFastingTimer && schedule.ramadanFasting.active;
+  const countdownHeading = isShowingFasting
+    ? fastingTargetLabel
+    : `${t.lens.remainingTo} ${nextPrayerName}`;
+
+  const displayArabic = chain100Mode
+    ? chainStage.arabic
+    : localizedPhrase
+      ? localizedPhrase.arabic
+      : activePhraseLabel;
+
+  const displaySubTranslation = chain100Mode
+    ? locale === 'ar'
+      ? `المرحلة ${formatLocalizedNumber(chainStage.stageIdx, locale)}/٤ (${formatLocalizedNumber(chainStage.stageCurrent, locale)}/${formatLocalizedNumber(chainStage.stageTarget, locale)})`
+      : chainStage.translation
+    : localizedPhrase && locale !== 'ar'
+      ? localizedPhrase.translation
+      : null;
+
+  return (
+    <>
+      {/* 1. Top Telemetry (Inscribed Circular Chord): Circadian Phase + Lunar Illumination + Hijri Date */}
+      <div className="relative z-10 flex flex-col items-center gap-1 text-center pointer-events-none w-full max-w-[78%] pt-0.5">
+        <div className="inline-flex items-center justify-center flex-wrap gap-1 px-2.5 py-0.5 rounded-full bg-black/50 border border-white/25 text-[10.5px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,0.45)]">
+          <span
+            className="w-1.5 h-1.5 rounded-full animate-pulse shrink-0"
+            style={{ backgroundColor: schedule.palette.accentHex }}
+          />
+          <span>
+            {mounted
+              ? getLocalizedPhaseLabel(schedule.phase, locale, schedule.palette.labelAr)
+              : t.lens.astronomicalLabel}
+          </span>
+          <span className="text-white/55">•</span>
+          <span className="font-mono text-[10px] text-amber-200" dir="ltr">
+            {mounted ? `${schedule.moon.illuminationPct}%` : '--%'} ☾
+          </span>
+        </div>
+
+        <p className="text-[11px] sm:text-xs font-bold text-white tracking-wide [text-shadow:0_1px_4px_rgba(0,0,0,0.95),0_2px_12px_rgba(0,0,0,0.85)] px-1 leading-snug">
+          {mounted
+            ? formatLocalizedHijriDate(schedule.hijri, locale)
+            : t.lens.resolving}
+        </p>
+      </div>
+
+      {/* 2. Center Astronomical Prayer Countdown + Exact Entry Time + Elapsed % */}
+      <div className="relative z-10 flex flex-col items-center text-center my-auto pointer-events-none w-full max-w-[90%]">
+        <div className="inline-flex items-center justify-center flex-wrap gap-1.5 mb-0.5">
+          <span className="text-xs sm:text-sm font-extrabold text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.95),0_2px_14px_rgba(0,0,0,0.85)]">
+            {mounted ? countdownHeading : t.lens.computing}
+          </span>
+          {mounted && !isShowingFasting && (
+            <span
+              dir="ltr"
+              className="px-2 py-0.5 rounded-full bg-black/48 border border-amber-300/35 font-mono text-[10px] font-bold text-amber-200 shadow-sm"
+            >
+              {nextPrayerClock} · {progressPct}%
+            </span>
+          )}
+        </div>
+
+        <div
+          dir="ltr"
+          className={`font-mono tabular-nums leading-none font-extrabold tracking-tight text-white [text-shadow:0_2px_10px_rgba(0,0,0,0.95),0_4px_24px_rgba(0,0,0,0.85)] ${
+            compactCover
+              ? 'text-[1.7rem]'
+              : 'text-[clamp(1.75rem,6.2vw,2.55rem)]'
+          }`}
+        >
+          {mounted ? formattedCountdown : '--:--:--'}
+        </div>
+
+        {schedule.ramadanFasting.active && (
+          <button
+            type="button"
+            data-no-tasbih="true"
+            onClick={() => setShowFastingTimer((v) => !v)}
+            className="pointer-events-auto mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 min-h-[26px] rounded-full bg-amber-500/25 hover:bg-amber-500/35 border border-amber-300/45 text-[10px] font-bold text-amber-100 shadow-md transition"
+          >
+            <Sparkles className="w-3 h-3 shrink-0" />
+            <span>
+              {showFastingTimer
+                ? `${t.lens.showPrayerCountdown} ${nextPrayerName}`
+                : fastingTargetLabel}
+            </span>
+          </button>
+        )}
+      </div>
+
+      {/* 3. Bottom Interactive Tasbih (Inscribed Lower Chord) — Full Unclipped Phrase & Counter */}
+      <div className="relative z-10 w-full max-w-[82%] flex flex-col items-center gap-1 pointer-events-none pb-1">
+        <div className="flex items-center justify-center flex-wrap gap-1 w-full">
+          <button
+            type="button"
+            data-no-tasbih="true"
+            onClick={onCyclePhrase}
+            className="pointer-events-auto inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold text-amber-100 hover:text-white bg-black/50 hover:bg-black/65 border border-white/25 transition max-w-[205px] sm:max-w-[240px] min-h-[28px] py-1 px-2.5 rounded-2xl shadow-sm touch-manipulation"
+            title={t.lens.switchPhraseTitle}
+          >
+            <span className="whitespace-normal text-center leading-tight break-words">
+              {displayArabic}
+            </span>
+            <RefreshCw className="w-3 h-3 text-amber-300 shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            data-no-tasbih="true"
+            onClick={onToggleChain100}
+            className={`pointer-events-auto px-2 py-0.5 min-h-[28px] rounded-full text-[10px] font-extrabold border transition shrink-0 touch-manipulation ${
+              chain100Mode
+                ? 'bg-emerald-500/40 border-emerald-300/70 text-emerald-50 shadow-sm'
+                : 'bg-black/48 hover:bg-black/62 border-white/25 text-white'
+            }`}
+            title={
+              locale === 'fr'
+                ? 'Tasbih post-prière 100× (33+33+33+1)'
+                : locale === 'en'
+                  ? 'Sunnah Post-Salah 100× Chain (33+33+33+1)'
+                  : 'تسبيح ختم الصلاة المتسلسل (٣٣ + ٣٣ + ٣٣ + ١ = ١٠٠)'
+            }
+          >
+            {locale === 'ar' ? '١٠٠×' : '100×'}
+          </button>
+        </div>
+
+        {displaySubTranslation && (
+          <span className="text-[10px] font-semibold text-emerald-100 text-center max-w-[90%] leading-tight [text-shadow:0_1px_4px_rgba(0,0,0,0.95)] px-1">
+            {displaySubTranslation}
+          </span>
+        )}
+
+        <div className="flex items-center gap-1.5 flex-wrap justify-center max-w-[94%]">
+          <span className="text-[10.5px] font-bold text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.95)]">
+            {mounted && dailyTasbihTotal > 0
+              ? `${t.lens.todayTotal} ${formatLocalizedNumber(dailyTasbihTotal, locale)}`
+              : t.lens.tapToTasbih}
+          </span>
+          <span
+            dir="ltr"
+            className="font-mono tabular-nums px-2 py-0.5 rounded-full bg-black/55 border border-white/25 text-[11px] font-extrabold text-white shadow-sm"
+          >
+            {cycleCount} / {activePhraseTarget}
+          </span>
+          {rounds > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-400/30 border border-amber-300/55 text-[10px] font-extrabold text-amber-100">
+              {rounds}×
+            </span>
+          )}
+          <button
+            type="button"
+            data-no-tasbih="true"
+            onClick={onResetTasbih}
+            aria-label={t.lens.resetTasbihAria}
+            className="pointer-events-auto w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full bg-black/52 hover:bg-black/70 active:scale-90 text-white border border-white/25 transition touch-manipulation"
+          >
+            <RotateCcw className="w-3 h-3" />
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}

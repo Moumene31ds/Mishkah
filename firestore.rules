@@ -1,0 +1,819 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures
+// for the Mishkah ("مِشكاة") Real-Time Group Khatmah ("Majlis") feature:
+//
+// Collection: majlis_rooms
+// Document ID: {roomId} (string, 3..32 chars; invite-only via exact get, list denied)
+// Fields:
+//   - id: string (required, immutable, must equal roomId, 3..32 chars)
+//   - title: string (required, 1..80 chars, host-only updatable)
+//   - hostId: string (required, immutable, must equal request.auth.uid on create, 1..128 chars)
+//   - hostName: string (required, 1..40 chars, host-only updatable)
+//   - khatmahCycle: int (required, == 1 on create, monotonic +0 or +1 on update, 1..100000;
+//       +1 requires juzStatus reset to empty map {}, and for non-hosts requires >= 29
+//       completed Juz with the remaining Juz completable by the caller)
+//   - createdAt: timestamp or number (required, immutable, > 0)
+//   - updatedAt: timestamp or number (required, > 0)
+//   - juzStatus: map (required, up to 30 keys "1".."30")
+//       Each value is a map:
+//         - status: string (required, "available" | "reading" | "completed")
+//         - ownerId: string (required 1..128 chars when status != "available",
+//             must equal request.auth.uid on create and on non-host updates;
+//             must be omitted or empty when status == "available")
+//         - ownerName: string (optional, <= 40 chars; omitted or empty when status == "available")
+//         - orbColor: string (optional, <= 16 chars; omitted or empty when status == "available")
+//         - updatedAt: timestamp or number (required, >= 0)
+//
+// Subcollection: majlis_rooms/{roomId}/participants
+// Document ID: {participantId} (must equal request.auth.uid for writes)
+// Read Access:
+//   - get: authenticated owner (participantId == uid), existing room member, or room host
+//   - list: authenticated existing room member or room host (bounded limit 1..50)
+// Fields:
+//   - uid: string (required, immutable, must equal participantId and request.auth.uid, 1..128 chars)
+//   - name: string (required, 1..40 chars)
+//   - orbColor: string (required, 4..16 chars)
+//   - currentJuz: int (required, 1..30)
+//   - completedJuzCount: int (required, == 0 on create, monotonic +0 or +1 on update, 0..3000)
+//   - isOnline: bool (required)
+//   - lastSeen: timestamp or number (required, >= 0)
+//   - lastCompletedAt: timestamp or number (optional, >= 0)
+//
+// Collection: user_profiles
+// Document ID: {userId} (string, 1..128 chars; must equal request.auth.uid; list denied)
+// Access:
+//   - get, create, update, delete: ONLY authenticated non-anonymous owner
+//     (request.auth.uid == userId && sign_in_provider != 'anonymous')
+//   - list: denied (no user enumeration)
+// Fields:
+//   - uid: string (required, immutable, 1..128 chars, must equal userId and request.auth.uid)
+//   - email: string (optional, <= 160 chars, empty or valid email format)
+//   - displayName: string (required, 1..80 chars)
+//   - photoURL: string (optional, <= 512 chars, empty or http(s) URL)
+//   - provider: string (required, 'google.com' | 'linked')
+//   - createdAt: timestamp or number (required, immutable, > 0)
+//   - updatedAt: timestamp or number (required, > 0)
+//   - lastDeviceLabel: string (optional, <= 80 chars)
+//   - preferences: map (optional, hasOnly: locale, method, madhab, highLatitudeRule,
+//       muezzinId, alertToneId, glassMode, foldableMode, notificationsJson,
+//       hijriOffsetDays, autoPrayerDnd)
+//   - spiritualStats: map (optional, hasOnly: khatmahPage, khatmahCycle, totalTasbih,
+//       streakDays, todayDateKey, todayPrayersCount, bookmarksCount, updatedAt)
+//   - encryptedVault: map (optional, hasOnly: format, payloadJson, updatedAt, byteSize)
+//
+// Subcollection: user_profiles/{userId}/devices
+// Document ID: {deviceId} (string, 1..64 chars)
+// Access:
+//   - get, create, update, delete: ONLY authenticated non-anonymous owner (userId)
+//   - list: ONLY authenticated non-anonymous owner with bounded limit (1..20)
+// Fields:
+//   - deviceId: string (required, immutable, 1..64 chars, must equal deviceId)
+//   - label: string (required, 1..80 chars)
+//   - platform: string (required, 'android' | 'ios' | 'web' | 'desktop' | 'foldable')
+//   - isFoldable: bool (required)
+//   - posture: string (optional, <= 32 chars)
+//   - lastSeen: timestamp or number (required, >= 0)
+//
+// ===============================================================
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if user owns the resource (for user-owned documents)
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if user is owner based on document's uid field
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    // Verify UID hasn't been tampered with on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length bounds
+    function validStringLength(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validate positive timestamp or positive finite epoch number (> 0)
+    // Rejects 0, negatives, NaN, and Infinity (1e14 ms is ~year 5138)
+    function isValidPositiveTimestampOrNumber(val) {
+      return (val is number && val > 0 && val <= 100000000000000) ||
+        (val is timestamp && val.toMillis() > 0);
+    }
+
+    // Validate non-negative timestamp or non-negative finite number (>= 0)
+    function isValidNonNegTimestampOrNumber(val) {
+      return (val is number && val >= 0 && val <= 100000000000000) ||
+        (val is timestamp && val.toMillis() >= 0);
+    }
+
+    // Validate roomId length constraints
+    function isValidRoomId(roomId) {
+      return validStringLength(roomId, 3, 32);
+    }
+
+    // Check if the parent Majlis room exists after the current request/batch/transaction completes
+    function roomExistsAfter(roomId) {
+      return existsAfter(/databases/$(database)/documents/majlis_rooms/$(roomId));
+    }
+
+    // Check if the authenticated caller is an existing participant of the room
+    function isRoomMember(roomId) {
+      return exists(/databases/$(database)/documents/majlis_rooms/$(roomId)/participants/$(request.auth.uid));
+    }
+
+    // Check if the authenticated caller is the host of the parent Majlis room
+    function isRoomHost(roomId) {
+      let roomPath = /databases/$(database)/documents/majlis_rooms/$(roomId);
+      return exists(roomPath) && get(roomPath).data.hostId == request.auth.uid;
+    }
+
+    // Check if the caller is authenticated via a non-anonymous provider and owns userId
+    function isNonAnonymousOwner(userId) {
+      return isOwner(userId) &&
+        ('firebase' in request.auth.token) &&
+        request.auth.token.firebase is map &&
+        ('sign_in_provider' in request.auth.token.firebase) &&
+        request.auth.token.firebase.sign_in_provider is string &&
+        request.auth.token.firebase.sign_in_provider != '' &&
+        request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Validate userId path segment length constraints
+    function isValidUserId(userId) {
+      return validStringLength(userId, 1, 128);
+    }
+
+    // Validate deviceId path segment length constraints
+    function isValidDeviceId(deviceId) {
+      return validStringLength(deviceId, 1, 64);
+    }
+
+    // Validate optional email string (empty or basic email format, <= 160 chars)
+    function isValidOptionalEmail(val) {
+      return val is string &&
+        val.size() <= 160 &&
+        (val.size() == 0 || val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$'));
+    }
+
+    // Validate optional HTTP/HTTPS URL string (empty or http(s) URL, <= 512 chars)
+    function isValidOptionalUrl(val) {
+      return val is string &&
+        val.size() <= 512 &&
+        (val.size() == 0 || val.matches('^https://.*') || val.matches('^http://.*'));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function validJuzKeyList() {
+      return [
+        '1', '2', '3', '4', '5', '6', '7', '8', '9', '10',
+        '11', '12', '13', '14', '15', '16', '17', '18', '19', '20',
+        '21', '22', '23', '24', '25', '26', '27', '28', '29', '30'
+      ];
+    }
+
+    // Validate optional/owner fields inside a Juz status map entry.
+    // - When requireOwnerId is false (status == 'available'): owner fields must be empty/omitted.
+    // - When requireOwnerId is true (status != 'available'): ownerId must be non-empty (1..128 chars),
+    //   and if expectedOwnerId is non-empty, ownerId must equal expectedOwnerId.
+    function isValidJuzOptionalFields(entry, ks, ak, requireOwnerId, expectedOwnerId) {
+      let oid = entry.get('ownerId', '');
+      let oname = entry.get('ownerName', '');
+      let ocolor = entry.get('orbColor', '');
+      return ks.hasOnly(ak) &&
+        oid is string && oid.size() <= 128 &&
+        oname is string && oname.size() <= 40 &&
+        ocolor is string && ocolor.size() <= 16 &&
+        (
+          !requireOwnerId
+            ? (oid.size() == 0 && oname.size() == 0 && ocolor.size() == 0)
+            : (oid.size() >= 1 && (expectedOwnerId == '' || oid == expectedOwnerId))
+        );
+    }
+
+    // Validate fields inside a Juz status map entry.
+    // Uses 2-key fast path for 'available' entries with only ['status', 'updatedAt'].
+    function isValidJuzFields(entry, ks, rk, ak, vs, expectedOwnerId) {
+      return ks.hasAll(rk) &&
+        entry.status in vs &&
+        isValidNonNegTimestampOrNumber(entry.updatedAt) &&
+        (
+          entry.status == 'available'
+            ? (ks.size() == 2 || isValidJuzOptionalFields(entry, ks, ak, false, ''))
+            : isValidJuzOptionalFields(entry, ks, ak, true, expectedOwnerId)
+        );
+    }
+
+    // Validate a single Juz status object (map)
+    function isValidJuzObj(entry, rk, ak, vs, expectedOwnerId) {
+      return entry is map &&
+        isValidJuzFields(entry, entry.keys(), rk, ak, vs, expectedOwnerId);
+    }
+
+    // --- Full / Host Juz Entry Validation (unrolled across 30 keys for CEL budget) ---
+
+    function isValidJuzGroup1(m, kv, rk, ak, vs, expOwner) {
+      return (!('1' in kv) || !('1' in m) || isValidJuzObj(m['1'], rk, ak, vs, expOwner)) &&
+        (!('2' in kv) || !('2' in m) || isValidJuzObj(m['2'], rk, ak, vs, expOwner)) &&
+        (!('3' in kv) || !('3' in m) || isValidJuzObj(m['3'], rk, ak, vs, expOwner)) &&
+        (!('4' in kv) || !('4' in m) || isValidJuzObj(m['4'], rk, ak, vs, expOwner)) &&
+        (!('5' in kv) || !('5' in m) || isValidJuzObj(m['5'], rk, ak, vs, expOwner)) &&
+        (!('6' in kv) || !('6' in m) || isValidJuzObj(m['6'], rk, ak, vs, expOwner)) &&
+        (!('7' in kv) || !('7' in m) || isValidJuzObj(m['7'], rk, ak, vs, expOwner)) &&
+        (!('8' in kv) || !('8' in m) || isValidJuzObj(m['8'], rk, ak, vs, expOwner)) &&
+        (!('9' in kv) || !('9' in m) || isValidJuzObj(m['9'], rk, ak, vs, expOwner)) &&
+        (!('10' in kv) || !('10' in m) || isValidJuzObj(m['10'], rk, ak, vs, expOwner));
+    }
+
+    function isValidJuzGroup2(m, kv, rk, ak, vs, expOwner) {
+      return (!('11' in kv) || !('11' in m) || isValidJuzObj(m['11'], rk, ak, vs, expOwner)) &&
+        (!('12' in kv) || !('12' in m) || isValidJuzObj(m['12'], rk, ak, vs, expOwner)) &&
+        (!('13' in kv) || !('13' in m) || isValidJuzObj(m['13'], rk, ak, vs, expOwner)) &&
+        (!('14' in kv) || !('14' in m) || isValidJuzObj(m['14'], rk, ak, vs, expOwner)) &&
+        (!('15' in kv) || !('15' in m) || isValidJuzObj(m['15'], rk, ak, vs, expOwner)) &&
+        (!('16' in kv) || !('16' in m) || isValidJuzObj(m['16'], rk, ak, vs, expOwner)) &&
+        (!('17' in kv) || !('17' in m) || isValidJuzObj(m['17'], rk, ak, vs, expOwner)) &&
+        (!('18' in kv) || !('18' in m) || isValidJuzObj(m['18'], rk, ak, vs, expOwner)) &&
+        (!('19' in kv) || !('19' in m) || isValidJuzObj(m['19'], rk, ak, vs, expOwner)) &&
+        (!('20' in kv) || !('20' in m) || isValidJuzObj(m['20'], rk, ak, vs, expOwner));
+    }
+
+    function isValidJuzGroup3(m, kv, rk, ak, vs, expOwner) {
+      return (!('21' in kv) || !('21' in m) || isValidJuzObj(m['21'], rk, ak, vs, expOwner)) &&
+        (!('22' in kv) || !('22' in m) || isValidJuzObj(m['22'], rk, ak, vs, expOwner)) &&
+        (!('23' in kv) || !('23' in m) || isValidJuzObj(m['23'], rk, ak, vs, expOwner)) &&
+        (!('24' in kv) || !('24' in m) || isValidJuzObj(m['24'], rk, ak, vs, expOwner)) &&
+        (!('25' in kv) || !('25' in m) || isValidJuzObj(m['25'], rk, ak, vs, expOwner)) &&
+        (!('26' in kv) || !('26' in m) || isValidJuzObj(m['26'], rk, ak, vs, expOwner)) &&
+        (!('27' in kv) || !('27' in m) || isValidJuzObj(m['27'], rk, ak, vs, expOwner)) &&
+        (!('28' in kv) || !('28' in m) || isValidJuzObj(m['28'], rk, ak, vs, expOwner)) &&
+        (!('29' in kv) || !('29' in m) || isValidJuzObj(m['29'], rk, ak, vs, expOwner)) &&
+        (!('30' in kv) || !('30' in m) || isValidJuzObj(m['30'], rk, ak, vs, expOwner));
+    }
+
+    // Validate entries of juzStatus specified in keysToValidate
+    function isValidJuzEntries(juzMap, keysToValidate, expectedOwnerId) {
+      let rk = ['status', 'updatedAt'];
+      let ak = ['status', 'ownerId', 'ownerName', 'orbColor', 'updatedAt'];
+      let vs = ['available', 'reading', 'completed'];
+      return isValidJuzGroup1(juzMap, keysToValidate, rk, ak, vs, expectedOwnerId) &&
+        isValidJuzGroup2(juzMap, keysToValidate, rk, ak, vs, expectedOwnerId) &&
+        isValidJuzGroup3(juzMap, keysToValidate, rk, ak, vs, expectedOwnerId);
+    }
+
+    // --- Non-Host Participant Single-Juz Ownership & Schema Validation ---
+
+    // True when a claimed 'reading' Juz has been abandoned for > 12 hours (43,200,000 ms),
+    // allowing other room members to reclaim stalled Juz without host intervention.
+    function isStaleReadingJuz(e) {
+      return e is map &&
+        e.get('status', 'available') == 'reading' &&
+        (
+          (e.get('updatedAt', 0) is number && request.time.toMillis() - e.get('updatedAt', 0) > 43200000) ||
+          (e.get('updatedAt', 0) is timestamp && request.time.toMillis() - e.get('updatedAt', request.time).toMillis() > 43200000)
+        );
+    }
+
+    // Non-host caller can modify/release/remove an existing Juz entry ONLY if it was absent,
+    // 'available', had no ownerId set, was owned by the caller themselves, or is a stale (>12h) reading claim.
+    function canParticipantModifyOldJuz(oldMap, k) {
+      let e = oldMap.get(k, {});
+      return !(e is map) ||
+        e.get('status', 'available') == 'available' ||
+        e.get('ownerId', '') == '' ||
+        e.get('ownerId', '') == request.auth.uid ||
+        isStaleReadingJuz(e);
+    }
+
+    function callerReadingFlag(m, k) {
+      let e = m.get(k, {});
+      return (e is map && e.get('status', '') == 'reading' && e.get('ownerId', '') == request.auth.uid) ? 1 : 0;
+    }
+
+    function callerReadingCount(m) {
+      return callerReadingFlag(m, '1') + callerReadingFlag(m, '2') + callerReadingFlag(m, '3') +
+        callerReadingFlag(m, '4') + callerReadingFlag(m, '5') + callerReadingFlag(m, '6') +
+        callerReadingFlag(m, '7') + callerReadingFlag(m, '8') + callerReadingFlag(m, '9') +
+        callerReadingFlag(m, '10') + callerReadingFlag(m, '11') + callerReadingFlag(m, '12') +
+        callerReadingFlag(m, '13') + callerReadingFlag(m, '14') + callerReadingFlag(m, '15') +
+        callerReadingFlag(m, '16') + callerReadingFlag(m, '17') + callerReadingFlag(m, '18') +
+        callerReadingFlag(m, '19') + callerReadingFlag(m, '20') + callerReadingFlag(m, '21') +
+        callerReadingFlag(m, '22') + callerReadingFlag(m, '23') + callerReadingFlag(m, '24') +
+        callerReadingFlag(m, '25') + callerReadingFlag(m, '26') + callerReadingFlag(m, '27') +
+        callerReadingFlag(m, '28') + callerReadingFlag(m, '29') + callerReadingFlag(m, '30');
+    }
+
+    // Validate a single changed Juz key by a non-host participant:
+    // 1. Old entry (if claimed/completed) must belong to caller
+    // 2. New entry (if present) must satisfy schema and bind ownerId == request.auth.uid when status != 'available'
+    function isValidParticipantJuzKey(oldMap, newMap, k, rk, ak, vs) {
+      return canParticipantModifyOldJuz(oldMap, k) &&
+        (!(k in newMap) || isValidJuzObj(newMap[k], rk, ak, vs, request.auth.uid));
+    }
+
+    function isValidParticipantJuzGroup1(oldMap, newMap, kv, rk, ak, vs) {
+      return (!('1' in kv) || isValidParticipantJuzKey(oldMap, newMap, '1', rk, ak, vs)) &&
+        (!('2' in kv) || isValidParticipantJuzKey(oldMap, newMap, '2', rk, ak, vs)) &&
+        (!('3' in kv) || isValidParticipantJuzKey(oldMap, newMap, '3', rk, ak, vs)) &&
+        (!('4' in kv) || isValidParticipantJuzKey(oldMap, newMap, '4', rk, ak, vs)) &&
+        (!('5' in kv) || isValidParticipantJuzKey(oldMap, newMap, '5', rk, ak, vs)) &&
+        (!('6' in kv) || isValidParticipantJuzKey(oldMap, newMap, '6', rk, ak, vs)) &&
+        (!('7' in kv) || isValidParticipantJuzKey(oldMap, newMap, '7', rk, ak, vs)) &&
+        (!('8' in kv) || isValidParticipantJuzKey(oldMap, newMap, '8', rk, ak, vs)) &&
+        (!('9' in kv) || isValidParticipantJuzKey(oldMap, newMap, '9', rk, ak, vs)) &&
+        (!('10' in kv) || isValidParticipantJuzKey(oldMap, newMap, '10', rk, ak, vs));
+    }
+
+    function isValidParticipantJuzGroup2(oldMap, newMap, kv, rk, ak, vs) {
+      return (!('11' in kv) || isValidParticipantJuzKey(oldMap, newMap, '11', rk, ak, vs)) &&
+        (!('12' in kv) || isValidParticipantJuzKey(oldMap, newMap, '12', rk, ak, vs)) &&
+        (!('13' in kv) || isValidParticipantJuzKey(oldMap, newMap, '13', rk, ak, vs)) &&
+        (!('14' in kv) || isValidParticipantJuzKey(oldMap, newMap, '14', rk, ak, vs)) &&
+        (!('15' in kv) || isValidParticipantJuzKey(oldMap, newMap, '15', rk, ak, vs)) &&
+        (!('16' in kv) || isValidParticipantJuzKey(oldMap, newMap, '16', rk, ak, vs)) &&
+        (!('17' in kv) || isValidParticipantJuzKey(oldMap, newMap, '17', rk, ak, vs)) &&
+        (!('18' in kv) || isValidParticipantJuzKey(oldMap, newMap, '18', rk, ak, vs)) &&
+        (!('19' in kv) || isValidParticipantJuzKey(oldMap, newMap, '19', rk, ak, vs)) &&
+        (!('20' in kv) || isValidParticipantJuzKey(oldMap, newMap, '20', rk, ak, vs));
+    }
+
+    function isValidParticipantJuzGroup3(oldMap, newMap, kv, rk, ak, vs) {
+      return (!('21' in kv) || isValidParticipantJuzKey(oldMap, newMap, '21', rk, ak, vs)) &&
+        (!('22' in kv) || isValidParticipantJuzKey(oldMap, newMap, '22', rk, ak, vs)) &&
+        (!('23' in kv) || isValidParticipantJuzKey(oldMap, newMap, '23', rk, ak, vs)) &&
+        (!('24' in kv) || isValidParticipantJuzKey(oldMap, newMap, '24', rk, ak, vs)) &&
+        (!('25' in kv) || isValidParticipantJuzKey(oldMap, newMap, '25', rk, ak, vs)) &&
+        (!('26' in kv) || isValidParticipantJuzKey(oldMap, newMap, '26', rk, ak, vs)) &&
+        (!('27' in kv) || isValidParticipantJuzKey(oldMap, newMap, '27', rk, ak, vs)) &&
+        (!('28' in kv) || isValidParticipantJuzKey(oldMap, newMap, '28', rk, ak, vs)) &&
+        (!('29' in kv) || isValidParticipantJuzKey(oldMap, newMap, '29', rk, ak, vs)) &&
+        (!('30' in kv) || isValidParticipantJuzKey(oldMap, newMap, '30', rk, ak, vs));
+    }
+
+    // Validate non-host participant update to juzStatus (at most 1 Juz key modified per write).
+    // Precondition: oldMap is map and newMap is map.
+    function isValidParticipantJuzDiff(oldMap, newMap) {
+      let rk = ['status', 'updatedAt'];
+      let ak = ['status', 'ownerId', 'ownerName', 'orbColor', 'updatedAt'];
+      let vs = ['available', 'reading', 'completed'];
+      let kv = newMap.diff(oldMap).affectedKeys();
+      return kv.size() <= 1 && (
+        kv.size() == 0 || (
+          isValidParticipantJuzGroup1(oldMap, newMap, kv, rk, ak, vs) &&
+          isValidParticipantJuzGroup2(oldMap, newMap, kv, rk, ak, vs) &&
+          isValidParticipantJuzGroup3(oldMap, newMap, kv, rk, ak, vs) &&
+          callerReadingCount(newMap) <= 3
+        )
+      );
+    }
+
+    function isValidParticipantJuzUpdate(newData, oldData) {
+      return !('juzStatus' in newData.diff(oldData).affectedKeys()) || (
+        oldData.juzStatus is map &&
+        isValidParticipantJuzDiff(oldData.juzStatus, newData.juzStatus)
+      );
+    }
+
+    // --- Non-Host Khatmah Cycle Completion Verification ---
+    // Assigns each Juz a score:
+    //   2 = already 'completed'
+    //   1 = not completed, and completable by caller (missing, 'available', unowned, or owned by caller)
+    //   0 = not completed and currently owned by another participant
+    // Across all 30 Juz, sum >= 59 holds iff:
+    //   - all 30 Juz are already completed (sum == 60), OR
+    //   - 29 Juz are already completed AND the 1 remaining Juz is completable by caller (sum == 59).
+    function juzCompletionScore(m, k) {
+      let e = m.get(k, {});
+      let st = e is map ? e.get('status', 'available') : 'available';
+      return st == 'completed' ? 2 : (
+        (st == 'available' ||
+         e.get('ownerId', '') == '' ||
+         e.get('ownerId', '') == request.auth.uid) ? 1 : 0
+      );
+    }
+
+    function juzScoreGroup1(m) {
+      return juzCompletionScore(m, '1') + juzCompletionScore(m, '2') +
+        juzCompletionScore(m, '3') + juzCompletionScore(m, '4') +
+        juzCompletionScore(m, '5') + juzCompletionScore(m, '6') +
+        juzCompletionScore(m, '7') + juzCompletionScore(m, '8') +
+        juzCompletionScore(m, '9') + juzCompletionScore(m, '10');
+    }
+
+    function juzScoreGroup2(m) {
+      return juzCompletionScore(m, '11') + juzCompletionScore(m, '12') +
+        juzCompletionScore(m, '13') + juzCompletionScore(m, '14') +
+        juzCompletionScore(m, '15') + juzCompletionScore(m, '16') +
+        juzCompletionScore(m, '17') + juzCompletionScore(m, '18') +
+        juzCompletionScore(m, '19') + juzCompletionScore(m, '20');
+    }
+
+    function juzScoreGroup3(m) {
+      return juzCompletionScore(m, '21') + juzCompletionScore(m, '22') +
+        juzCompletionScore(m, '23') + juzCompletionScore(m, '24') +
+        juzCompletionScore(m, '25') + juzCompletionScore(m, '26') +
+        juzCompletionScore(m, '27') + juzCompletionScore(m, '28') +
+        juzCompletionScore(m, '29') + juzCompletionScore(m, '30');
+    }
+
+    function canCompleteKhatmah(oldJuz) {
+      return oldJuz is map &&
+        oldJuz.size() >= 29 &&
+        (juzScoreGroup1(oldJuz) + juzScoreGroup2(oldJuz) + juzScoreGroup3(oldJuz)) >= 59;
+    }
+
+    // --- Room Envelope, Cycle Monotonicity, and Participant Validators ---
+
+    // Enforce monotonic khatmahCycle (+0, or +1 ONLY when resetting juzStatus to empty map)
+    function isValidKhatmahTransition(newData, oldData) {
+      return newData.khatmahCycle == oldData.khatmahCycle || (
+        newData.khatmahCycle == oldData.khatmahCycle + 1 &&
+        newData.juzStatus.size() == 0
+      );
+    }
+
+    // Validate top-level fields and juzStatus map envelope for majlis_rooms
+    function isValidMajlisRoomBase(data, roomId) {
+      let allowedFields = ['id', 'title', 'hostId', 'hostName', 'khatmahCycle', 'createdAt', 'updatedAt', 'juzStatus'];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        validStringLength(data.id, 3, 32) &&
+        data.id == roomId &&
+        validStringLength(data.title, 1, 80) &&
+        validStringLength(data.hostId, 1, 128) &&
+        validStringLength(data.hostName, 1, 40) &&
+        data.khatmahCycle is int &&
+        data.khatmahCycle >= 1 &&
+        data.khatmahCycle <= 100000 &&
+        isValidPositiveTimestampOrNumber(data.createdAt) &&
+        isValidPositiveTimestampOrNumber(data.updatedAt) &&
+        data.juzStatus is map &&
+        data.juzStatus.size() <= 30 &&
+        data.juzStatus.keys().hasOnly(validJuzKeyList());
+    }
+
+    // Full room validator on create (fast-paths empty juzStatus; binds any non-available ownerId to creator)
+    function isValidMajlisRoom(data, roomId) {
+      return isValidMajlisRoomBase(data, roomId) && (
+        data.juzStatus.size() == 0 ||
+        isValidJuzEntries(data.juzStatus, data.juzStatus.keys(), request.auth.uid)
+      );
+    }
+
+    // Host Juz entry validator on update (validates all modified/added juzStatus entries;
+    // base room envelope is already validated by isValidMajlisRoomBase before dispatch)
+    function isValidHostJuzUpdate(newData, oldData) {
+      return newData.juzStatus.size() == 0 ||
+        !('juzStatus' in newData.diff(oldData).affectedKeys()) ||
+        (
+          oldData.juzStatus is map &&
+          isValidJuzEntries(
+            newData.juzStatus,
+            newData.juzStatus.diff(oldData.juzStatus).affectedKeys(),
+            ''
+          )
+        ) || (
+          !(oldData.juzStatus is map) &&
+          isValidJuzEntries(newData.juzStatus, newData.juzStatus.keys(), '')
+        );
+    }
+
+    // Participant validator (used on both create and update)
+    function isValidParticipant(data, participantId) {
+      let allowedFields = [
+        'uid', 'name', 'orbColor', 'currentJuz',
+        'completedJuzCount', 'isOnline', 'lastSeen', 'lastCompletedAt'
+      ];
+      let requiredFields = [
+        'uid', 'name', 'orbColor', 'currentJuz',
+        'completedJuzCount', 'isOnline', 'lastSeen'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
+        validStringLength(data.uid, 1, 128) &&
+        data.uid == participantId &&
+        data.uid == request.auth.uid &&
+        validStringLength(data.name, 1, 40) &&
+        validStringLength(data.orbColor, 4, 16) &&
+        data.currentJuz is int &&
+        data.currentJuz >= 1 &&
+        data.currentJuz <= 30 &&
+        data.completedJuzCount is int &&
+        data.completedJuzCount >= 0 &&
+        data.completedJuzCount <= 3000 &&
+        data.isOnline is bool &&
+        isValidNonNegTimestampOrNumber(data.lastSeen) &&
+        (!('lastCompletedAt' in data) || isValidNonNegTimestampOrNumber(data.lastCompletedAt));
+    }
+
+    // --- User Profile, Synced Preferences, Spiritual Stats, Encrypted Vault & Devices Validators ---
+
+    // Validate synced preferences map inside user_profiles/{userId}
+    function isValidPreferencesMap(prefs) {
+      let allowedKeys = [
+        'locale', 'method', 'madhab', 'highLatitudeRule',
+        'muezzinId', 'alertToneId', 'glassMode', 'foldableMode',
+        'notificationsJson', 'hijriOffsetDays', 'autoPrayerDnd'
+      ];
+      return prefs is map &&
+        prefs.keys().hasOnly(allowedKeys) &&
+        (!('locale' in prefs) || (prefs.locale is string && prefs.locale.size() <= 8)) &&
+        (!('method' in prefs) || (prefs.method is string && prefs.method.size() <= 40)) &&
+        (!('madhab' in prefs) || (prefs.madhab is string && prefs.madhab.size() <= 16)) &&
+        (!('highLatitudeRule' in prefs) || (prefs.highLatitudeRule is string && prefs.highLatitudeRule.size() <= 32)) &&
+        (!('muezzinId' in prefs) || (prefs.muezzinId is string && prefs.muezzinId.size() <= 48)) &&
+        (!('alertToneId' in prefs) || (prefs.alertToneId is string && prefs.alertToneId.size() <= 48)) &&
+        (!('glassMode' in prefs) || (prefs.glassMode is string && prefs.glassMode.size() <= 24)) &&
+        (!('foldableMode' in prefs) || prefs.foldableMode is bool || (prefs.foldableMode is string && prefs.foldableMode.size() <= 32)) &&
+        (!('notificationsJson' in prefs) || (prefs.notificationsJson is string && prefs.notificationsJson.size() <= 16384)) &&
+        (!('hijriOffsetDays' in prefs) || (prefs.hijriOffsetDays is int && prefs.hijriOffsetDays >= -7 && prefs.hijriOffsetDays <= 7)) &&
+        (!('autoPrayerDnd' in prefs) || prefs.autoPrayerDnd is bool);
+    }
+
+    // Validate synced spiritual stats map inside user_profiles/{userId}
+    function isValidSpiritualStatsMap(stats) {
+      let allowedKeys = [
+        'khatmahPage', 'khatmahCycle', 'totalTasbih', 'streakDays',
+        'todayDateKey', 'todayPrayersCount', 'bookmarksCount', 'updatedAt'
+      ];
+      return stats is map &&
+        stats.keys().hasOnly(allowedKeys) &&
+        (!('khatmahPage' in stats) || (stats.khatmahPage is int && stats.khatmahPage >= 1 && stats.khatmahPage <= 604)) &&
+        (!('khatmahCycle' in stats) || (stats.khatmahCycle is int && stats.khatmahCycle >= 0 && stats.khatmahCycle <= 100000)) &&
+        (!('totalTasbih' in stats) || (stats.totalTasbih is int && stats.totalTasbih >= 0 && stats.totalTasbih <= 100000000)) &&
+        (!('streakDays' in stats) || (stats.streakDays is int && stats.streakDays >= 0 && stats.streakDays <= 100000)) &&
+        (!('todayDateKey' in stats) || (stats.todayDateKey is string && stats.todayDateKey.size() <= 16)) &&
+        (!('todayPrayersCount' in stats) || (stats.todayPrayersCount is int && stats.todayPrayersCount >= 0 && stats.todayPrayersCount <= 5)) &&
+        (!('bookmarksCount' in stats) || (stats.bookmarksCount is int && stats.bookmarksCount >= 0 && stats.bookmarksCount <= 10000)) &&
+        (!('updatedAt' in stats) || isValidNonNegTimestampOrNumber(stats.updatedAt));
+    }
+
+    // Validate zero-knowledge encrypted backup vault map inside user_profiles/{userId}
+    function isValidEncryptedVaultMap(vault) {
+      let allowedKeys = ['format', 'payloadJson', 'updatedAt', 'byteSize'];
+      return vault is map &&
+        vault.keys().hasOnly(allowedKeys) &&
+        (
+          vault.size() == 0 || (
+            vault.keys().hasAll(['format', 'payloadJson', 'updatedAt']) &&
+            vault.format is string && vault.format.size() <= 40 &&
+            vault.payloadJson is string && vault.payloadJson.size() <= 600000 &&
+            isValidPositiveTimestampOrNumber(vault.updatedAt) &&
+            (!('byteSize' in vault) || (vault.byteSize is int && vault.byteSize >= 0 && vault.byteSize <= 600000))
+          )
+        );
+    }
+
+    // User profile validator (used on both create and update, including merge: true writes)
+    function isValidUserProfile(data, userId) {
+      let allowedFields = [
+        'uid', 'email', 'displayName', 'photoURL', 'provider',
+        'createdAt', 'updatedAt', 'lastDeviceLabel',
+        'preferences', 'spiritualStats', 'encryptedVault'
+      ];
+      let requiredFields = [
+        'uid', 'displayName', 'provider', 'createdAt', 'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
+        validStringLength(data.uid, 1, 128) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        (!('email' in data) || isValidOptionalEmail(data.email)) &&
+        validStringLength(data.displayName, 1, 80) &&
+        (!('photoURL' in data) || isValidOptionalUrl(data.photoURL)) &&
+        data.provider is string &&
+        data.provider in ['google.com', 'linked'] &&
+        isValidPositiveTimestampOrNumber(data.createdAt) &&
+        isValidPositiveTimestampOrNumber(data.updatedAt) &&
+        (!('lastDeviceLabel' in data) || (data.lastDeviceLabel is string && data.lastDeviceLabel.size() <= 80)) &&
+        (!('preferences' in data) || isValidPreferencesMap(data.preferences)) &&
+        (!('spiritualStats' in data) || isValidSpiritualStatsMap(data.spiritualStats)) &&
+        (!('encryptedVault' in data) || isValidEncryptedVaultMap(data.encryptedVault));
+    }
+
+    // Synced device validator (used on both create and update, including merge: true writes)
+    function isValidSyncedDevice(data, deviceId) {
+      let allowedFields = [
+        'deviceId', 'label', 'platform', 'isFoldable', 'posture', 'lastSeen'
+      ];
+      let requiredFields = [
+        'deviceId', 'label', 'platform', 'isFoldable', 'lastSeen'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
+        validStringLength(data.deviceId, 1, 64) &&
+        data.deviceId == deviceId &&
+        validStringLength(data.label, 1, 80) &&
+        data.platform is string &&
+        data.platform in ['android', 'ios', 'web', 'desktop', 'foldable'] &&
+        data.isFoldable is bool &&
+        (!('posture' in data) || (data.posture is string && data.posture.size() <= 32)) &&
+        isValidNonNegTimestampOrNumber(data.lastSeen);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /majlis_rooms/{roomId} {
+      // Invite-only single room lookup by exact roomId; room enumeration via list is denied
+      allow get: if isAuthenticated();
+      allow list: if false;
+
+      // Room creation: authenticated host creates room starting at khatmahCycle == 1
+      allow create: if isAuthenticated() &&
+        isValidRoomId(roomId) &&
+        request.resource.data.get('hostId', '') == request.auth.uid &&
+        request.resource.data.get('khatmahCycle', 0) == 1 &&
+        isValidMajlisRoom(request.resource.data, roomId);
+
+      // Room update: immutable id/hostId/createdAt; valid room schema; monotonic khatmahCycle (+0 or +1 with empty juzStatus).
+      // - Host may update title, hostName, juzStatus, khatmahCycle, updatedAt.
+      // - Existing non-host members may update at most 1 Juz (respecting ownership & ownerId binding)
+      //   OR complete a Khatmah cycle when >= 29 Juz are completed and the remaining Juz is completable by caller.
+      allow update: if isAuthenticated() &&
+        isValidRoomId(roomId) &&
+        resource != null &&
+        areImmutableFieldsUnchanged(['id', 'hostId', 'createdAt']) &&
+        isValidMajlisRoomBase(request.resource.data, roomId) &&
+        isValidKhatmahTransition(request.resource.data, resource.data) &&
+        (
+          (
+            resource.data.hostId == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['title', 'hostName', 'juzStatus', 'khatmahCycle', 'updatedAt']) &&
+            isValidHostJuzUpdate(request.resource.data, resource.data)
+          ) || (
+            resource.data.hostId != request.auth.uid &&
+            isRoomMember(roomId) &&
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['juzStatus', 'khatmahCycle', 'updatedAt']) &&
+            (
+              (
+                request.resource.data.khatmahCycle == resource.data.khatmahCycle &&
+                isValidParticipantJuzUpdate(request.resource.data, resource.data)
+              ) || (
+                request.resource.data.khatmahCycle == resource.data.khatmahCycle + 1 &&
+                request.resource.data.juzStatus.size() == 0 &&
+                canCompleteKhatmah(resource.data.juzStatus)
+              )
+            )
+          )
+        );
+
+      // Room deletion: host only
+      allow delete: if isAuthenticated() &&
+        resource != null &&
+        resource.data.hostId == request.auth.uid;
+
+      // Participant presence and progress subcollection
+      match /participants/{participantId} {
+        // Own doc readable during join/check; other participants readable only by room members or host
+        allow get: if isAuthenticated() && (
+          isOwner(participantId) ||
+          isRoomMember(roomId) ||
+          isRoomHost(roomId)
+        );
+
+        // Bounded participant listing restricted to existing room members or room host
+        allow list: if isAuthenticated() &&
+          request.query.limit is int &&
+          request.query.limit > 0 &&
+          request.query.limit <= 50 &&
+          (isRoomMember(roomId) || isRoomHost(roomId));
+
+        // Join room: owner creates own participant doc with completedJuzCount == 0
+        // (uses roomExistsAfter to support atomic room + host participant batch/transaction create)
+        allow create: if isOwner(participantId) &&
+          uidUnchanged() &&
+          roomExistsAfter(roomId) &&
+          isValidParticipant(request.resource.data, participantId) &&
+          request.resource.data.completedJuzCount == 0;
+
+        // Update presence/progress: owner only, immutable uid, monotonic anti-inflation (+0 or +1, <= 3000)
+        allow update: if isOwner(participantId) &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged(['uid']) &&
+          roomExistsAfter(roomId) &&
+          isValidParticipant(request.resource.data, participantId) &&
+          request.resource.data.completedJuzCount >= resource.data.completedJuzCount &&
+          request.resource.data.completedJuzCount <= resource.data.completedJuzCount + 1;
+
+        // Leave room (owner) or remove participant (room host)
+        allow delete: if isAuthenticated() &&
+          (isOwner(participantId) || isRoomHost(roomId));
+      }
+    }
+
+    // Authenticated Google/linked user profiles, cloud sync state, and zero-knowledge backup vault
+    match /user_profiles/{userId} {
+      // Strictly owner-only non-anonymous single-document access; enumeration via list is denied
+      allow get: if isNonAnonymousOwner(userId) && isValidUserId(userId);
+      allow list: if false;
+
+      // Profile creation: non-anonymous owner creates profile with valid schema and matching uid
+      allow create: if isNonAnonymousOwner(userId) &&
+        isValidUserId(userId) &&
+        uidUnchanged() &&
+        isValidUserProfile(request.resource.data, userId);
+
+      // Profile update (supports updateDoc and set(..., { merge: true })):
+      // immutable uid and createdAt must remain unchanged; post-merge state must satisfy full schema
+      allow update: if isNonAnonymousOwner(userId) &&
+        isValidUserId(userId) &&
+        resource != null &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        isValidUserProfile(request.resource.data, userId);
+
+      // Profile deletion: non-anonymous owner only
+      allow delete: if isNonAnonymousOwner(userId) && isValidUserId(userId);
+
+      // Synced devices subcollection under user_profiles/{userId}
+      match /devices/{deviceId} {
+        allow get: if isNonAnonymousOwner(userId) &&
+          isValidUserId(userId) &&
+          isValidDeviceId(deviceId);
+
+        // Bounded device listing for the authenticated non-anonymous owner
+        allow list: if isNonAnonymousOwner(userId) &&
+          isValidUserId(userId) &&
+          request.query.limit is int &&
+          request.query.limit > 0 &&
+          request.query.limit <= 20;
+
+        // Device registration: non-anonymous owner with valid schema and matching deviceId
+        allow create: if isNonAnonymousOwner(userId) &&
+          isValidUserId(userId) &&
+          isValidDeviceId(deviceId) &&
+          isValidSyncedDevice(request.resource.data, deviceId);
+
+        // Device heartbeat/posture update: immutable deviceId and full post-merge schema validation
+        allow update: if isNonAnonymousOwner(userId) &&
+          isValidUserId(userId) &&
+          isValidDeviceId(deviceId) &&
+          resource != null &&
+          areImmutableFieldsUnchanged(['deviceId']) &&
+          isValidSyncedDevice(request.resource.data, deviceId);
+
+        // Device removal: non-anonymous owner only
+        allow delete: if isNonAnonymousOwner(userId) &&
+          isValidUserId(userId) &&
+          isValidDeviceId(deviceId);
+      }
+    }
+
+    // ===============================================================
+    // Default Deny-All Fallback
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
