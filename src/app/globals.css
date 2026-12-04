@@ -109,8 +109,14 @@
 }
 
 .mishkah-sheet-enter {
-  animation: mishkah-sheet-in 115ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation: mishkah-sheet-in 105ms cubic-bezier(0.2, 0, 0, 1) both;
   will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+[role="dialog"][hidden] {
+  display: none !important;
+  content-visibility: hidden;
 }
 
 .mishkah-modal-backdrop {

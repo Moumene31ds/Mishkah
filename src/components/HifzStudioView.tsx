@@ -99,7 +99,19 @@ export const HifzStudioView = React.memo(function HifzStudioView({
   }, []);
 
   useEffect(() => {
-    return audioEngine.subscribe(() => setAudioState(audioEngine.getState()));
+    return audioEngine.subscribe(() => {
+      const next = audioEngine.getState();
+      setAudioState((prev) => {
+        if (
+          prev.isQuranPlaying === next.isQuranPlaying &&
+          prev.activeQuranVerseKey === next.activeQuranVerseKey &&
+          prev.activeReciterId === next.activeReciterId
+        ) {
+          return prev;
+        }
+        return next;
+      });
+    });
   }, []);
 
   useEffect(() => {

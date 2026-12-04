@@ -150,6 +150,8 @@ class MishkahOfflineDB extends Dexie {
 
 export const db = typeof window !== 'undefined' ? new MishkahOfflineDB() : null;
 
+const SEED_STAMP_KEY = 'mishkah_seed_stamp_v642';
+const settingsMemoryCache = new Map<string, unknown>();
 let bootstrapPromise: Promise<void> | null = null;
 
 export async function bootstrapOfflineStore(): Promise<void> {
@@ -158,36 +160,49 @@ export async function bootstrapOfflineStore(): Promise<void> {
 
   bootstrapPromise = (async () => {
     try {
-      const existingSurahs = await db.surahs.count();
-      if (existingSurahs < ALL_SURAHS_META.length) {
-        await db.surahs.bulkPut(ALL_SURAHS_META);
+      const stampRow = await db.settings.get(SEED_STAMP_KEY);
+      if (stampRow?.value === 1) {
+        return;
       }
 
-      const existingVerses = await db.verses.count();
+      const [existingSurahs, existingVerses, plan] = await Promise.all([
+        db.surahs.count(),
+        db.verses.count(),
+        db.khatmahPlan.get('active'),
+      ]);
+
+      const seedOps: Promise<unknown>[] = [db.athkarItems.bulkPut(SEEDED_ATHKAR)];
+
+      if (existingSurahs < ALL_SURAHS_META.length) {
+        seedOps.push(db.surahs.bulkPut(ALL_SURAHS_META));
+      }
+
       if (existingVerses === 0) {
         const seededList = Object.values(SEEDED_VERSES).flat();
-        await db.verses.bulkPut(seededList);
+        seedOps.push(db.verses.bulkPut(seededList));
       }
 
-      // Always upsert SEEDED_ATHKAR so version upgrades (e.g. v5.1.1 targetCounts & new Duas) apply seamlessly
-      await db.athkarItems.bulkPut(SEEDED_ATHKAR);
-
-      const plan = await db.khatmahPlan.get('active');
       if (!plan) {
         const todayIso = getTodayDateKey();
-        await db.khatmahPlan.put({
-          id: 'active',
-          titleAr: 'ختمة السكينة والرمضانية',
-          totalPages: 604,
-          currentPage: 1,
-          completedPages: 0,
-          totalDays: 30,
-          startDateIso: todayIso,
-          missedDaysCount: 0,
-          lastReadDateIso: todayIso,
-          completedLogDates: [],
-        });
+        seedOps.push(
+          db.khatmahPlan.put({
+            id: 'active',
+            titleAr: 'ختمة السكينة والرمضانية',
+            totalPages: 604,
+            currentPage: 1,
+            completedPages: 0,
+            totalDays: 30,
+            startDateIso: todayIso,
+            missedDaysCount: 0,
+            lastReadDateIso: todayIso,
+            completedLogDates: [],
+          })
+        );
       }
+
+      await Promise.all(seedOps);
+      await db.settings.put({ key: SEED_STAMP_KEY, value: 1 });
+      settingsMemoryCache.set(SEED_STAMP_KEY, 1);
     } catch {
       // IndexedDB disabled in private browsing fallback
     }
@@ -197,16 +212,64 @@ export async function bootstrapOfflineStore(): Promise<void> {
 }
 
 export async function getSetting<T>(key: string, fallback: T): Promise<T> {
+  if (settingsMemoryCache.has(key)) {
+    return settingsMemoryCache.get(key) as T;
+  }
   if (!db) return fallback;
   try {
     const row = await db.settings.get(key);
-    return row ? (row.value as T) : fallback;
+    if (row) {
+      settingsMemoryCache.set(key, row.value);
+      return row.value as T;
+    }
+    return fallback;
   } catch {
     return fallback;
   }
 }
 
+/**
+ * Reads multiple settings in a single IndexedDB `bulkGet` transaction (with RAM cache hits),
+ * eliminating sequential IDB round-trips on cold boot and sheet opening.
+ */
+export async function getSettingsBatch<T extends Record<string, unknown>>(
+  defaults: T
+): Promise<T> {
+  const keys = Object.keys(defaults);
+  const result = { ...defaults } as Record<string, unknown>;
+  if (!db || keys.length === 0) return result as T;
+
+  const missingKeys: string[] = [];
+  for (const k of keys) {
+    if (settingsMemoryCache.has(k)) {
+      result[k] = settingsMemoryCache.get(k);
+    } else {
+      missingKeys.push(k);
+    }
+  }
+
+  if (missingKeys.length === 0) {
+    return result as T;
+  }
+
+  try {
+    const rows = await db.settings.bulkGet(missingKeys);
+    for (let i = 0; i < missingKeys.length; i++) {
+      const row = rows[i];
+      if (row) {
+        settingsMemoryCache.set(missingKeys[i], row.value);
+        result[missingKeys[i]] = row.value;
+      }
+    }
+  } catch {
+    // Fallback to defaults on private browsing / IDB error
+  }
+
+  return result as T;
+}
+
 export async function setSetting<T>(key: string, value: T): Promise<void> {
+  settingsMemoryCache.set(key, value);
   if (!db) return;
   try {
     await db.settings.put({ key, value });
@@ -216,6 +279,7 @@ export async function setSetting<T>(key: string, value: T): Promise<void> {
 }
 
 export async function deleteSetting(key: string): Promise<void> {
+  settingsMemoryCache.delete(key);
   if (!db) return;
   try {
     await db.settings.delete(key);
@@ -229,6 +293,7 @@ export async function deleteSetting(key: string): Promise<void> {
  * on explicit emergency wipe or self-destruct threshold trigger.
  */
 export async function emergencyWipeSensitiveVault(): Promise<void> {
+  settingsMemoryCache.clear();
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.removeItem('mishkah_custom_gemini_key');
@@ -366,51 +431,58 @@ const SEEDED_VERSES_BY_KEY: Map<string, QuranVerse> = (() => {
   return map;
 })();
 
+class QuranVerseEntry implements QuranVerse {
+  verseKey: string;
+  surahId: number;
+  ayahNumber: number;
+  globalNumber: number;
+  textUthmani: string;
+  pageNumber: number;
+  juzNumber: number;
+  hizbQuarter: number;
+  isSajda: boolean;
+  tafsirMuyassar?: string;
+  asbabNuzul?: string;
+  private _words: QuranWord[] | null;
+
+  constructor(surahId: number, tuple: CompactAyahTuple, seeded?: QuranVerse) {
+    const [globalNumber, ayahNumber, textUthmani, pageNumber, juzNumber, hizbQuarter, sajdaFlag] = tuple;
+    this.verseKey = `${surahId}:${ayahNumber}`;
+    this.surahId = surahId;
+    this.ayahNumber = ayahNumber;
+    this.globalNumber = globalNumber;
+    this.textUthmani = seeded?.textUthmani || textUthmani;
+    this.pageNumber = pageNumber;
+    this.juzNumber = juzNumber;
+    this.hizbQuarter = hizbQuarter;
+    this.isSajda = sajdaFlag === 1;
+    this.tafsirMuyassar = seeded?.tafsirMuyassar;
+    this.asbabNuzul = seeded?.asbabNuzul;
+    this._words = seeded?.words && seeded.words.length > 0 ? seeded.words : null;
+  }
+
+  get words(): QuranWord[] {
+    if (!this._words) {
+      this._words = this.textUthmani
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((token, idx) => ({
+          id: idx + 1,
+          position: idx + 1,
+          textUthmani: token,
+        }));
+    }
+    return this._words;
+  }
+
+  set words(next: QuranWord[]) {
+    this._words = next;
+  }
+}
+
 function buildVerseFromTuple(surahId: number, tuple: CompactAyahTuple): QuranVerse {
-  const [globalNumber, ayahNumber, textUthmani, pageNumber, juzNumber, hizbQuarter, sajdaFlag] = tuple;
-  const verseKey = `${surahId}:${ayahNumber}`;
-  const seeded = SEEDED_VERSES_BY_KEY.get(verseKey);
-  const resolvedText = seeded?.textUthmani || textUthmani;
-
-  let cachedWords: QuranWord[] | null =
-    seeded?.words && seeded.words.length > 0 ? seeded.words : null;
-
-  const verse = {
-    verseKey,
-    surahId,
-    ayahNumber,
-    globalNumber,
-    textUthmani: resolvedText,
-    pageNumber,
-    juzNumber,
-    hizbQuarter,
-    isSajda: sajdaFlag === 1,
-    tafsirMuyassar: seeded?.tafsirMuyassar,
-    asbabNuzul: seeded?.asbabNuzul,
-  } as QuranVerse;
-
-  Object.defineProperty(verse, 'words', {
-    enumerable: true,
-    configurable: true,
-    get() {
-      if (!cachedWords) {
-        cachedWords = resolvedText
-          .split(/\s+/)
-          .filter(Boolean)
-          .map((token, idx) => ({
-            id: idx + 1,
-            position: idx + 1,
-            textUthmani: token,
-          }));
-      }
-      return cachedWords;
-    },
-    set(next: QuranWord[]) {
-      cachedWords = next;
-    },
-  });
-
-  return verse;
+  const seeded = SEEDED_VERSES_BY_KEY.get(`${surahId}:${tuple[1]}`);
+  return new QuranVerseEntry(surahId, tuple, seeded);
 }
 
 export function getBundledQuranIndexSync(): BundledQuranIndex | null {
@@ -1131,8 +1203,12 @@ export async function toggleSunnahForDay(
   }
 }
 
-export async function incrementDailyTasbihLog(dateKey = getTodayDateKey()): Promise<number> {
-  if (!db) return 1;
+export async function incrementDailyTasbihLog(
+  dateKey = getTodayDateKey(),
+  delta = 1
+): Promise<number> {
+  const safeDelta = Math.max(1, Math.floor(delta));
+  if (!db) return safeDelta;
   try {
     const database = db;
     return await database.transaction('rw', database.worshipLogs, async () => {
@@ -1144,14 +1220,14 @@ export async function incrementDailyTasbihLog(dateKey = getTodayDateKey()): Prom
       };
       const next: WorshipDayLog = {
         ...current,
-        tasbihTotal: current.tasbihTotal + 1,
+        tasbihTotal: current.tasbihTotal + safeDelta,
         updatedAt: Date.now(),
       };
       await database.worshipLogs.put(next);
       return next.tasbihTotal;
     });
   } catch {
-    return 1;
+    return safeDelta;
   }
 }
 
@@ -1828,6 +1904,10 @@ export async function importMishkahBackup(
         .slice(0, 200);
       if (safeSettings.length > 0) {
         await db.settings.bulkPut(safeSettings);
+        settingsMemoryCache.clear();
+        for (const s of safeSettings) {
+          settingsMemoryCache.set(s.key, s.value);
+        }
         count += safeSettings.length;
         const localeRow = safeSettings.find((s) => s.key === 'appLocale');
         const locVal = localeRow?.value;

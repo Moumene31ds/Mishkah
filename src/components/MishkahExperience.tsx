@@ -60,27 +60,16 @@ import {
 } from '@/components/LiquidGlassProvider';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { FluidHorizonLens } from '@/components/FluidHorizonLens';
-import { GoogleMarkIcon } from '@/components/GoogleAccountModal';
-import {
-  SamsungEdgeLightingOverlay,
-  type EdgeLightingEventPayload,
-} from '@/components/SamsungEdgeLightingOverlay';
-import {
-  AdhanWakeOverlay,
-  type AdhanWakeEvent,
-} from '@/components/AdhanWakeOverlay';
+import type { EdgeLightingEventPayload } from '@/components/SamsungEdgeLightingOverlay';
+import type { AdhanWakeEvent } from '@/components/AdhanWakeOverlay';
 import { MUEZZINS } from '@/data/muezzins';
 import {
   useFoldableState,
   type FoldableModePreference,
 } from '@/lib/foldableEngine';
-import {
-  describeCurrentDevice,
-  getCachedGoogleUser,
-  subscribeGoogleAuthState,
-  syncUserProfileToCloud,
-  type CloudUserProfileDoc,
-  type MishkahGoogleUser,
+import type {
+  CloudUserProfileDoc,
+  MishkahGoogleUser,
 } from '@/lib/googleAuthEngine';
 import {
   appendSecurityAuditEvent,
@@ -93,7 +82,6 @@ import {
   saveSecurityConfig,
   type MishkahSecurityConfig,
 } from '@/lib/securityEngine';
-import { hydrateCustomGeminiApiKey } from '@/lib/aiCompanion';
 import {
   consumeNativeDeepLinkPayload,
   consumeNativeIOSWidgetActions,
@@ -110,9 +98,48 @@ import {
   type NativeDeepLinkPayload,
 } from '@/lib/osFeaturesEngine';
 
+function readCachedGoogleUserFast(): MishkahGoogleUser | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem('mishkah_cached_google_user_v1');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as MishkahGoogleUser;
+    return parsed?.uid ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function InlineGoogleMarkIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#EA4335"
+        d="M12 5.04c1.66 0 3.16.57 4.34 1.69l3.25-3.25C17.61 1.64 15.05.5 12 .5 7.31.5 3.26 3.19 1.29 7.11l3.78 2.93C5.96 7.14 8.73 5.04 12 5.04z"
+      />
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.74-2.4 3.59l3.71 2.88c2.17-2 3.71-4.95 3.71-8.71z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.07 14.04A7.01 7.01 0 0 1 4.7 12c0-.71.13-1.4.37-2.04L1.29 7.03A11.49 11.49 0 0 0 .5 12c0 1.86.45 3.62 1.29 5.17l3.28-3.13z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 23.5c3.1 0 5.71-1.03 7.61-2.79l-3.71-2.88c-1.03.69-2.35 1.1-3.9 1.1-3.27 0-6.04-2.1-6.93-4.98l-3.78 2.93C3.26 20.81 7.31 23.5 12 23.5z"
+      />
+    </svg>
+  );
+}
+
 // Lazy-loaded heavy modules & modals with explicit prewarm loaders for 0ms instant navigation!
 const loadLiquidGlassCanvas = () =>
   import('@/components/LiquidGlassCanvas').then((m) => m.LiquidGlassCanvas);
+const loadSamsungEdgeLightingOverlay = () =>
+  import('@/components/SamsungEdgeLightingOverlay').then((m) => m.SamsungEdgeLightingOverlay);
+const loadAdhanWakeOverlay = () =>
+  import('@/components/AdhanWakeOverlay').then((m) => m.AdhanWakeOverlay);
 const loadMuezzinModal = () =>
   import('@/components/MuezzinModal').then((m) => m.MuezzinModal);
 const loadSmartQuranSheet = () =>
@@ -153,6 +180,8 @@ const loadLiveUpdateModal = () =>
   import('@/components/LiveUpdateModal').then((m) => m.LiveUpdateModal);
 
 const LiquidGlassCanvas = dynamic(loadLiquidGlassCanvas, { ssr: false });
+const SamsungEdgeLightingOverlay = dynamic(loadSamsungEdgeLightingOverlay, { ssr: false });
+const AdhanWakeOverlay = dynamic(loadAdhanWakeOverlay, { ssr: false });
 const MuezzinModal = dynamic(loadMuezzinModal, { ssr: false });
 const SmartQuranSheet = dynamic(loadSmartQuranSheet, { ssr: false });
 const ARQiblaCompass = dynamic(loadARQiblaCompass, { ssr: false });
@@ -233,6 +262,7 @@ import {
   getQuranBookmarks,
   getSavedTadabburs,
   getSetting,
+  getSettingsBatch,
   getTodayDateKey,
   getWorshipDayLog,
   incrementDailyTasbihLog,
@@ -249,7 +279,11 @@ import {
   type HabitLearningProfile,
   type PrayerCompletionState,
 } from '@/lib/offlineStore';
-import { audioEngine, type AmbientSceneId } from '@/lib/audioEngine';
+import {
+  audioEngine,
+  type AmbientSceneId,
+  type TasbihSoundMode,
+} from '@/lib/audioEngine';
 import type { SunnahManasikTab } from '@/components/SunnahAndManasikModal';
 import type { InsightsLegacyTab } from '@/components/InsightsAndLegacyModal';
 import type { SpotlightActionTarget } from '@/components/SpotlightModal';
@@ -497,7 +531,7 @@ function MishkahWorkspace() {
   const [osConfig, setOsConfig] = useState<MishkahOSConfig>(DEFAULT_OS_CONFIG);
   const foldable = useFoldableState();
   const [googleUser, setGoogleUser] = useState<MishkahGoogleUser | null>(() =>
-    getCachedGoogleUser()
+    readCachedGoogleUserFast()
   );
   const [lastCloudSyncMs, setLastCloudSyncMs] = useState<number | null>(null);
   const [edgeLightingEvent, setEdgeLightingEvent] = useState<EdgeLightingEventPayload | null>(
@@ -537,6 +571,11 @@ function MishkahWorkspace() {
   const baseSnapshotRef = useRef<{ sig: string; snapshot: PrayerScheduleSnapshot } | null>(null);
   const scheduleRef = useRef<PrayerScheduleSnapshot | null>(null);
   const dndRestoreTimerRef = useRef<number | null>(null);
+  const activeSheetRef = useRef<ActiveSheet>('none');
+  activeSheetRef.current = activeSheet;
+  const pendingTasbihDeltaRef = useRef<number>(0);
+  const latestTasbihValueRef = useRef<number>(0);
+  const tasbihFlushTimerRef = useRef<number | null>(null);
 
   const engageAutoPrayerDnd = useCallback(() => {
     if (!notifSettings.autoPrayerDnd) return;
@@ -634,11 +673,51 @@ function MishkahWorkspace() {
 
   const hydrateAllSettings = useCallback(async () => {
     try {
-      // Critical-path PIN security check first so app lock resolves immediately even before full DB seed
-      const fastSecurity = await getSecurityConfig();
+      // Seed offline store in background without blocking critical boot UI hydration
+      void bootstrapOfflineStore();
+
+      // Single-batch parallel read: 1 IndexedDB bulkGet for all settings + parallel table lookups
+      const [
+        fastSecurity,
+        batchSettings,
+        savedCustomAdhkar,
+        todayWorshipLog,
+        pLogToday,
+        savedHabit,
+        savedOS,
+        days,
+      ] = await Promise.all([
+        getSecurityConfig(),
+        getSettingsBatch({
+          tasbihCount: 0 as number,
+          tasbihSoundMode: null as TasbihSoundMode | null,
+          muezzinId: 'ali-mulla' as string,
+          adhanVolume: 0.85 as number,
+          calcMethod: null as CalculationMethodId | null,
+          madhab: 'shafi' as MadhabId,
+          highLatitudeRule: 'auto' as HighLatitudeRuleId,
+          prayerAdjustments: DEFAULT_PRAYER_ADJUSTMENTS as PrayerMinuteAdjustments,
+          prayerPrecisionConfig: DEFAULT_PRECISION_CONFIG as PrayerPrecisionConfig,
+          hijriOffsetDays: 0 as number,
+          autoSyncMethod: true as boolean,
+          location: null as Partial<GeoLocationRecord> | null,
+          notificationSettings: null as Partial<NotificationSettings> | null,
+          isFajrAdhan: false as boolean,
+          preAdhanAlert: true as boolean,
+          ambientMix: null as { breeze: number; drone: number } | null,
+          ambientScene: 'haramain' as AmbientSceneId,
+          iosShowIslandCapsule: null as boolean | null,
+        }),
+        getCustomAdhkar(),
+        getWorshipDayLog(),
+        getDailyPrayerLog(),
+        getHabitLearningProfile(),
+        getOSConfig(),
+        getCachedPrayerScheduleCount(),
+      ]);
+
       setSecurityConfig(fastSecurity);
       applyAndroidScreenSecurity(fastSecurity.androidFlagSecure);
-      void hydrateCustomGeminiApiKey();
       if (
         !pinBootAppliedRef.current &&
         fastSecurity.pinEnabled &&
@@ -652,52 +731,35 @@ function MishkahWorkspace() {
         setAppLocked(false);
       }
 
-      await bootstrapOfflineStore();
-      const [
-        savedTasbih,
-        savedMuezzin,
-        savedAdhanVol,
-        savedMethodRaw,
-        savedMadhab,
-        savedHighLat,
-        savedAdj,
-        savedPrecision,
-        savedHijriOffset,
-        savedAutoSync,
-        savedLoc,
-        savedCustomAdhkar,
-        todayWorshipLog,
-        pLogToday,
-        savedNotif,
-        savedFajrAdhan,
-        savedPreAdhan,
-        savedAmbientMix,
-        savedHabit,
-        savedOS,
-      ] = await Promise.all([
-        getSetting<number>('tasbihCount', 0),
-        getSetting<string>('muezzinId', 'ali-mulla'),
-        getSetting<number>('adhanVolume', 0.85),
-        getSetting<CalculationMethodId | null>('calcMethod', null),
-        getSetting<MadhabId>('madhab', 'shafi'),
-        getSetting<HighLatitudeRuleId>('highLatitudeRule', 'auto'),
-        getSetting<PrayerMinuteAdjustments>('prayerAdjustments', DEFAULT_PRAYER_ADJUSTMENTS),
-        getSetting<PrayerPrecisionConfig>('prayerPrecisionConfig', DEFAULT_PRECISION_CONFIG),
-        getSetting<number>('hijriOffsetDays', 0),
-        getSetting<boolean>('autoSyncMethod', true),
-        getSetting<Partial<GeoLocationRecord> | null>('location', null),
-        getCustomAdhkar(),
-        getWorshipDayLog(),
-        getDailyPrayerLog(),
-        getSetting<Partial<NotificationSettings> | null>('notificationSettings', null),
-        getSetting<boolean>('isFajrAdhan', false),
-        getSetting<boolean>('preAdhanAlert', true),
-        getSetting<{ breeze: number; drone: number } | null>('ambientMix', null),
-        getHabitLearningProfile(),
-        getOSConfig(),
-      ]);
+      const {
+        tasbihCount: savedTasbih,
+        tasbihSoundMode: savedTasbihSound,
+        muezzinId: savedMuezzin,
+        adhanVolume: savedAdhanVol,
+        calcMethod: savedMethodRaw,
+        madhab: savedMadhab,
+        highLatitudeRule: savedHighLat,
+        prayerAdjustments: savedAdj,
+        prayerPrecisionConfig: savedPrecision,
+        hijriOffsetDays: savedHijriOffset,
+        autoSyncMethod: savedAutoSync,
+        location: savedLoc,
+        notificationSettings: savedNotif,
+        isFajrAdhan: savedFajrAdhan,
+        preAdhanAlert: savedPreAdhan,
+        ambientMix: savedAmbientMix,
+        ambientScene: savedAmbientScene,
+        iosShowIslandCapsule: savedIslandCapsule,
+      } = batchSettings;
 
       setTasbihCount(savedTasbih);
+      latestTasbihValueRef.current = savedTasbih;
+      if (savedTasbihSound === 'olive_wood' || savedTasbihSound === 'aqiq_stone' || savedTasbihSound === 'silent') {
+        audioEngine.setTasbihSoundMode(savedTasbihSound);
+      }
+      if (typeof savedIslandCapsule === 'boolean') {
+        setShowIslandOverride(savedIslandCapsule);
+      }
       setSelectedMuezzinId(savedMuezzin);
       audioEngine.setAdhanVolume(savedAdhanVol);
       setMadhab(savedMadhab);
@@ -726,9 +788,7 @@ function MishkahWorkspace() {
       if (savedAmbientMix) {
         audioEngine.setAmbientMix(savedAmbientMix);
       }
-      void getSetting<AmbientSceneId>('ambientScene', 'haramain').then((sc) => {
-        audioEngine.setAmbientScene(sc, false);
-      });
+      audioEngine.setAmbientScene(savedAmbientScene || 'haramain', false);
 
       if (
         savedLoc &&
@@ -775,9 +835,22 @@ function MishkahWorkspace() {
       }
       setCustomAdhkar(savedCustomAdhkar);
       setDailyTasbihTotal(todayWorshipLog.tasbihTotal);
-
-      const days = await getCachedPrayerScheduleCount();
       setCachedDaysCount(days);
+
+      // Defer optional Gemini API key decryption off the critical first-paint path
+      if (typeof window !== 'undefined') {
+        const runKeyHydrate = () => {
+          void import('@/lib/aiCompanion').then((m) => m.hydrateCustomGeminiApiKey());
+        };
+        const idleWin = window as Window & {
+          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        };
+        if (typeof idleWin.requestIdleCallback === 'function') {
+          idleWin.requestIdleCallback(runKeyHydrate, { timeout: 2500 });
+        } else {
+          window.setTimeout(runKeyHydrate, 1200);
+        }
+      }
     } finally {
       pinBootAppliedRef.current = true;
     }
@@ -882,32 +955,59 @@ function MishkahWorkspace() {
     }
   }, []);
 
-  // Idle Preloader: pre-parse all JS view chunks & Quran index right after first paint so every 1st tap is 0ms!
+  // Cooperative Idle Preloader: warms top primary sheets one-by-one ONLY during genuine browser idle slices
+  // (after initial hydration & WebGL settle, skipping on Save-Data networks so startup INP/TBT is 0ms!)
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const t1 = window.setTimeout(() => {
-      prewarmNavigationData();
-      void loadSmartQuranSheet();
-      void loadWorshipCompanionModal();
-      void loadMuezzinModal();
-      void loadARQiblaCompass();
-      void loadSpotlightModal();
-    }, 120);
-    const t2 = window.setTimeout(() => {
-      void loadMajlisRoom();
-      void loadLocationManagerModal();
-      void loadSmartNotificationsModal();
-      void loadNightAndHijriModal();
-      void loadBackdropCustomizerModal();
-      void loadSecurityVaultModal();
-      void loadSunnahAndManasikModal();
-      void loadInsightsAndLegacyModal();
-      void loadGoogleAccountModal();
-      void loadLiveUpdateModal();
-    }, 450);
+    const navConn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (navConn?.saveData) return;
+
+    let cancelled = false;
+    let bootDelayTimer: number | null = null;
+    let idleHandle: number | null = null;
+
+    const tasks: Array<() => unknown> = [
+      () => prewarmNavigationData(),
+      () => loadSmartQuranSheet(),
+      () => loadWorshipCompanionModal(),
+      () => loadMuezzinModal(),
+      () => loadARQiblaCompass(),
+      () => loadSpotlightModal(),
+    ];
+
+    type IdleWin = Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const w = window as IdleWin;
+
+    const scheduleNext = (idx: number) => {
+      if (cancelled || idx >= tasks.length) return;
+      const runStep = () => {
+        if (cancelled) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        try {
+          void tasks[idx]();
+        } catch {
+          // Ignore background prewarm error
+        }
+        bootDelayTimer = window.setTimeout(() => scheduleNext(idx + 1), 220);
+      };
+      if (typeof w.requestIdleCallback === 'function') {
+        idleHandle = w.requestIdleCallback(runStep, { timeout: 3000 });
+      } else {
+        bootDelayTimer = window.setTimeout(runStep, 320);
+      }
+    };
+
+    bootDelayTimer = window.setTimeout(() => scheduleNext(0), 1600);
+
     return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
+      cancelled = true;
+      if (bootDelayTimer !== null) window.clearTimeout(bootDelayTimer);
+      if (idleHandle !== null && typeof w.cancelIdleCallback === 'function') {
+        w.cancelIdleCallback(idleHandle);
+      }
     };
   }, []);
 
@@ -993,9 +1093,6 @@ function MishkahWorkspace() {
     void initNativeShell();
     const iosEnv = initIOSSafariEnhancements();
     setIsIOSDevice(iosEnv.isIOS);
-    void getSetting<boolean | null>('iosShowIslandCapsule', null).then((saved) => {
-      if (typeof saved === 'boolean') setShowIslandOverride(saved);
-    });
     if (shouldPromptIOSSafariInstallBanner()) {
       setShowIOSInstallBanner(true);
     }
@@ -1005,12 +1102,15 @@ function MishkahWorkspace() {
       const s = audioEngine.getState();
       setAmbientPlaying((prev) => (prev === s.isAmbientRunning ? prev : s.isAmbientRunning));
       setAudioOverlay((prev) => {
+        const homeMiniPillVisible = activeSheetRef.current === 'none';
+        const progressChanged =
+          homeMiniPillVisible && Math.abs(prev.quranProgress - s.quranProgress) >= 0.02;
         if (
           prev.isAdhanPlaying === s.isAdhanPlaying &&
           prev.isQuranPlaying === s.isQuranPlaying &&
           prev.activeQuranVerseKey === s.activeQuranVerseKey &&
           prev.activeSurahLabel === s.activeSurahLabel &&
-          Math.abs(prev.quranProgress - s.quranProgress) < 0.015 &&
+          !progressChanged &&
           prev.sleepTimerMode === s.sleepTimerMode &&
           prev.sleepTimerRemainingSec === s.sleepTimerRemainingSec &&
           prev.currentMuezzinId === s.currentMuezzinId
@@ -1671,27 +1771,48 @@ function MishkahWorkspace() {
   const resolvedHighLatRule =
     highLatitudeRule === 'auto' ? location.highLatRule : highLatitudeRule;
 
-  // Pre-calculate and cache 30-day offline prayer schedule when location/method/timezone changes
+  // Pre-calculate and cache 30-day offline prayer schedule during idle time when location/method/timezone changes
   useEffect(() => {
-    const rows = generateMonthlyPrayerSchedule(
-      location.latitude,
-      location.longitude,
-      method,
-      madhab,
-      new Date(),
-      {
-        timeZone: location.timeZone,
-        highLatitudeRule: resolvedHighLatRule,
-        adjustments: prayerAdjustments,
-        precisionConfig,
-        altitudeMeters: location.altitudeMeters,
-        hijriOffsetDays,
+    if (!mounted || typeof window === 'undefined') return;
+    let cancelled = false;
+    const computeAndCache = () => {
+      if (cancelled) return;
+      const rows = generateMonthlyPrayerSchedule(
+        location.latitude,
+        location.longitude,
+        method,
+        madhab,
+        new Date(),
+        {
+          timeZone: location.timeZone,
+          highLatitudeRule: resolvedHighLatRule,
+          adjustments: prayerAdjustments,
+          precisionConfig,
+          altitudeMeters: location.altitudeMeters,
+          hijriOffsetDays,
+        }
+      );
+      void saveMonthlyPrayerCache(rows).then(() => {
+        if (!cancelled) setCachedDaysCount(rows.length);
+      });
+    };
+    const timer = window.setTimeout(() => {
+      type IdleWin = Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      };
+      const w = window as IdleWin;
+      if (typeof w.requestIdleCallback === 'function') {
+        w.requestIdleCallback(computeAndCache, { timeout: 2500 });
+      } else {
+        computeAndCache();
       }
-    );
-    void saveMonthlyPrayerCache(rows).then(() => {
-      setCachedDaysCount(rows.length);
-    });
+    }, 850);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [
+    mounted,
     location.latitude,
     location.longitude,
     location.altitudeMeters,
@@ -2308,19 +2429,54 @@ function MishkahWorkspace() {
     [setLocale]
   );
 
+  const flushPendingTasbih = useCallback(() => {
+    if (tasbihFlushTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(tasbihFlushTimerRef.current);
+      tasbihFlushTimerRef.current = null;
+    }
+    const delta = pendingTasbihDeltaRef.current;
+    if (delta <= 0) return;
+    pendingTasbihDeltaRef.current = 0;
+    void setSetting('tasbihCount', latestTasbihValueRef.current);
+    void incrementDailyTasbihLog(getTodayDateKey(), delta);
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onVis = () => {
+      if (document.hidden) flushPendingTasbih();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      flushPendingTasbih();
+    };
+  }, [flushPendingTasbih]);
+
   const handleIncrementTasbih = useCallback(() => {
     setTasbihCount((c) => {
       const next = c + 1;
-      void setSetting('tasbihCount', next);
+      latestTasbihValueRef.current = next;
       return next;
     });
-    void incrementDailyTasbihLog().then(setDailyTasbihTotal);
-  }, []);
+    setDailyTasbihTotal((t) => t + 1);
+    pendingTasbihDeltaRef.current += 1;
+    if (typeof window !== 'undefined') {
+      if (tasbihFlushTimerRef.current !== null) {
+        window.clearTimeout(tasbihFlushTimerRef.current);
+      }
+      tasbihFlushTimerRef.current = window.setTimeout(flushPendingTasbih, 260);
+    } else {
+      flushPendingTasbih();
+    }
+  }, [flushPendingTasbih]);
 
   const handleResetTasbih = useCallback(() => {
+    flushPendingTasbih();
+    latestTasbihValueRef.current = 0;
     setTasbihCount(0);
     void setSetting('tasbihCount', 0);
-  }, []);
+  }, [flushPendingTasbih]);
 
   const handleCycleHomePrayer = useCallback(
     async (pk: FivePrayerKey, forcedState?: PrayerCompletionState) => {
@@ -2725,16 +2881,20 @@ function MishkahWorkspace() {
   }, [schedule.palette.colorAccent]);
 
   const syncGoogleProfileNow = useCallback(async () => {
-    const curUser = googleUser || getCachedGoogleUser();
+    const curUser = googleUser || readCachedGoogleUserFast();
     if (!curUser || curUser.isAnonymous) {
       return { ok: false, error: 'not_authenticated' };
     }
-    const [khatmahPlan, qBookmarks] = await Promise.all([
+    const [authMod, khatmahPlan, qBookmarks] = await Promise.all([
+      import('@/lib/googleAuthEngine'),
       getKhatmahPlan(),
       getQuranBookmarks(),
     ]);
-    const dev = describeCurrentDevice(foldable.metrics.hardwareDetected, foldable.activePosture);
-    const res = await syncUserProfileToCloud({
+    const dev = authMod.describeCurrentDevice(
+      foldable.metrics.hardwareDetected,
+      foldable.activePosture
+    );
+    const res = await authMod.syncUserProfileToCloud({
       user: curUser,
       deviceLabel: dev.label,
       devicePlatform: dev.platform,
@@ -2881,10 +3041,24 @@ function MishkahWorkspace() {
   }, [foldable, L, showToast]);
 
   useEffect(() => {
-    const unsub = subscribeGoogleAuthState((user) => {
-      setGoogleUser(user);
-    });
-    return unsub;
+    if (typeof window === 'undefined') return;
+    let cancelled = false;
+    let unsubAuth: (() => void) | null = null;
+    const attachAuth = () => {
+      if (cancelled) return;
+      void import('@/lib/googleAuthEngine').then((m) => {
+        if (cancelled) return;
+        unsubAuth = m.subscribeGoogleAuthState((user) => {
+          if (!cancelled) setGoogleUser(user);
+        });
+      });
+    };
+    const timer = window.setTimeout(attachAuth, 1400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      unsubAuth?.();
+    };
   }, []);
 
   const lastAutoSyncUidRef = useRef<string | null>(null);
@@ -2925,6 +3099,248 @@ function MishkahWorkspace() {
     activeSheet !== 'standby' &&
     activeSheet !== 'spotlight';
 
+  const memoizedPrayerCardsGrid = useMemo(
+    () => (
+      <LiquidGlassSurface
+        radiusPx={26}
+        layerOrder={1}
+        className="p-2 sm:p-2.5 grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2"
+      >
+        {modalSchedule.entries.map((entry) => {
+          const isNext = mounted && modalSchedule.nextPrayer.key === entry.key;
+          const isTrackablePrayer = entry.key !== 'sunrise';
+          const pStatus: PrayerCompletionState = isTrackablePrayer
+            ? todayPrayerLog.prayers[entry.key as FivePrayerKey] || 'none'
+            : 'none';
+          const isDone = pStatus !== 'none';
+
+          if (!isTrackablePrayer) {
+            return (
+              <div
+                key={entry.key}
+                className={`flex flex-col items-center justify-center py-1.5 px-1.5 rounded-2xl transition ${
+                  isNext
+                    ? 'bg-white/20 border border-white/30 shadow-[0_0_24px_rgba(255,255,255,0.12)]'
+                    : 'bg-white/[0.03] border border-transparent'
+                }`}
+              >
+                <span
+                  className={`text-[11px] font-semibold ${
+                    isNext ? 'text-amber-200' : 'text-white/70'
+                  }`}
+                >
+                  {getLocalizedPrayerName(entry.key, locale)}
+                </span>
+                <span
+                  dir="ltr"
+                  className={`font-mono tabular-nums text-sm sm:text-base font-bold mt-0.5 ${
+                    isNext ? 'text-white' : 'text-white/90'
+                  }`}
+                >
+                  {mounted ? entry.formattedTime : '--:--'}
+                </span>
+              </div>
+            );
+          }
+
+          return (
+            <button
+              key={entry.key}
+              type="button"
+              onClick={() => void handleCycleHomePrayer(entry.key as FivePrayerKey)}
+              aria-label={`${getLocalizedPrayerName(entry.key, locale)} — ${
+                isDone ? L('مسجلة', 'Enregistrée', 'Logged') : L('سجّل صلاتك', 'Noter', 'Log')
+              }`}
+              className={`relative flex flex-col items-center justify-center py-1.5 px-1.5 rounded-2xl active:scale-95 transition touch-manipulation ${
+                isDone
+                  ? 'bg-emerald-500/20 border border-emerald-300/45 shadow-[0_0_18px_rgba(16,185,129,0.14)]'
+                  : isNext
+                    ? 'bg-white/20 border border-white/30 shadow-[0_0_24px_rgba(255,255,255,0.12)]'
+                    : 'bg-white/[0.03] hover:bg-white/[0.08] border border-transparent'
+              }`}
+            >
+              {isDone && (
+                <span
+                  className="absolute top-1 end-1.5 text-[10px] font-bold text-emerald-300"
+                  aria-hidden="true"
+                >
+                  {pStatus === 'jamaah' ? '✓✓' : pStatus === 'ontime' ? '✓' : '↺'}
+                </span>
+              )}
+              <span
+                className={`text-[11px] font-semibold ${
+                  isDone
+                    ? 'text-emerald-100'
+                    : isNext
+                      ? 'text-amber-200'
+                      : 'text-white/70'
+                }`}
+              >
+                {getLocalizedPrayerName(entry.key, locale)}
+              </span>
+              <span
+                dir="ltr"
+                className={`font-mono tabular-nums text-sm sm:text-base font-bold mt-0.5 ${
+                  isNext || isDone ? 'text-white' : 'text-white/90'
+                }`}
+              >
+                {mounted ? entry.formattedTime : '--:--'}
+              </span>
+            </button>
+          );
+        })}
+      </LiquidGlassSurface>
+    ),
+    [modalSchedule, mounted, todayPrayerLog, locale, handleCycleHomePrayer, L]
+  );
+
+  const memoizedDailyAyahCard = useMemo(
+    () => (
+      <LiquidGlassSurface
+        radiusPx={20}
+        layerOrder={1}
+        className="w-full px-3.5 py-2.5 space-y-2 border border-white/20"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-[11px] font-bold text-amber-200 min-w-0">
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">
+              {L('نفحة الآية الساعية', 'Verset du moment', 'Circadian Ayah')} ·{' '}
+              {isAr
+                ? activePhaseReflection.refAr
+                : isFr
+                  ? activePhaseReflection.refFr
+                  : activePhaseReflection.refEn}
+            </span>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setInitialSurahId(activePhaseReflection.surahId);
+                setActiveSheet('quran');
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-300/40 text-[10px] font-bold text-emerald-100 transition touch-manipulation"
+            >
+              <BookOpen className="w-3 h-3" />
+              <span>{L('اقرأ بالمصحف', 'Lire', 'Read')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void handleCopySecure(
+                  `${activePhaseReflection.arabicText} (${activePhaseReflection.refAr})`,
+                  'الآية الكريمة',
+                  'le verset',
+                  'Ayah'
+                )
+              }
+              aria-label={L('نسخ الآية', 'Copier le verset', 'Copy Ayah')}
+              className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white/85 transition touch-manipulation"
+            >
+              <Copy className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDailyAyahCollapsed((v) => !v)}
+              aria-label={dailyAyahCollapsed ? L('عرض', 'Afficher', 'Show') : L('طي', 'Réduire', 'Collapse')}
+              className="px-2 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white/80 transition"
+            >
+              {dailyAyahCollapsed ? '▾' : '▴'}
+            </button>
+          </div>
+        </div>
+
+        {!dailyAyahCollapsed && (
+          <div className="space-y-1">
+            <p className="font-quran text-base sm:text-lg text-white leading-relaxed text-center">
+              ﴿ {activePhaseReflection.arabicText} ﴾
+            </p>
+            <p className="text-[11px] text-white/85 text-center leading-snug">
+              {isAr
+                ? activePhaseReflection.noteAr
+                : isFr
+                  ? activePhaseReflection.noteFr
+                  : activePhaseReflection.noteEn}
+            </p>
+          </div>
+        )}
+      </LiquidGlassSurface>
+    ),
+    [activePhaseReflection, dailyAyahCollapsed, handleCopySecure, isAr, isFr, L]
+  );
+
+  const memoizedQuickPortalsStrip = useMemo(
+    () => (
+      <section
+        aria-label={L('بوابات مِشكاة السريعة', 'Accès rapide Mishkah', 'Mishkah Quick Portals')}
+        className="w-full max-w-3xl"
+      >
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5 px-0.5 justify-start sm:justify-center">
+          <button
+            type="button"
+            onClick={() => setActiveSheet('hifz')}
+            onPointerEnter={() => void loadSmartQuranSheet()}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-300/35 text-[11px] font-bold text-emerald-100 active:scale-95 transition touch-manipulation"
+          >
+            <Brain className="w-3.5 h-3.5 text-emerald-300" />
+            <span>{L('الحفظ والمتشابهات', 'Hifz SM-2', 'Hifz SM-2')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSunnahInitialTab('hadith');
+              setActiveSheet('sunnah_manasik');
+            }}
+            onPointerEnter={() => void loadSunnahAndManasikModal()}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-300/35 text-[11px] font-bold text-amber-100 active:scale-95 transition touch-manipulation"
+          >
+            <BookHeart className="w-3.5 h-3.5 text-amber-300" />
+            <span>{L('السنة والرقية والمناسك', 'Sounnah, Ruqyah & Hajj', 'Sunnah, Ruqyah & Hajj')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setInsightsInitialTab('analytics');
+              setActiveSheet('insights_legacy');
+            }}
+            onPointerEnter={() => void loadInsightsAndLegacyModal()}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-300/35 text-[11px] font-bold text-indigo-100 active:scale-95 transition touch-manipulation"
+          >
+            <Activity className="w-3.5 h-3.5 text-indigo-300" />
+            <span>{L('البصيرة والسيرة', 'Heatmap & Sîrah', 'Heatmap & Seerah')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setInsightsInitialTab('mirath');
+              setActiveSheet('insights_legacy');
+            }}
+            onPointerEnter={() => void loadInsightsAndLegacyModal()}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-teal-500/15 hover:bg-teal-500/25 border border-teal-300/35 text-[11px] font-bold text-teal-100 active:scale-95 transition touch-manipulation"
+          >
+            <Scale className="w-3.5 h-3.5 text-teal-300" />
+            <span>{L('المواريث والصدقات', 'Mirath & Sadaqah', 'Mirath & Sadaqah')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSheet('spotlight')}
+            onPointerEnter={() => void loadSpotlightModal()}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-[11px] font-bold text-white/90 active:scale-95 transition touch-manipulation"
+          >
+            <Search className="w-3.5 h-3.5 text-amber-200" />
+            <span>{L('الباحث الشامل', 'Recherche', 'Spotlight')}</span>
+          </button>
+        </div>
+      </section>
+    ),
+    [L]
+  );
+
   return (
     <div
       style={
@@ -2943,52 +3359,56 @@ function MishkahWorkspace() {
 
       {!isPinScreenVisible && (
         <>
-          <SamsungEdgeLightingOverlay
-            activeEvent={edgeLightingEvent}
-            styleMode={
-              edgePreviewOverride?.style ?? notifSettings.samsung?.edgeLightingStyle ?? 'eclipse'
-            }
-            colorMode={
-              edgePreviewOverride?.colorMode ??
-              notifSettings.samsung?.edgeLightingColorMode ??
-              'circadian'
-            }
-            circadianAccentHex={circadianAccentHex}
-            showBriefPill={notifSettings.samsung?.briefLockscreenStyle ?? false}
-          />
+          {edgeLightingEvent && (
+            <SamsungEdgeLightingOverlay
+              activeEvent={edgeLightingEvent}
+              styleMode={
+                edgePreviewOverride?.style ?? notifSettings.samsung?.edgeLightingStyle ?? 'eclipse'
+              }
+              colorMode={
+                edgePreviewOverride?.colorMode ??
+                notifSettings.samsung?.edgeLightingColorMode ??
+                'circadian'
+              }
+              circadianAccentHex={circadianAccentHex}
+              showBriefPill={notifSettings.samsung?.briefLockscreenStyle ?? false}
+            />
+          )}
 
-          <AdhanWakeOverlay
-            event={adhanWakeEvent}
-            snoozeMinutes={notifSettings.snoozeDefaultMinutes || 5}
-            onMarkPrayed={(pk) => {
-              void handleCycleHomePrayer(pk, 'ontime');
-              audioEngine.stopAdhan();
-              setAdhanWakeEvent(null);
-            }}
-            onSnooze={(mins) => {
-              const pk = adhanWakeEvent?.prayerKey || 'dhuhr';
-              const pLbl = getLocalizedPrayerName(pk, locale);
-              audioEngine.stopAdhan();
-              setAdhanWakeEvent(null);
-              void scheduleSnoozeAlert({
-                title: `${pLbl} (${mins}m)`,
-                body: schedule.coordinates.cityAr,
-                prayerKey: pk,
-                minutes: mins as 5 | 10 | 15,
-                locale,
-                vibrationPattern: notifSettings.vibrationPattern,
-              });
-            }}
-            onMosqueQuiet={() => {
-              audioEngine.stopAdhan();
-              setAdhanWakeEvent(null);
-              void handleToggleMosqueQuiet(25);
-            }}
-            onDismiss={() => {
-              audioEngine.stopAdhan();
-              setAdhanWakeEvent(null);
-            }}
-          />
+          {adhanWakeEvent && (
+            <AdhanWakeOverlay
+              event={adhanWakeEvent}
+              snoozeMinutes={notifSettings.snoozeDefaultMinutes || 5}
+              onMarkPrayed={(pk) => {
+                void handleCycleHomePrayer(pk, 'ontime');
+                audioEngine.stopAdhan();
+                setAdhanWakeEvent(null);
+              }}
+              onSnooze={(mins) => {
+                const pk = adhanWakeEvent?.prayerKey || 'dhuhr';
+                const pLbl = getLocalizedPrayerName(pk, locale);
+                audioEngine.stopAdhan();
+                setAdhanWakeEvent(null);
+                void scheduleSnoozeAlert({
+                  title: `${pLbl} (${mins}m)`,
+                  body: schedule.coordinates.cityAr,
+                  prayerKey: pk,
+                  minutes: mins as 5 | 10 | 15,
+                  locale,
+                  vibrationPattern: notifSettings.vibrationPattern,
+                });
+              }}
+              onMosqueQuiet={() => {
+                audioEngine.stopAdhan();
+                setAdhanWakeEvent(null);
+                void handleToggleMosqueQuiet(25);
+              }}
+              onDismiss={() => {
+                audioEngine.stopAdhan();
+                setAdhanWakeEvent(null);
+                }}
+            />
+          )}
 
       {/* Live Foreground Smart Alert Banner («نبض مِشكاة») */}
       <AnimatePresence>
@@ -3534,7 +3954,7 @@ function MishkahWorkspace() {
                       </>
                     ) : (
                       <>
-                        <GoogleMarkIcon className="w-3.5 h-3.5 shrink-0" />
+                        <InlineGoogleMarkIcon className="w-3.5 h-3.5 shrink-0" />
                         <span className="hidden sm:inline text-[11px] font-bold">
                           {L('دخول', 'Google', 'Sign in')}
                         </span>
@@ -4216,238 +4636,15 @@ function MishkahWorkspace() {
               )}
             </div>
 
-            <LiquidGlassSurface
-              radiusPx={26}
-              layerOrder={1}
-              className="p-2 sm:p-2.5 grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2"
-            >
-              {schedule.entries.map((entry) => {
-                const isNext = mounted && schedule.nextPrayer.key === entry.key;
-                const isTrackablePrayer = entry.key !== 'sunrise';
-                const pStatus: PrayerCompletionState = isTrackablePrayer
-                  ? todayPrayerLog.prayers[entry.key as FivePrayerKey] || 'none'
-                  : 'none';
-                const isDone = pStatus !== 'none';
-
-                if (!isTrackablePrayer) {
-                  return (
-                    <div
-                      key={entry.key}
-                      className={`flex flex-col items-center justify-center py-1.5 px-1.5 rounded-2xl transition ${
-                        isNext
-                          ? 'bg-white/20 border border-white/30 shadow-[0_0_24px_rgba(255,255,255,0.12)]'
-                          : 'bg-white/[0.03] border border-transparent'
-                      }`}
-                    >
-                      <span
-                        className={`text-[11px] font-semibold ${
-                          isNext ? 'text-amber-200' : 'text-white/70'
-                        }`}
-                      >
-                        {getLocalizedPrayerName(entry.key, locale)}
-                      </span>
-                      <span
-                        dir="ltr"
-                        className={`font-mono tabular-nums text-sm sm:text-base font-bold mt-0.5 ${
-                          isNext ? 'text-white' : 'text-white/90'
-                        }`}
-                      >
-                        {mounted ? entry.formattedTime : '--:--'}
-                      </span>
-                    </div>
-                  );
-                }
-
-                return (
-                  <button
-                    key={entry.key}
-                    type="button"
-                    onClick={() => void handleCycleHomePrayer(entry.key as FivePrayerKey)}
-                    aria-label={`${getLocalizedPrayerName(entry.key, locale)} — ${
-                      isDone ? L('مسجلة', 'Enregistrée', 'Logged') : L('سجّل صلاتك', 'Noter', 'Log')
-                    }`}
-                    className={`relative flex flex-col items-center justify-center py-1.5 px-1.5 rounded-2xl active:scale-95 transition touch-manipulation ${
-                      isDone
-                        ? 'bg-emerald-500/20 border border-emerald-300/45 shadow-[0_0_18px_rgba(16,185,129,0.14)]'
-                        : isNext
-                          ? 'bg-white/20 border border-white/30 shadow-[0_0_24px_rgba(255,255,255,0.12)]'
-                          : 'bg-white/[0.03] hover:bg-white/[0.08] border border-transparent'
-                    }`}
-                  >
-                    {isDone && (
-                      <span
-                        className="absolute top-1 end-1.5 text-[10px] font-bold text-emerald-300"
-                        aria-hidden="true"
-                      >
-                        {pStatus === 'jamaah' ? '✓✓' : pStatus === 'ontime' ? '✓' : '↺'}
-                      </span>
-                    )}
-                    <span
-                      className={`text-[11px] font-semibold ${
-                        isDone
-                          ? 'text-emerald-100'
-                          : isNext
-                            ? 'text-amber-200'
-                            : 'text-white/70'
-                      }`}
-                    >
-                      {getLocalizedPrayerName(entry.key, locale)}
-                    </span>
-                    <span
-                      dir="ltr"
-                      className={`font-mono tabular-nums text-sm sm:text-base font-bold mt-0.5 ${
-                        isNext || isDone ? 'text-white' : 'text-white/90'
-                      }`}
-                    >
-                      {mounted ? entry.formattedTime : '--:--'}
-                    </span>
-                  </button>
-                );
-              })}
-            </LiquidGlassSurface>
+            {memoizedPrayerCardsGrid}
 
             {/* Collapsible Daily Circadian Ayah & Spiritual Reflection Card */}
-            <LiquidGlassSurface
-              radiusPx={20}
-              layerOrder={1}
-              className="w-full px-3.5 py-2.5 space-y-2 border border-white/20"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-[11px] font-bold text-amber-200 min-w-0">
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">
-                    {L('نفحة الآية الساعية', 'Verset du moment', 'Circadian Ayah')} ·{' '}
-                    {isAr
-                      ? activePhaseReflection.refAr
-                      : isFr
-                        ? activePhaseReflection.refFr
-                        : activePhaseReflection.refEn}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInitialSurahId(activePhaseReflection.surahId);
-                      setActiveSheet('quran');
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-300/40 text-[10px] font-bold text-emerald-100 transition touch-manipulation"
-                  >
-                    <BookOpen className="w-3 h-3" />
-                    <span>{L('اقرأ بالمصحف', 'Lire', 'Read')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleCopySecure(
-                        `${activePhaseReflection.arabicText} (${activePhaseReflection.refAr})`,
-                        'الآية الكريمة',
-                        'le verset',
-                        'Ayah'
-                      )
-                    }
-                    aria-label={L('نسخ الآية', 'Copier le verset', 'Copy Ayah')}
-                    className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white/85 transition touch-manipulation"
-                  >
-                    <Copy className="w-3 h-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDailyAyahCollapsed((v) => !v)}
-                    aria-label={dailyAyahCollapsed ? L('عرض', 'Afficher', 'Show') : L('طي', 'Réduire', 'Collapse')}
-                    className="px-2 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white/80 transition"
-                  >
-                    {dailyAyahCollapsed ? '▾' : '▴'}
-                  </button>
-                </div>
-              </div>
-
-              {!dailyAyahCollapsed && (
-                <div className="space-y-1">
-                  <p className="font-quran text-base sm:text-lg text-white leading-relaxed text-center">
-                    ﴿ {activePhaseReflection.arabicText} ﴾
-                  </p>
-                  <p className="text-[11px] text-white/85 text-center leading-snug">
-                    {isAr
-                      ? activePhaseReflection.noteAr
-                      : isFr
-                        ? activePhaseReflection.noteFr
-                        : activePhaseReflection.noteEn}
-                  </p>
-                </div>
-              )}
-            </LiquidGlassSurface>
+            {memoizedDailyAyahCard}
           </section>
         )}
 
-        {/* Mishkah v6.0 Quick Sanctuary Launchpad Strip */}
-        {!focusMode && !foldable.isCoverCompact && (
-          <section
-            aria-label={L('بوابات مِشكاة السريعة', 'Accès rapide Mishkah', 'Mishkah Quick Portals')}
-            className="w-full max-w-3xl"
-          >
-            <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5 px-0.5 justify-start sm:justify-center">
-              <button
-                type="button"
-                onClick={() => setActiveSheet('hifz')}
-                onPointerEnter={() => void loadSmartQuranSheet()}
-                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-300/35 text-[11px] font-bold text-emerald-100 active:scale-95 transition touch-manipulation"
-              >
-                <Brain className="w-3.5 h-3.5 text-emerald-300" />
-                <span>{L('الحفظ والمتشابهات', 'Hifz SM-2', 'Hifz SM-2')}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSunnahInitialTab('hadith');
-                  setActiveSheet('sunnah_manasik');
-                }}
-                onPointerEnter={() => void loadSunnahAndManasikModal()}
-                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-300/35 text-[11px] font-bold text-amber-100 active:scale-95 transition touch-manipulation"
-              >
-                <BookHeart className="w-3.5 h-3.5 text-amber-300" />
-                <span>{L('السنة والرقية والمناسك', 'Sounnah, Ruqyah & Hajj', 'Sunnah, Ruqyah & Hajj')}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setInsightsInitialTab('analytics');
-                  setActiveSheet('insights_legacy');
-                }}
-                onPointerEnter={() => void loadInsightsAndLegacyModal()}
-                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-300/35 text-[11px] font-bold text-indigo-100 active:scale-95 transition touch-manipulation"
-              >
-                <Activity className="w-3.5 h-3.5 text-indigo-300" />
-                <span>{L('البصيرة والسيرة', 'Heatmap & Sîrah', 'Heatmap & Seerah')}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setInsightsInitialTab('mirath');
-                  setActiveSheet('insights_legacy');
-                }}
-                onPointerEnter={() => void loadInsightsAndLegacyModal()}
-                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-teal-500/15 hover:bg-teal-500/25 border border-teal-300/35 text-[11px] font-bold text-teal-100 active:scale-95 transition touch-manipulation"
-              >
-                <Scale className="w-3.5 h-3.5 text-teal-300" />
-                <span>{L('المواريث والصدقات', 'Mirath & Sadaqah', 'Mirath & Sadaqah')}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveSheet('spotlight')}
-                onPointerEnter={() => void loadSpotlightModal()}
-                className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-[11px] font-bold text-white/90 active:scale-95 transition touch-manipulation"
-              >
-                <Search className="w-3.5 h-3.5 text-amber-200" />
-                <span>{L('الباحث الشامل', 'Recherche', 'Spotlight')}</span>
-              </button>
-            </div>
-          </section>
-        )}
+        {/* Mishkah Quick Sanctuary Launchpad Strip */}
+        {!focusMode && !foldable.isCoverCompact && memoizedQuickPortalsStrip}
           </div>
         </div>
       </div>
@@ -5052,7 +5249,7 @@ const DockItem = React.memo(function DockItem({
         onPreload?.();
       }}
       onClick={() => {
-        audioEngine.playCrystalDroplet(2, false);
+        audioEngine.playSoftUiTap(false);
         onClick();
       }}
       className={`inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-0.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl sm:rounded-full text-[10px] sm:text-xs font-bold min-h-[46px] sm:min-h-[40px] active:scale-95 touch-manipulation transition-colors duration-100 ${

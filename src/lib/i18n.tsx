@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from 'react';
 import {
@@ -166,19 +167,22 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     [locale]
   );
 
+  const ctxValue = useMemo<I18nContextValue>(
+    () => ({
+      locale,
+      dir,
+      isRtl: rtl,
+      setLocale,
+      t: UI_STRINGS[locale],
+      intlLocale: UI_STRINGS[locale].intlLocale,
+      availableLocales: APP_LOCALES_META,
+      L,
+    }),
+    [locale, dir, rtl, setLocale, L]
+  );
+
   return (
-    <I18nContext.Provider
-      value={{
-        locale,
-        dir,
-        isRtl: rtl,
-        setLocale,
-        t: UI_STRINGS[locale],
-        intlLocale: UI_STRINGS[locale].intlLocale,
-        availableLocales: APP_LOCALES_META,
-        L,
-      }}
-    >
+    <I18nContext.Provider value={ctxValue}>
       {children}
     </I18nContext.Provider>
   );

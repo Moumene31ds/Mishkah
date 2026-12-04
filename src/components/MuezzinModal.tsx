@@ -141,10 +141,27 @@ export const MuezzinModal = React.memo(function MuezzinModal({
   );
 
   useEffect(() => {
+    if (!open) return;
+    setAudioState(audioEngine.getState());
     return audioEngine.subscribe(() => {
-      setAudioState(audioEngine.getState());
+      const next = audioEngine.getState();
+      setAudioState((prev) => {
+        if (
+          prev.isAdhanPlaying === next.isAdhanPlaying &&
+          prev.currentMuezzinId === next.currentMuezzinId &&
+          prev.adhanVolume === next.adhanVolume &&
+          Math.abs(prev.adhanCurrentTime - next.adhanCurrentTime) < 0.2 &&
+          prev.adhanDuration === next.adhanDuration &&
+          prev.adhanSourceKind === next.adhanSourceKind &&
+          prev.isAmbientRunning === next.isAmbientRunning &&
+          prev.ambientScene === next.ambientScene
+        ) {
+          return prev;
+        }
+        return next;
+      });
     });
-  }, []);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;

@@ -90,8 +90,15 @@ interface LiquidGlassContextValue {
   tiltRef: React.MutableRefObject<TiltState>;
   ripplesRef: React.MutableRefObject<RippleEvent[]>;
   lensElRef: React.MutableRefObject<HTMLElement | null>;
+  cachedLensBoundsRef: React.MutableRefObject<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>;
   lensHoverRef: React.MutableRefObject<number>;
   panelsRef: React.MutableRefObject<Map<string, RegisteredPanel>>;
+  panelsVersionRef: React.MutableRefObject<number>;
   orbsRef: React.MutableRefObject<OrbVisualState[]>;
   crescentPulseRef: React.MutableRefObject<number>;
   registerLensElement: (el: HTMLElement | null) => void;
@@ -210,8 +217,15 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
 
   const ripplesRef = useRef<RippleEvent[]>([]);
   const lensElRef = useRef<HTMLElement | null>(null);
+  const cachedLensBoundsRef = useRef<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
   const lensHoverRef = useRef(0);
   const panelsRef = useRef<Map<string, RegisteredPanel>>(new Map());
+  const panelsVersionRef = useRef(0);
   const crescentPulseRef = useRef(0);
 
   // Pre-seed serene ambient bioluminescent orbs behind the horizon lens
@@ -492,6 +506,9 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
 
   const registerLensElement = useCallback((el: HTMLElement | null) => {
     lensElRef.current = el;
+    if (!el) {
+      cachedLensBoundsRef.current = null;
+    }
   }, []);
 
   const registerPanel = useCallback(
@@ -504,12 +521,15 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
         hover: 0,
         opacity: 1,
       });
+      panelsVersionRef.current += 1;
     },
     []
   );
 
   const unregisterPanel = useCallback((id: string) => {
-    panelsRef.current.delete(id);
+    if (panelsRef.current.delete(id)) {
+      panelsVersionRef.current += 1;
+    }
   }, []);
 
   const setPanelHover = useCallback((id: string, hovered: boolean) => {
@@ -524,10 +544,15 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
       if (
         typeof clientX === 'number' &&
         typeof clientY === 'number' &&
-        lensElRef.current
+        (cachedLensBoundsRef.current || lensElRef.current)
       ) {
-        const rect = lensElRef.current.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
+        let rect = cachedLensBoundsRef.current;
+        if (!rect && lensElRef.current) {
+          const r = lensElRef.current.getBoundingClientRect();
+          rect = { left: r.left, top: r.top, width: r.width, height: r.height };
+          cachedLensBoundsRef.current = rect;
+        }
+        if (rect && rect.width > 0 && rect.height > 0) {
           x = Math.max(0.05, Math.min(0.95, (clientX - rect.left) / rect.width));
           y = Math.max(0.05, Math.min(0.95, 1 - (clientY - rect.top) / rect.height));
         }
@@ -591,8 +616,10 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
       tiltRef,
       ripplesRef,
       lensElRef,
+      cachedLensBoundsRef,
       lensHoverRef,
       panelsRef,
+      panelsVersionRef,
       orbsRef,
       crescentPulseRef,
       registerLensElement,

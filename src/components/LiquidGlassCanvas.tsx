@@ -11,7 +11,10 @@ import {
   UI_GLASS_FRAGMENT_SHADER,
   UI_GLASS_VERTEX_SHADER,
 } from '@/shaders/liquidGlass';
-import { useLiquidGlass } from '@/components/LiquidGlassProvider';
+import {
+  useLiquidGlass,
+  type RegisteredPanel,
+} from '@/components/LiquidGlassProvider';
 
 const MAX_UI_PANELS = 14;
 
@@ -51,8 +54,10 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
     tiltRef,
     ripplesRef,
     lensElRef,
+    cachedLensBoundsRef,
     lensHoverRef,
     panelsRef,
+    panelsVersionRef,
     orbsRef,
     crescentPulseRef,
     backgroundConfig,
@@ -335,21 +340,27 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
   const layoutDirtyUntilRef = useRef(0);
   const activeInteractionUntilRef = useRef(0);
   const pass1RenderedOnceRef = useRef(false);
-  const lastPanelCountRef = useRef(0);
+  const lastPanelsVersionRef = useRef(-1);
+  const sortedPanelsRef = useRef<RegisteredPanel[]>([]);
   const cachedLensRectRef = useRef<{ left: number; top: number; width: number; height: number; radiusPx: number } | null>(null);
   const cachedPanelRectsRef = useRef<Map<string, { left: number; top: number; width: number; height: number }>>(new Map());
 
-  // Immediately resync glass rects & wake full 60/120fps on touch, scroll, resize, orientation change, or keyboard shift
+  // Immediately resync glass rects & wake full 60/120fps on touch, scroll, resize, orientation change, DOM size shift, or keyboard shift
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const markLayoutDirty = () => {
       const now = performance.now();
-      layoutDirtyUntilRef.current = now + 650;
+      layoutDirtyUntilRef.current = now + 550;
       activeInteractionUntilRef.current = now + 1800;
     };
     const markTouchActive = () => {
       activeInteractionUntilRef.current = performance.now() + 1800;
     };
+    let resizeObs: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && typeof document !== 'undefined' && document.body) {
+      resizeObs = new ResizeObserver(markLayoutDirty);
+      resizeObs.observe(document.body);
+    }
     window.addEventListener('scroll', markLayoutDirty, { passive: true, capture: true });
     window.addEventListener('resize', markLayoutDirty, { passive: true });
     window.addEventListener('orientationchange', markLayoutDirty, { passive: true });
@@ -359,6 +370,7 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
     window.visualViewport?.addEventListener('resize', markLayoutDirty, { passive: true });
     window.visualViewport?.addEventListener('scroll', markLayoutDirty, { passive: true });
     return () => {
+      resizeObs?.disconnect();
       window.removeEventListener('scroll', markLayoutDirty, true);
       window.removeEventListener('resize', markLayoutDirty);
       window.removeEventListener('orientationchange', markLayoutDirty);
@@ -495,11 +507,15 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
     lensMaterial.uniforms.uAccentColor.value.copy(colorGlowSmooth.current);
     lensMaterial.uniforms.uFluidColor.value.copy(fluidColorSmooth.current);
 
-    const panelCount = panelsRef.current.size;
-    if (panelCount !== lastPanelCountRef.current) {
-      lastPanelCountRef.current = panelCount;
-      // Measure every frame during modal spring entrance/exit transitions (650ms)
-      layoutDirtyUntilRef.current = nowMs + 650;
+    const curPanelsVer = panelsVersionRef.current;
+    if (curPanelsVer !== lastPanelsVersionRef.current) {
+      lastPanelsVersionRef.current = curPanelsVer;
+      // Measure every frame during modal/drawer transitions (500ms) & rebuild cached sorted panel array once
+      layoutDirtyUntilRef.current = nowMs + 500;
+      sortedPanelsRef.current = Array.from(panelsRef.current.values())
+        .sort((a, b) => b.layerOrder - a.layerOrder)
+        .slice(0, MAX_UI_PANELS)
+        .sort((a, b) => a.layerOrder - b.layerOrder);
       for (const cachedId of Array.from(cachedPanelRectsRef.current.keys())) {
         if (!panelsRef.current.has(cachedId)) {
           cachedPanelRectsRef.current.delete(cachedId);
@@ -507,27 +523,36 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
       }
     }
 
+    // Pace idle medium-tier GPUs cleanly when untouched to save battery & thermal headroom
+    if (
+      !isActivelyAnimating &&
+      gpuProfile.gpuTier !== 'high' &&
+      rectFrameCounterRef.current % 2 !== 0
+    ) {
+      rectFrameCounterRef.current += 1;
+      return;
+    }
+
     const shouldMeasureDom =
-      nowMs < layoutDirtyUntilRef.current || rectFrameCounterRef.current % 3 === 0;
+      nowMs < layoutDirtyUntilRef.current || rectFrameCounterRef.current % 90 === 0;
     rectFrameCounterRef.current += 1;
 
     if (lensElRef.current) {
       if (shouldMeasureDom || !cachedLensRectRef.current) {
         const r = lensElRef.current.getBoundingClientRect();
-        const rawRadiusStr = window.getComputedStyle(lensElRef.current).borderTopLeftRadius || '48';
         const maxHalf = Math.min(r.width, r.height) * 0.5;
-        const parsedRadius = rawRadiusStr.endsWith('%')
-          ? maxHalf * Math.min(1, parseFloat(rawRadiusStr) / 50)
-          : parseFloat(rawRadiusStr);
         cachedLensRectRef.current = {
           left: r.left,
           top: r.top,
           width: r.width,
           height: r.height,
-          radiusPx:
-            Number.isFinite(parsedRadius) && parsedRadius > 8
-              ? Math.min(parsedRadius, maxHalf)
-              : Math.min(48, maxHalf),
+          radiusPx: Math.max(24, maxHalf),
+        };
+        cachedLensBoundsRef.current = {
+          left: r.left,
+          top: r.top,
+          width: r.width,
+          height: r.height,
         };
       }
       const rect = cachedLensRectRef.current;
@@ -553,11 +578,8 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
       }
     }
 
-    // 5. Update Pass 2B Surrounding UI Glass Cards & Dock (prioritize highest layerOrder if >14, then render bottom-up)
-    const registered = Array.from(panelsRef.current.values())
-      .sort((a, b) => b.layerOrder - a.layerOrder)
-      .slice(0, MAX_UI_PANELS)
-      .sort((a, b) => a.layerOrder - b.layerOrder);
+    // 5. Update Pass 2B Surrounding UI Glass Cards & Dock (zero per-frame array/sort allocations)
+    const registered = sortedPanelsRef.current;
 
     for (let i = 0; i < MAX_UI_PANELS; i++) {
       const mat = panelPool[i];

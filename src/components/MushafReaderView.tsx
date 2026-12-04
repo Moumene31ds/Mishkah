@@ -57,7 +57,7 @@ import {
   getQuranBookmarks,
   getSajdaVersesOffline,
   getSavedTadabburs,
-  getSetting,
+  getSettingsBatch,
   getSurahTranslationOfflineFirst,
   getSurahVersesOfflineFirst,
   isSurahAudioCachedOffline,
@@ -155,6 +155,7 @@ interface MushafReaderViewProps {
   initialJuz?: number | null;
   initialPage?: number | null;
   onMarkPageRead?: (pageNumber: number) => void;
+  isVisible?: boolean;
 }
 
 type HifdhBlurMode = 'off' | 'cue' | 'full';
@@ -179,6 +180,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
   initialJuz = null,
   initialPage = null,
   onMarkPageRead,
+  isVisible = true,
 }: MushafReaderViewProps) {
   const { locale, t } = useI18n();
   const isAr = locale === 'ar';
@@ -351,9 +353,35 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     }
   }, [initialJuz]);
 
-  // Subscribe to audio state — DO NOT stop Quran playback on unmount so background floating pill keeps playing!
+  const isVisibleRef = useRef(isVisible);
+  isVisibleRef.current = isVisible;
+
   useEffect(() => {
-    const unsub = audioEngine.subscribe(() => setAudioState(audioEngine.getState()));
+    if (isVisible) {
+      setAudioState(audioEngine.getState());
+    }
+  }, [isVisible]);
+
+  // Subscribe to audio state — skip 85ms progress ticks when Mushaf sheet/tab is hidden to avoid background re-renders!
+  useEffect(() => {
+    const unsub = audioEngine.subscribe(() => {
+      const next = audioEngine.getState();
+      if (!isVisibleRef.current) {
+        setAudioState((prev) => {
+          if (
+            prev.isQuranPlaying === next.isQuranPlaying &&
+            prev.activeQuranVerseKey === next.activeQuranVerseKey &&
+            prev.sleepTimerMode === next.sleepTimerMode &&
+            prev.quranStatusNote === next.quranStatusNote
+          ) {
+            return prev;
+          }
+          return next;
+        });
+        return;
+      }
+      setAudioState(next);
+    });
     return () => {
       unsub();
     };
@@ -366,17 +394,21 @@ export const MushafReaderView = React.memo(function MushafReaderView({
       bundledIndexRef.current = idx;
       setBundleReady(Boolean(idx && idx.allVerses.length >= 6236));
     });
-    getSetting<number>('quranFontSize', 26).then((sz) => {
-      if (sz >= 20 && sz <= 36) setQuranFontSize(sz);
+    void getSettingsBatch({
+      quranFontSize: 26 as number,
+      quranReciterId: QURAN_RECITERS[0].id as string,
+      mushafTheme: 'glass' as MushafTheme,
+      quranTajweedColors: true as boolean,
+      quranInlineTafsir: false as boolean,
+    }).then((s) => {
+      if (s.quranFontSize >= 20 && s.quranFontSize <= 36) setQuranFontSize(s.quranFontSize);
+      if (QURAN_RECITERS.some((r) => r.id === s.quranReciterId)) setReciterId(s.quranReciterId);
+      if (s.mushafTheme === 'glass' || s.mushafTheme === 'sepia' || s.mushafTheme === 'oled') {
+        setMushafTheme(s.mushafTheme);
+      }
+      setTajweedColorsEnabled(Boolean(s.quranTajweedColors));
+      setShowInlineTafsir(Boolean(s.quranInlineTafsir));
     });
-    getSetting<string>('quranReciterId', QURAN_RECITERS[0].id).then((id) => {
-      if (QURAN_RECITERS.some((r) => r.id === id)) setReciterId(id);
-    });
-    getSetting<MushafTheme>('mushafTheme', 'glass').then((th) => {
-      if (th === 'glass' || th === 'sepia' || th === 'oled') setMushafTheme(th);
-    });
-    getSetting<boolean>('quranTajweedColors', true).then(setTajweedColorsEnabled);
-    getSetting<boolean>('quranInlineTafsir', false).then(setShowInlineTafsir);
     getOfflineQuranAudioStats().then((st) => setOfflineAudioCount(st.totalCachedFiles));
     getLastReadPosition().then(setLastRead);
     getQuranBookmarks().then(setBookmarks);

@@ -84,6 +84,9 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   reactStrictMode: true,
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'framer-motion', 'adhan', 'dexie'],
+  },
   ...(!isCapacitorExport
     ? {
         async headers() {

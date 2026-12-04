@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
+import { RefreshCw, RotateCcw, Sparkles, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { useLiquidGlass } from '@/components/LiquidGlassProvider';
-import { audioEngine } from '@/lib/audioEngine';
+import { audioEngine, type TasbihSoundMode } from '@/lib/audioEngine';
+import { setSetting } from '@/lib/offlineStore';
 import {
   formatClockAr,
   formatLocalizedHijriDate,
@@ -100,8 +101,29 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
   const [chainStep, setChainStep] = useState(0);
   const [cssRipples, setCssRipples] = useState<number[]>([]);
   const [showFastingTimer, setShowFastingTimer] = useState(false);
+  const [tasbihSoundMode, setTasbihSoundMode] = useState<TasbihSoundMode>(() =>
+    audioEngine.getTasbihSoundMode()
+  );
+  const [soundModeNotice, setSoundModeNotice] = useState<string | null>(null);
+  const soundNoticeTimerRef = useRef<number | null>(null);
 
-  const allPhrases = customPhrases.length > 0 ? [...TASBIH_PHRASES, ...customPhrases] : TASBIH_PHRASES;
+  useEffect(() => {
+    const unsub = audioEngine.subscribe(() => {
+      const nextMode = audioEngine.getTasbihSoundMode();
+      setTasbihSoundMode((prev) => (prev === nextMode ? prev : nextMode));
+    });
+    return () => {
+      unsub();
+      if (soundNoticeTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(soundNoticeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const allPhrases = useMemo(
+    () => (customPhrases.length > 0 ? [...TASBIH_PHRASES, ...customPhrases] : TASBIH_PHRASES),
+    [customPhrases]
+  );
   const activePhrase = allPhrases[phraseIdx % allPhrases.length];
 
   useEffect(() => {
@@ -115,7 +137,10 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
   }, [externalPhraseSelection?.seq, customPhrases.length]);
 
   const chainInCycle = chainStep % 100;
-  const chainStage = resolvePostSalahChainStage(chainInCycle, locale);
+  const chainStage = useMemo(
+    () => resolvePostSalahChainStage(chainInCycle, locale),
+    [chainInCycle, locale]
+  );
 
   const cycleCount = chain100Mode
     ? chainStep === 0
@@ -132,26 +157,101 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
     return () => registerLensElement(null);
   }, [registerLensElement]);
 
+  const handleCycleSoundMode = useCallback(() => {
+    const order: TasbihSoundMode[] = ['olive_wood', 'aqiq_stone', 'silent'];
+    const cur = audioEngine.getTasbihSoundMode();
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    audioEngine.setTasbihSoundMode(next);
+    setTasbihSoundMode(next);
+    void setSetting('tasbihSoundMode', next);
+    audioEngine.playMisbahaBead(0, true, 33, next);
+
+    const label =
+      next === 'olive_wood'
+        ? locale === 'fr'
+          ? 'Misbaha bois d’olivier'
+          : locale === 'en'
+            ? 'Olive-Wood Misbaha'
+            : locale === 'tr'
+              ? 'Zeytin Ağacı Tesbih'
+              : locale === 'id'
+                ? 'Tasbih Kayu Zaitun'
+                : locale === 'ur'
+                  ? 'زیتون کی لکڑی کی تسبیح'
+                  : 'مسبحة خشب الزيتون الطبيعي'
+        : next === 'aqiq_stone'
+          ? locale === 'fr'
+            ? 'Misbaha pierre d’Aqîq'
+            : locale === 'en'
+              ? 'Yemeni Aqiq Bead'
+              : locale === 'tr'
+                ? 'Akik Taşı Tesbih'
+                : locale === 'id'
+                  ? 'Tasbih Batu Akik'
+                  : locale === 'ur'
+                    ? 'عقیق کی تسبیح'
+                    : 'مسبحة حجر العقيق الهادئ'
+          : locale === 'fr'
+            ? 'Silencieux · Vibration'
+            : locale === 'en'
+              ? 'Silent · Haptic Only'
+              : locale === 'tr'
+                ? 'Sessiz · Titreşim'
+                : locale === 'id'
+                  ? 'Senyap · Getar'
+                  : locale === 'ur'
+                    ? 'خاموش · صرف ارتعاش'
+                    : 'ذكر صامت · اهتزاز فقط';
+
+    setSoundModeNotice(label);
+    if (soundNoticeTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(soundNoticeTimerRef.current);
+    }
+    if (typeof window !== 'undefined') {
+      soundNoticeTimerRef.current = window.setTimeout(() => {
+        setSoundModeNotice(null);
+        soundNoticeTimerRef.current = null;
+      }, 1900);
+    }
+  }, [locale]);
+
+  const handleToggleChain100 = useCallback(() => {
+    setChain100Mode((v) => !v);
+    setChainStep(0);
+  }, []);
+
+  const handleCyclePhrase = useCallback(() => {
+    setChain100Mode((prevChain) => {
+      if (prevChain) {
+        setPhraseIdx(0);
+        return false;
+      }
+      setPhraseIdx((i) => (i + 1) % allPhrases.length);
+      return false;
+    });
+  }, [allPhrases.length]);
+
+  const handleReset = useCallback(() => {
+    setChainStep(0);
+    onResetTasbih();
+  }, [onResetTasbih]);
+
   const handleLensTap = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const clientX =
-      e.clientX ||
-      (lensRef.current ? lensRef.current.getBoundingClientRect().left + 140 : undefined);
-    const clientY =
-      e.clientY ||
-      (lensRef.current ? lensRef.current.getBoundingClientRect().top + 140 : undefined);
+    const clientX = e.clientX > 0 ? e.clientX : undefined;
+    const clientY = e.clientY > 0 ? e.clientY : undefined;
     triggerShockwave(clientX, clientY, 1.2);
 
     if (chain100Mode) {
       const nextStep = chainStep + 1;
       const mod = nextStep % 100;
       const isStageMilestone = mod === 33 || mod === 66 || mod === 99 || mod === 0;
-      audioEngine.playCrystalDroplet(chainStep, true, isStageMilestone ? 1 : 999);
+      audioEngine.playMisbahaBead(chainStep, true, isStageMilestone ? 1 : 999);
       if (mod === 0) {
         triggerCrescentMerge('#fde68a');
       }
       setChainStep(nextStep);
     } else {
-      audioEngine.playCrystalDroplet(tasbihCount, true, activePhrase.target);
+      audioEngine.playMisbahaBead(tasbihCount, true, activePhrase.target);
     }
     onIncrementTasbih();
 
@@ -197,9 +297,9 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
         onPointerLeave={(e) => {
           if (e.pointerType === 'mouse') lensHoverRef.current = 0;
         }}
-        whileTap={{ scale: 0.985 }}
-        transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-        className={`mishkah-liquid-lens relative aspect-square rounded-full flex flex-col items-center justify-between touch-manipulation transition-all duration-300 ${
+        whileTap={{ scale: 0.988 }}
+        transition={{ type: 'spring', stiffness: 460, damping: 28 }}
+        className={`mishkah-liquid-lens relative aspect-square rounded-full flex flex-col items-center justify-between touch-manipulation transition-colors duration-200 ${
           compactCover
             ? 'w-[min(88vw,286px)] px-5 py-4 gap-1'
             : 'w-[clamp(312px,min(90vw,412px),392px)] px-6 py-5 sm:px-7 sm:py-6 gap-1.5'
@@ -220,7 +320,7 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
         >
           {/* Rotating Ultra-Fine Prismatic Caustic Sheen */}
           <div
-            className="mishkah-orb-caustic-spin absolute -inset-2 rounded-full opacity-75"
+            className="mishkah-orb-caustic-spin will-change-transform absolute -inset-2 rounded-full opacity-75"
             style={{
               background:
                 'conic-gradient(from 35deg, rgba(255,255,255,0.16) 0deg, transparent 58deg, rgba(125,211,252,0.10) 135deg, transparent 210deg, rgba(253,230,138,0.12) 290deg, rgba(255,255,255,0.16) 360deg)',
@@ -358,28 +458,18 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
           dailyTasbihTotal={dailyTasbihTotal}
           chain100Mode={chain100Mode}
           chainStage={chainStage}
-          onToggleChain100={() => {
-            setChain100Mode((v) => !v);
-            setChainStep(0);
-          }}
+          onToggleChain100={handleToggleChain100}
           activePhraseId={activePhrase.id}
           activePhraseLabel={activePhrase.label}
           activePhraseTarget={effectiveTarget}
           progressPct={progressPct}
           showFastingTimer={showFastingTimer}
           setShowFastingTimer={setShowFastingTimer}
-          onCyclePhrase={() => {
-            if (chain100Mode) {
-              setChain100Mode(false);
-              setPhraseIdx(0);
-            } else {
-              setPhraseIdx((i) => (i + 1) % allPhrases.length);
-            }
-          }}
-          onResetTasbih={() => {
-            setChainStep(0);
-            onResetTasbih();
-          }}
+          onCyclePhrase={handleCyclePhrase}
+          onResetTasbih={handleReset}
+          tasbihSoundMode={tasbihSoundMode}
+          soundModeNotice={soundModeNotice}
+          onCycleSoundMode={handleCycleSoundMode}
           formattedCountdown={countdownText}
           compactCover={compactCover}
         />
@@ -388,7 +478,7 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
   );
 });
 
-function TopPhaseBlock({
+const TopPhaseBlock = React.memo(function TopPhaseBlock({
   schedule,
   mounted,
   tasbihCount,
@@ -405,6 +495,9 @@ function TopPhaseBlock({
   setShowFastingTimer,
   onCyclePhrase,
   onResetTasbih,
+  tasbihSoundMode,
+  soundModeNotice,
+  onCycleSoundMode,
   formattedCountdown,
   compactCover,
 }: {
@@ -424,6 +517,9 @@ function TopPhaseBlock({
   setShowFastingTimer: React.Dispatch<React.SetStateAction<boolean>>;
   onCyclePhrase: () => void;
   onResetTasbih: () => void;
+  tasbihSoundMode: TasbihSoundMode;
+  soundModeNotice: string | null;
+  onCycleSoundMode: () => void;
   formattedCountdown: string;
   compactCover: boolean;
 }) {
@@ -464,6 +560,25 @@ function TopPhaseBlock({
     : localizedPhrase && locale !== 'ar'
       ? localizedPhrase.translation
       : null;
+
+  const soundModeTitle =
+    tasbihSoundMode === 'olive_wood'
+      ? locale === 'fr'
+        ? 'Son : Misbaha bois d’olivier naturel (toucher pour changer)'
+        : locale === 'en'
+          ? 'Sound: Natural Olive-Wood Misbaha (tap to switch)'
+          : 'صوت المسبحة: خشب الزيتون الطبيعي (اضغط للتبديل)'
+      : tasbihSoundMode === 'aqiq_stone'
+        ? locale === 'fr'
+          ? 'Son : Misbaha pierre d’Aqîq (toucher pour changer)'
+          : locale === 'en'
+            ? 'Sound: Yemeni Aqiq Stone Bead (tap to switch)'
+            : 'صوت المسبحة: حجر العقيق الهادئ (اضغط للتبديل)'
+        : locale === 'fr'
+          ? 'Son : Silencieux · Vibration uniquement (toucher pour changer)'
+          : locale === 'en'
+            ? 'Sound: Silent · Haptic Only (tap to switch)'
+            : 'صوت المسبحة: صامت · اهتزاز فقط (اضغط للتبديل)';
 
   return (
     <>
@@ -573,11 +688,15 @@ function TopPhaseBlock({
           </button>
         </div>
 
-        {displaySubTranslation && (
+        {soundModeNotice ? (
+          <span className="px-2 py-0.5 rounded-full bg-amber-500/30 border border-amber-300/50 text-[10px] font-bold text-amber-50 text-center max-w-[90%] leading-tight shadow-sm">
+            {soundModeNotice}
+          </span>
+        ) : displaySubTranslation ? (
           <span className="text-[10px] font-semibold text-emerald-100 text-center max-w-[90%] leading-tight [text-shadow:0_1px_4px_rgba(0,0,0,0.95)] px-1">
             {displaySubTranslation}
           </span>
-        )}
+        ) : null}
 
         <div className="flex items-center gap-1.5 flex-wrap justify-center max-w-[94%]">
           <span className="text-[10.5px] font-bold text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.95)]">
@@ -599,6 +718,28 @@ function TopPhaseBlock({
           <button
             type="button"
             data-no-tasbih="true"
+            onClick={onCycleSoundMode}
+            title={soundModeTitle}
+            aria-label={soundModeTitle}
+            className={`pointer-events-auto w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full active:scale-90 border transition touch-manipulation ${
+              tasbihSoundMode === 'silent'
+                ? 'bg-slate-900/70 border-white/20 text-white/65 hover:text-white'
+                : tasbihSoundMode === 'aqiq_stone'
+                  ? 'bg-amber-500/30 border-amber-300/55 text-amber-100 hover:bg-amber-500/40'
+                  : 'bg-black/52 hover:bg-black/70 border-white/25 text-emerald-200'
+            }`}
+          >
+            {tasbihSoundMode === 'silent' ? (
+              <VolumeX className="w-3 h-3" />
+            ) : tasbihSoundMode === 'aqiq_stone' ? (
+              <Volume1 className="w-3 h-3" />
+            ) : (
+              <Volume2 className="w-3 h-3" />
+            )}
+          </button>
+          <button
+            type="button"
+            data-no-tasbih="true"
             onClick={onResetTasbih}
             aria-label={t.lens.resetTasbihAria}
             className="pointer-events-auto w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full bg-black/52 hover:bg-black/70 active:scale-90 text-white border border-white/25 transition touch-manipulation"
@@ -609,4 +750,4 @@ function TopPhaseBlock({
       </div>
     </>
   );
-}
+});

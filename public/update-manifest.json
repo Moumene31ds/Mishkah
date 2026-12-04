@@ -1,56 +1,56 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-04T16:43:46.622Z",
+  "generatedAt": "2026-12-04T21:28:58.138Z",
   "channels": {
     "stable": {
-      "version": "6.4.1",
-      "versionCode": 641,
+      "version": "6.4.2",
+      "versionCode": 642,
       "channel": "stable",
-      "releasedAt": "2026-12-04T16:43:46.623Z",
+      "releasedAt": "2026-12-04T21:28:57.637Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "القفزة الكبرى: إشعارات فائقة، 6 لغات، دقة فلكية ومزايا Samsung و iPhone",
-        "fr": "Mise à jour majeure : Notifications Pro, 6 langues, Précision astronomique, Samsung & iPhone",
-        "en": "Major Release: Pro Notifications, 6 Languages, Astronomical Precision & Samsung/iPhone Features"
+        "ar": "تحديث الأداء الفائق والمسبحة الإسلامية الطبيعية",
+        "fr": "Mise à jour Performance Maximale & Misbaha Naturelle",
+        "en": "Max Performance & Natural Islamic Misbaha Release"
       },
       "summary": {
-        "ar": "شاشة إيقاظ الأذان الكاملة فوق القفل، دعم 6 لغات عالمية، تصحيح الانكسار الجوي الفلكي و25 هيئة رسمية، ودعم متكامل لمزايا Samsung One UI و iPhone iOS.",
-        "fr": "Écran de réveil Adhan plein écran, 6 langues mondiales, réfraction atmosphérique et 25 autorités officielles, et intégration poussée Samsung One UI & iPhone iOS.",
-        "en": "Full-screen Adhan wake overlay, 6 global languages, atmospheric refraction & 25 official authorities, plus flagship Samsung One UI & iPhone iOS capabilities."
+        "ar": "تسريع فائق للإقلاع وسلاسة 60/120 إطاراً، تقليص الحزمة الأولية، وتغيير صوت العدسة الوسطى إلى صوت مسبحة خشب الزيتون أو العقيق الطبيعي غير الموسيقي مع وضع صامت بالاهتزاز.",
+        "fr": "Démarrage ultra-rapide, fluidité 60/120 ips, bundle allégé et nouveau son naturel de Misbaha (bois d’olivier, pierre d’Aqîq ou mode silencieux vibrant) sur la lentille centrale.",
+        "en": "Ultra-fast startup, silky 60/120fps rendering, lighter initial bundle, and authentic non-musical Islamic Misbaha bead acoustics (Olive-Wood, Aqiq stone, or Silent Haptic) on the central lens."
       },
       "changelog": [
         {
           "type": "feature",
-          "ar": "شاشة إيقاظ الأذان الكاملة فوق القفل (Full-Screen Wake) مع أزرار صليتُ والغفوة المخصّصة وسكون المسجد",
-          "fr": "Écran de réveil Adhan plein écran avec validation, rappel configurable et mode silence mosquée",
-          "en": "Full-screen lock-screen Adhan wake overlay with Prayed, configurable Snooze, and Mosque Quiet actions"
+          "ar": "تغيير صوت العدسة الوسطى إلى صوت مسبحة إسلامية طبيعية غير موسيقية (خشب الزيتون / حجر العقيق / صامت بالاهتزاز) مع نقرة حبة الشاهد عند إتمام الدورة",
+          "fr": "Nouveau son de Misbaha naturelle non musicale sur la lentille centrale (bois d’olivier, pierre d’Aqîq ou vibration silencieuse) avec repère tactile en fin de cycle",
+          "en": "Replaced central lens audio with authentic non-musical Islamic Misbaha bead clicks (Olive-Wood, Yemeni Aqiq, or Silent Haptic) with a witness-bead tactile cue on cycle completion"
         },
         {
-          "type": "feature",
-          "ar": "توسيع الترجمة إلى 6 لغات عالمية (العربية، الإنجليزية، الفرنسية، التركية، الإندونيسية، الأردية) مع دعم RTL مزدوج ومزامنة لغة النظام",
-          "fr": "Extension à 6 langues mondiales (AR, EN, FR, TR, ID, UR) avec double RTL et synchronisation système",
-          "en": "Expanded to 6 global languages (AR, EN, FR, TR, ID, UR) with dual RTL support and Android Per-App Language sync"
+          "type": "performance",
+          "ar": "إخراج الحزم الثقيلة (Firebase والذكاء الاصطناعي والنوافذ الثانوية) من مسار الإقلاع الأولي وتفعيل التحميل الذكي أثناء خمول المتصفح",
+          "fr": "Allègement majeur du bundle initial (chargement différé de Firebase, IA et modales secondaires pendant les temps d’inactivité)",
+          "en": "Removed heavy modules (Firebase, AI schemas & secondary overlays) from the initial first-paint bundle with cooperative idle preloading"
         },
         {
-          "type": "improvement",
-          "ar": "محرك دقة المواقيت الفلكية: 25 هيئة رسمية، تصحيح الانكسار الجوي بالضغط والحرارة، قواعد الشفق والدوائر القطبية، وأوقات النهي الشرعية",
-          "fr": "Précision astronomique : 25 autorités officielles, réfraction atmosphérique (pression/température), règles du Shafaq et fenêtres interdites",
-          "en": "Astronomical precision engine: 25 official authorities, barometric atmospheric refraction, Shafaq & polar circle rules, and Sharia forbidden windows"
+          "type": "performance",
+          "ar": "تسريع فهرسة المصحف الكامل (6236 آية) بنحو 10× وقراءة الإعدادات في معاملة IndexedDB واحدة وتجميع حفظ التسبيح السريع دون تقطيع",
+          "fr": "Indexation du Coran (6236 versets) ~10× plus rapide, lecture groupée IndexedDB et sauvegarde fluide du Tasbih sans blocage",
+          "en": "10× faster full-Quran indexing (6,236 verses), single-transaction IndexedDB batch boot reads, and zero-jank debounced Tasbih persistence"
         },
         {
-          "type": "feature",
-          "ar": "دعم متكامل لمزايا Samsung (One UI, DeX, Now Bar, Edge Lighting+, Galaxy Watch) و iPhone (Time-Sensitive Alerts, Dynamic Island, CoreHaptics)",
-          "fr": "Support avancé Samsung (One UI, DeX, Now Bar, Edge Lighting+, Galaxy Watch) et iPhone (Time-Sensitive, Dynamic Island, CoreHaptics)",
-          "en": "Flagship Samsung (One UI, DeX, Now Bar, Edge Lighting+, Galaxy Watch) & iPhone (Time-Sensitive Alerts, Dynamic Island, CoreHaptics) support"
+          "type": "performance",
+          "ar": "تطوير محرك الزجاج السائل WebGL لإلغاء قياسات DOM المتكررة وتقليل استهلاك البطارية والحرارة وإيقاف إعادة التصيير الخلفية أثناء التلاوة",
+          "fr": "Optimisation du moteur WebGL Liquid Glass (zéro polling DOM inutile, économie de batterie et suppression des re-rendus en arrière-plan)",
+          "en": "Upgraded WebGL Liquid Glass pipeline to eliminate idle DOM layout polling, reduce thermal/battery load, and eliminate background re-renders during recitation"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.1/Mishkah-v6.4.1.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.2/Mishkah-v6.4.2.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "523425b41247afa0b62f56d2b4289ef12497d1293678931c9e16b5f8e17aee0f",
-        "fileSizeBytes": 40244997,
+        "sha256": "0f5b1093e0c4130228f9e79f1271a6da137b538889ee250ae2d3ea5ee966dd13",
+        "fileSizeBytes": 40257190,
         "minSdk": 24
       },
       "ios": {
@@ -59,15 +59,15 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.4.1",
+        "swVersion": "mishkah-v6.4.2",
         "forceReload": false
       }
     },
     "beta": {
-      "version": "6.4.1",
-      "versionCode": 641,
+      "version": "6.4.2",
+      "versionCode": 642,
       "channel": "beta",
-      "releasedAt": "2026-12-04T16:00:00.000Z",
+      "releasedAt": "2026-12-04T21:28:58.139Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
@@ -89,10 +89,10 @@
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.1/Mishkah-v6.4.1.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.2/Mishkah-v6.4.2.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "",
-        "fileSizeBytes": 0,
+        "sha256": "0f5b1093e0c4130228f9e79f1271a6da137b538889ee250ae2d3ea5ee966dd13",
+        "fileSizeBytes": 40257190,
         "minSdk": 24
       },
       "ios": {
@@ -101,7 +101,7 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.4.1",
+        "swVersion": "mishkah-v6.4.2",
         "forceReload": false
       }
     }

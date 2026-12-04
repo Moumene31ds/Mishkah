@@ -1,5 +1,5 @@
-/* Mishkah Offline-First Service Worker v6.4.1 (Controlled Live Update Engine, Built-In GitHub Auto-Discovery, 6-Language Global i18n, Astronomical Precision, iOS 16.4-26 Safari Web Push, Samsung/Android Actions) */
-const VERSION = 'mishkah-v6.4.1';
+/* Mishkah Offline-First Service Worker v6.4.2 (High-Speed Boot, Natural Islamic Misbaha Acoustics, Controlled Live Update Engine, 6-Language Global i18n, Astronomical Precision, iOS 16.4-26 Safari Web Push, Samsung/Android Actions) */
+const VERSION = 'mishkah-v6.4.2';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
 const RUNTIME_QURAN = `quran-api-${VERSION}`;

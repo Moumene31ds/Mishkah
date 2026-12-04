@@ -106,7 +106,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var l=localStorage.getItem('mishkah_app_locale');if(l==='fr'||l==='en'){document.documentElement.lang=l;document.documentElement.dir='ltr';}}catch(e){}`,
+            __html: `try{var l=localStorage.getItem('mishkah_app_locale');if(l==='fr'||l==='en'||l==='tr'||l==='id'){document.documentElement.lang=l;document.documentElement.dir='ltr';}else if(l==='ur'||l==='ar'){document.documentElement.lang=l;document.documentElement.dir='rtl';}}catch(e){}`,
           }}
         />
       </head>

@@ -16,9 +16,14 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { MushafReaderView } from '@/components/MushafReaderView';
-import { HifzStudioView } from '@/components/HifzStudioView';
+
+const HifzStudioView = dynamic(
+  () => import('@/components/HifzStudioView').then((m) => m.HifzStudioView),
+  { ssr: false }
+);
 import { ALL_SURAHS_META, type QuranVerse } from '@/data/quranSeed';
 import { QURAN_RECITERS } from '@/data/muezzins';
 import {
@@ -610,6 +615,7 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
                 initialJuz={initialJuz}
                 initialPage={jumpToPage}
                 onMarkPageRead={handleMarkPageReadFromMushaf}
+                isVisible={open && tab === 'quran'}
               />
             </div>
 

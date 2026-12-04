@@ -17,6 +17,9 @@ export interface QuranAyahPlaybackItem {
 export type QuranRepeatCount = 1 | 3 | 5 | 99;
 export type QuranSleepTimerMode = 'off' | 15 | 30 | 45 | 'end-of-surah';
 export type AmbientSceneId = 'haramain' | 'rain' | 'fajr' | 'desert';
+export type TasbihSoundMode = 'olive_wood' | 'aqiq_stone' | 'silent';
+
+const TASBIH_SOUND_STORAGE_KEY = 'mishkah_tasbih_sound_mode';
 
 export interface PlayQuranAyahParams extends QuranAyahPlaybackItem {
   repeatCount?: QuranRepeatCount;
@@ -73,6 +76,20 @@ class MishkahAudioEngine {
   private synthAdhanGain: GainNode | null = null;
   private synthAdhanOscs: OscillatorNode[] = [];
   private cachedNoiseBuffer: AudioBuffer | null = null;
+  private cachedBeadImpulseBuffer: AudioBuffer | null = null;
+  private tasbihSoundMode: TasbihSoundMode = (() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = window.localStorage.getItem(TASBIH_SOUND_STORAGE_KEY);
+        if (stored === 'olive_wood' || stored === 'aqiq_stone' || stored === 'silent') {
+          return stored;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    return 'olive_wood';
+  })();
 
   private ambientNodes: {
     masterGain: GainNode;
@@ -248,7 +265,29 @@ class MishkahAudioEngine {
       quranStatusNote: this.quranStatusNote,
       sleepTimerMode: this.sleepTimerMode,
       sleepTimerRemainingSec: this.sleepTimerRemainingSec,
+      tasbihSoundMode: this.tasbihSoundMode,
     };
+  }
+
+  getTasbihSoundMode(): TasbihSoundMode {
+    return this.tasbihSoundMode;
+  }
+
+  setTasbihSoundMode(mode: TasbihSoundMode) {
+    const valid: TasbihSoundMode =
+      mode === 'olive_wood' || mode === 'aqiq_stone' || mode === 'silent'
+        ? mode
+        : 'olive_wood';
+    if (this.tasbihSoundMode === valid) return;
+    this.tasbihSoundMode = valid;
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(TASBIH_SOUND_STORAGE_KEY, valid);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    this.emit();
   }
 
   setSleepTimer(mode: QuranSleepTimerMode) {
@@ -336,14 +375,111 @@ class MishkahAudioEngine {
     this.emit();
   }
 
+  private ensureBeadImpulseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.cachedBeadImpulseBuffer && this.cachedBeadImpulseBuffer.sampleRate === ctx.sampleRate) {
+      return this.cachedBeadImpulseBuffer;
+    }
+    const len = Math.max(64, Math.floor(ctx.sampleRate * 0.022));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    // Deterministic organic wood-grain micro-impulse (zero runtime Math.random GC jitter per tap)
+    let seed = 0x5f3759df;
+    for (let i = 0; i < len; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const white = (seed / 0xffffffff) * 2 - 1;
+      const tNorm = i / len;
+      const env = Math.exp(-tNorm * 9.5) * (1 - tNorm);
+      ch[i] = white * env;
+    }
+    this.cachedBeadImpulseBuffer = buf;
+    return buf;
+  }
+
+  private schedulePhysicalBeadClick(
+    ctx: AudioContext,
+    startTime: number,
+    opts: {
+      grainFreq: number;
+      grainQ: number;
+      grainGain: number;
+      bodyStartHz: number;
+      bodyEndHz: number;
+      bodyGain: number;
+      decaySec: number;
+    }
+  ) {
+    const impulseSrc = ctx.createBufferSource();
+    impulseSrc.buffer = this.ensureBeadImpulseBuffer(ctx);
+
+    const bandpass = ctx.createBiquadFilter();
+    bandpass.type = 'bandpass';
+    bandpass.frequency.setValueAtTime(opts.grainFreq, startTime);
+    bandpass.Q.setValueAtTime(opts.grainQ, startTime);
+
+    const warmthLowpass = ctx.createBiquadFilter();
+    warmthLowpass.type = 'lowpass';
+    warmthLowpass.frequency.setValueAtTime(2400, startTime);
+
+    const grainEnv = ctx.createGain();
+    grainEnv.gain.setValueAtTime(Math.max(0.0001, opts.grainGain), startTime);
+    grainEnv.gain.exponentialRampToValueAtTime(0.0001, startTime + opts.decaySec * 0.72);
+
+    impulseSrc.connect(bandpass);
+    bandpass.connect(warmthLowpass);
+    warmthLowpass.connect(grainEnv);
+    grainEnv.connect(ctx.destination);
+
+    // Damped hardwood / natural stone knock body (rapid pitch drop = 100% percussive, zero musical tone)
+    const bodyOsc = ctx.createOscillator();
+    const bodyEnv = ctx.createGain();
+    bodyOsc.type = 'sine';
+    bodyOsc.frequency.setValueAtTime(opts.bodyStartHz, startTime);
+    bodyOsc.frequency.exponentialRampToValueAtTime(
+      opts.bodyEndHz,
+      startTime + opts.decaySec * 0.65
+    );
+
+    bodyEnv.gain.setValueAtTime(0.0001, startTime);
+    bodyEnv.gain.linearRampToValueAtTime(opts.bodyGain, startTime + 0.0018);
+    bodyEnv.gain.exponentialRampToValueAtTime(0.0001, startTime + opts.decaySec);
+
+    bodyOsc.connect(bodyEnv);
+    bodyEnv.connect(ctx.destination);
+
+    impulseSrc.start(startTime);
+    impulseSrc.stop(startTime + opts.decaySec);
+    bodyOsc.start(startTime);
+    bodyOsc.stop(startTime + opts.decaySec + 0.004);
+
+    bodyOsc.onended = () => {
+      try {
+        impulseSrc.disconnect();
+        bandpass.disconnect();
+        warmthLowpass.disconnect();
+        grainEnv.disconnect();
+        bodyOsc.disconnect();
+        bodyEnv.disconnect();
+      } catch {
+        // Ignore
+      }
+    };
+  }
+
   /**
-   * Plays a synthesized crystal water droplet tone (528Hz Solfeggio harmonic progression)
-   * and triggers tactile vibration respecting the active Tasbih milestone target (33, 34, 100, or custom).
+   * Plays an authentic, non-musical physical Islamic Misbaha prayer-bead click
+   * (Natural Olive-Wood / Kokka bead or Polished Yemeni Aqiq stone, or pure Silent Haptic),
+   * with a tactile witness-bead (`حبة الشاهد`) double-grain knock on cycle completion (33 / 34 / 100).
    */
-  playCrystalDroplet(stepIndex = 0, enableHaptics = true, milestoneTarget = 33) {
+  playMisbahaBead(
+    stepIndex = 0,
+    enableHaptics = true,
+    milestoneTarget = 33,
+    modeOverride?: TasbihSoundMode
+  ) {
+    const target = Math.max(1, milestoneTarget);
+    const isMilestone = stepIndex >= 0 && (stepIndex + 1) % target === 0;
+
     if (enableHaptics) {
-      const target = Math.max(1, milestoneTarget);
-      const isMilestone = stepIndex >= 0 && (stepIndex + 1) % target === 0;
       if (isMilestone) {
         void triggerNativeMilestoneHaptic();
       } else {
@@ -351,59 +487,96 @@ class MishkahAudioEngine {
       }
     }
 
+    const mode = modeOverride ?? this.tasbihSoundMode;
+    if (mode === 'silent') return;
+
     const ctx = this.ensureContext();
     if (!ctx) return;
 
     const now = ctx.currentTime;
-    const harmonicSteps = [1, 1.125, 1.25, 1.3333, 1.5, 1.6667, 2.0];
-    const ratio = harmonicSteps[stepIndex % harmonicSteps.length];
-    const fundamental = 528 * ratio;
+    // Tiny ±2% natural bead-to-bead wood/stone grain variation (strictly non-melodic!)
+    const microGrain = [0.986, 1.012, 0.994, 1.016, 0.982, 1.006][Math.abs(stepIndex) % 6];
 
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const shimmerGain = ctx.createGain();
-
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(fundamental * 1.04, now);
-    osc1.frequency.exponentialRampToValueAtTime(fundamental, now + 0.045);
-
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(fundamental * 2.0, now);
-
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.11, now + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
-
-    shimmerGain.gain.setValueAtTime(0.0001, now);
-    shimmerGain.gain.linearRampToValueAtTime(0.025, now + 0.015);
-    shimmerGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
-
-    osc1.connect(gain);
-    osc2.connect(shimmerGain);
-    gain.connect(ctx.destination);
-    shimmerGain.connect(ctx.destination);
-
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + 0.58);
-    osc2.stop(now + 0.38);
-    osc1.onended = () => {
-      try {
-        osc1.disconnect();
-        gain.disconnect();
-      } catch {
-        // Ignore
+    if (mode === 'aqiq_stone') {
+      this.schedulePhysicalBeadClick(ctx, now, {
+        grainFreq: 1360 * microGrain,
+        grainQ: 3.4,
+        grainGain: 0.13,
+        bodyStartHz: 305 * microGrain,
+        bodyEndHz: 126,
+        bodyGain: 0.11,
+        decaySec: 0.018,
+      });
+      if (isMilestone) {
+        this.schedulePhysicalBeadClick(ctx, now + 0.048, {
+          grainFreq: 1080,
+          grainQ: 3.1,
+          grainGain: 0.15,
+          bodyStartHz: 235,
+          bodyEndHz: 96,
+          bodyGain: 0.135,
+          decaySec: 0.024,
+        });
       }
-    };
-    osc2.onended = () => {
-      try {
-        osc2.disconnect();
-        shimmerGain.disconnect();
-      } catch {
-        // Ignore
-      }
-    };
+      return;
+    }
+
+    // Default: 'olive_wood' — Warm natural Olive-Wood / Yusr Misbaha bead click
+    this.schedulePhysicalBeadClick(ctx, now, {
+      grainFreq: 940 * microGrain,
+      grainQ: 2.7,
+      grainGain: 0.145,
+      bodyStartHz: 238 * microGrain,
+      bodyEndHz: 94,
+      bodyGain: 0.135,
+      decaySec: 0.023,
+    });
+
+    // Witness Bead ('حبة الشاهد'): subtle secondary deeper wooden bead click on round completion
+    if (isMilestone) {
+      this.schedulePhysicalBeadClick(ctx, now + 0.05, {
+        grainFreq: 740,
+        grainQ: 2.5,
+        grainGain: 0.16,
+        bodyStartHz: 186,
+        bodyEndHz: 78,
+        bodyGain: 0.155,
+        decaySec: 0.028,
+      });
+    }
+  }
+
+  /**
+   * Whisper-quiet, non-musical physical matte micro-tap for UI navigation & controls.
+   */
+  playSoftUiTap(enableHaptics = false) {
+    if (enableHaptics) {
+      void triggerNativeHapticTap(false);
+    }
+    if (this.tasbihSoundMode === 'silent') return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.schedulePhysicalBeadClick(ctx, ctx.currentTime, {
+      grainFreq: 860,
+      grainQ: 2.2,
+      grainGain: 0.055,
+      bodyStartHz: 195,
+      bodyEndHz: 88,
+      bodyGain: 0.05,
+      decaySec: 0.014,
+    });
+  }
+
+  /**
+   * Backwards-compatible tactile feedback entry point across counters & sheets —
+   * routed to the non-musical physical Misbaha / soft tactile engine (zero melodic scale).
+   */
+  playCrystalDroplet(stepIndex = 0, enableHaptics = true, milestoneTarget = 33) {
+    if (!enableHaptics && milestoneTarget === 33) {
+      this.playSoftUiTap(false);
+      return;
+    }
+    this.playMisbahaBead(stepIndex, enableHaptics, milestoneTarget);
   }
 
   /**
