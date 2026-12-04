@@ -745,6 +745,12 @@ class LiveUpdateEngine {
       candidates.push(`/update-manifest.json?t=${Date.now()}`);
     }
 
+    // Built-in official GitHub repository manifest & Releases API fallback (works out-of-the-box on Android/iOS APK & PWA)
+    candidates.push(
+      `https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/update-manifest.json?t=${Date.now()}`
+    );
+    candidates.push('https://api.github.com/repos/Moumene31ds/Mishkah/releases/latest');
+
     return Array.from(new Set(candidates));
   }
 
