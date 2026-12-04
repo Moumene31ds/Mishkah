@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-04T16:18:21.582Z",
+  "generatedAt": "2026-12-04T16:43:46.622Z",
   "channels": {
     "stable": {
-      "version": "6.4.0",
-      "versionCode": 640,
+      "version": "6.4.1",
+      "versionCode": 641,
       "channel": "stable",
-      "releasedAt": "2026-12-04T16:18:21.585Z",
+      "releasedAt": "2026-12-04T16:43:46.623Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
@@ -47,10 +47,10 @@
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.0/Mishkah-v6.4.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.1/Mishkah-v6.4.1.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "16cec5fe84cddc785ef0ac050f9a9177ad578f9edd604a26b76d51827c25c9eb",
-        "fileSizeBytes": 40244832,
+        "sha256": "523425b41247afa0b62f56d2b4289ef12497d1293678931c9e16b5f8e17aee0f",
+        "fileSizeBytes": 40244997,
         "minSdk": 24
       },
       "ios": {
@@ -59,13 +59,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.4.0",
+        "swVersion": "mishkah-v6.4.1",
         "forceReload": false
       }
     },
     "beta": {
-      "version": "6.4.0",
-      "versionCode": 640,
+      "version": "6.4.1",
+      "versionCode": 641,
       "channel": "beta",
       "releasedAt": "2026-12-04T16:00:00.000Z",
       "minSupportedVersion": "5.0.0",
@@ -89,7 +89,7 @@
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.0/Mishkah-v6.4.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.1/Mishkah-v6.4.1.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
         "sha256": "",
         "fileSizeBytes": 0,
@@ -101,7 +101,7 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.4.0",
+        "swVersion": "mishkah-v6.4.1",
         "forceReload": false
       }
     }
