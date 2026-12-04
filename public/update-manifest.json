@@ -1,102 +1,54 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-04T14:56:19.809Z",
+  "generatedAt": "2026-12-04T16:00:00.000Z",
   "channels": {
     "stable": {
-      "version": "6.3.0",
-      "versionCode": 630,
+      "version": "6.4.0",
+      "versionCode": 640,
       "channel": "stable",
-      "releasedAt": "2026-12-04T14:56:19.810Z",
+      "releasedAt": "2026-12-04T16:00:00.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "نظام التحديث المباشر المتقدم من داخل التطبيق",
-        "fr": "Système avancé de mise à jour en direct intégrée",
-        "en": "Advanced In-App Live Update Center"
+        "ar": "القفزة الكبرى: إشعارات فائقة، 6 لغات، دقة فلكية ومزايا Samsung و iPhone",
+        "fr": "Mise à jour majeure : Notifications Pro, 6 langues, Précision astronomique, Samsung & iPhone",
+        "en": "Major Release: Pro Notifications, 6 Languages, Astronomical Precision & Samsung/iPhone Features"
       },
       "summary": {
-        "ar": "تحديثات فورية سلسة للويب وتطبيق أندرويد مع التحقق التشفيري SHA-256، تتبع سرعة التحميل الحي، وقنوات الإصدارات المستقرة والتجريبية.",
-        "fr": "Mises à jour fluides pour le Web et Android avec vérification cryptographique SHA-256, suivi en temps réel et canaux Stable/Bêta.",
-        "en": "Seamless live updates for Web PWA and Android Native with SHA-256 verification, real-time download telemetry, and Stable/Beta channels."
+        "ar": "شاشة إيقاظ الأذان الكاملة فوق القفل، دعم 6 لغات عالمية، تصحيح الانكسار الجوي الفلكي و25 هيئة رسمية، ودعم متكامل لمزايا Samsung One UI و iPhone iOS.",
+        "fr": "Écran de réveil Adhan plein écran, 6 langues mondiales, réfraction atmosphérique et 25 autorités officielles, et intégration poussée Samsung One UI & iPhone iOS.",
+        "en": "Full-screen Adhan wake overlay, 6 global languages, atmospheric refraction & 25 official authorities, plus flagship Samsung One UI & iPhone iOS capabilities."
       },
       "changelog": [
         {
           "type": "feature",
-          "ar": "مركز التحديث المباشر داخل التطبيق بواجهة الزجاج السائل وسجل التغييرات التفصيلي",
-          "fr": "Centre de mises à jour en direct Liquid Glass avec journal détaillé des nouveautés",
-          "en": "Liquid Glass In-App Live Update Center with rich categorized release notes"
+          "ar": "شاشة إيقاظ الأذان الكاملة فوق القفل (Full-Screen Wake) مع أزرار صليتُ والغفوة المخصّصة وسكون المسجد",
+          "fr": "Écran de réveil Adhan plein écran avec validation, rappel configurable et mode silence mosquée",
+          "en": "Full-screen lock-screen Adhan wake overlay with Prayed, configurable Snooze, and Mosque Quiet actions"
         },
         {
           "type": "feature",
-          "ar": "محرك تحميل وتثبيت APK أصلي لأندرويد مع شريط تقدم حي، سرعة التحميل، والوقت المتبقي",
-          "fr": "Téléchargeur et installateur APK natif Android avec progression, débit et temps restant en direct",
-          "en": "Native Android APK streaming downloader & installer with live progress, speed, and ETA telemetry"
-        },
-        {
-          "type": "security",
-          "ar": "تحقق تشفيري تلقائي ببصمة SHA-256 وفحص هوية الحزمة قبل تثبيت أي تحديث",
-          "fr": "Vérification cryptographique SHA-256 et contrôle d'identité du paquet avant installation",
-          "en": "Automatic SHA-256 cryptographic checksum and package identity verification before installation"
+          "ar": "توسيع الترجمة إلى 6 لغات عالمية (العربية، الإنجليزية، الفرنسية، التركية، الإندونيسية، الأردية) مع دعم RTL مزدوج ومزامنة لغة النظام",
+          "fr": "Extension à 6 langues mondiales (AR, EN, FR, TR, ID, UR) avec double RTL et synchronisation système",
+          "en": "Expanded to 6 global languages (AR, EN, FR, TR, ID, UR) with dual RTL support and Android Per-App Language sync"
         },
         {
           "type": "improvement",
-          "ar": "إدارة احترافية لدورة حياة Service Worker مع تحديث فوري وإصلاح ذكي للذاكرة دون مساس بتلاوات القرآن المحفوظة",
-          "fr": "Gestion avancée du Service Worker avec application instantanée et réparation du cache sans perdre les récitations hors ligne",
-          "en": "Controlled Service Worker lifecycle with instant hot-apply and smart cache repair preserving offline Quran audio"
+          "ar": "محرك دقة المواقيت الفلكية: 25 هيئة رسمية، تصحيح الانكسار الجوي بالضغط والحرارة، قواعد الشفق والدوائر القطبية، وأوقات النهي الشرعية",
+          "fr": "Précision astronomique : 25 autorités officielles, réfraction atmosphérique (pression/température), règles du Shafaq et fenêtres interdites",
+          "en": "Astronomical precision engine: 25 official authorities, barometric atmospheric refraction, Shafaq & polar circle rules, and Sharia forbidden windows"
         },
         {
-          "type": "performance",
-          "ar": "دعم قنوات التحديث (المستقرة / التجريبية) ومصادر التحديث المخصصة وروابط GitHub Releases",
-          "fr": "Prise en charge des canaux Stable/Bêta, serveurs miroirs personnalisés et GitHub Releases",
-          "en": "Support for Stable/Beta update channels, custom manifest mirrors, and GitHub Releases auto-detection"
-        }
-      ],
-      "android": {
-        "apkUrl": "",
-        "storeUrl": "",
-        "sha256": "b6bb5a942013a318e7e781bfeb11cfafab1e5db0c1f4d2d0154e63a609272bd5",
-        "fileSizeBytes": 40224468,
-        "minSdk": 24
-      },
-      "ios": {
-        "appStoreUrl": "",
-        "testFlightUrl": "",
-        "pwaRefreshSupported": true
-      },
-      "web": {
-        "swVersion": "mishkah-v6.3.0",
-        "forceReload": false
-      }
-    },
-    "beta": {
-      "version": "6.3.0",
-      "versionCode": 630,
-      "channel": "beta",
-      "releasedAt": "2026-12-04T15:00:00Z",
-      "minSupportedVersion": "5.0.0",
-      "mandatory": false,
-      "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta)",
-        "fr": "Canal Bêta Mishkah",
-        "en": "Mishkah Beta Channel"
-      },
-      "summary": {
-        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v6.3.0.",
-        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v6.3.0.",
-        "en": "You are on the latest available build in the Beta channel v6.3.0."
-      },
-      "changelog": [
-        {
           "type": "feature",
-          "ar": "نظام التحديث المباشر المتقدم مع التحقق التشفيري SHA-256",
-          "fr": "Système de mise à jour en direct avancé avec vérification SHA-256",
-          "en": "Advanced In-App Live Update system with SHA-256 verification"
+          "ar": "دعم متكامل لمزايا Samsung (One UI, DeX, Now Bar, Edge Lighting+, Galaxy Watch) و iPhone (Time-Sensitive Alerts, Dynamic Island, CoreHaptics)",
+          "fr": "Support avancé Samsung (One UI, DeX, Now Bar, Edge Lighting+, Galaxy Watch) et iPhone (Time-Sensitive, Dynamic Island, CoreHaptics)",
+          "en": "Flagship Samsung (One UI, DeX, Now Bar, Edge Lighting+, Galaxy Watch) & iPhone (Time-Sensitive Alerts, Dynamic Island, CoreHaptics) support"
         }
       ],
       "android": {
-        "apkUrl": "",
-        "storeUrl": "",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.0/Mishkah-v6.4.0.apk",
+        "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
         "sha256": "",
         "fileSizeBytes": 0,
         "minSdk": 24
@@ -107,7 +59,49 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.3.0",
+        "swVersion": "mishkah-v6.4.0",
+        "forceReload": false
+      }
+    },
+    "beta": {
+      "version": "6.4.0",
+      "versionCode": 640,
+      "channel": "beta",
+      "releasedAt": "2026-12-04T16:00:00.000Z",
+      "minSupportedVersion": "5.0.0",
+      "mandatory": false,
+      "title": {
+        "ar": "قناة مِشكاة التجريبية (Beta v6.4.0)",
+        "fr": "Canal Bêta Mishkah (v6.4.0)",
+        "en": "Mishkah Beta Channel (v6.4.0)"
+      },
+      "summary": {
+        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v6.4.0.",
+        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v6.4.0.",
+        "en": "You are on the latest available build in the Beta channel v6.4.0."
+      },
+      "changelog": [
+        {
+          "type": "feature",
+          "ar": "شاشة إيقاظ الأذان الكاملة، 6 لغات عالمية، دقة فلكية بالانكسار الجوي ومزايا Samsung و iPhone المتقدمة",
+          "fr": "Écran de réveil Adhan, 6 langues, précision astronomique et fonctions Samsung/iPhone",
+          "en": "Full-screen Adhan wake, 6 languages, atmospheric refraction precision, and Samsung/iPhone features"
+        }
+      ],
+      "android": {
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.0/Mishkah-v6.4.0.apk",
+        "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
+        "sha256": "",
+        "fileSizeBytes": 0,
+        "minSdk": 24
+      },
+      "ios": {
+        "appStoreUrl": "",
+        "testFlightUrl": "",
+        "pwaRefreshSupported": true
+      },
+      "web": {
+        "swVersion": "mishkah-v6.4.0",
         "forceReload": false
       }
     }
