@@ -60,6 +60,7 @@ import {
 } from '@/components/LiquidGlassProvider';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { FluidHorizonLens } from '@/components/FluidHorizonLens';
+import { ModernBottomDock, type DockTabId } from '@/components/ModernBottomDock';
 import type { EdgeLightingEventPayload } from '@/components/SamsungEdgeLightingOverlay';
 import type { AdhanWakeEvent } from '@/components/AdhanWakeOverlay';
 import { MUEZZINS } from '@/data/muezzins';
@@ -425,7 +426,7 @@ function getTomorrowLocalDateKey(): string {
 }
 
 function MishkahWorkspace() {
-  const { locale, setLocale, t } = useI18n();
+  const { locale, dir, setLocale, t } = useI18n();
   const isAr = locale === 'ar';
   const isFr = locale === 'fr';
   const L = useCallback(
@@ -2689,6 +2690,126 @@ function MishkahWorkspace() {
       return next;
     });
   }, []);
+
+  // Stable callbacks to keep React.memo modals & Dynamic Island 100% immune to 1-second Home timer ticks
+  const handleChangePrecisionConfig = useCallback((nextPrec: PrayerPrecisionConfig) => {
+    setPrecisionConfig(nextPrec);
+    void setSetting('prayerPrecisionConfig', nextPrec);
+  }, []);
+
+  const handlePreviewEdgeLightingCb = useCallback(
+    (style?: SamsungEdgeStyle, colorMode?: SamsungEdgeColorMode) => {
+      triggerEdgeLighting(
+        {
+          title: L(
+            'معاينة إضاءة حواف One UI+',
+            'Aperçu Samsung Edge Lighting+',
+            'Samsung Edge Lighting+ Preview'
+          ),
+          subtitle: L(
+            'نبض مِشكاة — تنبيه صلاة متوهّج على حواف الشاشة',
+            'Effet lumineux panoramique Samsung One UI',
+            'Panoramic One UI perimeter prayer glow alert'
+          ),
+        },
+        { style, colorMode }
+      );
+    },
+    [triggerEdgeLighting, L]
+  );
+
+  const handleToggleIslandCapsuleCb = useCallback(() => {
+    setShowIslandOverride((prev) => {
+      const next = !(prev ?? isIOSDevice);
+      void setSetting('iosShowIslandCapsule', next);
+      return next;
+    });
+  }, [isIOSDevice]);
+
+  const handleToggleLiveUpdateCb = useCallback(() => {
+    persistOSConfig({
+      ...osConfig,
+      liveUpdateEnabled: !osConfig.liveUpdateEnabled,
+    });
+  }, [osConfig, persistOSConfig]);
+
+  const handleOpenSurahFromInsights = useCallback((sId: number) => {
+    setInitialSurahId(sId);
+    setActiveSheet('quran');
+  }, []);
+
+  const handleQuickLogPrayerIsland = useCallback(
+    (pk: FivePrayerKey) => {
+      void handleCycleHomePrayer(pk, 'ontime');
+    },
+    [handleCycleHomePrayer]
+  );
+
+  const handleToggleMosqueQuiet30 = useCallback(() => {
+    void handleToggleMosqueQuiet(30);
+  }, [handleToggleMosqueQuiet]);
+
+  const handleOpenIOSStudioFromIsland = useCallback(() => {
+    setIosStudioInitialTab(
+      detectIOSSafariEnvironment().isStandalone ? 'alerts' : 'install'
+    );
+    setActiveSheet('ios');
+  }, []);
+
+  const handleSnoozeLiveAlertIsland = useCallback(() => {
+    if (!liveAlertBanner) return;
+    void handleSmartAction('snooze_prayer', {
+      prayerKey: liveAlertBanner.prayerKey,
+      minutes: notifSettings.snoozeDefaultMinutes,
+    });
+  }, [liveAlertBanner, handleSmartAction, notifSettings.snoozeDefaultMinutes]);
+
+  const handleDismissLiveAlertIsland = useCallback(() => {
+    setLiveAlertBanner(null);
+  }, []);
+
+  const islandLiveAlert = useMemo(
+    () =>
+      notifSettings.iphone?.dynamicIslandLiveAlerts && liveAlertBanner
+        ? {
+            title: liveAlertBanner.title,
+            body: liveAlertBanner.body,
+            prayerKey: liveAlertBanner.prayerKey,
+          }
+        : null,
+    [notifSettings.iphone?.dynamicIslandLiveAlerts, liveAlertBanner]
+  );
+
+  const modernDockLabels = useMemo(
+    () => ({
+      navAria: t.dock.navAria,
+      home: L('الرئيسية', 'Accueil', 'Home'),
+      quran: t.dock.quran,
+      reciter: t.dock.reciter,
+      qibla: t.dock.qibla,
+      majlis: t.dock.majlis,
+      companion: t.dock.companion,
+      muezzin: t.dock.muezzin,
+    }),
+    [t.dock, L]
+  );
+
+  const activeDockTab: DockTabId = useMemo(() => {
+    if (
+      activeSheet === 'quran' ||
+      activeSheet === 'hifz' ||
+      activeSheet === 'khatmah' ||
+      activeSheet === 'ai'
+    ) {
+      return 'quran';
+    }
+    if (activeSheet === 'tajweed') return 'tajweed';
+    if (activeSheet === 'qibla') return 'qibla';
+    if (activeSheet === 'majlis') return 'majlis';
+    if (activeSheet === 'worship') return 'worship';
+    if (activeSheet === 'muezzin' || activeSheet === 'alerts') return 'muezzin';
+    return 'home';
+  }, [activeSheet]);
   const handleEmergencyWipe = useCallback(async () => {
     await executeEmergencyVaultWipe();
     setIsDecoySession(false);
@@ -3074,10 +3195,10 @@ function MishkahWorkspace() {
 
   const activeIqamaWindow = useMemo(() => {
     if (!mounted) return null;
-    const nowMs = now.getTime();
+    const nowMs = minuteBucket * 60_000;
     const keys: FivePrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
     for (const pk of keys) {
-      const pTime = schedule.prayers[pk];
+      const pTime = modalSchedule.prayers[pk];
       if (!pTime) continue;
       const elapsedMin = Math.floor((nowMs - pTime.getTime()) / 60_000);
       const windowMinutes = pk === 'maghrib' ? 10 : 15;
@@ -3089,7 +3210,7 @@ function MishkahWorkspace() {
       }
     }
     return null;
-  }, [mounted, now, schedule.prayers]);
+  }, [mounted, minuteBucket, modalSchedule.prayers]);
 
   const activePhaseReflection = PHASE_DAILY_REFLECTIONS[schedule.phase] || PHASE_DAILY_REFLECTIONS.isha;
 
@@ -3346,7 +3467,7 @@ function MishkahWorkspace() {
       style={
         isSheetWithPersistentDock
           ? ({
-              '--dock-clearance': 'calc(4.35rem + var(--safe-bottom))',
+              '--dock-clearance': 'calc(4.75rem + var(--safe-bottom))',
             } as React.CSSProperties)
           : undefined
       }
@@ -3825,37 +3946,16 @@ function MishkahWorkspace() {
               osConfig.liveUpdateEnabled && (notifSettings.samsung?.nowBarLivePill ?? true)
             }
             onIncrementTasbih={handleIncrementTasbih}
-            onQuickLogPrayer={(pk) => void handleCycleHomePrayer(pk, 'ontime')}
-            onToggleMosqueQuiet={() => void handleToggleMosqueQuiet(30)}
+            onQuickLogPrayer={handleQuickLogPrayerIsland}
+            onToggleMosqueQuiet={handleToggleMosqueQuiet30}
             onOpenQibla={handleOpenQibla}
             onOpenQuran={handleOpenQuran}
-            onOpenIOSStudio={() => {
-              setIosStudioInitialTab(
-                detectIOSSafariEnvironment().isStandalone ? 'alerts' : 'install'
-              );
-              setActiveSheet('ios');
-            }}
+            onOpenIOSStudio={handleOpenIOSStudioFromIsland}
             onOpenMuezzin={handleOpenMuezzin}
             onOpenStandBy={handleOpenStandBy}
-            liveAlert={
-              notifSettings.iphone?.dynamicIslandLiveAlerts && liveAlertBanner
-                ? {
-                    title: liveAlertBanner.title,
-                    body: liveAlertBanner.body,
-                    prayerKey: liveAlertBanner.prayerKey,
-                  }
-                : null
-            }
-            onSnoozeLiveAlert={
-              liveAlertBanner
-                ? () =>
-                    void handleSmartAction('snooze_prayer', {
-                      prayerKey: liveAlertBanner.prayerKey,
-                      minutes: notifSettings.snoozeDefaultMinutes,
-                    })
-                : undefined
-            }
-            onDismissLiveAlert={() => setLiveAlertBanner(null)}
+            liveAlert={islandLiveAlert}
+            onSnoozeLiveAlert={liveAlertBanner ? handleSnoozeLiveAlertIsland : undefined}
+            onDismissLiveAlert={handleDismissLiveAlertIsland}
           />
         )}
 
@@ -4734,72 +4834,27 @@ function MishkahWorkspace() {
           </div>
         )}
 
-      {/* Persistent Instant-Switch Bottom Dock — Always Fixed & Visible at Screen Bottom */}
+      {/* Ultra-Modern Floating VisionOS / iOS 26 Liquid Glass Bottom Dock */}
       {!focusMode && activeSheet !== 'standby' && (
-        <nav
-          aria-label={t.dock.navAria}
-          className="ios-dock-nav fixed bottom-0 inset-x-0 z-[60] w-full flex justify-center px-1.5 sm:px-3 pt-1 pb-[max(0.45rem,var(--safe-bottom))] pointer-events-none"
-        >
-          <LiquidGlassSurface
-            radiusPx={26}
-            layerOrder={3}
-            className="ios-dock-pill pointer-events-auto w-full max-w-[500px] sm:w-auto sm:max-w-none px-1 sm:px-2.5 py-1 sm:py-1.5 grid grid-cols-7 sm:flex sm:items-center sm:justify-center gap-0.5 sm:gap-1.5"
-          >
-            <DockItem
-              icon={<MoonStar className="w-4 h-4" />}
-              label={L('الرئيسية', 'Accueil', 'Home')}
-              active={activeSheet === 'none'}
-              onClick={handleOpenHome}
-            />
-            <DockItem
-              icon={<BookOpen className="w-4 h-4" />}
-              label={t.dock.quran}
-              active={
-                activeSheet === 'quran' ||
-                activeSheet === 'hifz' ||
-                activeSheet === 'khatmah' ||
-                activeSheet === 'ai'
-              }
-              onPreload={loadSmartQuranSheet}
-              onClick={handleOpenQuran}
-            />
-            <DockItem
-              icon={<Mic className="w-4 h-4" />}
-              label={t.dock.reciter}
-              active={activeSheet === 'tajweed'}
-              onPreload={loadSmartQuranSheet}
-              onClick={handleOpenTajweed}
-            />
-            <DockItem
-              icon={<Compass className="w-4 h-4" />}
-              label={t.dock.qibla}
-              active={activeSheet === 'qibla'}
-              onPreload={loadARQiblaCompass}
-              onClick={handleOpenQibla}
-            />
-            <DockItem
-              icon={<Users className="w-4 h-4" />}
-              label={t.dock.majlis}
-              active={activeSheet === 'majlis'}
-              onPreload={loadMajlisRoom}
-              onClick={handleOpenMajlis}
-            />
-            <DockItem
-              icon={<HeartHandshake className="w-4 h-4" />}
-              label={t.dock.companion}
-              active={activeSheet === 'worship'}
-              onPreload={loadWorshipCompanionModal}
-              onClick={handleOpenWorship}
-            />
-            <DockItem
-              icon={<Volume2 className="w-4 h-4" />}
-              label={t.dock.muezzin}
-              active={activeSheet === 'muezzin' || activeSheet === 'alerts'}
-              onPreload={loadMuezzinModal}
-              onClick={handleOpenMuezzin}
-            />
-          </LiquidGlassSurface>
-        </nav>
+        <ModernBottomDock
+          activeTab={activeDockTab}
+          dir={dir}
+          labels={modernDockLabels}
+          isQuranPlaying={audioOverlay.isQuranPlaying}
+          isAdhanPlaying={audioOverlay.isAdhanPlaying}
+          onSelectHome={handleOpenHome}
+          onSelectQuran={handleOpenQuran}
+          onSelectTajweed={handleOpenTajweed}
+          onSelectQibla={handleOpenQibla}
+          onSelectMajlis={handleOpenMajlis}
+          onSelectWorship={handleOpenWorship}
+          onSelectMuezzin={handleOpenMuezzin}
+          onPreloadQuran={loadSmartQuranSheet}
+          onPreloadQibla={loadARQiblaCompass}
+          onPreloadMajlis={loadMajlisRoom}
+          onPreloadWorship={loadWorshipCompanionModal}
+          onPreloadMuezzin={loadMuezzinModal}
+        />
       )}
 
       {/* Keep-Alive Zero-Lag Instant Sheets & Modals (mounted once on first visit, toggled in <0.5ms via GPU/display) */}
@@ -4823,10 +4878,7 @@ function MishkahWorkspace() {
           adjustments={prayerAdjustments}
           onChangeAdjustments={handleChangeAdjustments}
           precisionConfig={precisionConfig}
-          onChangePrecisionConfig={(nextPrec) => {
-            setPrecisionConfig(nextPrec);
-            void setSetting('prayerPrecisionConfig', nextPrec);
-          }}
+          onChangePrecisionConfig={handleChangePrecisionConfig}
           hijriOffsetDays={hijriOffsetDays}
           onChangeHijriOffsetDays={handleChangeHijriOffsetDays}
           phaseOverride={phaseOverride}
@@ -4848,36 +4900,11 @@ function MishkahWorkspace() {
           onToggleMosqueQuiet={handleToggleMosqueQuietCb}
           onBackupRestored={handleAlertsBackupRestored}
           onOpenIOSSafariStudio={handleOpenIOSFromAlerts}
-          onPreviewEdgeLighting={(style, colorMode) =>
-            triggerEdgeLighting(
-              {
-                title: L(
-                  'معاينة إضاءة حواف One UI+',
-                  'Aperçu Samsung Edge Lighting+',
-                  'Samsung Edge Lighting+ Preview'
-                ),
-                subtitle: L(
-                  'نبض مِشكاة — تنبيه صلاة متوهّج على حواف الشاشة',
-                  'Effet lumineux panoramique Samsung One UI',
-                  'Panoramic One UI perimeter prayer glow alert'
-                ),
-              },
-              { style, colorMode }
-            )
-          }
+          onPreviewEdgeLighting={handlePreviewEdgeLightingCb}
           showIslandCapsule={showIslandOverride ?? isIOSDevice}
-          onToggleIslandCapsule={() => {
-            const next = !(showIslandOverride ?? isIOSDevice);
-            setShowIslandOverride(next);
-            void setSetting('iosShowIslandCapsule', next);
-          }}
+          onToggleIslandCapsule={handleToggleIslandCapsuleCb}
           liveUpdateEnabled={osConfig.liveUpdateEnabled}
-          onToggleLiveUpdate={() => {
-            persistOSConfig({
-              ...osConfig,
-              liveUpdateEnabled: !osConfig.liveUpdateEnabled,
-            });
-          }}
+          onToggleLiveUpdate={handleToggleLiveUpdateCb}
         />
       )}
 
@@ -4926,10 +4953,7 @@ function MishkahWorkspace() {
           privacyBlurSensitive={securityConfig.privacyBlurSensitive || isDecoySession}
           isDecoySession={isDecoySession}
           onClose={handleCloseSheet}
-          onOpenSurahInMushaf={(sId) => {
-            setInitialSurahId(sId);
-            setActiveSheet('quran');
-          }}
+          onOpenSurahInMushaf={handleOpenSurahFromInsights}
         />
       )}
 
@@ -5023,18 +5047,9 @@ function MishkahWorkspace() {
           initialTab={iosStudioInitialTab}
           onOpenStandBy={handleOpenStandBy}
           showIslandCapsule={showIslandOverride ?? isIOSDevice}
-          onToggleIslandCapsule={() => {
-            const next = !(showIslandOverride ?? isIOSDevice);
-            setShowIslandOverride(next);
-            void setSetting('iosShowIslandCapsule', next);
-          }}
+          onToggleIslandCapsule={handleToggleIslandCapsuleCb}
           liveUpdateEnabled={osConfig.liveUpdateEnabled}
-          onToggleLiveUpdate={() => {
-            persistOSConfig({
-              ...osConfig,
-              liveUpdateEnabled: !osConfig.liveUpdateEnabled,
-            });
-          }}
+          onToggleLiveUpdate={handleToggleLiveUpdateCb}
         />
       )}
 
@@ -5057,7 +5072,7 @@ function MishkahWorkspace() {
           open={activeSheet === 'google'}
           onClose={handleCloseSheet}
           googleUser={googleUser}
-          onUserChanged={(u) => setGoogleUser(u)}
+          onUserChanged={setGoogleUser}
           onSyncNow={syncGoogleProfileNow}
           onApplyCloudPreferences={handleApplyCloudPreferences}
           onVaultRestored={handleVaultBackupRestored}
@@ -5225,44 +5240,6 @@ function MishkahWorkspace() {
     </div>
   );
 }
-
-const DockItem = React.memo(function DockItem({
-  icon,
-  label,
-  active,
-  onClick,
-  onPreload,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  active: boolean;
-  onClick: () => void;
-  onPreload?: () => unknown;
-}) {
-  return (
-    <button
-      type="button"
-      onPointerEnter={() => {
-        onPreload?.();
-      }}
-      onTouchStart={() => {
-        onPreload?.();
-      }}
-      onClick={() => {
-        audioEngine.playSoftUiTap(false);
-        onClick();
-      }}
-      className={`inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-0.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl sm:rounded-full text-[10px] sm:text-xs font-bold min-h-[46px] sm:min-h-[40px] active:scale-95 touch-manipulation transition-colors duration-100 ${
-        active
-          ? 'bg-white/25 text-white border border-white/35 shadow-[0_0_20px_rgba(255,255,255,0.18)]'
-          : 'text-white/90 hover:text-white hover:bg-white/10 border border-transparent'
-      }`}
-    >
-      {icon}
-      <span className="leading-tight truncate max-w-full">{label}</span>
-    </button>
-  );
-});
 
 export function MishkahExperience() {
   return (

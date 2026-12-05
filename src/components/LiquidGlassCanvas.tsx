@@ -164,8 +164,8 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
   }, [placeholderBgTex]);
 
   const dpr = gl.getPixelRatio();
-  // Adaptive Pass-1 offscreen refraction FBO scale: 0.65x on high-tier GPUs, 0.48x on medium/battery-conscious mobile GPUs
-  const fboScale = gpuProfile.gpuTier === 'high' ? 0.65 : 0.48;
+  // Adaptive Pass-1 offscreen refraction FBO scale: 0.56x on high-tier GPUs, 0.42x on medium/battery-conscious mobile GPUs
+  const fboScale = gpuProfile.gpuTier === 'high' ? 0.56 : 0.42;
   const rtWidth = Math.max(2, Math.floor(size.width * dpr * fboScale));
   const rtHeight = Math.max(2, Math.floor(size.height * dpr * fboScale));
 

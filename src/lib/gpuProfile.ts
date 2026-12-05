@@ -78,8 +78,14 @@ export async function detectDeviceGraphicsProfile(): Promise<DeviceGraphicsProfi
     gpuTier = 'medium';
   }
 
+  const isMobileViewport =
+    window.innerWidth < 768 || window.matchMedia?.('(pointer: coarse)').matches;
   const recommendedDpr: [number, number] =
-    gpuTier === 'high' && !reducedMotion ? [1, 2] : [1, 1];
+    gpuTier === 'high' && !reducedMotion
+      ? isMobileViewport
+        ? [1, 1.5]
+        : [1, 2]
+      : [1, 1];
 
   return {
     webgl2Supported,

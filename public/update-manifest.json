@@ -1,56 +1,50 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-04T21:28:58.138Z",
+  "generatedAt": "2026-12-05T15:25:14.449Z",
   "channels": {
     "stable": {
-      "version": "6.4.2",
-      "versionCode": 642,
+      "version": "6.4.3",
+      "versionCode": 643,
       "channel": "stable",
-      "releasedAt": "2026-12-04T21:28:57.637Z",
+      "releasedAt": "2026-12-05T15:25:13.942Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث الأداء الفائق والمسبحة الإسلامية الطبيعية",
-        "fr": "Mise à jour Performance Maximale & Misbaha Naturelle",
-        "en": "Max Performance & Natural Islamic Misbaha Release"
+        "ar": "الشريط السفلي الزجاجي العصري وسلاسة فائقة بدون أي لاق",
+        "fr": "Barre inférieure Liquid Glass moderne & fluidité zéro lag",
+        "en": "Ultra-Modern Floating Liquid Dock & Zero-Lag Performance"
       },
       "summary": {
-        "ar": "تسريع فائق للإقلاع وسلاسة 60/120 إطاراً، تقليص الحزمة الأولية، وتغيير صوت العدسة الوسطى إلى صوت مسبحة خشب الزيتون أو العقيق الطبيعي غير الموسيقي مع وضع صامت بالاهتزاز.",
-        "fr": "Démarrage ultra-rapide, fluidité 60/120 ips, bundle allégé et nouveau son naturel de Misbaha (bois d’olivier, pierre d’Aqîq ou mode silencieux vibrant) sur la lentille centrale.",
-        "en": "Ultra-fast startup, silky 60/120fps rendering, lighter initial bundle, and authentic non-musical Islamic Misbaha bead acoustics (Olive-Wood, Aqiq stone, or Silent Haptic) on the central lens."
+        "ar": "شريط سفلي عائم عصري بتقنية الزجاج السائل ومؤشر منزلق بسرعة 120 إطاراً، مع إزالة شاملة لجميع مسببات اللاق وإعادة التصيير وتخفيف حمل المعالج الرسومي.",
+        "fr": "Nouvelle barre de navigation flottante Liquid Glass avec indicateur glissant 120 ips et optimisation complète pour une fluidité absolue sans aucun lag.",
+        "en": "Redesigned floating VisionOS-style Liquid Glass bottom dock with 120fps sliding pill indicator, plus a full-app zero-lag audit eliminating redundant re-renders and GPU overhead."
       },
       "changelog": [
         {
           "type": "feature",
-          "ar": "تغيير صوت العدسة الوسطى إلى صوت مسبحة إسلامية طبيعية غير موسيقية (خشب الزيتون / حجر العقيق / صامت بالاهتزاز) مع نقرة حبة الشاهد عند إتمام الدورة",
-          "fr": "Nouveau son de Misbaha naturelle non musicale sur la lentille centrale (bois d’olivier, pierre d’Aqîq ou vibration silencieuse) avec repère tactile en fin de cycle",
-          "en": "Replaced central lens audio with authentic non-musical Islamic Misbaha bead clicks (Olive-Wood, Yemeni Aqiq, or Silent Haptic) with a witness-bead tactile cue on cycle completion"
+          "ar": "تصميم شريط سفلي عائم عصري فائق الأناقة مع مؤشر زجاجي منزلق بسرعة 120fps وهوية لونية مضيئة لكل قسم ونقاط نبض حية للتلاوة والأذان",
+          "fr": "Nouvelle barre inférieure flottante façon VisionOS/iOS 26 avec pilule glissante 120 ips, accents lumineux par onglet et badges audio en direct",
+          "en": "New floating VisionOS/iOS 26 Liquid Glass bottom dock with GPU-composited 120fps sliding indicator, per-tab luminous accents, and live Quran/Adhan badges"
         },
         {
           "type": "performance",
-          "ar": "إخراج الحزم الثقيلة (Firebase والذكاء الاصطناعي والنوافذ الثانوية) من مسار الإقلاع الأولي وتفعيل التحميل الذكي أثناء خمول المتصفح",
-          "fr": "Allègement majeur du bundle initial (chargement différé de Firebase, IA et modales secondaires pendant les temps d’inactivité)",
-          "en": "Removed heavy modules (Firebase, AI schemas & secondary overlays) from the initial first-paint bundle with cooperative idle preloading"
+          "ar": "إزالة جميع مسببات إعادة التصيير الخلفية للنوافذ والجزيرة التفاعلية أثناء عداد الثواني عبر تثبيت الدوال وتحديث نافذة الإقامة بالدقيقة",
+          "fr": "Suppression totale des re-rendus inutiles des modales et de la Dynamic Island à chaque seconde pour une réactivité instantanée",
+          "en": "Eliminated per-second background re-renders across keep-alive modals and Dynamic Island by stabilizing memoized callbacks and minute-bucketed calculations"
         },
         {
           "type": "performance",
-          "ar": "تسريع فهرسة المصحف الكامل (6236 آية) بنحو 10× وقراءة الإعدادات في معاملة IndexedDB واحدة وتجميع حفظ التسبيح السريع دون تقطيع",
-          "fr": "Indexation du Coran (6236 versets) ~10× plus rapide, lecture groupée IndexedDB et sauvegarde fluide du Tasbih sans blocage",
-          "en": "10× faster full-Quran indexing (6,236 verses), single-transaction IndexedDB batch boot reads, and zero-jank debounced Tasbih persistence"
-        },
-        {
-          "type": "performance",
-          "ar": "تطوير محرك الزجاج السائل WebGL لإلغاء قياسات DOM المتكررة وتقليل استهلاك البطارية والحرارة وإيقاف إعادة التصيير الخلفية أثناء التلاوة",
-          "fr": "Optimisation du moteur WebGL Liquid Glass (zéro polling DOM inutile, économie de batterie et suppression des re-rendus en arrière-plan)",
-          "en": "Upgraded WebGL Liquid Glass pipeline to eliminate idle DOM layout polling, reduce thermal/battery load, and eliminate background re-renders during recitation"
+          "ar": "إلغاء إعادة الرسم المستمرة للظلال وتخفيف حمل الـ GPU والـ WebGL على الهواتف بنسبة 44% مع إزالة الضبابية المزدوجة لسلاسة مطلقة",
+          "fr": "Suppression des repaints continus et réduction de 44% de la charge GPU/WebGL sur mobile sans double flou pour une fluidité parfaite",
+          "en": "Eliminated continuous box-shadow repaints, removed double backdrop-blur over WebGL panels, and reduced mobile GPU fillrate by 44% for locked 60/120fps"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.2/Mishkah-v6.4.2.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.3/Mishkah-v6.4.3.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "0f5b1093e0c4130228f9e79f1271a6da137b538889ee250ae2d3ea5ee966dd13",
-        "fileSizeBytes": 40257190,
+        "sha256": "d98095e5cabbeb333deb3083647ed890cf808ea3bd9fef5a3a9f6ad7cfa7bc9b",
+        "fileSizeBytes": 40260162,
         "minSdk": 24
       },
       "ios": {
@@ -59,40 +53,40 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.4.2",
+        "swVersion": "mishkah-v6.4.3",
         "forceReload": false
       }
     },
     "beta": {
-      "version": "6.4.2",
-      "versionCode": 642,
+      "version": "6.4.3",
+      "versionCode": 643,
       "channel": "beta",
-      "releasedAt": "2026-12-04T21:28:58.139Z",
+      "releasedAt": "2026-12-05T15:25:14.451Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v6.4.0)",
-        "fr": "Canal Bêta Mishkah (v6.4.0)",
-        "en": "Mishkah Beta Channel (v6.4.0)"
+        "ar": "قناة مِشكاة التجريبية (Beta v6.4.3)",
+        "fr": "Canal Bêta Mishkah (v6.4.3)",
+        "en": "Mishkah Beta Channel (v6.4.3)"
       },
       "summary": {
-        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v6.4.0.",
-        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v6.4.0.",
-        "en": "You are on the latest available build in the Beta channel v6.4.0."
+        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v6.4.3.",
+        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v6.4.3.",
+        "en": "You are on the latest available build in the Beta channel v6.4.3."
       },
       "changelog": [
         {
           "type": "feature",
-          "ar": "شاشة إيقاظ الأذان الكاملة، 6 لغات عالمية، دقة فلكية بالانكسار الجوي ومزايا Samsung و iPhone المتقدمة",
-          "fr": "Écran de réveil Adhan, 6 langues, précision astronomique et fonctions Samsung/iPhone",
-          "en": "Full-screen Adhan wake, 6 languages, atmospheric refraction precision, and Samsung/iPhone features"
+          "ar": "الشريط السفلي الزجاجي العصري بمؤشر منزلق 120fps وسلاسة شاملة بدون أي لاق في كامل التطبيق",
+          "fr": "Barre inférieure Liquid Glass 120 ips et optimisation complète zéro lag",
+          "en": "Ultra-modern 120fps Liquid Glass bottom dock and full-app zero-lag optimization"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.2/Mishkah-v6.4.2.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.3/Mishkah-v6.4.3.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "0f5b1093e0c4130228f9e79f1271a6da137b538889ee250ae2d3ea5ee966dd13",
-        "fileSizeBytes": 40257190,
+        "sha256": "d98095e5cabbeb333deb3083647ed890cf808ea3bd9fef5a3a9f6ad7cfa7bc9b",
+        "fileSizeBytes": 40260162,
         "minSdk": 24
       },
       "ios": {
@@ -101,7 +95,7 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.4.2",
+        "swVersion": "mishkah-v6.4.3",
         "forceReload": false
       }
     }

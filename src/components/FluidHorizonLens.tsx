@@ -279,12 +279,12 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
 
   return (
     <div className="relative flex flex-col items-center justify-center my-1 sm:my-2 select-none max-w-full">
-      {/* Subtle Ambient Halo Aura behind the Circular Liquid Glass Orb */}
+      {/* Subtle Ambient Halo Aura behind the Circular Liquid Glass Orb (pure radial gradient, zero filter-blur cost) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-4 rounded-full opacity-55 blur-2xl"
+        className="pointer-events-none absolute -inset-8 rounded-full opacity-55"
         style={{
-          background: `radial-gradient(circle at 50% 45%, ${schedule.palette.accentHex}38 0%, rgba(56, 189, 248, 0.14) 45%, transparent 72%)`,
+          background: `radial-gradient(circle at 50% 45%, ${schedule.palette.accentHex}34 0%, rgba(56, 189, 248, 0.12) 42%, transparent 70%)`,
         }}
       />
 

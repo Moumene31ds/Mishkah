@@ -58,16 +58,16 @@ export function LiquidGlassSurface({
       ? 'bg-[#040711]/[0.98] border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_20px_50px_rgba(0,0,0,0.65)]'
       : 'bg-[#070b18]/[0.96] border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_20px_50px_rgba(0,0,0,0.55)]'
     : glassMode === 'tinted'
-      ? 'bg-slate-950/78 backdrop-blur-2xl border-white/25 shadow-[0_20px_50px_rgba(0,0,0,0.55)]'
-      : 'bg-[#070c1a]/52 backdrop-blur-2xl border-white/22 shadow-[0_18px_48px_rgba(0,0,0,0.42)]';
+      ? 'bg-slate-950/78 backdrop-blur-xl border-white/25 shadow-[0_18px_44px_rgba(0,0,0,0.52)]'
+      : 'bg-[#070c1a]/56 backdrop-blur-xl border-white/22 shadow-[0_16px_42px_rgba(0,0,0,0.40)]';
 
   const webglClasses = isModalLayer
     ? glassMode === 'tinted'
       ? 'bg-[#040711]/[0.98] border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_20px_50px_rgba(0,0,0,0.65)]'
       : 'bg-[#070b18]/[0.95] border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_20px_50px_rgba(0,0,0,0.52)]'
     : glassMode === 'tinted'
-      ? 'bg-slate-950/64 backdrop-blur-md border-white/25 shadow-[0_18px_50px_rgba(0,0,0,0.48)]'
-      : 'bg-[#050914]/38 backdrop-blur-[4px] border-white/22 shadow-[0_18px_48px_rgba(0,0,0,0.38)]';
+      ? 'bg-slate-950/64 border-white/25 shadow-[0_16px_44px_rgba(0,0,0,0.45)]'
+      : 'bg-[#050914]/38 border-white/22 shadow-[0_16px_42px_rgba(0,0,0,0.36)]';
 
   return (
     <div
@@ -83,7 +83,7 @@ export function LiquidGlassSurface({
         ...(hasCustomRadiusClass ? {} : { borderRadius: `${radiusPx}px` }),
         ...style,
       }}
-      className={`${isModalLayer ? '' : 'ios-glass-surface mishkah-glass-legible'} relative border ${
+      className={`${isModalLayer ? '' : useCssGlass ? 'ios-glass-surface mishkah-glass-legible' : 'mishkah-glass-legible'} relative border ${
         isModalLayer ? '' : 'transition-colors duration-200'
       } ${useCssGlass ? liteClasses : webglClasses} ${className}`}
     >
