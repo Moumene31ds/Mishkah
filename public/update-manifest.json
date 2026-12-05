@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-05T18:15:29.537Z",
+  "generatedAt": "2026-12-05T18:55:02.332Z",
   "channels": {
     "stable": {
       "version": "6.5.0",
       "versionCode": 650,
       "channel": "stable",
-      "releasedAt": "2026-12-05T18:15:29.537Z",
+      "releasedAt": "2026-12-05T18:55:02.363Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
@@ -43,8 +43,8 @@
       "android": {
         "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.4/Mishkah-v6.4.4.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "7578621bf03421dc415ccd904ef0e8fcdc1eac19717a46605ee7aec4b228457c",
-        "fileSizeBytes": 40260728,
+        "sha256": "76be29e438812b7eafdc2bab437a00740faccc1253ec7f6c956b7a5ebfdbb1c6",
+        "fileSizeBytes": 40278827,
         "minSdk": 24
       },
       "ios": {
