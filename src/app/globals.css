@@ -280,6 +280,7 @@ input[type="range"]::-moz-range-thumb {
 
 .mishkah-liquid-lens {
   isolation: isolate;
+  contain: layout style;
 }
 
 /* WebGL Pass 2A active: keep DOM orb crystal-clear so Snell refraction & prism dispersion shine */
@@ -419,8 +420,8 @@ input[type="range"]::-moz-range-thumb {
    iOS 18 / iOS 26 Safari & Standalone WebApp Exclusive Liquid Glass Polish
    ============================================================================ */
 .ios-device .ios-glass-surface {
-  -webkit-backdrop-filter: saturate(185%) blur(18px);
-  backdrop-filter: saturate(185%) blur(18px);
+  -webkit-backdrop-filter: saturate(170%) blur(10px);
+  backdrop-filter: saturate(170%) blur(10px);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     inset 0 -1px 0 rgba(255, 255, 255, 0.06),
@@ -439,10 +440,10 @@ input[type="range"]::-moz-range-thumb {
 
 /* Crisp contrast safeguard for dark glass overlays over bright daytime shaders or custom wallpapers */
 .mishkah-high-contrast .mishkah-glass-legible {
-  background-color: rgba(4, 7, 17, 0.80) !important;
+  background-color: rgba(4, 7, 17, 0.84) !important;
   border-color: rgba(255, 255, 255, 0.34) !important;
-  -webkit-backdrop-filter: saturate(175%) blur(16px);
-  backdrop-filter: saturate(175%) blur(16px);
+  -webkit-backdrop-filter: saturate(165%) blur(10px);
+  backdrop-filter: saturate(165%) blur(10px);
 }
 
 .ios-device button,
@@ -454,11 +455,11 @@ input[type="range"]::-moz-range-thumb {
 .mishkah-modern-dock {
   background: linear-gradient(
     180deg,
-    rgba(16, 23, 44, 0.82) 0%,
-    rgba(7, 11, 24, 0.90) 100%
+    rgba(16, 23, 44, 0.86) 0%,
+    rgba(7, 11, 24, 0.93) 100%
   );
-  -webkit-backdrop-filter: saturate(185%) blur(18px);
-  backdrop-filter: saturate(185%) blur(18px);
+  -webkit-backdrop-filter: saturate(170%) blur(10px);
+  backdrop-filter: saturate(170%) blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.20);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.30),
@@ -480,8 +481,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .ios-device .ios-dock-pill {
-  -webkit-backdrop-filter: saturate(185%) blur(18px);
-  backdrop-filter: saturate(185%) blur(18px);
+  -webkit-backdrop-filter: saturate(170%) blur(10px);
+  backdrop-filter: saturate(170%) blur(10px);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.34),
     inset 0 0 22px rgba(255, 255, 255, 0.04),
@@ -494,8 +495,8 @@ input[type="range"]::-moz-range-thumb {
 
 /* Static optical glow on Dynamic Island (eliminates continuous box-shadow main-thread repaints) */
 .ios-dynamic-island {
-  -webkit-backdrop-filter: saturate(185%) blur(18px);
-  backdrop-filter: saturate(185%) blur(18px);
+  -webkit-backdrop-filter: saturate(170%) blur(10px);
+  backdrop-filter: saturate(170%) blur(10px);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.30),
     0 10px 30px rgba(0, 0, 0, 0.52),

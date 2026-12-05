@@ -579,36 +579,51 @@ export function formatCountdown(ms: number): string {
   return [hours, mins, secs].map((v) => String(v).padStart(2, '0')).join(':');
 }
 
+const TZ_PARTS_FMT_CACHE = new Map<string, Intl.DateTimeFormat>();
+const CLOCK_FMT_CACHE = new Map<string, Intl.DateTimeFormat>();
+let HIJRI_FALLBACK_FMT: Intl.DateTimeFormat | null = null;
+
+const WEEKDAY_MAP: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
 export function getCalendarPartsInTimeZone(
   date: Date,
   timeZone?: string
 ): { year: number; month: number; day: number; weekday: number } {
   if (timeZone) {
     try {
-      const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        weekday: 'short',
-      }).formatToParts(date);
-      const getNum = (t: string) =>
-        Number(parts.find((p) => p.type === t)?.value ?? 0);
-      const wkStr = parts.find((p) => p.type === 'weekday')?.value ?? 'Sun';
-      const wkMap: Record<string, number> = {
-        Sun: 0,
-        Mon: 1,
-        Tue: 2,
-        Wed: 3,
-        Thu: 4,
-        Fri: 5,
-        Sat: 6,
-      };
-      const year = getNum('year');
-      const month = getNum('month');
-      const day = getNum('day');
+      let fmt = TZ_PARTS_FMT_CACHE.get(timeZone);
+      if (!fmt) {
+        fmt = new Intl.DateTimeFormat('en-CA', {
+          timeZone,
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          weekday: 'short',
+        });
+        TZ_PARTS_FMT_CACHE.set(timeZone, fmt);
+      }
+      const parts = fmt.formatToParts(date);
+      let year = 0;
+      let month = 0;
+      let day = 0;
+      let wkStr = 'Sun';
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        if (p.type === 'year') year = Number(p.value);
+        else if (p.type === 'month') month = Number(p.value);
+        else if (p.type === 'day') day = Number(p.value);
+        else if (p.type === 'weekday') wkStr = p.value;
+      }
       if (year > 1900 && month >= 1 && day >= 1) {
-        return { year, month, day, weekday: wkMap[wkStr] ?? date.getDay() };
+        return { year, month, day, weekday: WEEKDAY_MAP[wkStr] ?? date.getDay() };
       }
     } catch {
       // Invalid IANA timezone falls back cleanly below
@@ -628,21 +643,33 @@ export function formatClockAr(
   includeSeconds = false
 ): string {
   if (Number.isNaN(date.getTime())) return includeSeconds ? '--:--:--' : '--:--';
+  const cacheKey = `${timeZone || 'local'}|${includeSeconds ? '1' : '0'}`;
   try {
-    return new Intl.DateTimeFormat('en-GB', {
-      hour: '2-digit',
-      minute: '2-digit',
-      ...(includeSeconds ? { second: '2-digit' } : {}),
-      hour12: false,
-      ...(timeZone ? { timeZone } : {}),
-    }).format(date);
+    let fmt = CLOCK_FMT_CACHE.get(cacheKey);
+    if (!fmt) {
+      fmt = new Intl.DateTimeFormat('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+        ...(includeSeconds ? { second: '2-digit' } : {}),
+        hour12: false,
+        ...(timeZone ? { timeZone } : {}),
+      });
+      CLOCK_FMT_CACHE.set(cacheKey, fmt);
+    }
+    return fmt.format(date);
   } catch {
-    return new Intl.DateTimeFormat('en-GB', {
-      hour: '2-digit',
-      minute: '2-digit',
-      ...(includeSeconds ? { second: '2-digit' } : {}),
-      hour12: false,
-    }).format(date);
+    const fallbackKey = `local|${includeSeconds ? '1' : '0'}`;
+    let fmt = CLOCK_FMT_CACHE.get(fallbackKey);
+    if (!fmt) {
+      fmt = new Intl.DateTimeFormat('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+        ...(includeSeconds ? { second: '2-digit' } : {}),
+        hour12: false,
+      });
+      CLOCK_FMT_CACHE.set(fallbackKey, fmt);
+    }
+    return fmt.format(date);
   }
 }
 
@@ -999,11 +1026,14 @@ export function safeToHijri(
   }
   try {
     const dt = new Date(year, month - 1, day, 12, 0, 0);
-    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-    }).formatToParts(dt);
+    if (!HIJRI_FALLBACK_FMT) {
+      HIJRI_FALLBACK_FMT = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+      });
+    }
+    const parts = HIJRI_FALLBACK_FMT.formatToParts(dt);
     const getNum = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? NaN);
     const hy = getNum('year');
     const hm = getNum('month');

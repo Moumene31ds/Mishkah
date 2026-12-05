@@ -1,5 +1,5 @@
-/* Mishkah Offline-First Service Worker v6.4.3 (Ultra-Modern 120fps Floating Liquid Dock, Zero-Lag Performance Overhaul, Natural Islamic Misbaha Acoustics, Controlled Live Update Engine) */
-const VERSION = 'mishkah-v6.4.3';
+/* Mishkah Offline-First Service Worker v6.4.4 (Zero-Lag Engine: WebGL 60/24fps Pacing, Cached Intl Formatters, Zero Layout Thrashing, Hardware Android WebView) */
+const VERSION = 'mishkah-v6.4.4';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
 const RUNTIME_QURAN = `quran-api-${VERSION}`;

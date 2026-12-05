@@ -1258,13 +1258,13 @@ class MishkahAudioEngine {
       const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0;
       const cur = Math.max(0, el.currentTime || 0);
       const nextRatio = dur > 0 ? Math.min(1, cur / dur) : 0;
-      if (Math.abs(nextRatio - this.quranProgress) >= 0.012 || Math.abs(cur - this.quranCurrentTime) >= 0.15) {
+      if (Math.abs(nextRatio - this.quranProgress) >= 0.015 || Math.abs(cur - this.quranCurrentTime) >= 0.2) {
         this.quranProgress = nextRatio;
         this.quranCurrentTime = cur;
         this.quranDuration = dur;
         this.emit();
       }
-    }, 85);
+    }, 150);
   }
 
   private stopQuranProgressTicker() {

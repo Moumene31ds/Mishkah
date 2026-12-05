@@ -13,7 +13,7 @@ void main() {
 `;
 
 export const COSMOS_FRAGMENT_SHADER = /* glsl */ `
-precision highp float;
+precision mediump float;
 
 varying vec2 vUv;
 
@@ -28,6 +28,7 @@ uniform vec3 uColorGlow;
 uniform vec3 uColorAccent;
 
 // Up to 12 live Majlis participant orbs: xy = normalized pos [0..1], z = radius, w = active (0 or 1)
+uniform int uActiveOrbCount;
 uniform vec4 uOrbs[12];
 uniform vec3 uOrbColors[12];
 uniform float uOrbMerge[12]; // 0 = orbiting, >0..1 = spiraling into central crescent
@@ -63,7 +64,7 @@ float fbm(vec2 p) {
   float v = 0.0;
   float a = 0.5;
   mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 3; i++) {
     v += a * noise(p);
     p = rot * p * 2.04 + vec2(1.7, 9.2);
     a *= 0.5;
@@ -187,6 +188,7 @@ void main() {
   // Single unified pass for floating Majlis bioluminescent participant orbs (works over both Cosmos & Custom Bg)
   float orbGain = uHasCustomBg > 0.5 ? 0.8 : 1.0;
   for (int i = 0; i < 12; i++) {
+    if (i >= uActiveOrbCount) break;
     vec4 orb = uOrbs[i];
     if (orb.w > 0.5) {
       float mergeT = clamp(uOrbMerge[i], 0.0, 1.0);
@@ -417,7 +419,7 @@ void main() {
 `;
 
 export const UI_GLASS_FRAGMENT_SHADER = /* glsl */ `
-precision highp float;
+precision mediump float;
 
 varying vec2 vLocalUv;
 varying vec2 vScreenUv;

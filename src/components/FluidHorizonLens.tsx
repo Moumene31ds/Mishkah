@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 import { RefreshCw, RotateCcw, Sparkles, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { useLiquidGlass } from '@/components/LiquidGlassProvider';
 import { audioEngine, type TasbihSoundMode } from '@/lib/audioEngine';
@@ -288,8 +287,8 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
         }}
       />
 
-      {/* Main True Circular Optical Liquid Glass Orb (Zero Glassmorphism Frosting) */}
-      <motion.div
+      {/* Main True Circular Optical Liquid Glass Orb (Zero Glassmorphism Frosting, Pure CSS Compositor Tap Scale) */}
+      <div
         ref={lensRef}
         onPointerEnter={(e) => {
           if (e.pointerType === 'mouse') lensHoverRef.current = 1;
@@ -297,9 +296,7 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
         onPointerLeave={(e) => {
           if (e.pointerType === 'mouse') lensHoverRef.current = 0;
         }}
-        whileTap={{ scale: 0.988 }}
-        transition={{ type: 'spring', stiffness: 460, damping: 28 }}
-        className={`mishkah-liquid-lens relative aspect-square rounded-full flex flex-col items-center justify-between touch-manipulation transition-colors duration-200 ${
+        className={`mishkah-liquid-lens relative aspect-square rounded-full flex flex-col items-center justify-between touch-manipulation active:scale-[0.988] transition-[transform,colors] duration-150 ${
           compactCover
             ? 'w-[min(88vw,286px)] px-5 py-4 gap-1'
             : 'w-[clamp(312px,min(90vw,412px),392px)] px-6 py-5 sm:px-7 sm:py-6 gap-1.5'
@@ -473,7 +470,7 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
           formattedCountdown={countdownText}
           compactCover={compactCover}
         />
-      </motion.div>
+      </div>
     </div>
   );
 });

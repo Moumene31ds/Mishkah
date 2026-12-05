@@ -164,8 +164,8 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
   }, [placeholderBgTex]);
 
   const dpr = gl.getPixelRatio();
-  // Adaptive Pass-1 offscreen refraction FBO scale: 0.56x on high-tier GPUs, 0.42x on medium/battery-conscious mobile GPUs
-  const fboScale = gpuProfile.gpuTier === 'high' ? 0.56 : 0.42;
+  // Adaptive Pass-1 offscreen refraction FBO scale: crisp soft refraction with ~40% lower GPU fillrate
+  const fboScale = gpuProfile.gpuTier === 'high' ? 0.44 : 0.34;
   const rtWidth = Math.max(2, Math.floor(size.width * dpr * fboScale));
   const rtHeight = Math.max(2, Math.floor(size.height * dpr * fboScale));
 
@@ -209,6 +209,7 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
         uColorMid: { value: new THREE.Vector3(0.08, 0.14, 0.3) },
         uColorGlow: { value: new THREE.Vector3(0.45, 0.6, 0.96) },
         uColorAccent: { value: new THREE.Vector3(0.32, 0.82, 0.72) },
+        uActiveOrbCount: { value: 4 },
         uOrbs: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0.5, 0.5, 0.03, 0)) },
         uOrbColors: { value: Array.from({ length: 12 }, () => new THREE.Vector3(0.95, 0.78, 0.4)) },
         uOrbMerge: { value: new Array(12).fill(0) },
@@ -338,6 +339,9 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
   const tmpTargetFluid = useRef(new THREE.Vector3());
   const rectFrameCounterRef = useRef(0);
   const layoutDirtyUntilRef = useRef(0);
+  const scrollingUntilRef = useRef(0);
+  const lastDomMeasureMsRef = useRef(0);
+  const lastFrameMsRef = useRef(0);
   const activeInteractionUntilRef = useRef(0);
   const pass1RenderedOnceRef = useRef(false);
   const lastPanelsVersionRef = useRef(-1);
@@ -345,40 +349,43 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
   const cachedLensRectRef = useRef<{ left: number; top: number; width: number; height: number; radiusPx: number } | null>(null);
   const cachedPanelRectsRef = useRef<Map<string, { left: number; top: number; width: number; height: number }>>(new Map());
 
-  // Immediately resync glass rects & wake full 60/120fps on touch, scroll, resize, orientation change, DOM size shift, or keyboard shift
+  // Immediately resync glass rects on scroll/resize without causing 120Hz layout thrashing
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const markLayoutDirty = () => {
       const now = performance.now();
-      layoutDirtyUntilRef.current = now + 550;
-      activeInteractionUntilRef.current = now + 1800;
+      layoutDirtyUntilRef.current = now + 400;
+      activeInteractionUntilRef.current = now + 900;
+    };
+    const markScrolling = () => {
+      const now = performance.now();
+      scrollingUntilRef.current = now + 180;
+      layoutDirtyUntilRef.current = now + 350;
     };
     const markTouchActive = () => {
-      activeInteractionUntilRef.current = performance.now() + 1800;
+      activeInteractionUntilRef.current = performance.now() + 900;
     };
     let resizeObs: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined' && typeof document !== 'undefined' && document.body) {
       resizeObs = new ResizeObserver(markLayoutDirty);
       resizeObs.observe(document.body);
     }
-    window.addEventListener('scroll', markLayoutDirty, { passive: true, capture: true });
+    window.addEventListener('scroll', markScrolling, { passive: true, capture: true });
     window.addEventListener('resize', markLayoutDirty, { passive: true });
     window.addEventListener('orientationchange', markLayoutDirty, { passive: true });
     window.addEventListener('mishkah-foldable-change', markLayoutDirty, { passive: true });
     window.addEventListener('pointerdown', markTouchActive, { passive: true });
-    window.addEventListener('touchmove', markTouchActive, { passive: true });
     window.visualViewport?.addEventListener('resize', markLayoutDirty, { passive: true });
-    window.visualViewport?.addEventListener('scroll', markLayoutDirty, { passive: true });
+    window.visualViewport?.addEventListener('scroll', markScrolling, { passive: true });
     return () => {
       resizeObs?.disconnect();
-      window.removeEventListener('scroll', markLayoutDirty, true);
+      window.removeEventListener('scroll', markScrolling, true);
       window.removeEventListener('resize', markLayoutDirty);
       window.removeEventListener('orientationchange', markLayoutDirty);
       window.removeEventListener('mishkah-foldable-change', markLayoutDirty);
       window.removeEventListener('pointerdown', markTouchActive);
-      window.removeEventListener('touchmove', markTouchActive);
       window.visualViewport?.removeEventListener('resize', markLayoutDirty);
-      window.visualViewport?.removeEventListener('scroll', markLayoutDirty);
+      window.visualViewport?.removeEventListener('scroll', markScrolling);
     };
   }, []);
 
@@ -387,20 +394,38 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
     if (typeof document !== 'undefined' && document.hidden) return;
 
     const nowMs = performance.now();
+    const nowSec = nowMs * 0.001;
 
-    // When a frosted modal sheet is open & settled, pace background WebGL cleanly
-    // to free ~75% mobile GPU/main-thread headroom for silky 60/120fps sheet scrolling!
+    // When a modal sheet is open, pause background WebGL work
     if (modalOpen && nowMs >= layoutDirtyUntilRef.current && rectFrameCounterRef.current % 4 !== 0) {
       rectFrameCounterRef.current += 1;
       return;
     }
 
+    const tilt = tiltRef.current;
+    const hasActiveRipples = ripplesRef.current.some((rp) => nowSec - rp.createdAt < 2.6);
+    const hasTiltDelta =
+      Math.abs(tilt.targetX - tilt.currentX) + Math.abs(tilt.targetY - tilt.currentY) > 0.008;
+    const isScrolling = nowMs < scrollingUntilRef.current;
+    const isActivelyAnimating =
+      !pass1RenderedOnceRef.current ||
+      nowMs < activeInteractionUntilRef.current ||
+      nowMs < layoutDirtyUntilRef.current ||
+      hasActiveRipples ||
+      hasTiltDelta ||
+      crescentPulseRef.current > 0.01;
+
+    // Smart FPS pacing: 60fps cap when active, 24fps when idle (prevents 120Hz mobile GPU burn!)
+    const minFrameGapMs = isActivelyAnimating ? 16 : 41;
+    if (pass1RenderedOnceRef.current && nowMs - lastFrameMsRef.current < minFrameGapMs) {
+      return;
+    }
+    lastFrameMsRef.current = nowMs;
+
     const dt = Math.min(delta, 0.05);
-    const t = state.clock.elapsedTime;
-    const nowSec = nowMs * 0.001;
+    const t = state.clock.elapsedTime % 3600;
 
     // 1. Lerp gyro/pointer tilt damping
-    const tilt = tiltRef.current;
     const damp = 1 - Math.exp(-8.5 * dt);
     tilt.currentX += (tilt.targetX - tilt.currentX) * damp;
     tilt.currentY += (tilt.targetY - tilt.currentY) * damp;
@@ -430,7 +455,10 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
     const orbColors = bgMaterial.uniforms.uOrbColors.value as THREE.Vector3[];
     const orbMerge = bgMaterial.uniforms.uOrbMerge.value as number[];
 
-    orbsRef.current.forEach((orb, idx) => {
+    let maxActiveOrbIdx = 0;
+    const orbs = orbsRef.current;
+    for (let idx = 0; idx < orbs.length; idx++) {
+      const orb = orbs[idx];
       if (orb.merging) {
         orb.mergeProgress = Math.min(1, orb.mergeProgress + dt * 0.55);
         if (orb.mergeProgress >= 1) {
@@ -438,12 +466,18 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
           orb.mergeProgress = 0;
         }
       }
-      const driftX = orb.active ? Math.sin(t * 0.4 + idx * 1.3) * 0.018 : 0;
-      const driftY = orb.active ? Math.cos(t * 0.32 + idx * 1.9) * 0.014 : 0;
-      orbUniforms[idx].set(orb.x + driftX, orb.y + driftY, orb.radius, orb.active ? 1 : 0);
+      if (orb.active) {
+        maxActiveOrbIdx = idx + 1;
+        const driftX = Math.sin(t * 0.4 + idx * 1.3) * 0.018;
+        const driftY = Math.cos(t * 0.32 + idx * 1.9) * 0.014;
+        orbUniforms[idx].set(orb.x + driftX, orb.y + driftY, orb.radius, 1);
+      } else {
+        orbUniforms[idx].set(orb.x, orb.y, orb.radius, 0);
+      }
       orbColors[idx].set(orb.color[0], orb.color[1], orb.color[2]);
       orbMerge[idx] = orb.mergeProgress;
-    });
+    }
+    bgMaterial.uniforms.uActiveOrbCount.value = maxActiveOrbIdx;
 
     // Update Pass 1 uniforms & render offscreen WebGLRenderTarget (powers Pass 2A/2B optical refraction)
     bgMaterial.uniforms.uTime.value = t;
@@ -469,19 +503,13 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
     bgMaterial.uniforms.uBgBlur.value = backgroundConfig.blur;
     bgMaterial.uniforms.uBgAtmoMix.value = backgroundConfig.atmosphereMix;
 
-    const hasActiveRipples = ripplesRef.current.some((rp) => nowSec - rp.createdAt < 2.6);
-    const hasTiltDelta =
-      Math.abs(tilt.targetX - tilt.currentX) + Math.abs(tilt.targetY - tilt.currentY) > 0.008;
-    const isActivelyAnimating =
-      !pass1RenderedOnceRef.current ||
-      nowMs < activeInteractionUntilRef.current ||
-      nowMs < layoutDirtyUntilRef.current ||
-      hasActiveRipples ||
-      hasTiltDelta ||
-      crescentPulseRef.current > 0.01;
     const idleStride = gpuProfile.gpuTier === 'high' ? 3 : 4;
 
-    if (isActivelyAnimating || rectFrameCounterRef.current % idleStride === 0) {
+    // During active touch scrolling, reuse cached Pass-1 FBO so 100% of GPU headroom goes to silky scrolling!
+    if (
+      !pass1RenderedOnceRef.current ||
+      (!isScrolling && (isActivelyAnimating || rectFrameCounterRef.current % idleStride === 0))
+    ) {
       gl.setRenderTarget(bgRenderTarget);
       gl.render(bgScene, bgCamera);
       gl.setRenderTarget(null);
@@ -510,8 +538,8 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
     const curPanelsVer = panelsVersionRef.current;
     if (curPanelsVer !== lastPanelsVersionRef.current) {
       lastPanelsVersionRef.current = curPanelsVer;
-      // Measure every frame during modal/drawer transitions (500ms) & rebuild cached sorted panel array once
-      layoutDirtyUntilRef.current = nowMs + 500;
+      // Measure cleanly during modal/drawer transitions & rebuild cached sorted panel array once
+      layoutDirtyUntilRef.current = nowMs + 400;
       sortedPanelsRef.current = Array.from(panelsRef.current.values())
         .sort((a, b) => b.layerOrder - a.layerOrder)
         .slice(0, MAX_UI_PANELS)
@@ -523,18 +551,12 @@ function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean
       }
     }
 
-    // Pace idle medium-tier GPUs cleanly when untouched to save battery & thermal headroom
-    if (
-      !isActivelyAnimating &&
-      gpuProfile.gpuTier !== 'high' &&
-      rectFrameCounterRef.current % 2 !== 0
-    ) {
-      rectFrameCounterRef.current += 1;
-      return;
+    // Throttle DOM getBoundingClientRect() reads to max 30Hz during layout shifts (zero layout thrashing!)
+    const domReadIntervalMs = nowMs < layoutDirtyUntilRef.current ? 33 : 2500;
+    const shouldMeasureDom = nowMs - lastDomMeasureMsRef.current >= domReadIntervalMs;
+    if (shouldMeasureDom) {
+      lastDomMeasureMsRef.current = nowMs;
     }
-
-    const shouldMeasureDom =
-      nowMs < layoutDirtyUntilRef.current || rectFrameCounterRef.current % 90 === 0;
     rectFrameCounterRef.current += 1;
 
     if (lensElRef.current) {
@@ -784,9 +806,12 @@ export function LiquidGlassCanvas({
           camera={{ position: [0, 0, 1], zoom: 1, near: 0, far: 10 }}
           dpr={gpuProfile.recommendedDpr}
           gl={{
-            antialias: gpuProfile.gpuTier === 'high',
+            antialias: false,
             alpha: true,
-            powerPreference: gpuProfile.gpuTier === 'high' ? 'high-performance' : 'default',
+            depth: false,
+            stencil: false,
+            preserveDrawingBuffer: false,
+            powerPreference: 'default',
           }}
           onCreated={({ gl }) => {
             gl.setClearColor(0x000000, 0);

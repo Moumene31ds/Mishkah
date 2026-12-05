@@ -1,50 +1,50 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-05T15:25:14.449Z",
+  "generatedAt": "2026-12-05T17:03:00.273Z",
   "channels": {
     "stable": {
-      "version": "6.4.3",
-      "versionCode": 643,
+      "version": "6.4.4",
+      "versionCode": 644,
       "channel": "stable",
-      "releasedAt": "2026-12-05T15:25:13.942Z",
+      "releasedAt": "2026-12-05T17:02:59.818Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "الشريط السفلي الزجاجي العصري وسلاسة فائقة بدون أي لاق",
-        "fr": "Barre inférieure Liquid Glass moderne & fluidité zéro lag",
-        "en": "Ultra-Modern Floating Liquid Dock & Zero-Lag Performance"
+        "ar": "أداء فائق السلاسة بدون أي لاق مطلقاً",
+        "fr": "Fluidité absolue zéro lag dans toute l’application",
+        "en": "Absolute Zero-Lag Performance Overhaul"
       },
       "summary": {
-        "ar": "شريط سفلي عائم عصري بتقنية الزجاج السائل ومؤشر منزلق بسرعة 120 إطاراً، مع إزالة شاملة لجميع مسببات اللاق وإعادة التصيير وتخفيف حمل المعالج الرسومي.",
-        "fr": "Nouvelle barre de navigation flottante Liquid Glass avec indicateur glissant 120 ips et optimisation complète pour une fluidité absolue sans aucun lag.",
-        "en": "Redesigned floating VisionOS-style Liquid Glass bottom dock with 120fps sliding pill indicator, plus a full-app zero-lag audit eliminating redundant re-renders and GPU overhead."
+        "ar": "تحسينات عميقة لمحرك WebGL والزجاج السائل، تخزين منسقات الوقت والأرقام، إيقاف إعادة الحساب أثناء التمرير والتسبيح، وتسريع عتادي كامل على Android WebView.",
+        "fr": "Optimisations profondes du moteur WebGL, mise en cache Intl, zéro recalcul lors du défilement et accélération matérielle WebView.",
+        "en": "Deep WebGL frame pacing, cached Intl formatters, zero scroll/tasbih recomputation, and hardware-accelerated Android WebView."
       },
       "changelog": [
         {
-          "type": "feature",
-          "ar": "تصميم شريط سفلي عائم عصري فائق الأناقة مع مؤشر زجاجي منزلق بسرعة 120fps وهوية لونية مضيئة لكل قسم ونقاط نبض حية للتلاوة والأذان",
-          "fr": "Nouvelle barre inférieure flottante façon VisionOS/iOS 26 avec pilule glissante 120 ips, accents lumineux par onglet et badges audio en direct",
-          "en": "New floating VisionOS/iOS 26 Liquid Glass bottom dock with GPU-composited 120fps sliding indicator, per-tab luminous accents, and live Quran/Adhan badges"
+          "type": "performance",
+          "ar": "ضبط ذكي لإطارات WebGL (60fps أثناء التفاعل و24fps في السكون) وتجميد إعادة رسم الـ FBO الخلفي أثناء التمرير السريع",
+          "fr": "Régulation intelligente WebGL (60 ips actif / 24 ips inactif) et gel du FBO pendant le défilement tactile",
+          "en": "Smart WebGL frame pacing (60fps active / 24fps idle) and FBO freeze during touch scrolling"
         },
         {
           "type": "performance",
-          "ar": "إزالة جميع مسببات إعادة التصيير الخلفية للنوافذ والجزيرة التفاعلية أثناء عداد الثواني عبر تثبيت الدوال وتحديث نافذة الإقامة بالدقيقة",
-          "fr": "Suppression totale des re-rendus inutiles des modales et de la Dynamic Island à chaque seconde pour une réactivité instantanée",
-          "en": "Eliminated per-second background re-renders across keep-alive modals and Dynamic Island by stabilizing memoized callbacks and minute-bucketed calculations"
+          "ar": "تخزين مؤقت لمنسقات Intl وعزل حسابات المواقيت لـ 3 أيام وتخفيف الضبابية المزدوجة وإزالة تقطيع التمرير والنقر",
+          "fr": "Mise en cache Intl, isolation des calculs multi-jours et réduction du flou pour une réactivité instantanée",
+          "en": "Cached Intl formatters, isolated 3-day OS sync memoization, and lighter compositor blur for instant tap/scroll response"
         },
         {
           "type": "performance",
-          "ar": "إلغاء إعادة الرسم المستمرة للظلال وتخفيف حمل الـ GPU والـ WebGL على الهواتف بنسبة 44% مع إزالة الضبابية المزدوجة لسلاسة مطلقة",
-          "fr": "Suppression des repaints continus et réduction de 44% de la charge GPU/WebGL sur mobile sans double flou pour une fluidité parfaite",
-          "en": "Eliminated continuous box-shadow repaints, removed double backdrop-blur over WebGL panels, and reduced mobile GPU fillrate by 44% for locked 60/120fps"
+          "ar": "تفعيل التسريع العتادي الكامل وأولوية التصيير في Android WebView لسلاسة ثابتة على جميع الهواتف",
+          "fr": "Accélération matérielle complète et priorité de rendu activées sur Android WebView",
+          "en": "Enabled full hardware layer acceleration and high renderer priority on Android WebView"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.3/Mishkah-v6.4.3.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.4/Mishkah-v6.4.4.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "d98095e5cabbeb333deb3083647ed890cf808ea3bd9fef5a3a9f6ad7cfa7bc9b",
-        "fileSizeBytes": 40260162,
+        "sha256": "7578621bf03421dc415ccd904ef0e8fcdc1eac19717a46605ee7aec4b228457c",
+        "fileSizeBytes": 40260728,
         "minSdk": 24
       },
       "ios": {
@@ -53,40 +53,40 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.4.3",
+        "swVersion": "mishkah-v6.4.4",
         "forceReload": false
       }
     },
     "beta": {
-      "version": "6.4.3",
-      "versionCode": 643,
+      "version": "6.4.4",
+      "versionCode": 644,
       "channel": "beta",
-      "releasedAt": "2026-12-05T15:25:14.451Z",
+      "releasedAt": "2026-12-05T17:03:00.274Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v6.4.3)",
-        "fr": "Canal Bêta Mishkah (v6.4.3)",
-        "en": "Mishkah Beta Channel (v6.4.3)"
+        "ar": "قناة مِشكاة التجريبية (Beta v6.4.4)",
+        "fr": "Canal Bêta Mishkah (v6.4.4)",
+        "en": "Mishkah Beta Channel (v6.4.4)"
       },
       "summary": {
-        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v6.4.3.",
-        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v6.4.3.",
-        "en": "You are on the latest available build in the Beta channel v6.4.3."
+        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v6.4.4.",
+        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v6.4.4.",
+        "en": "You are on the latest available build in the Beta channel v6.4.4."
       },
       "changelog": [
         {
-          "type": "feature",
-          "ar": "الشريط السفلي الزجاجي العصري بمؤشر منزلق 120fps وسلاسة شاملة بدون أي لاق في كامل التطبيق",
-          "fr": "Barre inférieure Liquid Glass 120 ips et optimisation complète zéro lag",
-          "en": "Ultra-modern 120fps Liquid Glass bottom dock and full-app zero-lag optimization"
+          "type": "performance",
+          "ar": "أداء فائق السلاسة بدون أي لاق مطلقاً مع ضبط WebGL 60/24fps وتسريع Android WebView",
+          "fr": "Fluidité absolue zéro lag avec régulation WebGL 60/24 ips et accélération WebView",
+          "en": "Absolute zero-lag performance with WebGL 60/24fps pacing and Android WebView hardware acceleration"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.3/Mishkah-v6.4.3.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.4/Mishkah-v6.4.4.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "d98095e5cabbeb333deb3083647ed890cf808ea3bd9fef5a3a9f6ad7cfa7bc9b",
-        "fileSizeBytes": 40260162,
+        "sha256": "7578621bf03421dc415ccd904ef0e8fcdc1eac19717a46605ee7aec4b228457c",
+        "fileSizeBytes": 40260728,
         "minSdk": 24
       },
       "ios": {
@@ -95,7 +95,7 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.4.3",
+        "swVersion": "mishkah-v6.4.4",
         "forceReload": false
       }
     }

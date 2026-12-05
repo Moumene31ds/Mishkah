@@ -2632,9 +2632,14 @@ const MushafFlowVerseItem = React.memo(function MushafFlowVerseItem({
   onTapWordOrVerse: (v: QuranVerse, w?: QuranWord, e?: React.MouseEvent) => void;
   onTogglePlayAyah: (v: QuranVerse, idx: number) => void;
 }) {
-  const activeRecitedWordIdx = isPlaying
-    ? findActiveRecitedWordIndex(computeAyahWordTimingWindows(verse.words), activeProgress)
-    : -1;
+  const wordTimingWindows = useMemo(
+    () => (isPlaying ? computeAyahWordTimingWindows(verse.words) : null),
+    [isPlaying, verse.words]
+  );
+  const activeRecitedWordIdx =
+    isPlaying && wordTimingWindows
+      ? findActiveRecitedWordIndex(wordTimingWindows, activeProgress)
+      : -1;
 
   return (
     <>
@@ -2751,9 +2756,14 @@ const MushafCardVerseItem = React.memo(function MushafCardVerseItem({
   onRevealAyah: (verseKey: string) => void;
 }) {
   const isAnyBlurred = visibleWordsLimit < verse.words.length;
-  const activeRecitedWordIdx = isPlaying
-    ? findActiveRecitedWordIndex(computeAyahWordTimingWindows(verse.words), activeProgress)
-    : -1;
+  const wordTimingWindows = useMemo(
+    () => (isPlaying ? computeAyahWordTimingWindows(verse.words) : null),
+    [isPlaying, verse.words]
+  );
+  const activeRecitedWordIdx =
+    isPlaying && wordTimingWindows
+      ? findActiveRecitedWordIndex(wordTimingWindows, activeProgress)
+      : -1;
 
   return (
     <>

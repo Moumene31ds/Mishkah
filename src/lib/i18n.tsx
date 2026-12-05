@@ -205,13 +205,20 @@ export function useI18n(): I18nContextValue {
   return ctx;
 }
 
+const NUMBER_FORMATTER_CACHE = new Map<string, Intl.NumberFormat>();
+
 export function formatLocalizedNumber(
   value: number,
   locale: AppLocale
 ): string {
   const tag = UI_STRINGS[locale]?.intlLocale || 'ar-EG';
   try {
-    return value.toLocaleString(tag);
+    let fmt = NUMBER_FORMATTER_CACHE.get(tag);
+    if (!fmt) {
+      fmt = new Intl.NumberFormat(tag);
+      NUMBER_FORMATTER_CACHE.set(tag, fmt);
+    }
+    return fmt.format(value);
   } catch {
     return String(value);
   }

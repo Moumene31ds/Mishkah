@@ -248,7 +248,7 @@ export function PinLockOverlay({
       role="dialog"
       aria-modal="true"
       aria-label={L('قفل الأمان والخصوصية', 'Verrouillage de sécurité', 'Privacy PIN Lock')}
-      className="fixed inset-0 z-[100] overflow-y-auto flex items-start sm:items-center justify-center p-4 bg-slate-950/92 backdrop-blur-3xl safe-area-shell"
+      className="fixed inset-0 z-[100] overflow-y-auto flex items-start sm:items-center justify-center p-4 bg-slate-950/95 backdrop-blur-md safe-area-shell"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.94, y: 18 }}

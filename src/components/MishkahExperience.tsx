@@ -1831,6 +1831,15 @@ function MishkahWorkspace() {
     isFastingToday ||
     (now.getHours() >= 17 && habitProfile.armedFastingDateKey === getTomorrowLocalDateKey());
 
+  const prayerAdjustmentsSig = useMemo(
+    () => JSON.stringify(prayerAdjustments),
+    [prayerAdjustments]
+  );
+  const precisionConfigSig = useMemo(
+    () => JSON.stringify(precisionConfig),
+    [precisionConfig]
+  );
+
   // Cached astronomical snapshot + ultra-fast 1-second countdown refresh via refreshSnapshotTick
   const schedule = useMemo(() => {
     const sig = [
@@ -1845,8 +1854,8 @@ function MishkahWorkspace() {
       hijriOffsetDays,
       phaseOverride || '',
       customFastingActive ? '1' : '0',
-      JSON.stringify(prayerAdjustments),
-      JSON.stringify(precisionConfig),
+      prayerAdjustmentsSig,
+      precisionConfigSig,
     ].join('|');
 
     const cached = baseSnapshotRef.current;
@@ -1884,7 +1893,9 @@ function MishkahWorkspace() {
     madhab,
     resolvedHighLatRule,
     prayerAdjustments,
+    prayerAdjustmentsSig,
     precisionConfig,
+    precisionConfigSig,
     hijriOffsetDays,
     phaseOverride,
     customFastingActive,
@@ -2226,41 +2237,15 @@ function MishkahWorkspace() {
   );
   const localizedCityName = localizedLoc.cityName;
 
-  // Modern OS Integrations: Android 15/16 Home Widget, Quick Tile, Live Updates, Deep Links, Screen Capture & iOS 18/26 Theme/Badge
-  const osMinuteBucket = Math.floor(now.getTime() / 60_000);
-  useEffect(() => {
-    if (!mounted) return;
-    const nextName = getLocalizedPrayerName(schedule.nextPrayer.key, locale);
-    const nextTimeStr = formatClockAr(schedule.nextPrayer.time, location.timeZone);
-    const hijriStr = formatLocalizedHijriDate(schedule.hijri, locale);
-    const fiveOrder = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
-    const fiveEntries = schedule.entries.filter((e) => e.key !== 'sunrise');
-    const fivePrayers = fiveEntries.map((e) => ({
-      name: getLocalizedPrayerName(e.key, locale),
-      time: formatClockAr(e.time, location.timeZone),
-    }));
-    const activeIndex = fiveOrder.indexOf(schedule.nextPrayer.key as (typeof fiveOrder)[number]);
-    const nextEpochMs = schedule.nextPrayer.time.getTime();
-    const ratio = Math.min(0.99, Math.max(0.01, schedule.nextPrayer.progressRatio));
-    const remainingNowMs = Math.max(60_000, nextEpochMs - Date.now());
-    const estimatedPrevEpochMs = Math.round(nextEpochMs - remainingNowMs / (1 - ratio));
-
-    const strip = fiveEntries
-      .map(
-        (e) =>
-          `${getLocalizedPrayerName(e.key, locale).slice(0, locale === 'ar' ? 6 : 3)} ${formatClockAr(
-            e.time,
-            location.timeZone
-          )}`
-      )
-      .join(' · ');
-
-    const multiRows = generateMonthlyPrayerSchedule(
+  // Precompute 3-day upcoming prayer rows ONLY when calendar day or prayer configuration changes (NEVER on every tick/tap!)
+  const osUpcomingMultiRows = useMemo(() => {
+    if (!mounted) return [];
+    return generateMonthlyPrayerSchedule(
       location.latitude,
       location.longitude,
       method,
       madhab,
-      now,
+      new Date(),
       {
         timeZone: location.timeZone,
         highLatitudeRule: resolvedHighLatRule,
@@ -2269,127 +2254,186 @@ function MishkahWorkspace() {
         days: 3,
       }
     );
-    const nowEpoch = Date.now();
-    const upcomingPrayers: Array<{
-      name: string;
-      time: string;
-      epochMs: number;
-      prevEpochMs: number;
-      fiveIndex: number;
-      fivePrayers: Array<{ name: string; time: string }>;
-      hijri: string;
-      strip: string;
-    }> = [];
-    let rollingPrev = estimatedPrevEpochMs;
-    for (const r of multiRows) {
-      const dayFivePrayers = fiveOrder.map((k) => ({
-        name: getLocalizedPrayerName(k, locale),
-        time: formatClockAr(new Date(r[k]), location.timeZone),
+  }, [
+    mounted,
+    todayLocalKey,
+    location.latitude,
+    location.longitude,
+    location.timeZone,
+    method,
+    madhab,
+    resolvedHighLatRule,
+    prayerAdjustments,
+    hijriOffsetDays,
+  ]);
+
+  // Modern OS Integrations: Android 15/16 Home Widget, Quick Tile, Live Updates, Deep Links & iOS Theme/Badge
+  // Strictly paced to once per minute (or meaningful state change) and deferred off the interactive frame!
+  const osMinuteBucket = Math.floor(now.getTime() / 60_000);
+  const osNextPrayerKey = schedule.nextPrayer.key;
+  const osNextPrayerTimeMs = schedule.nextPrayer.time.getTime();
+  useEffect(() => {
+    if (!mounted) return;
+    let cancelled = false;
+    const runSync = () => {
+      if (cancelled) return;
+      const curSchedule = scheduleRef.current;
+      if (!curSchedule) return;
+
+      const nextName = getLocalizedPrayerName(curSchedule.nextPrayer.key, locale);
+      const nextTimeStr = formatClockAr(curSchedule.nextPrayer.time, location.timeZone);
+      const hijriStr = formatLocalizedHijriDate(curSchedule.hijri, locale);
+      const fiveOrder = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+      const fiveEntries = curSchedule.entries.filter((e) => e.key !== 'sunrise');
+      const fivePrayers = fiveEntries.map((e) => ({
+        name: getLocalizedPrayerName(e.key, locale),
+        time: formatClockAr(e.time, location.timeZone),
       }));
-      const dayStrip = fiveOrder
+      const activeIndex = fiveOrder.indexOf(
+        curSchedule.nextPrayer.key as (typeof fiveOrder)[number]
+      );
+      const nextEpochMs = curSchedule.nextPrayer.time.getTime();
+      const ratio = Math.min(0.99, Math.max(0.01, curSchedule.nextPrayer.progressRatio));
+      const remainingNowMs = Math.max(60_000, nextEpochMs - Date.now());
+      const estimatedPrevEpochMs = Math.round(nextEpochMs - remainingNowMs / (1 - ratio));
+
+      const strip = fiveEntries
         .map(
-          (k) =>
-            `${getLocalizedPrayerName(k, locale).slice(0, locale === 'ar' ? 6 : 3)} ${formatClockAr(
-              new Date(r[k]),
+          (e) =>
+            `${getLocalizedPrayerName(e.key, locale).slice(0, locale === 'ar' ? 6 : 3)} ${formatClockAr(
+              e.time,
               location.timeZone
             )}`
         )
         .join(' · ');
-      const dayHijri =
-        r.hijriDay && r.hijriMonth && r.hijriYear
-          ? formatLocalizedHijriDate(
-              {
-                year: r.hijriYear,
-                month: r.hijriMonth,
-                day: r.hijriDay,
-                monthNameAr: HIJRI_MONTHS_AR[r.hijriMonth - 1] || schedule.hijri.monthNameAr,
-              },
-              locale
-            )
-          : hijriStr;
-      for (const k of ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const) {
-        const ep = r[k];
-        if (ep > nowEpoch) {
-          upcomingPrayers.push({
-            name: getLocalizedPrayerName(k, locale),
-            time: formatClockAr(new Date(ep), location.timeZone),
-            epochMs: ep,
-            prevEpochMs: rollingPrev,
-            fiveIndex: fiveOrder.indexOf(k as (typeof fiveOrder)[number]),
-            fivePrayers: dayFivePrayers,
-            hijri: dayHijri,
-            strip: dayStrip,
-          });
+
+      const nowEpoch = Date.now();
+      const upcomingPrayers: Array<{
+        name: string;
+        time: string;
+        epochMs: number;
+        prevEpochMs: number;
+        fiveIndex: number;
+        fivePrayers: Array<{ name: string; time: string }>;
+        hijri: string;
+        strip: string;
+      }> = [];
+      let rollingPrev = estimatedPrevEpochMs;
+      for (const r of osUpcomingMultiRows) {
+        const dayFivePrayers = fiveOrder.map((k) => ({
+          name: getLocalizedPrayerName(k, locale),
+          time: formatClockAr(new Date(r[k]), location.timeZone),
+        }));
+        const dayStrip = fiveOrder
+          .map(
+            (k) =>
+              `${getLocalizedPrayerName(k, locale).slice(0, locale === 'ar' ? 6 : 3)} ${formatClockAr(
+                new Date(r[k]),
+                location.timeZone
+              )}`
+          )
+          .join(' · ');
+        const dayHijri =
+          r.hijriDay && r.hijriMonth && r.hijriYear
+            ? formatLocalizedHijriDate(
+                {
+                  year: r.hijriYear,
+                  month: r.hijriMonth,
+                  day: r.hijriDay,
+                  monthNameAr:
+                    HIJRI_MONTHS_AR[r.hijriMonth - 1] || curSchedule.hijri.monthNameAr,
+                },
+                locale
+              )
+            : hijriStr;
+        for (const k of ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'] as const) {
+          const ep = r[k];
+          if (ep > nowEpoch) {
+            upcomingPrayers.push({
+              name: getLocalizedPrayerName(k, locale),
+              time: formatClockAr(new Date(ep), location.timeZone),
+              epochMs: ep,
+              prevEpochMs: rollingPrev,
+              fiveIndex: fiveOrder.indexOf(k as (typeof fiveOrder)[number]),
+              fivePrayers: dayFivePrayers,
+              hijri: dayHijri,
+              strip: dayStrip,
+            });
+          }
+          rollingPrev = ep;
         }
-        rollingPrev = ep;
+        if (upcomingPrayers.length >= 12) break;
       }
-      if (upcomingPrayers.length >= 12) break;
-    }
 
-    const curPrayerKey = schedule.nextPrayer.key;
-    const isNextTrackable = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(curPrayerKey);
-    const isCurrentPrayerLogged = isNextTrackable
-      ? todayPrayerLog.prayers[curPrayerKey as FivePrayerKey] !== 'none'
-      : false;
-    const fastingSyncLabel = schedule.ramadanFasting.active
-      ? schedule.ramadanFasting.isFastingWindow
-        ? L('الإفطار', 'Iftar', 'Iftar')
-        : L('السحور', 'Souhour', 'Suhoor')
-      : undefined;
+      const curPrayerKey = curSchedule.nextPrayer.key;
+      const isNextTrackable = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(curPrayerKey);
+      const isCurrentPrayerLogged = isNextTrackable
+        ? todayPrayerLog.prayers[curPrayerKey as FivePrayerKey] !== 'none'
+        : false;
+      const fastingSyncLabel = curSchedule.ramadanFasting.active
+        ? curSchedule.ramadanFasting.isFastingWindow
+          ? L('الإفطار', 'Iftar', 'Iftar')
+          : L('السحور', 'Souhour', 'Suhoor')
+        : undefined;
 
-    pushLivePrayerStateToOS({
-      city: localizedCityName,
-      hijri: hijriStr,
-      nextLabel: L('الصلاة القادمة', 'Prochaine prière', 'Next Prayer'),
-      nextName,
-      nextTime: nextTimeStr,
-      strip,
-      shortChip: `${nextName} ${nextTimeStr}`,
-      nextEpochMs,
-      prevEpochMs: estimatedPrevEpochMs,
-      progressPermille: Math.round(schedule.nextPrayer.progressRatio * 1000),
-      activeIndex,
-      liveUpdateEnabled:
-        osConfig.liveUpdateEnabled && (notifSettings.samsung?.nowBarLivePill ?? true),
-      autoPrayerDnd: Boolean(notifSettings.autoPrayerDnd),
-      locale,
-      tasbihCount,
-      isPrayerLogged: isCurrentPrayerLogged,
-      fastingLabel: fastingSyncLabel,
-      recitingSurah: audioOverlay.isQuranPlaying
-        ? `${audioOverlay.activeSurahLabel || ''} (${audioOverlay.activeQuranVerseKey || ''})`
-        : undefined,
-      fivePrayers,
-      upcomingPrayers: upcomingPrayers.slice(0, 12),
-    });
+      pushLivePrayerStateToOS({
+        city: localizedCityName,
+        hijri: hijriStr,
+        nextLabel: L('الصلاة القادمة', 'Prochaine prière', 'Next Prayer'),
+        nextName,
+        nextTime: nextTimeStr,
+        strip,
+        shortChip: `${nextName} ${nextTimeStr}`,
+        nextEpochMs,
+        prevEpochMs: estimatedPrevEpochMs,
+        progressPermille: Math.round(curSchedule.nextPrayer.progressRatio * 1000),
+        activeIndex,
+        liveUpdateEnabled:
+          osConfig.liveUpdateEnabled && (notifSettings.samsung?.nowBarLivePill ?? true),
+        autoPrayerDnd: Boolean(notifSettings.autoPrayerDnd),
+        locale,
+        tasbihCount: latestTasbihValueRef.current,
+        isPrayerLogged: isCurrentPrayerLogged,
+        fastingLabel: fastingSyncLabel,
+        recitingSurah: audioOverlay.isQuranPlaying
+          ? `${audioOverlay.activeSurahLabel || ''} (${audioOverlay.activeQuranVerseKey || ''})`
+          : undefined,
+        fivePrayers,
+        upcomingPrayers: upcomingPrayers.slice(0, 12),
+      });
 
-    // Update Android 7.1+ Dynamic App Shortcuts (Next Prayer + Last Read Surah)
-    void getLastReadPosition().then((pos) => {
-      const sMeta = pos ? ALL_SURAHS_META[pos.surahId - 1] : null;
-      const lastSurahName = sMeta
-        ? locale === 'ar'
-          ? `سورة ${sMeta.nameArabic}`
-          : sMeta.nameTranslit
-        : '';
-      updateNativeDynamicShortcuts(`${nextName} · ${nextTimeStr}`, lastSurahName, sMeta?.id ?? 0);
-    });
+      // Update Android 7.1+ Dynamic App Shortcuts (Next Prayer + Last Read Surah)
+      void getLastReadPosition().then((pos) => {
+        if (cancelled) return;
+        const sMeta = pos ? ALL_SURAHS_META[pos.surahId - 1] : null;
+        const lastSurahName = sMeta
+          ? locale === 'ar'
+            ? `سورة ${sMeta.nameArabic}`
+            : sMeta.nameTranslit
+          : '';
+        updateNativeDynamicShortcuts(`${nextName} · ${nextTimeStr}`, lastSurahName, sMeta?.id ?? 0);
+      });
 
-    // Update iOS 16.4-26 / Android PWA Home Screen App Icon Badge with remaining UNLOGGED prayers today
-    const remainingUnprayedToday = fiveEntries.filter(
-      (e) =>
-        e.time.getTime() > Date.now() &&
-        todayPrayerLog.prayers[e.key as FivePrayerKey] === 'none'
-    ).length;
-    void syncAppIconBadge(remainingUnprayedToday, osConfig.appBadgeEnabled);
+      // Update iOS 16.4-26 / Android PWA Home Screen App Icon Badge with remaining UNLOGGED prayers today
+      const remainingUnprayedToday = fiveEntries.filter(
+        (e) =>
+          e.time.getTime() > Date.now() &&
+          todayPrayerLog.prayers[e.key as FivePrayerKey] === 'none'
+      ).length;
+      void syncAppIconBadge(remainingUnprayedToday, osConfig.appBadgeEnabled);
+    };
+
+    const timerId = window.setTimeout(runSync, 180);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
   }, [
     mounted,
     osMinuteBucket,
-    activeSheet,
-    schedule.nextPrayer.key,
-    schedule.nextPrayer.time,
-    schedule.nextPrayer.progressRatio,
-    schedule.hijri,
-    schedule.entries,
+    osNextPrayerKey,
+    osNextPrayerTimeMs,
+    osUpcomingMultiRows,
     localizedCityName,
     location.timeZone,
     locale,
@@ -2398,7 +2442,6 @@ function MishkahWorkspace() {
     osConfig.appBadgeEnabled,
     notifSettings.autoPrayerDnd,
     todayPrayerLog,
-    tasbihCount,
     audioOverlay.isQuranPlaying,
     audioOverlay.activeSurahLabel,
     audioOverlay.activeQuranVerseKey,
@@ -5191,7 +5234,7 @@ function MishkahWorkspace() {
       {windowPrivacyVeil && !isPinScreenVisible && (
         <div
           onClick={() => setWindowPrivacyVeil(false)}
-          className="fixed inset-0 z-[95] bg-[#040711]/95 backdrop-blur-3xl flex flex-col items-center justify-center p-6 text-center gap-3 cursor-pointer"
+          className="fixed inset-0 z-[95] bg-[#040711]/96 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center gap-3 cursor-pointer"
         >
           <div className="w-14 h-14 rounded-3xl bg-emerald-500/20 border border-emerald-300/45 flex items-center justify-center text-emerald-200">
             <ShieldCheck className="w-7 h-7" />

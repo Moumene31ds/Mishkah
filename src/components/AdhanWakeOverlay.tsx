@@ -46,7 +46,7 @@ export const AdhanWakeOverlay = React.memo(function AdhanWakeOverlay({
           transition={{ duration: 0.25 }}
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[120] flex flex-col items-center justify-between px-6 py-10 bg-gradient-to-b from-[#040712]/96 via-[#0a1224]/95 to-[#050810]/98 backdrop-blur-3xl text-white select-none"
+          className="fixed inset-0 z-[120] flex flex-col items-center justify-between px-6 py-10 bg-gradient-to-b from-[#040712]/97 via-[#0a1224]/96 to-[#050810]/98 backdrop-blur-md text-white select-none"
         >
           {/* Top bar */}
           <div className="w-full max-w-md flex items-center justify-between">
