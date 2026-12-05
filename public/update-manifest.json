@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-05T18:55:02.332Z",
+  "generatedAt": "2026-12-05T19:52:11.452Z",
   "channels": {
     "stable": {
-      "version": "6.5.0",
-      "versionCode": 650,
+      "version": "6.6.0",
+      "versionCode": 660,
       "channel": "stable",
-      "releasedAt": "2026-12-05T18:55:02.363Z",
+      "releasedAt": "2026-12-05T19:52:11.452Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
@@ -53,7 +53,7 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.5.0",
+        "swVersion": "mishkah-v6.6.0",
         "forceReload": false
       }
     },

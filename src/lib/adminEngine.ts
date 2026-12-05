@@ -14,6 +14,7 @@ import {
 import { getFirebaseClients, isFirebaseConfigured, type MajlisRoom } from '@/lib/firebaseMajlis';
 import type { CloudUserProfileDoc, MishkahGoogleUser } from '@/lib/googleAuthEngine';
 import { getSetting, setSetting } from '@/lib/offlineStore';
+import { compareSemver } from '@/lib/appVersion';
 
 export const ROOT_ADMIN_EMAIL = 'attouabdelkarim2@gmail.com';
 
@@ -51,15 +52,89 @@ export interface AdminAccessStatus {
   reason?: string;
 }
 
+export type MaintenanceModeType = 'full_lock' | 'graceful_countdown' | 'read_only_banner';
+export type MaintenanceTheme = 'amber_gold' | 'emerald_serenity' | 'crimson_emergency' | 'indigo_cosmic';
+export type MaintenanceIconType = 'shield' | 'wrench' | 'sparkles' | 'clock' | 'alert';
+export type MinVersionEnforceMode = 'off' | 'soft_nudge' | 'hard_block';
+export type BroadcastSeverity = 'info' | 'warning' | 'critical' | 'success' | 'celebration';
+export type BroadcastStyle = 'floating_banner' | 'modal_card' | 'top_ticker' | 'bottom_toast';
+export type BroadcastIconType = 'megaphone' | 'sparkles' | 'bell' | 'gift' | 'shield' | 'flame' | 'info';
+export type BroadcastAudience = 'all' | 'authenticated' | 'guests' | 'admins_only';
+export type TargetPlatform = 'web' | 'android' | 'ios';
+export type TargetLocale = 'ar' | 'en' | 'fr';
+export type BroadcastCtaAction = 'none' | 'external_url' | 'open_sheet';
+
+export interface MaintenanceChecklistItem {
+  id: string;
+  labelAr: string;
+  labelEn: string;
+  labelFr?: string;
+  status: 'done' | 'in_progress' | 'pending';
+}
+
 export interface GlobalAdminConfig {
+  // Core & Advanced Maintenance Policy
   maintenanceMode: boolean;
+  maintenanceModeType: MaintenanceModeType;
+  maintenanceTheme: MaintenanceTheme;
+  maintenanceIcon: MaintenanceIconType;
+  maintenanceTitleAr: string;
+  maintenanceTitleEn: string;
+  maintenanceTitleFr: string;
   maintenanceMessageAr: string;
   maintenanceMessageEn: string;
+  maintenanceMessageFr: string;
+  maintenanceScheduledStartAt: number | null;
+  maintenanceEstimatedEndAt: number | null;
+  maintenanceAutoDisableAtEnd: boolean;
+  maintenanceProgressPercent: number | null;
+  maintenanceProgressLabelAr: string;
+  maintenanceProgressLabelEn: string;
+  maintenanceChecklist: MaintenanceChecklistItem[];
+  maintenanceAllowAdmins: boolean;
+  maintenanceAllowAnonymous: boolean;
+  maintenanceAllowedEmails: string[];
+  maintenanceAllowOfflineBypass: boolean;
+  maintenanceTargetPlatforms: TargetPlatform[];
+  maintenanceShowCountdown: boolean;
+  maintenanceShowRefreshButton: boolean;
+  maintenanceSupportUrl: string;
+  maintenanceSupportLabelAr: string;
+  maintenanceSupportLabelEn: string;
+
+  // Version Gate
+  minAppVersion: string;
+  minVersionEnforceMode: MinVersionEnforceMode;
+  minVersionUpdateUrl: string;
+
+  // Advanced Broadcast & Announcement Studio
   broadcastEnabled: boolean;
+  broadcastId: string;
   broadcastTitle: string;
   broadcastBody: string;
-  broadcastSeverity: 'info' | 'warning' | 'critical';
-  minAppVersion: string;
+  broadcastTitleAr: string;
+  broadcastTitleEn: string;
+  broadcastTitleFr: string;
+  broadcastBodyAr: string;
+  broadcastBodyEn: string;
+  broadcastBodyFr: string;
+  broadcastSeverity: BroadcastSeverity;
+  broadcastStyle: BroadcastStyle;
+  broadcastIcon: BroadcastIconType;
+  broadcastBadgeText: string;
+  broadcastCtaLabelAr: string;
+  broadcastCtaLabelEn: string;
+  broadcastCtaLabelFr: string;
+  broadcastCtaAction: BroadcastCtaAction;
+  broadcastCtaTarget: string;
+  broadcastStartAt: number | null;
+  broadcastExpiresAt: number | null;
+  broadcastDismissible: boolean;
+  broadcastRequireAcknowledge: boolean;
+  broadcastTargetAudience: BroadcastAudience;
+  broadcastTargetPlatforms: TargetPlatform[];
+  broadcastTargetLocales: TargetLocale[];
+
   featureFlags: {
     aiCompanionEnabled: boolean;
     liveTajweedEnabled: boolean;
@@ -73,13 +148,64 @@ export interface GlobalAdminConfig {
 
 export const DEFAULT_GLOBAL_ADMIN_CONFIG: GlobalAdminConfig = {
   maintenanceMode: false,
+  maintenanceModeType: 'full_lock',
+  maintenanceTheme: 'amber_gold',
+  maintenanceIcon: 'shield',
+  maintenanceTitleAr: 'صيانة مجدولة — مِشكاة',
+  maintenanceTitleEn: 'Scheduled Maintenance — Mishkah',
+  maintenanceTitleFr: 'Maintenance programmée — Mishkah',
   maintenanceMessageAr: 'نقوم حالياً بتحديثات أمنية وصيانة سريعة لتحسين تجربتكم. سنعود قريباً بإذن الله.',
   maintenanceMessageEn: 'Mishkah is undergoing scheduled security & performance maintenance. We will be back shortly.',
+  maintenanceMessageFr: 'Mishkah effectue une maintenance de sécurité et de performance. Nous revenons très vite.',
+  maintenanceScheduledStartAt: null,
+  maintenanceEstimatedEndAt: null,
+  maintenanceAutoDisableAtEnd: true,
+  maintenanceProgressPercent: null,
+  maintenanceProgressLabelAr: 'جاري تطبيق التحديثات...',
+  maintenanceProgressLabelEn: 'Applying updates...',
+  maintenanceChecklist: [],
+  maintenanceAllowAdmins: true,
+  maintenanceAllowAnonymous: false,
+  maintenanceAllowedEmails: [],
+  maintenanceAllowOfflineBypass: false,
+  maintenanceTargetPlatforms: ['web', 'android', 'ios'],
+  maintenanceShowCountdown: true,
+  maintenanceShowRefreshButton: true,
+  maintenanceSupportUrl: '',
+  maintenanceSupportLabelAr: 'متابعة حالة الخدمة',
+  maintenanceSupportLabelEn: 'Service Status',
+
+  minAppVersion: '5.0.0',
+  minVersionEnforceMode: 'off',
+  minVersionUpdateUrl: '',
+
   broadcastEnabled: false,
+  broadcastId: 'default-broadcast',
   broadcastTitle: '',
   broadcastBody: '',
+  broadcastTitleAr: '',
+  broadcastTitleEn: '',
+  broadcastTitleFr: '',
+  broadcastBodyAr: '',
+  broadcastBodyEn: '',
+  broadcastBodyFr: '',
   broadcastSeverity: 'info',
-  minAppVersion: '5.0.0',
+  broadcastStyle: 'floating_banner',
+  broadcastIcon: 'megaphone',
+  broadcastBadgeText: '',
+  broadcastCtaLabelAr: '',
+  broadcastCtaLabelEn: '',
+  broadcastCtaLabelFr: '',
+  broadcastCtaAction: 'none',
+  broadcastCtaTarget: '',
+  broadcastStartAt: null,
+  broadcastExpiresAt: null,
+  broadcastDismissible: true,
+  broadcastRequireAcknowledge: false,
+  broadcastTargetAudience: 'all',
+  broadcastTargetPlatforms: ['web', 'android', 'ios'],
+  broadcastTargetLocales: ['ar', 'en', 'fr'],
+
   featureFlags: {
     aiCompanionEnabled: true,
     liveTajweedEnabled: true,
@@ -469,6 +595,17 @@ export async function fetchGlobalAdminConfig(): Promise<GlobalAdminConfig> {
     return {
       ...DEFAULT_GLOBAL_ADMIN_CONFIG,
       ...raw,
+      maintenanceChecklist: Array.isArray(raw.maintenanceChecklist) ? raw.maintenanceChecklist : [],
+      maintenanceAllowedEmails: Array.isArray(raw.maintenanceAllowedEmails) ? raw.maintenanceAllowedEmails : [],
+      maintenanceTargetPlatforms: Array.isArray(raw.maintenanceTargetPlatforms) && raw.maintenanceTargetPlatforms.length > 0
+        ? raw.maintenanceTargetPlatforms
+        : DEFAULT_GLOBAL_ADMIN_CONFIG.maintenanceTargetPlatforms,
+      broadcastTargetPlatforms: Array.isArray(raw.broadcastTargetPlatforms) && raw.broadcastTargetPlatforms.length > 0
+        ? raw.broadcastTargetPlatforms
+        : DEFAULT_GLOBAL_ADMIN_CONFIG.broadcastTargetPlatforms,
+      broadcastTargetLocales: Array.isArray(raw.broadcastTargetLocales) && raw.broadcastTargetLocales.length > 0
+        ? raw.broadcastTargetLocales
+        : DEFAULT_GLOBAL_ADMIN_CONFIG.broadcastTargetLocales,
       featureFlags: {
         ...DEFAULT_GLOBAL_ADMIN_CONFIG.featureFlags,
         ...(raw.featureFlags || {}),
@@ -476,6 +613,132 @@ export async function fetchGlobalAdminConfig(): Promise<GlobalAdminConfig> {
     };
   } catch {
     return DEFAULT_GLOBAL_ADMIN_CONFIG;
+  }
+}
+
+export interface EvaluatedMaintenanceState {
+  isMaintenanceActive: boolean;
+  isPreWarning: boolean;
+  isReadOnlyBanner: boolean;
+  isHardLock: boolean;
+  msUntilStart: number | null;
+  msUntilEnd: number | null;
+  isVersionBlocked: boolean;
+  isVersionSoftNudge: boolean;
+}
+
+export function evaluateMaintenanceState(
+  config: GlobalAdminConfig,
+  ctx: {
+    isAdmin: boolean;
+    userEmail?: string | null;
+    isAnonymous?: boolean;
+    platform: TargetPlatform;
+    appVersion: string;
+    offlineBypassAccepted?: boolean;
+    now?: number;
+  }
+): EvaluatedMaintenanceState {
+  const now = ctx.now ?? Date.now();
+  const normalizedEmail = ctx.userEmail ? normalizeEmail(ctx.userEmail) : '';
+  const isWhitelistedEmail =
+    !!normalizedEmail &&
+    (config.maintenanceAllowedEmails || []).some((e) => normalizeEmail(e) === normalizedEmail);
+  const isAdminExempt = ctx.isAdmin && config.maintenanceAllowAdmins;
+  const isAnonExempt = !!ctx.isAnonymous && config.maintenanceAllowAnonymous;
+  const platformTargeted =
+    !config.maintenanceTargetPlatforms?.length ||
+    config.maintenanceTargetPlatforms.includes(ctx.platform);
+
+  const startAt = config.maintenanceScheduledStartAt;
+  const endAt = config.maintenanceEstimatedEndAt;
+  const msUntilStart = startAt && startAt > now ? startAt - now : null;
+  const msUntilEnd = endAt && endAt > now ? endAt - now : null;
+
+  const autoEnded = Boolean(
+    config.maintenanceAutoDisableAtEnd && endAt && now >= endAt
+  );
+  const scheduledStarted = Boolean(startAt && now >= startAt && !autoEnded);
+
+  const rawActive = (config.maintenanceMode || scheduledStarted) && !autoEnded;
+  const isExempt = isAdminExempt || isWhitelistedEmail || isAnonExempt || !platformTargeted;
+
+  const isPreWarning = Boolean(
+    !rawActive &&
+    !isExempt &&
+    config.maintenanceModeType === 'graceful_countdown' &&
+    msUntilStart !== null &&
+    msUntilStart > 0
+  );
+
+  const effectiveActive = rawActive && !isExempt && !(config.maintenanceAllowOfflineBypass && ctx.offlineBypassAccepted);
+  const isReadOnlyBanner = effectiveActive && config.maintenanceModeType === 'read_only_banner';
+  const isHardLock = effectiveActive && config.maintenanceModeType !== 'read_only_banner';
+
+  const needsUpdate =
+    Boolean(config.minAppVersion) &&
+    compareSemver(ctx.appVersion, config.minAppVersion) < 0;
+  const versionMode = config.minVersionEnforceMode || 'off';
+  const isVersionBlocked = !ctx.isAdmin && needsUpdate && versionMode === 'hard_block';
+  const isVersionSoftNudge = !ctx.isAdmin && needsUpdate && versionMode === 'soft_nudge';
+
+  return {
+    isMaintenanceActive: effectiveActive,
+    isPreWarning,
+    isReadOnlyBanner,
+    isHardLock,
+    msUntilStart,
+    msUntilEnd,
+    isVersionBlocked,
+    isVersionSoftNudge,
+  };
+}
+
+export function evaluateBroadcastVisibility(
+  config: GlobalAdminConfig,
+  ctx: {
+    isAdmin: boolean;
+    isAnonymous?: boolean;
+    isAuthenticated?: boolean;
+    platform: TargetPlatform;
+    locale: TargetLocale;
+    now?: number;
+  }
+): boolean {
+  if (!config.broadcastEnabled) return false;
+  const hasContent = Boolean(
+    config.broadcastTitle ||
+    config.broadcastBody ||
+    config.broadcastTitleAr ||
+    config.broadcastTitleEn ||
+    config.broadcastTitleFr ||
+    config.broadcastBodyAr ||
+    config.broadcastBodyEn ||
+    config.broadcastBodyFr
+  );
+  if (!hasContent) return false;
+
+  const now = ctx.now ?? Date.now();
+  if (config.broadcastStartAt && now < config.broadcastStartAt) return false;
+  if (config.broadcastExpiresAt && now >= config.broadcastExpiresAt) return false;
+
+  if (config.broadcastTargetPlatforms?.length && !config.broadcastTargetPlatforms.includes(ctx.platform)) {
+    return false;
+  }
+  if (config.broadcastTargetLocales?.length && !config.broadcastTargetLocales.includes(ctx.locale)) {
+    return false;
+  }
+
+  switch (config.broadcastTargetAudience) {
+    case 'admins_only':
+      return ctx.isAdmin;
+    case 'authenticated':
+      return Boolean(ctx.isAuthenticated && !ctx.isAnonymous);
+    case 'guests':
+      return !ctx.isAuthenticated || Boolean(ctx.isAnonymous);
+    case 'all':
+    default:
+      return true;
   }
 }
 

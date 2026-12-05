@@ -207,6 +207,9 @@ const SpotlightModal = dynamic(loadSpotlightModal, { ssr: false });
 const GoogleAccountModal = dynamic(loadGoogleAccountModal, { ssr: false });
 const LiveUpdateModal = dynamic(loadLiveUpdateModal, { ssr: false });
 const AdminCommandCenterModal = dynamic(loadAdminCommandCenterModal, { ssr: false });
+import { MaintenanceGateOverlay } from '@/components/MaintenanceGateOverlay';
+import { GlobalBroadcastOverlay } from '@/components/GlobalBroadcastOverlay';
+import { getNativePlatform } from '@/lib/nativeBridge';
 import {
   DEFAULT_GLOBAL_ADMIN_CONFIG,
   fetchGlobalAdminConfig,
@@ -553,7 +556,8 @@ function MishkahWorkspace() {
   const [globalAdminConfig, setGlobalAdminConfig] = useState<GlobalAdminConfig>(
     DEFAULT_GLOBAL_ADMIN_CONFIG
   );
-  const [broadcastDismissed, setBroadcastDismissed] = useState(false);
+  const [broadcastSessionKey, setBroadcastSessionKey] = useState(0);
+  const [offlineBypassAccepted, setOfflineBypassAccepted] = useState(false);
   const [lastCloudSyncMs, setLastCloudSyncMs] = useState<number | null>(null);
   const [edgeLightingEvent, setEdgeLightingEvent] = useState<EdgeLightingEventPayload | null>(
     null
@@ -5195,7 +5199,7 @@ function MishkahWorkspace() {
           googleUser={googleUser}
           onConfigUpdated={(cfg) => {
             setGlobalAdminConfig(cfg);
-            setBroadcastDismissed(false);
+            setBroadcastSessionKey((k) => k + 1);
           }}
         />
       )}
@@ -5212,60 +5216,36 @@ function MishkahWorkspace() {
         </>
       )}
 
-      {/* Global Admin Broadcast Banner */}
-      {mounted &&
-        globalAdminConfig.broadcastEnabled &&
-        !broadcastDismissed &&
-        !isPinScreenVisible &&
-        (globalAdminConfig.broadcastTitle || globalAdminConfig.broadcastBody) && (
-          <div className="fixed top-16 inset-x-0 z-[72] flex justify-center px-3 pointer-events-none">
-            <div
-              className={`pointer-events-auto max-w-xl w-full rounded-2xl backdrop-blur-2xl border px-3.5 py-2.5 flex items-start justify-between gap-3 shadow-2xl ${
-                globalAdminConfig.broadcastSeverity === 'critical'
-                  ? 'bg-rose-950/90 border-rose-400/50 text-rose-50'
-                  : globalAdminConfig.broadcastSeverity === 'warning'
-                    ? 'bg-amber-950/90 border-amber-400/50 text-amber-50'
-                    : 'bg-slate-950/90 border-sky-400/45 text-sky-50'
-              }`}
-            >
-              <div className="flex items-start gap-2.5 min-w-0">
-                <Megaphone className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
-                <div className="min-w-0">
-                  {globalAdminConfig.broadcastTitle && (
-                    <p className="text-xs font-black truncate">{globalAdminConfig.broadcastTitle}</p>
-                  )}
-                  {globalAdminConfig.broadcastBody && (
-                    <p className="text-[11px] opacity-85 leading-relaxed">{globalAdminConfig.broadcastBody}</p>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setBroadcastDismissed(true)}
-                className="p-1 rounded-full hover:bg-white/10 transition shrink-0"
-                aria-label={L('إغلاق', 'Fermer', 'Dismiss')}
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
+      {/* Global Admin Broadcast Overlay (4 styles, 5 severities, targeting, CTA & scheduling) */}
+      {mounted && (
+        <GlobalBroadcastOverlay
+          config={globalAdminConfig}
+          isAdminUser={isAdminUser}
+          isAuthenticated={Boolean(googleUser)}
+          isAnonymous={Boolean(googleUser?.isAnonymous)}
+          platform={getNativePlatform()}
+          isPinScreenVisible={isPinScreenVisible}
+          onOpenSheet={(sheetId) => setActiveSheet(sheetId as ActiveSheet)}
+          sessionResetKey={broadcastSessionKey}
+        />
+      )}
 
-      {/* Maintenance Mode Gate for Non-Admin Users */}
-      {mounted && globalAdminConfig.maintenanceMode && !isAdminUser && (
-        <div className="fixed inset-0 z-[115] bg-slate-950/95 backdrop-blur-3xl flex items-center justify-center p-6 text-center">
-          <div className="max-w-md rounded-3xl bg-white/[0.04] border border-amber-300/35 p-6 space-y-3 shadow-2xl">
-            <ShieldCheck className="w-10 h-10 text-amber-300 mx-auto" />
-            <h2 className="text-lg font-black text-white">
-              {L('صيانة مجدولة — مِشكاة', 'Maintenance programmée', 'Scheduled Maintenance')}
-            </h2>
-            <p className="text-xs text-white/75 leading-relaxed">
-              {isAr
-                ? globalAdminConfig.maintenanceMessageAr
-                : globalAdminConfig.maintenanceMessageEn}
-            </p>
-          </div>
-        </div>
+      {/* Advanced Maintenance Policy & Minimum Version Gate */}
+      {mounted && (
+        <MaintenanceGateOverlay
+          config={globalAdminConfig}
+          isAdminUser={isAdminUser}
+          userEmail={googleUser?.email}
+          isAnonymous={Boolean(googleUser?.isAnonymous)}
+          platform={getNativePlatform()}
+          offlineBypassAccepted={offlineBypassAccepted}
+          onAcceptOfflineBypass={() => setOfflineBypassAccepted(true)}
+          onRefreshStatus={async () => {
+            const fresh = await fetchGlobalAdminConfig();
+            setGlobalAdminConfig(fresh);
+          }}
+          onOpenUpdatesSheet={() => setActiveSheet('updates')}
+        />
       )}
 
       {/* Floating Non-Intrusive Live Update Banner Pill */}

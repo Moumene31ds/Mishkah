@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
+import { AdminPolicyBroadcastStudio } from '@/components/AdminPolicyBroadcastStudio';
 import { useI18n } from '@/lib/i18n';
 import type { CloudUserProfileDoc, MishkahGoogleUser } from '@/lib/googleAuthEngine';
 import type { MajlisRoom } from '@/lib/firebaseMajlis';
@@ -931,190 +932,14 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                       exit={{ opacity: 0, y: -6 }}
                       className="space-y-5"
                     >
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        {/* Maintenance & Version */}
-                        <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/10 space-y-3.5">
-                          <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-black text-white flex items-center gap-2">
-                              <AlertTriangle className="w-4 h-4 text-amber-300" />
-                              {L('وضع الصيانة والإصدار الأدنى', 'Maintenance & Version', 'Maintenance & Version Gate')}
-                            </h3>
-                            <label className="inline-flex items-center gap-2 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={globalConfig.maintenanceMode}
-                                onChange={(e) =>
-                                  setGlobalConfig((c) => ({ ...c, maintenanceMode: e.target.checked }))
-                                }
-                                className="accent-rose-500 w-4 h-4"
-                              />
-                              <span className="text-xs font-bold text-rose-200">
-                                {L('تفعيل الصيانة', 'Activer', 'Maintenance ON')}
-                              </span>
-                            </label>
-                          </div>
-
-                          <div className="space-y-2">
-                            <label className="block text-[11px] text-white/65">
-                              {L('رسالة الصيانة (بالعربية)', 'Message (AR)', 'Maintenance Message (AR)')}
-                            </label>
-                            <textarea
-                              rows={2}
-                              value={globalConfig.maintenanceMessageAr}
-                              onChange={(e) =>
-                                setGlobalConfig((c) => ({ ...c, maintenanceMessageAr: e.target.value }))
-                              }
-                              className="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-300"
-                            />
-                          </div>
-
-                          <div className="space-y-2">
-                            <label className="block text-[11px] text-white/65">
-                              {L('رسالة الصيانة (بالإنجليزية)', 'Message (EN)', 'Maintenance Message (EN)')}
-                            </label>
-                            <textarea
-                              rows={2}
-                              value={globalConfig.maintenanceMessageEn}
-                              onChange={(e) =>
-                                setGlobalConfig((c) => ({ ...c, maintenanceMessageEn: e.target.value }))
-                              }
-                              className="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-300"
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-[11px] text-white/65 mb-1">
-                              {L('الحد الأدنى للإصدار المدعوم', 'Version min.', 'Minimum Supported Version')}
-                            </label>
-                            <input
-                              type="text"
-                              value={globalConfig.minAppVersion}
-                              onChange={(e) =>
-                                setGlobalConfig((c) => ({ ...c, minAppVersion: e.target.value }))
-                              }
-                              className="w-40 rounded-xl bg-slate-900/80 border border-white/15 px-3 py-1.5 text-xs font-mono text-white"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Global Broadcast */}
-                        <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/10 space-y-3.5">
-                          <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-black text-white flex items-center gap-2">
-                              <Megaphone className="w-4 h-4 text-sky-300" />
-                              {L('البث العالمي للمستخدمين', 'Annonce Globale', 'Global User Broadcast')}
-                            </h3>
-                            <label className="inline-flex items-center gap-2 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={globalConfig.broadcastEnabled}
-                                onChange={(e) =>
-                                  setGlobalConfig((c) => ({ ...c, broadcastEnabled: e.target.checked }))
-                                }
-                                className="accent-emerald-400 w-4 h-4"
-                              />
-                              <span className="text-xs font-bold text-emerald-200">
-                                {L('نشر الإعلان', 'Publier', 'Show Banner')}
-                              </span>
-                            </label>
-                          </div>
-
-                          <div className="grid grid-cols-3 gap-2">
-                            {(['info', 'warning', 'critical'] as const).map((sev) => (
-                              <button
-                                key={sev}
-                                type="button"
-                                onClick={() => setGlobalConfig((c) => ({ ...c, broadcastSeverity: sev }))}
-                                className={`py-1.5 rounded-xl text-xs font-bold border transition ${
-                                  globalConfig.broadcastSeverity === sev
-                                    ? sev === 'critical'
-                                      ? 'bg-rose-500/25 border-rose-400 text-rose-100'
-                                      : sev === 'warning'
-                                        ? 'bg-amber-500/25 border-amber-400 text-amber-100'
-                                        : 'bg-sky-500/25 border-sky-400 text-sky-100'
-                                    : 'bg-white/5 border-white/10 text-white/60'
-                                }`}
-                              >
-                                {sev.toUpperCase()}
-                              </button>
-                            ))}
-                          </div>
-
-                          <input
-                            type="text"
-                            value={globalConfig.broadcastTitle}
-                            onChange={(e) =>
-                              setGlobalConfig((c) => ({ ...c, broadcastTitle: e.target.value }))
-                            }
-                            placeholder={L('عنوان الإعلان...', 'Titre...', 'Broadcast title...')}
-                            className="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3 py-2 text-xs text-white"
-                          />
-
-                          <textarea
-                            rows={3}
-                            value={globalConfig.broadcastBody}
-                            onChange={(e) =>
-                              setGlobalConfig((c) => ({ ...c, broadcastBody: e.target.value }))
-                            }
-                            placeholder={L('نص الرسالة التي ستظهر لكل المستخدمين...', 'Message...', 'Broadcast message body...')}
-                            className="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3 py-2 text-xs text-white"
-                          />
-                        </div>
-                      </div>
-
-                      {/* Feature Flags */}
-                      <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/10 space-y-3">
-                        <h3 className="text-sm font-black text-white flex items-center gap-2">
-                          <Sparkles className="w-4 h-4 text-amber-300" />
-                          {L('مفاتيح الميزات عن بُعد (Feature Flags)', 'Feature Flags', 'Remote Feature Flags')}
-                        </h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                          {(
-                            [
-                              ['aiCompanionEnabled', L('رفيق الذكاء الاصطناعي (Gemini)', 'Compagnon IA', 'AI Companion (Gemini)')],
-                              ['liveTajweedEnabled', L('التجويد الصوتي المباشر', 'Tajweed Live', 'Live Tajweed Studio')],
-                              ['majlisRoomsEnabled', L('مجالس الختمة الجماعية', 'Salons Majlis', 'Majlis Khatmah Rooms')],
-                              ['cloudVaultEnabled', L('الخزنة المشفرة السحابية', 'Coffre Cloud', 'Cloud Encrypted Vault')],
-                              ['autoUpdatesEnabled', L('التحديثات الحية التلقائية', 'Mises à jour Live', 'Live App Updates')],
-                            ] as const
-                          ).map(([key, label]) => (
-                            <label
-                              key={key}
-                              className="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-white/10 cursor-pointer hover:border-white/25"
-                            >
-                              <span className="text-xs font-semibold text-white/90">{label}</span>
-                              <input
-                                type="checkbox"
-                                checked={globalConfig.featureFlags[key]}
-                                onChange={(e) =>
-                                  setGlobalConfig((c) => ({
-                                    ...c,
-                                    featureFlags: {
-                                      ...c.featureFlags,
-                                      [key]: e.target.checked,
-                                    },
-                                  }))
-                                }
-                                className="accent-emerald-400 w-4 h-4"
-                              />
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-xs text-emerald-300 font-semibold">{configMsg}</p>
-                        <button
-                          type="button"
-                          onClick={handleSaveConfig}
-                          disabled={configSaving || !access.permissions.canManageConfig}
-                          className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 font-black text-xs hover:brightness-110 disabled:opacity-50 transition"
-                        >
-                          {configSaving
-                            ? L('جاري الحفظ...', 'Enregistrement...', 'Publishing...')
-                            : L('حفظ ونشر الإعدادات سحابياً', 'Publier la configuration', 'Publish Global Config')}
-                        </button>
-                      </div>
+                      <AdminPolicyBroadcastStudio
+                        globalConfig={globalConfig}
+                        setGlobalConfig={setGlobalConfig}
+                        canManageConfig={access.permissions.canManageConfig}
+                        configSaving={configSaving}
+                        configMsg={configMsg}
+                        onSave={handleSaveConfig}
+                      />
                     </motion.div>
                   )}
 
