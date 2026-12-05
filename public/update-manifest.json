@@ -41,7 +41,7 @@
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.4/Mishkah-v6.4.4.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.5.0/Mishkah-v6.5.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
         "sha256": "76be29e438812b7eafdc2bab437a00740faccc1253ec7f6c956b7a5ebfdbb1c6",
         "fileSizeBytes": 40278827,
@@ -58,21 +58,21 @@
       }
     },
     "beta": {
-      "version": "6.4.4",
-      "versionCode": 644,
+      "version": "6.5.0",
+      "versionCode": 650,
       "channel": "beta",
-      "releasedAt": "2026-12-05T17:03:00.274Z",
+      "releasedAt": "2026-12-05T18:55:02.363Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v6.4.4)",
-        "fr": "Canal Bêta Mishkah (v6.4.4)",
-        "en": "Mishkah Beta Channel (v6.4.4)"
+        "ar": "قناة مِشكاة التجريبية (Beta v6.5.0)",
+        "fr": "Canal Bêta Mishkah (v6.5.0)",
+        "en": "Mishkah Beta Channel (v6.5.0)"
       },
       "summary": {
-        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v6.4.4.",
-        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v6.4.4.",
-        "en": "You are on the latest available build in the Beta channel v6.4.4."
+        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v6.5.0.",
+        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v6.5.0.",
+        "en": "You are on the latest available build in the Beta channel v6.5.0."
       },
       "changelog": [
         {
@@ -83,10 +83,10 @@
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.4.4/Mishkah-v6.4.4.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.5.0/Mishkah-v6.5.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "7578621bf03421dc415ccd904ef0e8fcdc1eac19717a46605ee7aec4b228457c",
-        "fileSizeBytes": 40260728,
+        "sha256": "76be29e438812b7eafdc2bab437a00740faccc1253ec7f6c956b7a5ebfdbb1c6",
+        "fileSizeBytes": 40278827,
         "minSdk": 24
       },
       "ios": {
@@ -95,7 +95,7 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.4.4",
+        "swVersion": "mishkah-v6.5.0",
         "forceReload": false
       }
     }
