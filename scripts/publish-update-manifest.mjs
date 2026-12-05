@@ -60,7 +60,7 @@ manifest.channels[targetChannel] = {
   mandatory: mandatoryArg ? true : Boolean(prev.mandatory),
   android: {
     ...(prev.android || {}),
-    apkUrl: customApkUrl || prev.android?.apkUrl || '',
+    apkUrl: customApkUrl || `https://github.com/Moumene31ds/Mishkah/releases/download/v${version}/${apkFilename}`,
     sha256: sha256 || prev.android?.sha256 || '',
     fileSizeBytes: fileSizeBytes || prev.android?.fileSizeBytes || 0,
     minSdk: prev.android?.minSdk || 24,

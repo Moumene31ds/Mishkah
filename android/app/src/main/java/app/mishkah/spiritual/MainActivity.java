@@ -1931,6 +1931,7 @@ public class MainActivity extends BridgeActivity {
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(30000);
                 conn.setRequestProperty("User-Agent", "Mishkah-Android-Updater/" + targetVersion);
+                conn.setRequestProperty("Accept-Encoding", "identity");
                 conn.connect();
 
                 int code = conn.getResponseCode();
@@ -1966,11 +1967,11 @@ public class MainActivity extends BridgeActivity {
             long downloaded = 0L;
             long startMs = System.currentTimeMillis();
             long lastEmitMs = 0L;
-            byte[] buffer = new byte[32768];
+            byte[] buffer = new byte[131072];
 
             try (
-                InputStream in = new BufferedInputStream(conn.getInputStream());
-                FileOutputStream out = new FileOutputStream(partApk)
+                InputStream in = new BufferedInputStream(conn.getInputStream(), 262144);
+                java.io.BufferedOutputStream out = new java.io.BufferedOutputStream(new FileOutputStream(partApk), 262144)
             ) {
                 int read;
                 while ((read = in.read(buffer)) != -1) {
@@ -1982,7 +1983,7 @@ public class MainActivity extends BridgeActivity {
                     downloaded += read;
 
                     long nowMs = System.currentTimeMillis();
-                    if (nowMs - lastEmitMs >= 120L) {
+                    if (nowMs - lastEmitMs >= 250L) {
                         lastEmitMs = nowMs;
                         long elapsedMs = Math.max(1L, nowMs - startMs);
                         long speedBps = (downloaded * 1000L) / elapsedMs;
