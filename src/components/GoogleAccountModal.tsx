@@ -7,6 +7,7 @@ import {
   CloudDownload,
   CloudUpload,
   Copy,
+  Crown,
   KeyRound,
   Laptop,
   Loader2,
@@ -48,6 +49,8 @@ interface GoogleAccountModalProps {
   onApplyCloudPreferences?: (profile: CloudUserProfileDoc) => void;
   onVaultRestored?: () => void;
   lastSyncedAtMs?: number | null;
+  isAdminUser?: boolean;
+  onOpenAdminCenter?: () => void;
 }
 
 export function GoogleMarkIcon({ className = 'w-4 h-4' }: { className?: string }) {
@@ -82,6 +85,8 @@ export const GoogleAccountModal = React.memo(function GoogleAccountModal({
   onApplyCloudPreferences,
   onVaultRestored,
   lastSyncedAtMs = null,
+  isAdminUser = false,
+  onOpenAdminCenter,
 }: GoogleAccountModalProps) {
   const { locale } = useI18n();
   const isAr = locale === 'ar';
@@ -496,6 +501,35 @@ export const GoogleAccountModal = React.memo(function GoogleAccountModal({
                     </p>
                   </div>
                 </div>
+
+                {/* Exclusive Sovereign Admin Command Center Card (Visible ONLY to verified Admins) */}
+                {isAdminUser && onOpenAdminCenter && (
+                  <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-emerald-500/15 to-cyan-500/10 border border-amber-300/45 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_28px_rgba(251,191,36,0.16)]">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/50 flex items-center justify-center shrink-0">
+                        <Crown className="w-5 h-5 text-amber-300" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-amber-100">
+                          {L('مركز القيادة الأعلى (Admin Command Center)', 'Centre de Commandement Admin', 'Sovereign Admin Command Center')}
+                        </p>
+                        <p className="text-[11px] text-white/70 truncate">
+                          {L('صلاحيات المشرف الأعلى مفعّلة وموثقة تشفيرياً', 'Privilèges Super Admin vérifiés', 'Zero-Trust Super Admin privileges active')}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenAdminCenter();
+                      }}
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 font-black text-xs hover:brightness-110 transition shrink-0"
+                    >
+                      {L('فتح اللوحة', 'Ouvrir', 'Open Center')}
+                    </button>
+                  </div>
+                )}
 
                 {/* Native Android / Firebase Diagnostic & Client ID Config */}
                 <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/15 space-y-2 text-xs">

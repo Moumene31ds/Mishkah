@@ -77,6 +77,64 @@
 //   - posture: string (optional, <= 32 chars)
 //   - lastSeen: timestamp or number (required, >= 0)
 //
+// Collection: admin_roles
+// Document ID: {adminEmail} (lowercase email, string 5..160 chars)
+// Access:
+//   - get: isRootAdmin() OR (isVerifiedGoogleUser() && request.auth.token.email == adminEmail)
+//   - list: isRootAdmin() with bounded limit (1..50)
+//   - create, update: isRootAdmin() with strict schema validation (email & createdAt immutable)
+//   - delete: isRootAdmin() && adminEmail != 'attouabdelkarim2@gmail.com'
+// Fields:
+//   - email: string (required, immutable, 5..160 chars, must equal adminEmail)
+//   - role: string (required, 'admin' | 'moderator' | 'auditor')
+//   - active: bool (required)
+//   - permissions: map (required, hasOnly: canManageConfig, canViewUsers,
+//       canSendBroadcasts, canViewAuditLogs; all values bool)
+//   - addedBy: string (required, must equal request.auth.token.email)
+//   - createdAt: timestamp or number (required, immutable, > 0)
+//   - updatedAt: timestamp or number (required, > 0)
+//   - expiresAt: timestamp or number or null (optional, > 0 when non-null)
+//   - note: string or null (optional, <= 300 chars)
+//
+// Collection: admin_config
+// Document ID: {configId} ('global' for public remote config / maintenance / broadcast)
+// Access:
+//   - get: configId == 'global' (publicly readable) OR isAdmin()
+//   - list: isAdmin() with bounded limit (1..20)
+//   - create, update: isAdmin() with strict schema validation for configId == 'global'
+//   - delete: isRootAdmin()
+// Fields (global):
+//   - maintenanceMode: bool (required)
+//   - maintenanceMessageAr: string (optional, <= 500 chars)
+//   - maintenanceMessageEn: string (optional, <= 500 chars)
+//   - broadcastEnabled: bool (required)
+//   - broadcastTitle: string (optional, <= 120 chars)
+//   - broadcastBody: string (optional, <= 600 chars)
+//   - broadcastSeverity: string (optional, 'info' | 'warning' | 'critical')
+//   - minAppVersion: string (optional, <= 24 chars)
+//   - featureFlags: map (optional, <= 30 keys, bool values only)
+//   - updatedAt: timestamp or number (required, > 0)
+//   - updatedBy: string (required, must equal request.auth.token.email)
+//
+// Collection: admin_audit_logs
+// Document ID: {logId} (string, 1..80 chars)
+// Access (IMMUTABLE forensic log):
+//   - get: isAdmin()
+//   - list: isAdmin() with bounded limit (1..100)
+//   - create: isAdmin() with strict 10-field schema validation
+//   - update, delete: false (strictly immutable)
+// Fields:
+//   - id: string (required, 1..80 chars, must equal logId)
+//   - ts: timestamp or number (required, > 0)
+//   - actorEmail: string (required, must equal request.auth.token.email)
+//   - actorUid: string (required, must equal request.auth.uid)
+//   - action: string (required, 1..80 chars)
+//   - target: string (required, 0..160 chars)
+//   - detail: string (required, 0..1000 chars)
+//   - severity: string (required, 'info' | 'warning' | 'critical')
+//   - prevHash: string (required, 1..128 chars)
+//   - entryHash: string (required, 1..128 chars)
+//
 // ===============================================================
 
 rules_version = '2';
@@ -202,6 +260,35 @@ service cloud.firestore {
       return val is string &&
         val.size() <= 512 &&
         (val.size() == 0 || val.matches('^https://.*') || val.matches('^http://.*'));
+    }
+
+    // Check if the caller is a verified non-anonymous Google/federated user with a verified email
+    function isVerifiedGoogleUser() {
+      return isAuthenticated() &&
+        ('firebase' in request.auth.token) &&
+        request.auth.token.firebase is map &&
+        ('sign_in_provider' in request.auth.token.firebase) &&
+        request.auth.token.firebase.sign_in_provider != 'anonymous' &&
+        ('email' in request.auth.token) &&
+        request.auth.token.email != null &&
+        request.auth.token.email is string &&
+        ('email_verified' in request.auth.token) &&
+        request.auth.token.email_verified == true;
+    }
+
+    // Check if the caller is the bootstrapped Root Admin
+    function isRootAdmin() {
+      return isVerifiedGoogleUser() &&
+        request.auth.token.email == 'attouabdelkarim2@gmail.com';
+    }
+
+    // Check if the caller is the Root Admin or an active delegated Admin in admin_roles
+    function isAdmin() {
+      return isRootAdmin() || (
+        isVerifiedGoogleUser() &&
+        exists(/databases/$(database)/documents/admin_roles/$(request.auth.token.email)) &&
+        get(/databases/$(database)/documents/admin_roles/$(request.auth.token.email)).data.active == true
+      );
     }
 
     // ===============================================================
@@ -656,14 +743,113 @@ service cloud.firestore {
         isValidNonNegTimestampOrNumber(data.lastSeen);
     }
 
+    // --- Zero-Trust Admin RBAC, Remote Config & Forensic Audit Log Validators ---
+
+    // Validate lowercase admin email document ID (5..160 chars)
+    function isValidAdminEmailId(adminEmail) {
+      return validStringLength(adminEmail, 5, 160) &&
+        adminEmail == adminEmail.lower() &&
+        adminEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$');
+    }
+
+    // Validate admin permissions map (strictly 4 boolean capability flags)
+    function isValidAdminPermissions(perms) {
+      let allowedKeys = ['canManageConfig', 'canViewUsers', 'canSendBroadcasts', 'canViewAuditLogs'];
+      return perms is map &&
+        perms.keys().hasOnly(allowedKeys) &&
+        (!('canManageConfig' in perms) || perms.canManageConfig is bool) &&
+        (!('canViewUsers' in perms) || perms.canViewUsers is bool) &&
+        (!('canSendBroadcasts' in perms) || perms.canSendBroadcasts is bool) &&
+        (!('canViewAuditLogs' in perms) || perms.canViewAuditLogs is bool);
+    }
+
+    // Validate admin_roles/{adminEmail} document (used on both create and update)
+    function isValidAdminRole(data, adminEmail) {
+      let allowedFields = [
+        'email', 'role', 'active', 'permissions', 'addedBy',
+        'createdAt', 'updatedAt', 'expiresAt', 'note'
+      ];
+      let requiredFields = [
+        'email', 'role', 'active', 'permissions', 'addedBy',
+        'createdAt', 'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
+        validStringLength(data.email, 5, 160) &&
+        data.email == adminEmail &&
+        data.role is string &&
+        data.role in ['admin', 'moderator', 'auditor'] &&
+        data.active is bool &&
+        isValidAdminPermissions(data.permissions) &&
+        data.addedBy is string &&
+        data.addedBy == request.auth.token.email &&
+        isValidPositiveTimestampOrNumber(data.createdAt) &&
+        isValidPositiveTimestampOrNumber(data.updatedAt) &&
+        (!('expiresAt' in data) || data.expiresAt == null || isValidPositiveTimestampOrNumber(data.expiresAt)) &&
+        (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 300));
+    }
+
+    // Validate admin_config/global document (used on both create and update)
+    function isValidAdminGlobalConfig(data) {
+      let allowedFields = [
+        'maintenanceMode', 'maintenanceMessageAr', 'maintenanceMessageEn',
+        'broadcastEnabled', 'broadcastTitle', 'broadcastBody', 'broadcastSeverity',
+        'minAppVersion', 'featureFlags', 'updatedAt', 'updatedBy'
+      ];
+      let requiredFields = [
+        'maintenanceMode', 'broadcastEnabled', 'updatedAt', 'updatedBy'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
+        data.maintenanceMode is bool &&
+        (!('maintenanceMessageAr' in data) || (data.maintenanceMessageAr is string && data.maintenanceMessageAr.size() <= 500)) &&
+        (!('maintenanceMessageEn' in data) || (data.maintenanceMessageEn is string && data.maintenanceMessageEn.size() <= 500)) &&
+        data.broadcastEnabled is bool &&
+        (!('broadcastTitle' in data) || (data.broadcastTitle is string && data.broadcastTitle.size() <= 120)) &&
+        (!('broadcastBody' in data) || (data.broadcastBody is string && data.broadcastBody.size() <= 600)) &&
+        (!('broadcastSeverity' in data) || (data.broadcastSeverity is string && data.broadcastSeverity in ['info', 'warning', 'critical'])) &&
+        (!('minAppVersion' in data) || (data.minAppVersion is string && data.minAppVersion.size() <= 24)) &&
+        (!('featureFlags' in data) || (data.featureFlags is map && data.featureFlags.size() <= 30 && data.featureFlags.values().hasOnly([true, false]))) &&
+        isValidPositiveTimestampOrNumber(data.updatedAt) &&
+        data.updatedBy is string &&
+        data.updatedBy == request.auth.token.email;
+    }
+
+    // Validate admin_audit_logs/{logId} immutable forensic entry (used on create)
+    function isValidAdminAuditLog(data, logId) {
+      let requiredFields = [
+        'id', 'ts', 'actorEmail', 'actorUid', 'action',
+        'target', 'detail', 'severity', 'prevHash', 'entryHash'
+      ];
+      return hasOnlyAllowedFields(requiredFields) &&
+        hasRequiredFields(requiredFields) &&
+        validStringLength(data.id, 1, 80) &&
+        data.id == logId &&
+        isValidPositiveTimestampOrNumber(data.ts) &&
+        data.actorEmail is string &&
+        data.actorEmail == request.auth.token.email &&
+        data.actorUid is string &&
+        data.actorUid == request.auth.uid &&
+        validStringLength(data.action, 1, 80) &&
+        validStringLength(data.target, 0, 160) &&
+        validStringLength(data.detail, 0, 1000) &&
+        data.severity is string &&
+        data.severity in ['info', 'warning', 'critical'] &&
+        validStringLength(data.prevHash, 1, 128) &&
+        validStringLength(data.entryHash, 1, 128);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
 
     match /majlis_rooms/{roomId} {
-      // Invite-only single room lookup by exact roomId; room enumeration via list is denied
-      allow get: if isAuthenticated();
-      allow list: if false;
+      // Invite-only single room lookup by exact roomId (or Admin read); bounded list for Admin only
+      allow get: if isAuthenticated() || isAdmin();
+      allow list: if isAdmin() &&
+        request.query.limit is int &&
+        request.query.limit > 0 &&
+        request.query.limit <= 100;
 
       // Room creation: authenticated host creates room starting at khatmahCycle == 1
       allow create: if isAuthenticated() &&
@@ -752,9 +938,12 @@ service cloud.firestore {
 
     // Authenticated Google/linked user profiles, cloud sync state, and zero-knowledge backup vault
     match /user_profiles/{userId} {
-      // Strictly owner-only non-anonymous single-document access; enumeration via list is denied
-      allow get: if isNonAnonymousOwner(userId) && isValidUserId(userId);
-      allow list: if false;
+      // Strictly owner-only non-anonymous single-document access (or Admin read); bounded list for Admin only
+      allow get: if (isNonAnonymousOwner(userId) && isValidUserId(userId)) || isAdmin();
+      allow list: if isAdmin() &&
+        request.query.limit is int &&
+        request.query.limit > 0 &&
+        request.query.limit <= 100;
 
       // Profile creation: non-anonymous owner creates profile with valid schema and matching uid
       allow create: if isNonAnonymousOwner(userId) &&
@@ -806,6 +995,71 @@ service cloud.firestore {
           isValidUserId(userId) &&
           isValidDeviceId(deviceId);
       }
+    }
+
+    // ===============================================================
+    // Zero-Trust Admin RBAC, Remote Config & Immutable Forensic Logs
+    // ===============================================================
+
+    // Delegated admin role assignments (managed exclusively by Root Admin)
+    match /admin_roles/{adminEmail} {
+      allow get: if isRootAdmin() ||
+        (isVerifiedGoogleUser() && request.auth.token.email == adminEmail);
+
+      allow list: if isRootAdmin() &&
+        request.query.limit is int &&
+        request.query.limit > 0 &&
+        request.query.limit <= 50;
+
+      allow create: if isRootAdmin() &&
+        isValidAdminEmailId(adminEmail) &&
+        isValidAdminRole(request.resource.data, adminEmail);
+
+      allow update: if isRootAdmin() &&
+        isValidAdminEmailId(adminEmail) &&
+        resource != null &&
+        areImmutableFieldsUnchanged(['email', 'createdAt']) &&
+        isValidAdminRole(request.resource.data, adminEmail);
+
+      // Root admin record cannot be deleted
+      allow delete: if isRootAdmin() &&
+        adminEmail != 'attouabdelkarim2@gmail.com';
+    }
+
+    // Remote configuration & global broadcast / maintenance banner
+    match /admin_config/{configId} {
+      allow get: if configId == 'global' || isAdmin();
+
+      allow list: if isAdmin() &&
+        request.query.limit is int &&
+        request.query.limit > 0 &&
+        request.query.limit <= 20;
+
+      allow create: if isAdmin() &&
+        configId == 'global' &&
+        isValidAdminGlobalConfig(request.resource.data);
+
+      allow update: if isAdmin() &&
+        configId == 'global' &&
+        resource != null &&
+        isValidAdminGlobalConfig(request.resource.data);
+
+      allow delete: if isRootAdmin();
+    }
+
+    // Immutable forensic audit log (append-only by active admins; no updates or deletes)
+    match /admin_audit_logs/{logId} {
+      allow get: if isAdmin();
+
+      allow list: if isAdmin() &&
+        request.query.limit is int &&
+        request.query.limit > 0 &&
+        request.query.limit <= 100;
+
+      allow create: if isAdmin() &&
+        isValidAdminAuditLog(request.resource.data, logId);
+
+      allow update, delete: if false;
     }
 
     // ===============================================================

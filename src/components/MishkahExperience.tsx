@@ -21,6 +21,7 @@ import {
   Contrast,
   Copy,
   Crosshair,
+  Crown,
   Download,
   Eye,
   HeartHandshake,
@@ -30,6 +31,7 @@ import {
   Lock,
   MapPin,
   Maximize2,
+  Megaphone,
   Mic,
   Minimize2,
   Moon,
@@ -179,6 +181,8 @@ const loadGoogleAccountModal = () =>
   import('@/components/GoogleAccountModal').then((m) => m.GoogleAccountModal);
 const loadLiveUpdateModal = () =>
   import('@/components/LiveUpdateModal').then((m) => m.LiveUpdateModal);
+const loadAdminCommandCenterModal = () =>
+  import('@/components/AdminCommandCenterModal').then((m) => m.AdminCommandCenterModal);
 
 const LiquidGlassCanvas = dynamic(loadLiquidGlassCanvas, { ssr: false });
 const SamsungEdgeLightingOverlay = dynamic(loadSamsungEdgeLightingOverlay, { ssr: false });
@@ -202,6 +206,14 @@ const InsightsAndLegacyModal = dynamic(loadInsightsAndLegacyModal, { ssr: false 
 const SpotlightModal = dynamic(loadSpotlightModal, { ssr: false });
 const GoogleAccountModal = dynamic(loadGoogleAccountModal, { ssr: false });
 const LiveUpdateModal = dynamic(loadLiveUpdateModal, { ssr: false });
+const AdminCommandCenterModal = dynamic(loadAdminCommandCenterModal, { ssr: false });
+import {
+  DEFAULT_GLOBAL_ADMIN_CONFIG,
+  fetchGlobalAdminConfig,
+  isRootAdminEmail,
+  verifyAdminAccess,
+  type GlobalAdminConfig,
+} from '@/lib/adminEngine';
 import { liveUpdateEngine, type LiveUpdateState } from '@/lib/liveUpdateEngine';
 import {
   detectIOSSafariEnvironment,
@@ -333,7 +345,8 @@ type ActiveSheet =
   | 'insights_legacy'
   | 'spotlight'
   | 'google'
-  | 'updates';
+  | 'updates'
+  | 'admin';
 
 const PHASE_DAILY_REFLECTIONS: Record<
   PrayerPhase,
@@ -534,6 +547,13 @@ function MishkahWorkspace() {
   const [googleUser, setGoogleUser] = useState<MishkahGoogleUser | null>(() =>
     readCachedGoogleUserFast()
   );
+  const [isAdminUser, setIsAdminUser] = useState<boolean>(() =>
+    isRootAdminEmail(readCachedGoogleUserFast()?.email)
+  );
+  const [globalAdminConfig, setGlobalAdminConfig] = useState<GlobalAdminConfig>(
+    DEFAULT_GLOBAL_ADMIN_CONFIG
+  );
+  const [broadcastDismissed, setBroadcastDismissed] = useState(false);
   const [lastCloudSyncMs, setLastCloudSyncMs] = useState<number | null>(null);
   const [edgeLightingEvent, setEdgeLightingEvent] = useState<EdgeLightingEventPayload | null>(
     null
@@ -894,6 +914,13 @@ function MishkahWorkspace() {
         setActiveSheet((prev) => (prev === 'spotlight' ? 'none' : 'spotlight'));
         return;
       }
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
+        if (isAdminUser) {
+          e.preventDefault();
+          setActiveSheet((prev) => (prev === 'admin' ? 'none' : 'admin'));
+          return;
+        }
+      }
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'l') {
         if (securityConfig.pinEnabled && securityConfig.pinHashB64 && securityConfig.pinSaltB64) {
           e.preventDefault();
@@ -907,7 +934,7 @@ function MishkahWorkspace() {
     };
     window.addEventListener('keydown', onGlobalKey);
     return () => window.removeEventListener('keydown', onGlobalKey);
-  }, [securityConfig.pinEnabled, securityConfig.pinHashB64, securityConfig.pinSaltB64]);
+  }, [isAdminUser, securityConfig.pinEnabled, securityConfig.pinHashB64, securityConfig.pinSaltB64]);
 
   const handleExecuteSpotlight = useCallback((target: SpotlightActionTarget) => {
     switch (target.kind) {
@@ -3236,6 +3263,25 @@ function MishkahWorkspace() {
     return () => window.clearTimeout(tId);
   }, [mounted, googleUser, syncGoogleProfileNow]);
 
+  // Zero-Trust Admin Verification & Global Remote Config Sync
+  useEffect(() => {
+    if (!mounted) return;
+    let cancelled = false;
+    void fetchGlobalAdminConfig().then((cfg) => {
+      if (!cancelled) setGlobalAdminConfig(cfg);
+    });
+    if (!googleUser || googleUser.isAnonymous) {
+      setIsAdminUser(false);
+      return;
+    }
+    void verifyAdminAccess(googleUser).then((status) => {
+      if (!cancelled) setIsAdminUser(status.isAdmin);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mounted, googleUser]);
+
   const activeIqamaWindow = useMemo(() => {
     if (!mounted) return null;
     const nowMs = minuteBucket * 60_000;
@@ -4104,6 +4150,23 @@ function MishkahWorkspace() {
                       </>
                     )}
                   </button>
+
+                  {isAdminUser && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveSheet('admin')}
+                      onPointerEnter={() => void loadAdminCommandCenterModal()}
+                      aria-label={L('مركز القيادة الأعلى (Ctrl+Shift+A)', 'Centre de Commandement Admin', 'Sovereign Admin Command Center (Ctrl+Shift+A)')}
+                      title={L('لوحة الأدمن المتقدمة (Ctrl+Shift+A)', 'Admin Command Center', 'Admin Command Center (Ctrl+Shift+A)')}
+                      className="relative h-8 px-2 sm:px-2.5 rounded-full bg-gradient-to-r from-amber-500/25 to-emerald-500/20 hover:from-amber-500/35 hover:to-emerald-500/30 border border-amber-300/55 inline-flex items-center justify-center gap-1.5 text-amber-100 transition touch-manipulation shadow-[0_0_16px_rgba(251,191,36,0.22)]"
+                    >
+                      <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      <span className="hidden lg:inline text-[11px] font-black tracking-tight">
+                        {L('القيادة', 'Admin', 'Admin')}
+                      </span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    </button>
+                  )}
 
                   {securityConfig.pinEnabled && (
                     <button
@@ -5120,6 +5183,20 @@ function MishkahWorkspace() {
           onApplyCloudPreferences={handleApplyCloudPreferences}
           onVaultRestored={handleVaultBackupRestored}
           lastSyncedAtMs={lastCloudSyncMs}
+          isAdminUser={isAdminUser}
+          onOpenAdminCenter={() => setActiveSheet('admin')}
+        />
+      )}
+
+      {(visitedSheets.has('admin') || activeSheet === 'admin') && (
+        <AdminCommandCenterModal
+          open={activeSheet === 'admin'}
+          onClose={handleCloseSheet}
+          googleUser={googleUser}
+          onConfigUpdated={(cfg) => {
+            setGlobalAdminConfig(cfg);
+            setBroadcastDismissed(false);
+          }}
         />
       )}
 
@@ -5133,6 +5210,62 @@ function MishkahWorkspace() {
         />
       )}
         </>
+      )}
+
+      {/* Global Admin Broadcast Banner */}
+      {mounted &&
+        globalAdminConfig.broadcastEnabled &&
+        !broadcastDismissed &&
+        !isPinScreenVisible &&
+        (globalAdminConfig.broadcastTitle || globalAdminConfig.broadcastBody) && (
+          <div className="fixed top-16 inset-x-0 z-[72] flex justify-center px-3 pointer-events-none">
+            <div
+              className={`pointer-events-auto max-w-xl w-full rounded-2xl backdrop-blur-2xl border px-3.5 py-2.5 flex items-start justify-between gap-3 shadow-2xl ${
+                globalAdminConfig.broadcastSeverity === 'critical'
+                  ? 'bg-rose-950/90 border-rose-400/50 text-rose-50'
+                  : globalAdminConfig.broadcastSeverity === 'warning'
+                    ? 'bg-amber-950/90 border-amber-400/50 text-amber-50'
+                    : 'bg-slate-950/90 border-sky-400/45 text-sky-50'
+              }`}
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Megaphone className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
+                <div className="min-w-0">
+                  {globalAdminConfig.broadcastTitle && (
+                    <p className="text-xs font-black truncate">{globalAdminConfig.broadcastTitle}</p>
+                  )}
+                  {globalAdminConfig.broadcastBody && (
+                    <p className="text-[11px] opacity-85 leading-relaxed">{globalAdminConfig.broadcastBody}</p>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBroadcastDismissed(true)}
+                className="p-1 rounded-full hover:bg-white/10 transition shrink-0"
+                aria-label={L('إغلاق', 'Fermer', 'Dismiss')}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+      {/* Maintenance Mode Gate for Non-Admin Users */}
+      {mounted && globalAdminConfig.maintenanceMode && !isAdminUser && (
+        <div className="fixed inset-0 z-[115] bg-slate-950/95 backdrop-blur-3xl flex items-center justify-center p-6 text-center">
+          <div className="max-w-md rounded-3xl bg-white/[0.04] border border-amber-300/35 p-6 space-y-3 shadow-2xl">
+            <ShieldCheck className="w-10 h-10 text-amber-300 mx-auto" />
+            <h2 className="text-lg font-black text-white">
+              {L('صيانة مجدولة — مِشكاة', 'Maintenance programmée', 'Scheduled Maintenance')}
+            </h2>
+            <p className="text-xs text-white/75 leading-relaxed">
+              {isAr
+                ? globalAdminConfig.maintenanceMessageAr
+                : globalAdminConfig.maintenanceMessageEn}
+            </p>
+          </div>
+        </div>
       )}
 
       {/* Floating Non-Intrusive Live Update Banner Pill */}
