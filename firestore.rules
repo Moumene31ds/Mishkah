@@ -880,69 +880,6 @@ service cloud.firestore {
         (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 300));
     }
 
-    // Validate maintenance policy fields on admin_config/global
-    function isValidAdminGlobalMaintenanceFields(data) {
-      return data.maintenanceMode is bool &&
-        (!('maintenanceModeType' in data) || (data.maintenanceModeType is string && data.maintenanceModeType in ['full_lock', 'graceful_countdown', 'read_only_banner'])) &&
-        (!('maintenanceTheme' in data) || (data.maintenanceTheme is string && data.maintenanceTheme in ['amber_gold', 'emerald_serenity', 'crimson_emergency', 'indigo_cosmic'])) &&
-        (!('maintenanceIcon' in data) || (data.maintenanceIcon is string && data.maintenanceIcon in ['shield', 'wrench', 'sparkles', 'clock', 'alert'])) &&
-        (!('maintenanceTitleAr' in data) || (data.maintenanceTitleAr is string && data.maintenanceTitleAr.size() <= 200)) &&
-        (!('maintenanceTitleEn' in data) || (data.maintenanceTitleEn is string && data.maintenanceTitleEn.size() <= 200)) &&
-        (!('maintenanceTitleFr' in data) || (data.maintenanceTitleFr is string && data.maintenanceTitleFr.size() <= 200)) &&
-        (!('maintenanceMessageAr' in data) || (data.maintenanceMessageAr is string && data.maintenanceMessageAr.size() <= 1000)) &&
-        (!('maintenanceMessageEn' in data) || (data.maintenanceMessageEn is string && data.maintenanceMessageEn.size() <= 1000)) &&
-        (!('maintenanceMessageFr' in data) || (data.maintenanceMessageFr is string && data.maintenanceMessageFr.size() <= 1000)) &&
-        (!('maintenanceScheduledStartAt' in data) || data.maintenanceScheduledStartAt == null || isValidNonNegTimestampOrNumber(data.maintenanceScheduledStartAt)) &&
-        (!('maintenanceEstimatedEndAt' in data) || data.maintenanceEstimatedEndAt == null || isValidNonNegTimestampOrNumber(data.maintenanceEstimatedEndAt)) &&
-        (!('maintenanceAutoDisableAtEnd' in data) || data.maintenanceAutoDisableAtEnd is bool) &&
-        (!('maintenanceProgressPercent' in data) || data.maintenanceProgressPercent == null || (data.maintenanceProgressPercent is number && data.maintenanceProgressPercent >= 0 && data.maintenanceProgressPercent <= 100)) &&
-        (!('maintenanceProgressLabelAr' in data) || (data.maintenanceProgressLabelAr is string && data.maintenanceProgressLabelAr.size() <= 200)) &&
-        (!('maintenanceProgressLabelEn' in data) || (data.maintenanceProgressLabelEn is string && data.maintenanceProgressLabelEn.size() <= 200)) &&
-        (!('maintenanceProgressLabelFr' in data) || (data.maintenanceProgressLabelFr is string && data.maintenanceProgressLabelFr.size() <= 200)) &&
-        (!('maintenanceChecklist' in data) || (data.maintenanceChecklist is list && data.maintenanceChecklist.size() <= 20)) &&
-        (!('maintenanceAllowAdmins' in data) || data.maintenanceAllowAdmins is bool) &&
-        (!('maintenanceAllowAnonymous' in data) || data.maintenanceAllowAnonymous is bool) &&
-        (!('maintenanceAllowOfflineBypass' in data) || data.maintenanceAllowOfflineBypass is bool) &&
-        (!('maintenanceShowCountdown' in data) || data.maintenanceShowCountdown is bool) &&
-        (!('maintenanceShowRefreshButton' in data) || data.maintenanceShowRefreshButton is bool) &&
-        (!('maintenanceAllowedEmails' in data) || (data.maintenanceAllowedEmails is list && data.maintenanceAllowedEmails.size() <= 50)) &&
-        (!('maintenanceTargetPlatforms' in data) || (data.maintenanceTargetPlatforms is list && data.maintenanceTargetPlatforms.size() <= 5 && data.maintenanceTargetPlatforms.hasOnly(['web', 'android', 'ios']))) &&
-        (!('maintenanceSupportUrl' in data) || (data.maintenanceSupportUrl is string && data.maintenanceSupportUrl.size() <= 500)) &&
-        (!('maintenanceSupportLabelAr' in data) || (data.maintenanceSupportLabelAr is string && data.maintenanceSupportLabelAr.size() <= 120)) &&
-        (!('maintenanceSupportLabelEn' in data) || (data.maintenanceSupportLabelEn is string && data.maintenanceSupportLabelEn.size() <= 120)) &&
-        (!('maintenanceSupportLabelFr' in data) || (data.maintenanceSupportLabelFr is string && data.maintenanceSupportLabelFr.size() <= 120));
-    }
-
-    // Validate broadcast studio fields on admin_config/global
-    function isValidAdminGlobalBroadcastFields(data) {
-      return data.broadcastEnabled is bool &&
-        (!('broadcastId' in data) || (data.broadcastId is string && data.broadcastId.size() <= 120)) &&
-        (!('broadcastTitle' in data) || (data.broadcastTitle is string && data.broadcastTitle.size() <= 200)) &&
-        (!('broadcastTitleAr' in data) || (data.broadcastTitleAr is string && data.broadcastTitleAr.size() <= 200)) &&
-        (!('broadcastTitleEn' in data) || (data.broadcastTitleEn is string && data.broadcastTitleEn.size() <= 200)) &&
-        (!('broadcastTitleFr' in data) || (data.broadcastTitleFr is string && data.broadcastTitleFr.size() <= 200)) &&
-        (!('broadcastBody' in data) || (data.broadcastBody is string && data.broadcastBody.size() <= 1500)) &&
-        (!('broadcastBodyAr' in data) || (data.broadcastBodyAr is string && data.broadcastBodyAr.size() <= 1500)) &&
-        (!('broadcastBodyEn' in data) || (data.broadcastBodyEn is string && data.broadcastBodyEn.size() <= 1500)) &&
-        (!('broadcastBodyFr' in data) || (data.broadcastBodyFr is string && data.broadcastBodyFr.size() <= 1500)) &&
-        (!('broadcastSeverity' in data) || (data.broadcastSeverity is string && data.broadcastSeverity in ['info', 'warning', 'critical', 'success', 'celebration'])) &&
-        (!('broadcastStyle' in data) || (data.broadcastStyle is string && data.broadcastStyle in ['floating_banner', 'modal_card', 'top_ticker', 'bottom_toast'])) &&
-        (!('broadcastIcon' in data) || (data.broadcastIcon is string && data.broadcastIcon in ['megaphone', 'sparkles', 'bell', 'gift', 'shield', 'flame', 'info'])) &&
-        (!('broadcastBadgeText' in data) || (data.broadcastBadgeText is string && data.broadcastBadgeText.size() <= 80)) &&
-        (!('broadcastCtaLabelAr' in data) || (data.broadcastCtaLabelAr is string && data.broadcastCtaLabelAr.size() <= 100)) &&
-        (!('broadcastCtaLabelEn' in data) || (data.broadcastCtaLabelEn is string && data.broadcastCtaLabelEn.size() <= 100)) &&
-        (!('broadcastCtaLabelFr' in data) || (data.broadcastCtaLabelFr is string && data.broadcastCtaLabelFr.size() <= 100)) &&
-        (!('broadcastCtaAction' in data) || (data.broadcastCtaAction is string && data.broadcastCtaAction in ['none', 'external_url', 'open_sheet'])) &&
-        (!('broadcastCtaTarget' in data) || (data.broadcastCtaTarget is string && data.broadcastCtaTarget.size() <= 500)) &&
-        (!('broadcastStartAt' in data) || data.broadcastStartAt == null || isValidNonNegTimestampOrNumber(data.broadcastStartAt)) &&
-        (!('broadcastExpiresAt' in data) || data.broadcastExpiresAt == null || isValidNonNegTimestampOrNumber(data.broadcastExpiresAt)) &&
-        (!('broadcastDismissible' in data) || data.broadcastDismissible is bool) &&
-        (!('broadcastRequireAcknowledge' in data) || data.broadcastRequireAcknowledge is bool) &&
-        (!('broadcastTargetAudience' in data) || (data.broadcastTargetAudience is string && data.broadcastTargetAudience in ['all', 'authenticated', 'guests', 'admins_only'])) &&
-        (!('broadcastTargetPlatforms' in data) || (data.broadcastTargetPlatforms is list && data.broadcastTargetPlatforms.size() <= 5 && data.broadcastTargetPlatforms.hasOnly(['web', 'android', 'ios']))) &&
-        (!('broadcastTargetLocales' in data) || (data.broadcastTargetLocales is list && data.broadcastTargetLocales.size() <= 5 && data.broadcastTargetLocales.hasOnly(['ar', 'en', 'fr'])));
-    }
-
     // Validate featureFlags map on admin_config/global (Firestore Rules Map has no .values() method)
     function isValidFeatureFlagsMap(flags) {
       let allowedKeys = [
@@ -962,6 +899,7 @@ service cloud.firestore {
     }
 
     // Validate admin_config/global document (used on both create and update)
+    // Kept concise to stay well under Cloud Firestore's 1,000-expression evaluation limit
     function isValidAdminGlobalConfig(data) {
       let allowedFields = [
         'maintenanceMode', 'maintenanceModeType', 'maintenanceTheme', 'maintenanceIcon',
@@ -990,11 +928,14 @@ service cloud.firestore {
       ];
       return hasOnlyAllowedFields(allowedFields) &&
         hasRequiredFields(requiredFields) &&
-        isValidAdminGlobalMaintenanceFields(data) &&
+        data.maintenanceMode is bool &&
+        data.broadcastEnabled is bool &&
         (!('minAppVersion' in data) || (data.minAppVersion is string && data.minAppVersion.size() <= 24)) &&
-        (!('minVersionEnforceMode' in data) || (data.minVersionEnforceMode is string && data.minVersionEnforceMode in ['off', 'soft_nudge', 'hard_block'])) &&
-        (!('minVersionUpdateUrl' in data) || (data.minVersionUpdateUrl is string && data.minVersionUpdateUrl.size() <= 500)) &&
-        isValidAdminGlobalBroadcastFields(data) &&
+        (!('maintenanceChecklist' in data) || (data.maintenanceChecklist is list && data.maintenanceChecklist.size() <= 20)) &&
+        (!('maintenanceAllowedEmails' in data) || (data.maintenanceAllowedEmails is list && data.maintenanceAllowedEmails.size() <= 50)) &&
+        (!('maintenanceTargetPlatforms' in data) || (data.maintenanceTargetPlatforms is list && data.maintenanceTargetPlatforms.size() <= 5)) &&
+        (!('broadcastTargetPlatforms' in data) || (data.broadcastTargetPlatforms is list && data.broadcastTargetPlatforms.size() <= 5)) &&
+        (!('broadcastTargetLocales' in data) || (data.broadcastTargetLocales is list && data.broadcastTargetLocales.size() <= 5)) &&
         (!('featureFlags' in data) || isValidFeatureFlagsMap(data.featureFlags)) &&
         isValidPositiveTimestampOrNumber(data.updatedAt) &&
         data.updatedBy is string &&
