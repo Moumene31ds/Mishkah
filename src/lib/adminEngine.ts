@@ -7,6 +7,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   setDoc,
@@ -90,6 +91,7 @@ export interface GlobalAdminConfig {
   maintenanceProgressPercent: number | null;
   maintenanceProgressLabelAr: string;
   maintenanceProgressLabelEn: string;
+  maintenanceProgressLabelFr: string;
   maintenanceChecklist: MaintenanceChecklistItem[];
   maintenanceAllowAdmins: boolean;
   maintenanceAllowAnonymous: boolean;
@@ -101,6 +103,7 @@ export interface GlobalAdminConfig {
   maintenanceSupportUrl: string;
   maintenanceSupportLabelAr: string;
   maintenanceSupportLabelEn: string;
+  maintenanceSupportLabelFr: string;
 
   // Version Gate
   minAppVersion: string;
@@ -163,6 +166,7 @@ export const DEFAULT_GLOBAL_ADMIN_CONFIG: GlobalAdminConfig = {
   maintenanceProgressPercent: null,
   maintenanceProgressLabelAr: 'جاري تطبيق التحديثات...',
   maintenanceProgressLabelEn: 'Applying updates...',
+  maintenanceProgressLabelFr: 'Application des mises à jour...',
   maintenanceChecklist: [],
   maintenanceAllowAdmins: true,
   maintenanceAllowAnonymous: false,
@@ -174,6 +178,7 @@ export const DEFAULT_GLOBAL_ADMIN_CONFIG: GlobalAdminConfig = {
   maintenanceSupportUrl: '',
   maintenanceSupportLabelAr: 'متابعة حالة الخدمة',
   maintenanceSupportLabelEn: 'Service Status',
+  maintenanceSupportLabelFr: 'État du service',
 
   minAppVersion: '5.0.0',
   minVersionEnforceMode: 'off',
@@ -282,6 +287,47 @@ export function normalizeEmail(email?: string | null): string {
 
 export function isRootAdminEmail(email?: string | null): boolean {
   return normalizeEmail(email) === ROOT_ADMIN_EMAIL;
+}
+
+export function sanitizeExternalHttpUrl(rawUrl?: string | null): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+export function getDefaultRolePermissions(
+  role: 'admin' | 'moderator' | 'auditor'
+): AdminPermissions {
+  if (role === 'admin') {
+    return {
+      canManageConfig: true,
+      canViewUsers: true,
+      canSendBroadcasts: true,
+      canViewAuditLogs: true,
+    };
+  }
+  if (role === 'moderator') {
+    return {
+      canManageConfig: false,
+      canViewUsers: true,
+      canSendBroadcasts: true,
+      canViewAuditLogs: false,
+    };
+  }
+  return {
+    canManageConfig: false,
+    canViewUsers: false,
+    canSendBroadcasts: false,
+    canViewAuditLogs: true,
+  };
 }
 
 function toBase64(bytes: Uint8Array): string {
@@ -583,6 +629,32 @@ export async function fetchServerAdminTelemetry(): Promise<ServerTelemetrySnapsh
   }
 }
 
+export function normalizeGlobalAdminConfig(raw?: Partial<GlobalAdminConfig> | null): GlobalAdminConfig {
+  if (!raw) return DEFAULT_GLOBAL_ADMIN_CONFIG;
+  return {
+    ...DEFAULT_GLOBAL_ADMIN_CONFIG,
+    ...raw,
+    maintenanceChecklist: Array.isArray(raw.maintenanceChecklist) ? raw.maintenanceChecklist : [],
+    maintenanceAllowedEmails: Array.isArray(raw.maintenanceAllowedEmails) ? raw.maintenanceAllowedEmails : [],
+    maintenanceTargetPlatforms:
+      Array.isArray(raw.maintenanceTargetPlatforms) && raw.maintenanceTargetPlatforms.length > 0
+        ? raw.maintenanceTargetPlatforms
+        : DEFAULT_GLOBAL_ADMIN_CONFIG.maintenanceTargetPlatforms,
+    broadcastTargetPlatforms:
+      Array.isArray(raw.broadcastTargetPlatforms) && raw.broadcastTargetPlatforms.length > 0
+        ? raw.broadcastTargetPlatforms
+        : DEFAULT_GLOBAL_ADMIN_CONFIG.broadcastTargetPlatforms,
+    broadcastTargetLocales:
+      Array.isArray(raw.broadcastTargetLocales) && raw.broadcastTargetLocales.length > 0
+        ? raw.broadcastTargetLocales
+        : DEFAULT_GLOBAL_ADMIN_CONFIG.broadcastTargetLocales,
+    featureFlags: {
+      ...DEFAULT_GLOBAL_ADMIN_CONFIG.featureFlags,
+      ...(raw.featureFlags || {}),
+    },
+  };
+}
+
 export async function fetchGlobalAdminConfig(): Promise<GlobalAdminConfig> {
   const clients = getFirebaseClients();
   if (!clients || !isFirebaseConfigured()) {
@@ -591,28 +663,33 @@ export async function fetchGlobalAdminConfig(): Promise<GlobalAdminConfig> {
   try {
     const snap = await getDoc(doc(clients.db, 'admin_config', 'global'));
     if (!snap.exists()) return DEFAULT_GLOBAL_ADMIN_CONFIG;
-    const raw = snap.data() as Partial<GlobalAdminConfig>;
-    return {
-      ...DEFAULT_GLOBAL_ADMIN_CONFIG,
-      ...raw,
-      maintenanceChecklist: Array.isArray(raw.maintenanceChecklist) ? raw.maintenanceChecklist : [],
-      maintenanceAllowedEmails: Array.isArray(raw.maintenanceAllowedEmails) ? raw.maintenanceAllowedEmails : [],
-      maintenanceTargetPlatforms: Array.isArray(raw.maintenanceTargetPlatforms) && raw.maintenanceTargetPlatforms.length > 0
-        ? raw.maintenanceTargetPlatforms
-        : DEFAULT_GLOBAL_ADMIN_CONFIG.maintenanceTargetPlatforms,
-      broadcastTargetPlatforms: Array.isArray(raw.broadcastTargetPlatforms) && raw.broadcastTargetPlatforms.length > 0
-        ? raw.broadcastTargetPlatforms
-        : DEFAULT_GLOBAL_ADMIN_CONFIG.broadcastTargetPlatforms,
-      broadcastTargetLocales: Array.isArray(raw.broadcastTargetLocales) && raw.broadcastTargetLocales.length > 0
-        ? raw.broadcastTargetLocales
-        : DEFAULT_GLOBAL_ADMIN_CONFIG.broadcastTargetLocales,
-      featureFlags: {
-        ...DEFAULT_GLOBAL_ADMIN_CONFIG.featureFlags,
-        ...(raw.featureFlags || {}),
-      },
-    };
+    return normalizeGlobalAdminConfig(snap.data() as Partial<GlobalAdminConfig>);
   } catch {
     return DEFAULT_GLOBAL_ADMIN_CONFIG;
+  }
+}
+
+export function subscribeGlobalAdminConfig(
+  onUpdate: (config: GlobalAdminConfig) => void
+): () => void {
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) {
+    return () => {};
+  }
+  try {
+    return onSnapshot(
+      doc(clients.db, 'admin_config', 'global'),
+      (snap) => {
+        if (snap.exists()) {
+          onUpdate(normalizeGlobalAdminConfig(snap.data() as Partial<GlobalAdminConfig>));
+        }
+      },
+      () => {
+        // Ignore transient offline listener errors
+      }
+    );
+  } catch {
+    return () => {};
   }
 }
 
@@ -770,6 +847,61 @@ export async function saveGlobalAdminConfig(
   }
 }
 
+export async function saveBroadcastOnlyConfig(
+  draftConfig: GlobalAdminConfig,
+  actor: MishkahGoogleUser
+): Promise<{ ok: boolean; merged?: GlobalAdminConfig; error?: string }> {
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) {
+    return { ok: false, error: 'Firebase is not configured.' };
+  }
+  try {
+    const latest = await fetchGlobalAdminConfig();
+    const payload: GlobalAdminConfig = {
+      ...latest,
+      broadcastEnabled: draftConfig.broadcastEnabled,
+      broadcastId: draftConfig.broadcastId,
+      broadcastTitle: draftConfig.broadcastTitle,
+      broadcastBody: draftConfig.broadcastBody,
+      broadcastTitleAr: draftConfig.broadcastTitleAr,
+      broadcastTitleEn: draftConfig.broadcastTitleEn,
+      broadcastTitleFr: draftConfig.broadcastTitleFr,
+      broadcastBodyAr: draftConfig.broadcastBodyAr,
+      broadcastBodyEn: draftConfig.broadcastBodyEn,
+      broadcastBodyFr: draftConfig.broadcastBodyFr,
+      broadcastSeverity: draftConfig.broadcastSeverity,
+      broadcastStyle: draftConfig.broadcastStyle,
+      broadcastIcon: draftConfig.broadcastIcon,
+      broadcastBadgeText: draftConfig.broadcastBadgeText,
+      broadcastCtaLabelAr: draftConfig.broadcastCtaLabelAr,
+      broadcastCtaLabelEn: draftConfig.broadcastCtaLabelEn,
+      broadcastCtaLabelFr: draftConfig.broadcastCtaLabelFr,
+      broadcastCtaAction: draftConfig.broadcastCtaAction,
+      broadcastCtaTarget: draftConfig.broadcastCtaTarget,
+      broadcastStartAt: draftConfig.broadcastStartAt,
+      broadcastExpiresAt: draftConfig.broadcastExpiresAt,
+      broadcastDismissible: draftConfig.broadcastDismissible,
+      broadcastRequireAcknowledge: draftConfig.broadcastRequireAcknowledge,
+      broadcastTargetAudience: draftConfig.broadcastTargetAudience,
+      broadcastTargetPlatforms: draftConfig.broadcastTargetPlatforms,
+      broadcastTargetLocales: draftConfig.broadcastTargetLocales,
+      updatedAt: Date.now(),
+      updatedBy: normalizeEmail(actor.email),
+    };
+    await setDoc(doc(clients.db, 'admin_config', 'global'), payload, { merge: true });
+    await appendAdminAuditLog({
+      actor,
+      action: 'BROADCAST_UPDATED',
+      target: 'admin_config/global',
+      detail: `broadcast=${payload.broadcastEnabled}, style=${payload.broadcastStyle}, severity=${payload.broadcastSeverity}`,
+      severity: payload.broadcastSeverity === 'critical' ? 'warning' : 'info',
+    });
+    return { ok: true, merged: payload };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Failed to publish broadcast' };
+  }
+}
+
 export async function fetchAdminAuditLogs(maxCount = 50): Promise<AdminAuditLogEntry[]> {
   const localLogs = await getSetting<AdminAuditLogEntry[]>(LOCAL_AUDIT_KEY, []);
   const clients = getFirebaseClients();
@@ -784,7 +916,15 @@ export async function fetchAdminAuditLogs(maxCount = 50): Promise<AdminAuditLogE
     );
     const snap = await getDocs(q);
     const remoteLogs = snap.docs.map((d) => d.data() as AdminAuditLogEntry);
-    return remoteLogs.length > 0 ? remoteLogs : localLogs;
+    if (remoteLogs.length === 0) return localLogs;
+    const byId = new Map<string, AdminAuditLogEntry>();
+    for (const entry of remoteLogs) byId.set(entry.id, entry);
+    for (const entry of localLogs) {
+      if (!byId.has(entry.id)) byId.set(entry.id, entry);
+    }
+    return Array.from(byId.values())
+      .sort((a, b) => b.ts - a.ts)
+      .slice(0, Math.min(maxCount, 100));
   } catch {
     return localLogs;
   }
@@ -798,7 +938,27 @@ export async function appendAdminAuditLog(params: {
   severity: 'info' | 'warning' | 'critical';
 }): Promise<AdminAuditLogEntry> {
   const existing = await getSetting<AdminAuditLogEntry[]>(LOCAL_AUDIT_KEY, []);
-  const prevHash = existing.length > 0 ? existing[0].entryHash : GENESIS_HASH;
+  let prevHash = existing.length > 0 ? existing[0].entryHash : '';
+
+  const clients = getFirebaseClients();
+  if (!prevHash && clients && isFirebaseConfigured()) {
+    try {
+      const q = query(
+        collection(clients.db, 'admin_audit_logs'),
+        orderBy('ts', 'desc'),
+        limit(1)
+      );
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        const latestRemote = snap.docs[0].data() as AdminAuditLogEntry;
+        prevHash = latestRemote.entryHash || '';
+      }
+    } catch {
+      // Fallback to genesis hash
+    }
+  }
+  if (!prevHash) prevHash = GENESIS_HASH;
+
   const id = `adm_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const ts = Date.now();
   const base: Omit<AdminAuditLogEntry, 'entryHash'> = {
@@ -818,7 +978,6 @@ export async function appendAdminAuditLog(params: {
   const updatedLocal = [fullEntry, ...existing].slice(0, 150);
   await setSetting(LOCAL_AUDIT_KEY, updatedLocal);
 
-  const clients = getFirebaseClients();
   if (clients && isFirebaseConfigured()) {
     try {
       await setDoc(doc(clients.db, 'admin_audit_logs', id), fullEntry);
@@ -831,9 +990,10 @@ export async function appendAdminAuditLog(params: {
 
 export async function verifyAdminAuditChain(
   entriesNewestFirst: AdminAuditLogEntry[]
-): Promise<{ valid: boolean; checked: number; brokenIds: string[] }> {
+): Promise<{ valid: boolean; checked: number; brokenIds: string[]; linkBreaks: number }> {
   const chronological = [...entriesNewestFirst].sort((a, b) => a.ts - b.ts);
   const brokenIds: string[] = [];
+  let linkBreaks = 0;
   for (let i = 0; i < chronological.length; i += 1) {
     const entry = chronological[i];
     const expected = await computeAuditEntryHash({
@@ -850,11 +1010,15 @@ export async function verifyAdminAuditChain(
     if (expected !== entry.entryHash) {
       brokenIds.push(entry.id);
     }
+    if (i > 0 && entry.prevHash !== GENESIS_HASH && entry.prevHash !== chronological[i - 1].entryHash) {
+      linkBreaks += 1;
+    }
   }
   return {
     valid: brokenIds.length === 0,
     checked: chronological.length,
     brokenIds,
+    linkBreaks,
   };
 }
 
@@ -972,5 +1136,323 @@ export async function revokeDelegatedAdminRole(
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Failed to revoke role' };
+  }
+}
+
+export async function deleteAdminMajlisRoom(
+  roomId: string,
+  actor: MishkahGoogleUser
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanId = roomId.trim();
+  if (!cleanId) return { ok: false, error: 'Invalid room ID.' };
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) {
+    return { ok: false, error: 'Firebase is not configured.' };
+  }
+  try {
+    await deleteDoc(doc(clients.db, 'majlis_rooms', cleanId));
+    await appendAdminAuditLog({
+      actor,
+      action: 'MAJLIS_ROOM_DELETED',
+      target: `majlis_rooms/${cleanId}`,
+      detail: `Admin deleted Majlis room ${cleanId}`,
+      severity: 'warning',
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Failed to delete Majlis room' };
+  }
+}
+
+export interface AdminLatencyDiagnostics {
+  checkedAt: number;
+  apiLatencyMs: number | null;
+  apiOk: boolean;
+  firestoreLatencyMs: number | null;
+  firestoreOk: boolean;
+  storageUsedMb: number | null;
+  storageQuotaMb: number | null;
+  swControlled: boolean;
+  online: boolean;
+}
+
+export async function runAdminLatencyDiagnostics(): Promise<AdminLatencyDiagnostics> {
+  const checkedAt = Date.now();
+  let apiLatencyMs: number | null = null;
+  let apiOk = false;
+  let firestoreLatencyMs: number | null = null;
+  let firestoreOk = false;
+
+  const token = await getFreshFirebaseIdToken(false);
+  if (token) {
+    const t0 = performance.now();
+    try {
+      const res = await fetch('/api/admin/telemetry', {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      apiLatencyMs = Math.round(performance.now() - t0);
+      apiOk = res.ok;
+    } catch {
+      apiLatencyMs = null;
+      apiOk = false;
+    }
+  }
+
+  const clients = getFirebaseClients();
+  if (clients && isFirebaseConfigured()) {
+    const t1 = performance.now();
+    try {
+      await getDoc(doc(clients.db, 'admin_config', 'global'));
+      firestoreLatencyMs = Math.round(performance.now() - t1);
+      firestoreOk = true;
+    } catch {
+      firestoreLatencyMs = null;
+      firestoreOk = false;
+    }
+  }
+
+  let storageUsedMb: number | null = null;
+  let storageQuotaMb: number | null = null;
+  if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+    try {
+      const est = await navigator.storage.estimate();
+      if (typeof est.usage === 'number') {
+        storageUsedMb = Math.round((est.usage / (1024 * 1024)) * 100) / 100;
+      }
+      if (typeof est.quota === 'number') {
+        storageQuotaMb = Math.round((est.quota / (1024 * 1024)) * 10) / 10;
+      }
+    } catch {
+      // Ignore storage estimate failure
+    }
+  }
+
+  const swControlled =
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    Boolean(navigator.serviceWorker.controller);
+
+  const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
+
+  return {
+    checkedAt,
+    apiLatencyMs,
+    apiOk,
+    firestoreLatencyMs,
+    firestoreOk,
+    storageUsedMb,
+    storageQuotaMb,
+    swControlled,
+    online,
+  };
+}
+
+export interface AdminAnalyticsSummary {
+  totalTasbih: number;
+  avgKhatmahCycle: number;
+  active24h: number;
+  active7d: number;
+  inactive: number;
+  platforms: { android: number; ios: number; web: number };
+  totalCompletedJuz: number;
+  fullKhatmahRooms: number;
+  vaultBackupsCount: number;
+}
+
+export function computeAdminAnalytics(
+  users: CloudUserProfileDoc[],
+  majlisRooms: MajlisRoom[],
+  now = Date.now()
+): AdminAnalyticsSummary {
+  let totalTasbih = 0;
+  let khatmahSum = 0;
+  let active24h = 0;
+  let active7d = 0;
+  let inactive = 0;
+  let vaultBackupsCount = 0;
+  const platforms = { android: 0, ios: 0, web: 0 };
+
+  const dayMs = 24 * 60 * 60 * 1000;
+  const weekMs = 7 * dayMs;
+
+  for (const u of users) {
+    totalTasbih += u.spiritualStats?.totalTasbih ?? 0;
+    khatmahSum += u.spiritualStats?.khatmahCycle ?? 1;
+    if (u.encryptedVault?.payloadJson) vaultBackupsCount += 1;
+    const age = u.updatedAt ? now - u.updatedAt : Infinity;
+    if (age <= dayMs) active24h += 1;
+    else if (age <= weekMs) active7d += 1;
+    else inactive += 1;
+
+    const dev = `${u.lastDeviceLabel || ''} ${u.provider || ''}`.toLowerCase();
+    if (dev.includes('android') || dev.includes('apk')) platforms.android += 1;
+    else if (dev.includes('ios') || dev.includes('iphone') || dev.includes('ipad')) platforms.ios += 1;
+    else platforms.web += 1;
+  }
+
+  let totalCompletedJuz = 0;
+  let fullKhatmahRooms = 0;
+  for (const r of majlisRooms) {
+    const entries = Object.values(r.juzStatus || {});
+    const done = entries.filter((e) => e.status === 'completed').length;
+    totalCompletedJuz += done;
+    if (done >= 30) fullKhatmahRooms += 1;
+  }
+
+  return {
+    totalTasbih,
+    avgKhatmahCycle: users.length > 0 ? Math.round((khatmahSum / users.length) * 10) / 10 : 0,
+    active24h,
+    active7d,
+    inactive,
+    platforms,
+    totalCompletedJuz,
+    fullKhatmahRooms,
+    vaultBackupsCount,
+  };
+}
+
+export interface ActivityTimelineBucket {
+  label: string;
+  dateKey: string;
+  userSyncs: number;
+  auditEvents: number;
+  total: number;
+}
+
+export function computeActivityTimeline(
+  users: CloudUserProfileDoc[],
+  auditLogs: AdminAuditLogEntry[],
+  days = 14,
+  now = Date.now()
+): ActivityTimelineBucket[] {
+  const dayMs = 24 * 60 * 60 * 1000;
+  const todayStart = new Date(now);
+  todayStart.setHours(0, 0, 0, 0);
+  const startMs = todayStart.getTime() - (days - 1) * dayMs;
+
+  const buckets: ActivityTimelineBucket[] = [];
+  for (let i = 0; i < days; i += 1) {
+    const d = new Date(startMs + i * dayMs);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const label = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    buckets.push({ label, dateKey: key, userSyncs: 0, auditEvents: 0, total: 0 });
+  }
+
+  const indexByKey = new Map(buckets.map((b, idx) => [b.dateKey, idx]));
+
+  const toKey = (ts?: number) => {
+    if (!ts || !Number.isFinite(ts)) return '';
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  for (const u of users) {
+    const idx = indexByKey.get(toKey(u.updatedAt));
+    if (idx !== undefined) {
+      buckets[idx].userSyncs += 1;
+      buckets[idx].total += 1;
+    }
+  }
+  for (const log of auditLogs) {
+    const idx = indexByKey.get(toKey(log.ts));
+    if (idx !== undefined) {
+      buckets[idx].auditEvents += 1;
+      buckets[idx].total += 1;
+    }
+  }
+
+  return buckets;
+}
+
+function escapeCsvCell(val: unknown): string {
+  const raw = val === null || val === undefined ? '' : String(val);
+  // Neutralize CSV formula injection (=, +, -, @, tab, CR)
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function exportCsvSafe(
+  headers: string[],
+  rows: unknown[][],
+  filename: string
+): void {
+  const lines = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((r) => r.map(escapeCsvCell).join(',')),
+  ];
+  // Prepend UTF-8 BOM so Arabic text opens cleanly in Excel
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export interface UpdateManifestChannelSnapshot {
+  version: string;
+  versionCode: number;
+  releasedAt: string;
+  mandatory: boolean;
+  minSupportedVersion: string;
+  androidApkUrl?: string;
+}
+
+export interface AdminUpdateManifestSnapshot {
+  ok: boolean;
+  generatedAt?: string;
+  stable?: UpdateManifestChannelSnapshot;
+  beta?: UpdateManifestChannelSnapshot;
+}
+
+export async function fetchUpdateManifestSnapshot(): Promise<AdminUpdateManifestSnapshot> {
+  try {
+    const res = await fetch('/update-manifest.json', { cache: 'no-store' });
+    if (!res.ok) return { ok: false };
+    const data = (await res.json()) as {
+      generatedAt?: string;
+      channels?: Record<
+        string,
+        {
+          version?: string;
+          versionCode?: number;
+          releasedAt?: string;
+          mandatory?: boolean;
+          minSupportedVersion?: string;
+          android?: { apkUrl?: string };
+        }
+      >;
+    };
+    const mapChan = (c?: {
+      version?: string;
+      versionCode?: number;
+      releasedAt?: string;
+      mandatory?: boolean;
+      minSupportedVersion?: string;
+      android?: { apkUrl?: string };
+    }): UpdateManifestChannelSnapshot | undefined =>
+      c?.version
+        ? {
+            version: c.version,
+            versionCode: c.versionCode ?? 0,
+            releasedAt: c.releasedAt ?? '',
+            mandatory: Boolean(c.mandatory),
+            minSupportedVersion: c.minSupportedVersion ?? '5.0.0',
+            androidApkUrl: c.android?.apkUrl,
+          }
+        : undefined;
+
+    return {
+      ok: true,
+      generatedAt: data.generatedAt,
+      stable: mapChan(data.channels?.stable),
+      beta: mapChan(data.channels?.beta),
+    };
+  } catch {
+    return { ok: false };
   }
 }

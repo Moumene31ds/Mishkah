@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import {
   evaluateBroadcastVisibility,
+  sanitizeExternalHttpUrl,
   type BroadcastIconType,
   type BroadcastSeverity,
   type GlobalAdminConfig,
@@ -189,17 +190,27 @@ export function GlobalBroadcastOverlay({
     }
   };
 
+  const safeCtaUrl =
+    config.broadcastCtaAction === 'external_url'
+      ? sanitizeExternalHttpUrl(config.broadcastCtaTarget)
+      : '';
+
   const handleCtaClick = () => {
     if (previewMode) return;
-    if (config.broadcastCtaAction === 'external_url' && config.broadcastCtaTarget) {
-      window.open(config.broadcastCtaTarget, '_blank', 'noopener,noreferrer');
+    if (config.broadcastCtaAction === 'external_url' && safeCtaUrl) {
+      window.open(safeCtaUrl, '_blank', 'noopener,noreferrer');
     } else if (config.broadcastCtaAction === 'open_sheet' && config.broadcastCtaTarget && onOpenSheet) {
       onOpenSheet(config.broadcastCtaTarget);
       if (canDismiss) handleDismiss();
     }
   };
 
-  const hasCta = Boolean(ctaLabel && config.broadcastCtaAction && config.broadcastCtaAction !== 'none' && config.broadcastCtaTarget);
+  const hasCta = Boolean(
+    ctaLabel &&
+      config.broadcastCtaAction &&
+      config.broadcastCtaAction !== 'none' &&
+      (config.broadcastCtaAction === 'external_url' ? safeCtaUrl : config.broadcastCtaTarget)
+  );
 
   const cardContent = (
     <div
@@ -285,6 +296,16 @@ export function GlobalBroadcastOverlay({
             className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-[11px] font-black transition ${sevStyle.cta}`}
           >
             {ctaLabel}
+          </button>
+        )}
+        {styleMode === 'top_ticker' && config.broadcastRequireAcknowledge && (
+          <button
+            type="button"
+            onClick={handleDismiss}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[10px] font-bold transition"
+          >
+            <Check className="w-3 h-3" />
+            {L('تأكيد', 'OK', 'Ack')}
           </button>
         )}
         {canDismiss && !config.broadcastRequireAcknowledge && (

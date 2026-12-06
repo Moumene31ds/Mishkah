@@ -214,6 +214,7 @@ import {
   DEFAULT_GLOBAL_ADMIN_CONFIG,
   fetchGlobalAdminConfig,
   isRootAdminEmail,
+  subscribeGlobalAdminConfig,
   verifyAdminAccess,
   type GlobalAdminConfig,
 } from '@/lib/adminEngine';
@@ -3267,24 +3268,47 @@ function MishkahWorkspace() {
     return () => window.clearTimeout(tId);
   }, [mounted, googleUser, syncGoogleProfileNow]);
 
-  // Zero-Trust Admin Verification & Global Remote Config Sync
+  // Zero-Trust Admin Verification & Real-Time Global Remote Config Sync
   useEffect(() => {
     if (!mounted) return;
     let cancelled = false;
     void fetchGlobalAdminConfig().then((cfg) => {
       if (!cancelled) setGlobalAdminConfig(cfg);
     });
+    const unsubConfig = subscribeGlobalAdminConfig((cfg) => {
+      if (!cancelled) setGlobalAdminConfig(cfg);
+    });
     if (!googleUser || googleUser.isAnonymous) {
       setIsAdminUser(false);
-      return;
+      return () => {
+        cancelled = true;
+        unsubConfig();
+      };
     }
     void verifyAdminAccess(googleUser).then((status) => {
       if (!cancelled) setIsAdminUser(status.isAdmin);
     });
     return () => {
       cancelled = true;
+      unsubConfig();
     };
   }, [mounted, googleUser]);
+
+  // Enforce Admin Remote Feature Flags for non-admin clients
+  useEffect(() => {
+    if (!mounted || isAdminUser) return;
+    const flags = globalAdminConfig.featureFlags;
+    if (activeSheet === 'ai' && !flags.aiCompanionEnabled) {
+      setActiveSheet('none');
+      showToast(L('رفيق الذكاء الاصطناعي متوقف مؤقتاً للصيانة.', 'Compagnon IA temporairement désactivé.', 'AI Companion is temporarily paused by Admin.'));
+    } else if (activeSheet === 'tajweed' && !flags.liveTajweedEnabled) {
+      setActiveSheet('none');
+      showToast(L('استوديو التجويد المباشر متوقف مؤقتاً.', 'Tajweed Live temporairement désactivé.', 'Live Tajweed Studio is temporarily paused by Admin.'));
+    } else if (activeSheet === 'majlis' && !flags.majlisRoomsEnabled) {
+      setActiveSheet('none');
+      showToast(L('مجالس الختمة متوقفة مؤقتاً للصيانة.', 'Salons Majlis temporairement désactivés.', 'Majlis Rooms are temporarily paused by Admin.'));
+    }
+  }, [mounted, isAdminUser, activeSheet, globalAdminConfig.featureFlags, L, showToast]);
 
   const activeIqamaWindow = useMemo(() => {
     if (!mounted) return null;
@@ -5251,6 +5275,7 @@ function MishkahWorkspace() {
       {/* Floating Non-Intrusive Live Update Banner Pill */}
       {mounted &&
         hasLiveUpdateBadge &&
+        (isAdminUser || globalAdminConfig.featureFlags.autoUpdatesEnabled) &&
         !liveUpdateState.isDismissedForSession &&
         !liveUpdateState.isMandatory &&
         activeSheet !== 'updates' &&

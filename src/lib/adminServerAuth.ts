@@ -99,11 +99,24 @@ async function fetchGooglePublicCerts(forceRefresh = false): Promise<Record<stri
   return certs;
 }
 
+function getDefaultPermissionsForRole(role: VerifiedAdminContext['role']): VerifiedAdminContext['permissions'] {
+  const isRoot = role === 'root_super_admin';
+  return {
+    canManageConfig: isRoot || role === 'admin',
+    canViewUsers: isRoot || role === 'admin' || role === 'moderator',
+    canSendBroadcasts: isRoot || role === 'admin' || role === 'moderator',
+    canViewAuditLogs: isRoot || role === 'admin' || role === 'auditor',
+  };
+}
+
 async function fetchDelegatedAdminRole(
   projectId: string,
   email: string,
   bearerToken: string
-): Promise<VerifiedAdminContext['role'] | null> {
+): Promise<{
+  role: VerifiedAdminContext['role'];
+  permissions: VerifiedAdminContext['permissions'];
+} | null> {
   try {
     const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
       projectId
@@ -120,6 +133,16 @@ async function fetchDelegatedAdminRole(
         active?: { booleanValue?: boolean };
         role?: { stringValue?: string };
         expiresAt?: { integerValue?: string; doubleValue?: number };
+        permissions?: {
+          mapValue?: {
+            fields?: {
+              canManageConfig?: { booleanValue?: boolean };
+              canViewUsers?: { booleanValue?: boolean };
+              canSendBroadcasts?: { booleanValue?: boolean };
+              canViewAuditLogs?: { booleanValue?: boolean };
+            };
+          };
+        };
       };
     };
     const active = doc.fields?.active?.booleanValue === true;
@@ -131,10 +154,31 @@ async function fetchDelegatedAdminRole(
       return null;
     }
     const roleStr = doc.fields?.role?.stringValue;
-    if (roleStr === 'admin' || roleStr === 'moderator' || roleStr === 'auditor') {
-      return roleStr;
-    }
-    return 'admin';
+    const role: VerifiedAdminContext['role'] =
+      roleStr === 'admin' || roleStr === 'moderator' || roleStr === 'auditor' ? roleStr : 'admin';
+
+    const defaults = getDefaultPermissionsForRole(role);
+    const permFields = doc.fields?.permissions?.mapValue?.fields;
+    const permissions: VerifiedAdminContext['permissions'] = {
+      canManageConfig:
+        typeof permFields?.canManageConfig?.booleanValue === 'boolean'
+          ? permFields.canManageConfig.booleanValue
+          : defaults.canManageConfig,
+      canViewUsers:
+        typeof permFields?.canViewUsers?.booleanValue === 'boolean'
+          ? permFields.canViewUsers.booleanValue
+          : defaults.canViewUsers,
+      canSendBroadcasts:
+        typeof permFields?.canSendBroadcasts?.booleanValue === 'boolean'
+          ? permFields.canSendBroadcasts.booleanValue
+          : defaults.canSendBroadcasts,
+      canViewAuditLogs:
+        typeof permFields?.canViewAuditLogs?.booleanValue === 'boolean'
+          ? permFields.canViewAuditLogs.booleanValue
+          : defaults.canViewAuditLogs,
+    };
+
+    return { role, permissions };
   } catch {
     return null;
   }
@@ -323,9 +367,14 @@ export async function verifyAdminRequest(req: NextRequest): Promise<AdminAuthRes
 
   const isRoot = email === ROOT_ADMIN_EMAIL;
   let role: VerifiedAdminContext['role'] | null = isRoot ? 'root_super_admin' : null;
+  let permissions: VerifiedAdminContext['permissions'] = getDefaultPermissionsForRole('root_super_admin');
 
-  if (!role) {
-    role = await fetchDelegatedAdminRole(projectId, email, token);
+  if (!isRoot) {
+    const delegated = await fetchDelegatedAdminRole(projectId, email, token);
+    if (delegated) {
+      role = delegated.role;
+      permissions = delegated.permissions;
+    }
   }
 
   if (!role) {
@@ -347,12 +396,7 @@ export async function verifyAdminRequest(req: NextRequest): Promise<AdminAuthRes
       provider,
       authTime: payload.auth_time,
       exp: payload.exp,
-      permissions: {
-        canManageConfig: isRoot || role === 'admin',
-        canViewUsers: isRoot || role === 'admin' || role === 'moderator',
-        canSendBroadcasts: isRoot || role === 'admin' || role === 'moderator',
-        canViewAuditLogs: isRoot || role === 'admin' || role === 'auditor',
-      },
+      permissions,
     },
   };
 }

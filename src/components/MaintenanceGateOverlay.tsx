@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import {
   evaluateMaintenanceState,
+  sanitizeExternalHttpUrl,
   type GlobalAdminConfig,
   type MaintenanceIconType,
   type MaintenanceTheme,
@@ -168,11 +169,18 @@ export function MaintenanceGateOverlay({
 
   const progressLabel = isAr
     ? config.maintenanceProgressLabelAr
-    : config.maintenanceProgressLabelEn;
+    : isFr
+      ? config.maintenanceProgressLabelFr || config.maintenanceProgressLabelEn
+      : config.maintenanceProgressLabelEn;
 
   const supportLabel = isAr
     ? config.maintenanceSupportLabelAr || 'متابعة حالة الخدمة'
-    : config.maintenanceSupportLabelEn || 'Service Status';
+    : isFr
+      ? config.maintenanceSupportLabelFr || config.maintenanceSupportLabelEn || 'État du service'
+      : config.maintenanceSupportLabelEn || 'Service Status';
+
+  const safeSupportUrl = sanitizeExternalHttpUrl(config.maintenanceSupportUrl);
+  const safeUpdateUrl = sanitizeExternalHttpUrl(config.minVersionUpdateUrl);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -314,9 +322,9 @@ export function MaintenanceGateOverlay({
               </button>
             )}
 
-            {config.maintenanceSupportUrl && (
+            {safeSupportUrl && (
               <a
-                href={config.maintenanceSupportUrl}
+                href={safeSupportUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold transition ${theme.badgeBg} hover:brightness-110`}
@@ -361,9 +369,9 @@ export function MaintenanceGateOverlay({
             )}
           </p>
           <div className="flex flex-wrap justify-center gap-2.5">
-            {config.minVersionUpdateUrl ? (
+            {safeUpdateUrl ? (
               <a
-                href={config.minVersionUpdateUrl}
+                href={safeUpdateUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 font-black text-xs"
@@ -423,14 +431,36 @@ export function MaintenanceGateOverlay({
             </div>
           </div>
           {state.isVersionSoftNudge && !state.isPreWarning && !state.isReadOnlyBanner && (
-            <button
-              type="button"
-              onClick={() => setSoftNudgeDismissed(true)}
-              className="p-1 rounded-full hover:bg-white/10 shrink-0"
-              aria-label={L('إغلاق', 'Fermer', 'Dismiss')}
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {safeUpdateUrl ? (
+                <a
+                  href={safeUpdateUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 text-[10px] font-black hover:brightness-110 transition"
+                >
+                  {L('تحديث', 'Maj', 'Update')}
+                </a>
+              ) : (
+                onOpenUpdatesSheet && (
+                  <button
+                    type="button"
+                    onClick={onOpenUpdatesSheet}
+                    className="px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 text-[10px] font-black hover:brightness-110 transition"
+                  >
+                    {L('تحديث', 'Maj', 'Update')}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                onClick={() => setSoftNudgeDismissed(true)}
+                className="p-1 rounded-full hover:bg-white/10 shrink-0"
+                aria-label={L('إغلاق', 'Fermer', 'Dismiss')}
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           )}
         </div>
       </div>

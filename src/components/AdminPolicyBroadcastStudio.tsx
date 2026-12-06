@@ -1,30 +1,27 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
   CalendarClock,
   CheckCircle2,
-  Clock,
   Eye,
-  Flame,
-  Gift,
-  Info,
+  Languages,
   Layers,
   ListChecks,
+  Lock,
   Megaphone,
+  Monitor,
   Palette,
   Plus,
   RefreshCw,
   Shield,
-  ShieldAlert,
-  ShieldCheck,
   Sliders,
+  Smartphone,
   Sparkles,
   Trash2,
   Users,
-  Wrench,
 } from 'lucide-react';
 import {
   type BroadcastAudience,
@@ -45,12 +42,19 @@ import { MaintenanceGateOverlay } from '@/components/MaintenanceGateOverlay';
 import { GlobalBroadcastOverlay } from '@/components/GlobalBroadcastOverlay';
 import { useI18n } from '@/lib/i18n';
 
+export interface AdminFeedbackMessage {
+  type: 'success' | 'error';
+  text: string;
+}
+
 interface AdminPolicyBroadcastStudioProps {
   globalConfig: GlobalAdminConfig;
   setGlobalConfig: React.Dispatch<React.SetStateAction<GlobalAdminConfig>>;
   canManageConfig: boolean;
+  canSendBroadcasts: boolean;
+  hasUnsavedChanges?: boolean;
   configSaving: boolean;
-  configMsg: string;
+  configFeedback: AdminFeedbackMessage | null;
   onSave: () => void;
 }
 
@@ -69,12 +73,57 @@ function fromLocalDatetimeValue(val: string): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
+function GlassToggle({
+  checked,
+  onChange,
+  disabled = false,
+  accent = 'emerald',
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  disabled?: boolean;
+  accent?: 'emerald' | 'amber' | 'rose' | 'sky' | 'violet';
+}) {
+  const activeBg =
+    accent === 'rose'
+      ? 'bg-rose-500 shadow-[0_0_14px_rgba(244,63,94,0.45)]'
+      : accent === 'amber'
+        ? 'bg-amber-400 shadow-[0_0_14px_rgba(251,191,36,0.45)]'
+        : accent === 'sky'
+          ? 'bg-sky-400 shadow-[0_0_14px_rgba(56,189,248,0.45)]'
+          : accent === 'violet'
+            ? 'bg-violet-400 shadow-[0_0_14px_rgba(167,139,250,0.45)]'
+            : 'bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.45)]';
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => !disabled && onChange(!checked)}
+      dir="ltr"
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-all duration-200 focus:outline-none disabled:opacity-45 ${
+        checked ? `${activeBg} border-white/30` : 'bg-white/10 border-white/15'
+      }`}
+    >
+      <span
+        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform duration-200 ${
+          checked ? 'translate-x-6' : 'translate-x-1'
+        }`}
+      />
+    </button>
+  );
+}
+
 export function AdminPolicyBroadcastStudio({
   globalConfig,
   setGlobalConfig,
   canManageConfig,
+  canSendBroadcasts,
+  hasUnsavedChanges = false,
   configSaving,
-  configMsg,
+  configFeedback,
   onSave,
 }: AdminPolicyBroadcastStudioProps) {
   const { locale } = useI18n();
@@ -82,14 +131,28 @@ export function AdminPolicyBroadcastStudio({
   const isFr = locale === 'fr';
   const L = (ar: string, fr: string, en: string) => (isAr ? ar : isFr ? fr : en);
 
-  const [subTab, setSubTab] = useState<StudioSubTab>('maintenance');
+  const [subTab, setSubTab] = useState<StudioSubTab>(() =>
+    !canManageConfig && canSendBroadcasts ? 'broadcast' : 'maintenance'
+  );
   const [langTab, setLangTab] = useState<'ar' | 'en' | 'fr'>('ar');
   const [bLangTab, setBLangTab] = useState<'ar' | 'en' | 'fr'>('ar');
   const [newWhitelistEmail, setNewWhitelistEmail] = useState('');
   const [newStepAr, setNewStepAr] = useState('');
   const [newStepEn, setNewStepEn] = useState('');
+  const [newStepFr, setNewStepFr] = useState('');
   const [showMaintPreview, setShowMaintPreview] = useState(false);
   const [showBroadcastPreview, setShowBroadcastPreview] = useState(true);
+  const [previewFrame, setPreviewFrame] = useState<'desktop' | 'mobile'>('desktop');
+
+  useEffect(() => {
+    if (!canManageConfig && canSendBroadcasts && subTab !== 'broadcast') {
+      setSubTab('broadcast');
+    }
+  }, [canManageConfig, canSendBroadcasts, subTab]);
+
+  const canEditBroadcast = canManageConfig || canSendBroadcasts;
+  const canPublishCurrent =
+    subTab === 'broadcast' ? canEditBroadcast : canManageConfig;
 
   const togglePlatform = (
     field: 'maintenanceTargetPlatforms' | 'broadcastTargetPlatforms',
@@ -113,6 +176,7 @@ export function AdminPolicyBroadcastStudio({
   };
 
   const applyMaintenancePreset = (preset: 'quick_15m' | 'major_1h' | 'emergency' | 'clear') => {
+    if (!canManageConfig) return;
     const now = Date.now();
     if (preset === 'clear') {
       setGlobalConfig((c) => ({
@@ -134,14 +198,17 @@ export function AdminPolicyBroadcastStudio({
         maintenanceIcon: 'wrench',
         maintenanceTitleAr: 'صيانة سريعة لتحسين الأداء',
         maintenanceTitleEn: 'Quick Performance Maintenance',
+        maintenanceTitleFr: 'Maintenance rapide de performance',
         maintenanceMessageAr: 'نقوم بتحديث سريع للخوادم وتحسين سرعة الاستجابة. سنعود خلال دقائق بإذن الله.',
         maintenanceMessageEn: 'We are performing a quick server optimization. Back in a few minutes.',
+        maintenanceMessageFr: 'Nous effectuons une optimisation rapide des serveurs. Retour dans quelques minutes.',
         maintenanceScheduledStartAt: null,
         maintenanceEstimatedEndAt: now + 15 * 60 * 1000,
         maintenanceShowCountdown: true,
         maintenanceProgressPercent: 45,
         maintenanceProgressLabelAr: 'تحسين قواعد البيانات...',
         maintenanceProgressLabelEn: 'Optimizing databases...',
+        maintenanceProgressLabelFr: 'Optimisation des bases de données...',
       }));
       return;
     }
@@ -154,22 +221,24 @@ export function AdminPolicyBroadcastStudio({
         maintenanceIcon: 'sparkles',
         maintenanceTitleAr: 'ترقية كبرى لمنظومة مِشكاة',
         maintenanceTitleEn: 'Major Mishkah System Upgrade',
+        maintenanceTitleFr: 'Mise à niveau majeure de Mishkah',
         maintenanceMessageAr: 'نعمل حالياً على ترقية شاملة لمحرك التجويد والختمة السحابية.',
         maintenanceMessageEn: 'We are upgrading the Tajweed engine and cloud Khatmah infrastructure.',
+        maintenanceMessageFr: 'Nous mettons à niveau le moteur Tajweed et l’infrastructure Khatmah.',
         maintenanceEstimatedEndAt: now + 60 * 60 * 1000,
         maintenanceShowCountdown: true,
         maintenanceProgressPercent: 30,
         maintenanceProgressLabelAr: 'ترقية الخزنة السحابية...',
         maintenanceProgressLabelEn: 'Upgrading cloud vault...',
+        maintenanceProgressLabelFr: 'Mise à niveau du coffre cloud...',
         maintenanceChecklist: [
-          { id: 's1', labelAr: 'النسخ الاحتياطي المشفر', labelEn: 'Encrypted Backup', status: 'done' },
-          { id: 's2', labelAr: 'تحديث خدمات المزامنة', labelEn: 'Sync Engine Upgrade', status: 'in_progress' },
-          { id: 's3', labelAr: 'فحص الأمان النهائي', labelEn: 'Final Security Check', status: 'pending' },
+          { id: 's1', labelAr: 'النسخ الاحتياطي المشفر', labelEn: 'Encrypted Backup', labelFr: 'Sauvegarde chiffrée', status: 'done' },
+          { id: 's2', labelAr: 'تحديث خدمات المزامنة', labelEn: 'Sync Engine Upgrade', labelFr: 'Mise à jour synchro', status: 'in_progress' },
+          { id: 's3', labelAr: 'فحص الأمان النهائي', labelEn: 'Final Security Check', labelFr: 'Contrôle sécurité final', status: 'pending' },
         ],
       }));
       return;
     }
-    // emergency
     setGlobalConfig((c) => ({
       ...c,
       maintenanceMode: true,
@@ -178,14 +247,24 @@ export function AdminPolicyBroadcastStudio({
       maintenanceIcon: 'alert',
       maintenanceTitleAr: 'صيانة أمنية طارئة',
       maintenanceTitleEn: 'Emergency Security Maintenance',
+      maintenanceTitleFr: 'Maintenance de sécurité d’urgence',
       maintenanceMessageAr: 'تم إيقاف الوصول مؤقتاً لإجراء فحص أمني عاجل وحماية بيانات المستخدمين.',
       maintenanceMessageEn: 'Access is temporarily paused for urgent security hardening.',
+      maintenanceMessageFr: 'L’accès est temporairement suspendu pour un renforcement de sécurité urgent.',
       maintenanceEstimatedEndAt: now + 30 * 60 * 1000,
       maintenanceAllowOfflineBypass: true,
     }));
   };
 
-  const applyBroadcastTemplate = (tpl: 'update' | 'celebration' | 'maint_warn' | 'security') => {
+  const applyBroadcastTemplate = (tpl: 'update' | 'celebration' | 'maint_warn' | 'security' | 'clear') => {
+    if (!canEditBroadcast) return;
+    if (tpl === 'clear') {
+      setGlobalConfig((c) => ({
+        ...c,
+        broadcastEnabled: false,
+      }));
+      return;
+    }
     const newId = `bc-${Date.now()}`;
     if (tpl === 'update') {
       setGlobalConfig((c) => ({
@@ -200,12 +279,15 @@ export function AdminPolicyBroadcastStudio({
         broadcastBody: 'يتضمن تحسينات في الأداء وميزات جديدة للختمة والتجويد.',
         broadcastTitleAr: 'إصدار جديد من مِشكاة متاح الآن',
         broadcastTitleEn: 'New Mishkah Update Available',
+        broadcastTitleFr: 'Nouvelle mise à jour Mishkah disponible',
         broadcastBodyAr: 'يتضمن تحسينات في الأداء وميزات جديدة للختمة والتجويد.',
         broadcastBodyEn: 'Includes performance upgrades and new Khatmah & Tajweed features.',
+        broadcastBodyFr: 'Inclut des améliorations de performance et de nouvelles fonctions Khatmah.',
         broadcastCtaAction: 'open_sheet',
         broadcastCtaTarget: 'updates',
         broadcastCtaLabelAr: 'عرض التحديث',
         broadcastCtaLabelEn: 'View Update',
+        broadcastCtaLabelFr: 'Voir la mise à jour',
         broadcastDismissible: true,
         broadcastRequireAcknowledge: false,
       }));
@@ -222,12 +304,15 @@ export function AdminPolicyBroadcastStudio({
         broadcastBody: 'لا تنسَ وردك اليومي من القرآن الكريم والأذكار.',
         broadcastTitleAr: 'تقبّل الله طاعتكم وختماتكم',
         broadcastTitleEn: 'May Allah Accept Your Worship',
+        broadcastTitleFr: 'Qu’Allah accepte vos adorations',
         broadcastBodyAr: 'لا تنسَ وردك اليومي من القرآن الكريم والأذكار.',
         broadcastBodyEn: 'Remember your daily Quran Wird and Adhkar.',
+        broadcastBodyFr: 'N’oubliez pas votre lecture quotidienne du Coran et vos Adhkar.',
         broadcastCtaAction: 'open_sheet',
         broadcastCtaTarget: 'quran',
         broadcastCtaLabelAr: 'افتح المصحف',
         broadcastCtaLabelEn: 'Open Quran',
+        broadcastCtaLabelFr: 'Ouvrir le Coran',
         broadcastDismissible: true,
         broadcastRequireAcknowledge: false,
       }));
@@ -244,10 +329,13 @@ export function AdminPolicyBroadcastStudio({
         broadcastBody: 'سيتم إجراء تحديث للخوادم خلال الساعات القادمة لمدة 15 دقيقة.',
         broadcastTitleAr: 'صيانة مجدولة قريباً',
         broadcastTitleEn: 'Upcoming Scheduled Maintenance',
+        broadcastTitleFr: 'Maintenance programmée prochainement',
         broadcastBodyAr: 'سيتم إجراء تحديث للخوادم خلال الساعات القادمة لمدة 15 دقيقة.',
         broadcastBodyEn: 'Brief 15-minute server maintenance scheduled soon.',
+        broadcastBodyFr: 'Brève maintenance serveur de 15 minutes prévue bientôt.',
         broadcastCtaAction: 'none',
         broadcastDismissible: true,
+        broadcastRequireAcknowledge: false,
       }));
     } else {
       setGlobalConfig((c) => ({
@@ -262,8 +350,10 @@ export function AdminPolicyBroadcastStudio({
         broadcastBody: 'يرجى التأكد من تفعيل المزامنة السحابية وحفظ نسخة احتياطية.',
         broadcastTitleAr: 'تنبيه أمني هام للمستخدمين',
         broadcastTitleEn: 'Important Security Notice',
+        broadcastTitleFr: 'Avis de sécurité important',
         broadcastBodyAr: 'يرجى التأكد من تفعيل المزامنة السحابية وحفظ نسخة احتياطية.',
         broadcastBodyEn: 'Please ensure cloud sync and local backup are enabled.',
+        broadcastBodyFr: 'Veuillez activer la synchronisation cloud et la sauvegarde locale.',
         broadcastRequireAcknowledge: true,
         broadcastDismissible: false,
       }));
@@ -271,11 +361,12 @@ export function AdminPolicyBroadcastStudio({
   };
 
   const addChecklistStep = () => {
-    if (!newStepAr.trim() && !newStepEn.trim()) return;
+    if (!newStepAr.trim() && !newStepEn.trim() && !newStepFr.trim()) return;
     const item: MaintenanceChecklistItem = {
       id: `step-${Date.now()}`,
-      labelAr: newStepAr.trim() || newStepEn.trim(),
-      labelEn: newStepEn.trim() || newStepAr.trim(),
+      labelAr: newStepAr.trim() || newStepEn.trim() || newStepFr.trim(),
+      labelEn: newStepEn.trim() || newStepAr.trim() || newStepFr.trim(),
+      labelFr: newStepFr.trim() || newStepEn.trim() || newStepAr.trim(),
       status: 'pending',
     };
     setGlobalConfig((c) => ({
@@ -284,6 +375,7 @@ export function AdminPolicyBroadcastStudio({
     }));
     setNewStepAr('');
     setNewStepEn('');
+    setNewStepFr('');
   };
 
   const cycleChecklistStatus = (id: string) => {
@@ -308,28 +400,36 @@ export function AdminPolicyBroadcastStudio({
     setNewWhitelistEmail('');
   };
 
+  const inputClass =
+    'w-full rounded-xl bg-slate-950/75 border border-white/15 px-3 py-2 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-amber-300/60 transition';
+
   return (
     <div className="space-y-5">
-      {/* Sub-navigation inside Studio */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
-        <div className="flex flex-wrap gap-1.5">
+      {/* Studio Sub-Navigation */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {[
             {
               id: 'maintenance' as const,
               icon: Shield,
-              label: L('استوديو سياسة الصيانة', 'Politique de Maintenance', 'Maintenance Policy Studio'),
-              badge: globalConfig.maintenanceMode ? 'ON' : undefined,
+              label: L('استوديو سياسة الصيانة', 'Politique Maintenance', 'Maintenance Studio'),
+              badge: globalConfig.maintenanceMode ? 'ACTIVE' : undefined,
+              badgeTone: 'rose',
+              locked: !canManageConfig,
             },
             {
               id: 'broadcast' as const,
               icon: Megaphone,
-              label: L('استوديو نشر الإعلانات', 'Studio Annonces', 'Broadcast Studio'),
+              label: L('استوديو البث والإعلانات', 'Studio Annonces', 'Broadcast Studio'),
               badge: globalConfig.broadcastEnabled ? 'LIVE' : undefined,
+              badgeTone: 'emerald',
+              locked: !canEditBroadcast,
             },
             {
               id: 'flags' as const,
               icon: Sliders,
-              label: L('بوابة الإصدار والميزات', 'Version & Flags', 'Version Gate & Flags'),
+              label: L('بوابة الإصدار والميزات', 'Version & Flags', 'Version & Feature Flags'),
+              locked: !canManageConfig,
             },
           ].map((item) => {
             const Icon = item.icon;
@@ -339,16 +439,23 @@ export function AdminPolicyBroadcastStudio({
                 key={item.id}
                 type="button"
                 onClick={() => setSubTab(item.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition whitespace-nowrap ${
                   active
-                    ? 'bg-amber-400/20 border-amber-300/60 text-amber-100'
-                    : 'bg-white/[0.04] border-white/10 text-white/65 hover:text-white'
+                    ? 'bg-gradient-to-r from-amber-400/20 to-emerald-400/15 border-amber-300/55 text-amber-100 shadow-[0_4px_20px_rgba(251,191,36,0.12)]'
+                    : 'bg-white/[0.03] border-white/10 text-white/65 hover:text-white hover:bg-white/[0.07]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
                 <span>{item.label}</span>
+                {item.locked && <Lock className="w-3 h-3 text-white/40" />}
                 {item.badge && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-emerald-400/25 text-emerald-200 border border-emerald-400/40">
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[9px] font-black border ${
+                      item.badgeTone === 'rose'
+                        ? 'bg-rose-500/25 text-rose-200 border-rose-400/45'
+                        : 'bg-emerald-500/25 text-emerald-200 border-emerald-400/45'
+                    }`}
+                  >
                     {item.badge}
                   </span>
                 )}
@@ -356,114 +463,171 @@ export function AdminPolicyBroadcastStudio({
             );
           })}
         </div>
+
+        {hasUnsavedChanges && (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-300/40 text-[10px] font-black text-amber-200">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-300 animate-ping" />
+            {L('تغييرات غير منشورة', 'Modifications non publiées', 'Unsaved Draft')}
+          </span>
+        )}
       </div>
+
+      {/* Role-scoped Notice if Moderator/Auditor */}
+      {!canManageConfig && (
+        <div className="rounded-2xl px-4 py-3 bg-sky-500/10 border border-sky-400/30 flex items-center gap-2.5 text-xs text-sky-100">
+          <Lock className="w-4 h-4 text-sky-300 shrink-0" />
+          <span>
+            {canSendBroadcasts
+              ? L(
+                  'وضع المشرف المحدود: يمكنك تعديل ونشر الإعلانات فقط. سياسات الصيانة والميزات مقفولة للمدير.',
+                  'Mode Modérateur : vous pouvez publier des annonces uniquement.',
+                  'Scoped Moderator Mode: You can manage & publish Broadcasts. Maintenance & Feature Flags require Admin.'
+                )
+              : L(
+                  'وضع التدقيق للقراءة فقط: لا يمكنك تعديل الإعدادات السحابية.',
+                  'Mode lecture seule : aucune modification autorisée.',
+                  'Read-Only Auditor Mode: Configuration edits are locked.'
+                )}
+          </span>
+        </div>
+      )}
 
       {/* SUB-TAB 1: MAINTENANCE POLICY STUDIO */}
       {subTab === 'maintenance' && (
         <div className="space-y-4">
-          {/* Quick Presets + Master Toggle */}
-          <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/10 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-white/70">
-                {L('قوالب صيانة سريعة:', 'Préréglages :', 'Quick Presets:')}
+          {/* Quick Presets + Master Switch */}
+          <div className="rounded-2xl p-4 bg-gradient-to-r from-white/[0.05] to-white/[0.02] border border-white/10 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold text-white/60 me-1">
+                {L('قوالب سريعة:', 'Préréglages :', 'Presets:')}
               </span>
               <button
                 type="button"
+                disabled={!canManageConfig}
                 onClick={() => applyMaintenancePreset('quick_15m')}
-                className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-300/30 text-[11px] font-bold text-amber-100"
+                className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-300/30 text-[11px] font-bold text-amber-100 disabled:opacity-40 transition"
               >
                 {L('صيانة سريعة (15د)', 'Rapide 15m', 'Quick 15m')}
               </button>
               <button
                 type="button"
+                disabled={!canManageConfig}
                 onClick={() => applyMaintenancePreset('major_1h')}
-                className="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-300/30 text-[11px] font-bold text-indigo-100"
+                className="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-300/30 text-[11px] font-bold text-indigo-100 disabled:opacity-40 transition"
               >
                 {L('ترقية كبرى (1س)', 'Majeure 1h', 'Major 1h')}
               </button>
               <button
                 type="button"
+                disabled={!canManageConfig}
                 onClick={() => applyMaintenancePreset('emergency')}
-                className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-300/30 text-[11px] font-bold text-rose-100"
+                className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-300/30 text-[11px] font-bold text-rose-100 disabled:opacity-40 transition"
               >
-                {L('طوارئ', 'Urgence', 'Emergency')}
+                {L('طوارئ أمنية', 'Urgence', 'Emergency')}
               </button>
               <button
                 type="button"
+                disabled={!canManageConfig}
                 onClick={() => applyMaintenancePreset('clear')}
-                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-white/80"
+                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-white/80 disabled:opacity-40 transition"
               >
-                {L('إيقاف وإعادة ضبط', 'Réinitialiser', 'Reset / Off')}
+                {L('إعادة ضبط', 'Réinitialiser', 'Reset')}
               </button>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setShowMaintPreview((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-xs font-bold text-sky-100"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition ${
+                  showMaintPreview
+                    ? 'bg-sky-500/25 border-sky-400/50 text-sky-100'
+                    : 'bg-sky-500/10 hover:bg-sky-500/20 border-sky-400/30 text-sky-200'
+                }`}
               >
                 <Eye className="w-3.5 h-3.5" />
-                {showMaintPreview ? L('إخفاء المعاينة', 'Masquer aperçu', 'Hide Preview') : L('معاينة حية', 'Aperçu live', 'Live Preview')}
+                {showMaintPreview ? L('إخفاء المعاينة', 'Masquer', 'Hide Preview') : L('معاينة حية', 'Aperçu', 'Live Preview')}
               </button>
-              <label className="inline-flex items-center gap-2 cursor-pointer px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-400/35">
-                <input
-                  type="checkbox"
-                  checked={globalConfig.maintenanceMode}
-                  onChange={(e) => setGlobalConfig((c) => ({ ...c, maintenanceMode: e.target.checked }))}
-                  className="accent-rose-500 w-4 h-4"
-                />
+              <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-400/30">
                 <span className="text-xs font-black text-rose-100">
-                  {L('تفعيل الصيانة الآن', 'Activer maintenant', 'Maintenance ON')}
+                  {L('وضع الصيانة', 'Maintenance', 'Maintenance')}
                 </span>
-              </label>
+                <GlassToggle
+                  checked={globalConfig.maintenanceMode}
+                  disabled={!canManageConfig}
+                  accent="rose"
+                  onChange={(next) => setGlobalConfig((c) => ({ ...c, maintenanceMode: next }))}
+                />
+              </div>
             </div>
           </div>
 
           {showMaintPreview && (
-            <div className="space-y-2">
-              <p className="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
-                <Eye className="w-3.5 h-3.5" />
-                {L('معاينة حية لشاشة الصيانة كما ستظهر للمستخدم:', 'Aperçu en direct :', 'Live User-Facing Preview:')}
-              </p>
-              <MaintenanceGateOverlay
-                config={globalConfig}
-                isAdminUser={false}
-                platform="web"
-                offlineBypassAccepted={false}
-                onAcceptOfflineBypass={() => {}}
-                onRefreshStatus={() => {}}
-                previewMode
-                previewForceHardLock
-              />
+            <div className="rounded-2xl p-4 bg-black/40 border border-sky-400/25 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
+                  <Eye className="w-3.5 h-3.5" />
+                  {L('معاينة حية لشاشة الصيانة كما ستظهر للمستخدم:', 'Aperçu en direct :', 'Live User-Facing Preview:')}
+                </p>
+                <div className="flex items-center gap-1 bg-white/5 rounded-lg p-0.5 border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewFrame('desktop')}
+                    className={`p-1 rounded-md ${previewFrame === 'desktop' ? 'bg-sky-500/25 text-sky-100' : 'text-white/50'}`}
+                    title="Desktop frame"
+                  >
+                    <Monitor className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewFrame('mobile')}
+                    className={`p-1 rounded-md ${previewFrame === 'mobile' ? 'bg-sky-500/25 text-sky-100' : 'text-white/50'}`}
+                    title="Mobile frame"
+                  >
+                    <Smartphone className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+              <div className={previewFrame === 'mobile' ? 'max-w-[360px] mx-auto' : 'w-full'}>
+                <MaintenanceGateOverlay
+                  config={globalConfig}
+                  isAdminUser={false}
+                  platform={previewFrame === 'mobile' ? 'android' : 'web'}
+                  offlineBypassAccepted={false}
+                  onAcceptOfflineBypass={() => {}}
+                  onRefreshStatus={() => {}}
+                  previewMode
+                  previewForceHardLock
+                />
+              </div>
             </div>
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Mode, Theme, Icon & Content */}
-            <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/10 space-y-3.5">
+            {/* Mode, Theme, Icon & Multilingual Content */}
+            <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-3.5">
               <h4 className="text-xs font-black text-amber-200 flex items-center gap-2">
                 <Palette className="w-4 h-4" />
                 {L('نمط الصيانة والمظهر والمحتوى', 'Mode, Thème & Contenu', 'Mode, Theme & Content')}
               </h4>
 
-              {/* Mode Type */}
               <div className="grid grid-cols-3 gap-2">
                 {(
                   [
                     ['full_lock', L('إغلاق كامل', 'Blocage total', 'Full Lock')],
                     ['graceful_countdown', L('عد تنازلي مسبق', 'Compte à rebours', 'Pre-Countdown')],
-                    ['read_only_banner', L('شريط تنبيه فقط', 'Bannière lecture', 'Notice Banner')],
+                    ['read_only_banner', L('شريط تنبيه', 'Bannière', 'Notice Banner')],
                   ] as [MaintenanceModeType, string][]
                 ).map(([m, label]) => (
                   <button
                     key={m}
                     type="button"
+                    disabled={!canManageConfig}
                     onClick={() => setGlobalConfig((c) => ({ ...c, maintenanceModeType: m }))}
                     className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition ${
                       globalConfig.maintenanceModeType === m
-                        ? 'bg-amber-400/20 border-amber-300 text-amber-100'
-                        : 'bg-white/5 border-white/10 text-white/60'
+                        ? 'bg-amber-400/20 border-amber-300/60 text-amber-100'
+                        : 'bg-white/5 border-white/10 text-white/60 hover:text-white'
                     }`}
                   >
                     {label}
@@ -471,14 +635,14 @@ export function AdminPolicyBroadcastStudio({
                 ))}
               </div>
 
-              {/* Theme & Icon */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] text-white/60 mb-1">{L('السمة اللونية', 'Thème', 'Theme')}</label>
                   <select
+                    disabled={!canManageConfig}
                     value={globalConfig.maintenanceTheme}
                     onChange={(e) => setGlobalConfig((c) => ({ ...c, maintenanceTheme: e.target.value as MaintenanceTheme }))}
-                    className="w-full rounded-xl bg-slate-900/90 border border-white/15 px-2.5 py-2 text-xs text-white"
+                    className={inputClass}
                   >
                     <option value="amber_gold">{L('ذهبي دافئ (Amber)', 'Ambre Doré', 'Amber Gold')}</option>
                     <option value="emerald_serenity">{L('زمردي هادئ (Emerald)', 'Émeraude', 'Emerald Serenity')}</option>
@@ -489,9 +653,10 @@ export function AdminPolicyBroadcastStudio({
                 <div>
                   <label className="block text-[10px] text-white/60 mb-1">{L('الأيقونة', 'Icône', 'Icon')}</label>
                   <select
+                    disabled={!canManageConfig}
                     value={globalConfig.maintenanceIcon}
                     onChange={(e) => setGlobalConfig((c) => ({ ...c, maintenanceIcon: e.target.value as MaintenanceIconType }))}
-                    className="w-full rounded-xl bg-slate-900/90 border border-white/15 px-2.5 py-2 text-xs text-white"
+                    className={inputClass}
                   >
                     <option value="shield">{L('درع الأمان (Shield)', 'Bouclier', 'Shield')}</option>
                     <option value="wrench">{L('أداة صيانة (Wrench)', 'Clé', 'Wrench')}</option>
@@ -502,24 +667,34 @@ export function AdminPolicyBroadcastStudio({
                 </div>
               </div>
 
-              {/* Language Tabs for Title & Message */}
-              <div className="flex gap-1.5 pt-1">
-                {(['ar', 'en', 'fr'] as const).map((lng) => (
-                  <button
-                    key={lng}
-                    type="button"
-                    onClick={() => setLangTab(lng)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
-                      langTab === lng ? 'bg-white/15 border-white/40 text-white' : 'bg-white/5 border-white/10 text-white/50'
-                    }`}
-                  >
-                    {lng.toUpperCase()}
-                  </button>
-                ))}
+              {/* Language Switcher for Title, Message, Support Label */}
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-[10px] text-white/55 flex items-center gap-1">
+                  <Languages className="w-3.5 h-3.5 text-amber-300" />
+                  {L('تحرير النصوص حسب اللغة:', 'Langue d’édition :', 'Edit Content Locale:')}
+                </span>
+                <div className="flex gap-1">
+                  {(['ar', 'en', 'fr'] as const).map((lng) => (
+                    <button
+                      key={lng}
+                      type="button"
+                      onClick={() => setLangTab(lng)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black border transition ${
+                        langTab === lng
+                          ? 'bg-amber-400/20 border-amber-300/50 text-amber-100'
+                          : 'bg-white/5 border-white/10 text-white/50 hover:text-white'
+                      }`}
+                    >
+                      {lng.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <input
                 type="text"
+                disabled={!canManageConfig}
+                dir={langTab === 'ar' ? 'rtl' : 'ltr'}
                 value={
                   langTab === 'ar'
                     ? globalConfig.maintenanceTitleAr
@@ -539,11 +714,13 @@ export function AdminPolicyBroadcastStudio({
                   }));
                 }}
                 placeholder={L('عنوان شاشة الصيانة...', 'Titre...', 'Maintenance title...')}
-                className="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3 py-2 text-xs text-white"
+                className={inputClass}
               />
 
               <textarea
                 rows={3}
+                disabled={!canManageConfig}
+                dir={langTab === 'ar' ? 'rtl' : 'ltr'}
                 value={
                   langTab === 'ar'
                     ? globalConfig.maintenanceMessageAr
@@ -563,12 +740,12 @@ export function AdminPolicyBroadcastStudio({
                   }));
                 }}
                 placeholder={L('رسالة الصيانة التفصيلية...', 'Message...', 'Detailed maintenance message...')}
-                className="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3 py-2 text-xs text-white"
+                className={inputClass}
               />
             </div>
 
             {/* Scheduling & Countdown */}
-            <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/10 space-y-3.5">
+            <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-3.5">
               <h4 className="text-xs font-black text-sky-200 flex items-center gap-2">
                 <CalendarClock className="w-4 h-4" />
                 {L('الجدولة الزمنية والعد التنازلي', 'Planification & Compte à rebours', 'Scheduling & Countdown')}
@@ -581,11 +758,12 @@ export function AdminPolicyBroadcastStudio({
                   </label>
                   <input
                     type="datetime-local"
+                    disabled={!canManageConfig}
                     value={toLocalDatetimeValue(globalConfig.maintenanceScheduledStartAt)}
                     onChange={(e) =>
                       setGlobalConfig((c) => ({ ...c, maintenanceScheduledStartAt: fromLocalDatetimeValue(e.target.value) }))
                     }
-                    className="w-full rounded-xl bg-slate-900/80 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                    className={inputClass}
                   />
                 </div>
                 <div>
@@ -594,11 +772,12 @@ export function AdminPolicyBroadcastStudio({
                   </label>
                   <input
                     type="datetime-local"
+                    disabled={!canManageConfig}
                     value={toLocalDatetimeValue(globalConfig.maintenanceEstimatedEndAt)}
                     onChange={(e) =>
                       setGlobalConfig((c) => ({ ...c, maintenanceEstimatedEndAt: fromLocalDatetimeValue(e.target.value) }))
                     }
-                    className="w-full rounded-xl bg-slate-900/80 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                    className={inputClass}
                   />
                 </div>
               </div>
@@ -608,19 +787,21 @@ export function AdminPolicyBroadcastStudio({
                   <button
                     key={mins}
                     type="button"
+                    disabled={!canManageConfig}
                     onClick={() =>
                       setGlobalConfig((c) => ({
                         ...c,
                         maintenanceEstimatedEndAt: Date.now() + mins * 60 * 1000,
                       }))
                     }
-                    className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-[10px] font-bold text-white/80"
+                    className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-[10px] font-bold text-white/80 disabled:opacity-40"
                   >
                     +{mins >= 60 ? `${mins / 60}h` : `${mins}m`}
                   </button>
                 ))}
                 <button
                   type="button"
+                  disabled={!canManageConfig}
                   onClick={() =>
                     setGlobalConfig((c) => ({
                       ...c,
@@ -628,103 +809,128 @@ export function AdminPolicyBroadcastStudio({
                       maintenanceEstimatedEndAt: null,
                     }))
                   }
-                  className="px-2 py-1 rounded-lg bg-rose-500/15 border border-rose-400/30 text-[10px] font-bold text-rose-200"
+                  className="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-400/30 text-[10px] font-bold text-rose-200 disabled:opacity-40"
                 >
                   {L('مسح الأوقات', 'Effacer', 'Clear')}
                 </button>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                {[
-                  ['maintenanceShowCountdown', L('عرض العد التنازلي', 'Afficher chrono', 'Show Countdown')],
-                  ['maintenanceAutoDisableAtEnd', L('إنهاء تلقائي عند الموعد', 'Fin auto', 'Auto-End')],
-                  ['maintenanceShowRefreshButton', L('زر فحص الحالة', 'Bouton actualiser', 'Refresh Button')],
-                ].map(([key, label]) => (
-                  <label
+                {(
+                  [
+                    ['maintenanceShowCountdown', L('العد التنازلي', 'Chrono', 'Countdown')],
+                    ['maintenanceAutoDisableAtEnd', L('إنهاء تلقائي', 'Fin auto', 'Auto-End')],
+                    ['maintenanceShowRefreshButton', L('زر الفحص', 'Actualiser', 'Refresh Btn')],
+                  ] as const
+                ).map(([key, label]) => (
+                  <div
                     key={key}
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/60 border border-white/10 text-[11px] text-white/85 cursor-pointer"
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950/60 border border-white/10 text-[11px] text-white/85"
                   >
-                    <span>{label}</span>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(globalConfig[key as keyof GlobalAdminConfig])}
-                      onChange={(e) => setGlobalConfig((c) => ({ ...c, [key]: e.target.checked }))}
-                      className="accent-amber-400 w-3.5 h-3.5"
+                    <span className="truncate">{label}</span>
+                    <GlassToggle
+                      checked={Boolean(globalConfig[key])}
+                      disabled={!canManageConfig}
+                      accent="sky"
+                      onChange={(next) => setGlobalConfig((c) => ({ ...c, [key]: next }))}
                     />
-                  </label>
+                  </div>
                 ))}
               </div>
 
-              {/* Support URL */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                 <input
                   type="url"
+                  disabled={!canManageConfig}
                   value={globalConfig.maintenanceSupportUrl}
                   onChange={(e) => setGlobalConfig((c) => ({ ...c, maintenanceSupportUrl: e.target.value }))}
                   placeholder="https://status.example.com"
-                  className="rounded-xl bg-slate-900/80 border border-white/15 px-3 py-1.5 text-xs text-white"
+                  className={inputClass}
                   dir="ltr"
                 />
                 <input
                   type="text"
-                  value={isAr ? globalConfig.maintenanceSupportLabelAr : globalConfig.maintenanceSupportLabelEn}
-                  onChange={(e) =>
+                  disabled={!canManageConfig}
+                  dir={langTab === 'ar' ? 'rtl' : 'ltr'}
+                  value={
+                    langTab === 'ar'
+                      ? globalConfig.maintenanceSupportLabelAr
+                      : langTab === 'fr'
+                        ? globalConfig.maintenanceSupportLabelFr
+                        : globalConfig.maintenanceSupportLabelEn
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
                     setGlobalConfig((c) => ({
                       ...c,
-                      ...(isAr ? { maintenanceSupportLabelAr: e.target.value } : { maintenanceSupportLabelEn: e.target.value }),
-                    }))
-                  }
-                  placeholder={L('نص زر الدعم...', 'Label support...', 'Support button label...')}
-                  className="rounded-xl bg-slate-900/80 border border-white/15 px-3 py-1.5 text-xs text-white"
+                      ...(langTab === 'ar'
+                        ? { maintenanceSupportLabelAr: val }
+                        : langTab === 'fr'
+                          ? { maintenanceSupportLabelFr: val }
+                          : { maintenanceSupportLabelEn: val }),
+                    }));
+                  }}
+                  placeholder={L(`نص زر الدعم (${langTab.toUpperCase()})...`, `Label support (${langTab.toUpperCase()})...`, `Support label (${langTab.toUpperCase()})...`)}
+                  className={inputClass}
                 />
               </div>
             </div>
 
             {/* Progress Bar & Live Checklist */}
-            <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/10 space-y-3.5">
+            <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-3.5">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-black text-emerald-200 flex items-center gap-2">
                   <ListChecks className="w-4 h-4" />
                   {L('شريط التقدم وقائمة المراحل الحية', 'Progression & Étapes', 'Progress Bar & Live Checklist')}
                 </h4>
-                <label className="inline-flex items-center gap-1.5 text-[11px] text-white/75 cursor-pointer">
-                  <input
-                    type="checkbox"
+                <div className="flex items-center gap-2 text-[11px] text-white/75">
+                  <span>{L('شريط التقدم', 'Barre', 'Progress')}</span>
+                  <GlassToggle
                     checked={globalConfig.maintenanceProgressPercent !== null}
-                    onChange={(e) =>
-                      setGlobalConfig((c) => ({
-                        ...c,
-                        maintenanceProgressPercent: e.target.checked ? 50 : null,
-                      }))
+                    disabled={!canManageConfig}
+                    accent="emerald"
+                    onChange={(next) =>
+                      setGlobalConfig((c) => ({ ...c, maintenanceProgressPercent: next ? 50 : null }))
                     }
-                    className="accent-emerald-400"
                   />
-                  {L('تفعيل شريط التقدم', 'Barre progression', 'Progress Bar')}
-                </label>
+                </div>
               </div>
 
               {globalConfig.maintenanceProgressPercent !== null && (
-                <div className="space-y-2 p-3 rounded-xl bg-slate-900/60 border border-white/10">
-                  <div className="flex items-center justify-between text-xs">
+                <div className="space-y-2 p-3 rounded-xl bg-slate-950/60 border border-white/10">
+                  <div className="flex items-center justify-between text-xs gap-2">
                     <input
                       type="text"
-                      value={isAr ? globalConfig.maintenanceProgressLabelAr : globalConfig.maintenanceProgressLabelEn}
-                      onChange={(e) =>
+                      disabled={!canManageConfig}
+                      dir={langTab === 'ar' ? 'rtl' : 'ltr'}
+                      value={
+                        langTab === 'ar'
+                          ? globalConfig.maintenanceProgressLabelAr
+                          : langTab === 'fr'
+                            ? globalConfig.maintenanceProgressLabelFr
+                            : globalConfig.maintenanceProgressLabelEn
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
                         setGlobalConfig((c) => ({
                           ...c,
-                          ...(isAr
-                            ? { maintenanceProgressLabelAr: e.target.value }
-                            : { maintenanceProgressLabelEn: e.target.value }),
-                        }))
-                      }
-                      className="bg-transparent border-b border-white/15 text-xs text-white focus:outline-none w-2/3"
+                          ...(langTab === 'ar'
+                            ? { maintenanceProgressLabelAr: val }
+                            : langTab === 'fr'
+                              ? { maintenanceProgressLabelFr: val }
+                              : { maintenanceProgressLabelEn: val }),
+                        }));
+                      }}
+                      placeholder={`Progress label (${langTab.toUpperCase()})`}
+                      className="bg-transparent border-b border-white/15 text-xs text-white focus:outline-none flex-1 pb-0.5"
                     />
-                    <span className="font-mono font-black text-emerald-300">
+                    <span className="font-mono font-black text-emerald-300 shrink-0">
                       {globalConfig.maintenanceProgressPercent}%
                     </span>
                   </div>
                   <input
                     type="range"
+                    disabled={!canManageConfig}
                     min={0}
                     max={100}
                     value={globalConfig.maintenanceProgressPercent}
@@ -736,27 +942,40 @@ export function AdminPolicyBroadcastStudio({
                 </div>
               )}
 
-              {/* Checklist Builder */}
               <div className="space-y-2">
-                <div className="flex gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] gap-2">
                   <input
                     type="text"
+                    disabled={!canManageConfig}
                     value={newStepAr}
                     onChange={(e) => setNewStepAr(e.target.value)}
-                    placeholder={L('مرحلة جديدة (عربي)...', 'Étape (AR)...', 'Step (AR)...')}
-                    className="flex-1 rounded-xl bg-slate-900/80 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                    placeholder={L('مرحلة (AR)...', 'Étape (AR)...', 'Step (AR)...')}
+                    className={inputClass}
                   />
                   <input
                     type="text"
+                    disabled={!canManageConfig}
+                    dir="ltr"
                     value={newStepEn}
                     onChange={(e) => setNewStepEn(e.target.value)}
                     placeholder="Step (EN)..."
-                    className="flex-1 rounded-xl bg-slate-900/80 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                    className={inputClass}
+                  />
+                  <input
+                    type="text"
+                    disabled={!canManageConfig}
+                    dir="ltr"
+                    value={newStepFr}
+                    onChange={(e) => setNewStepFr(e.target.value)}
+                    placeholder="Étape (FR)..."
+                    className={inputClass}
                   />
                   <button
                     type="button"
+                    disabled={!canManageConfig}
                     onClick={addChecklistStep}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 text-xs font-bold"
+                    className="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-100 text-xs font-bold flex items-center justify-center disabled:opacity-40"
+                    aria-label={L('إضافة مرحلة', 'Ajouter étape', 'Add step')}
                   >
                     <Plus className="w-4 h-4" />
                   </button>
@@ -766,16 +985,17 @@ export function AdminPolicyBroadcastStudio({
                   {(globalConfig.maintenanceChecklist || []).map((step) => (
                     <div
                       key={step.id}
-                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-900/60 border border-white/10 text-xs"
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-950/60 border border-white/10 text-xs"
                     >
                       <button
                         type="button"
+                        disabled={!canManageConfig}
                         onClick={() => cycleChecklistStatus(step.id)}
                         className="flex items-center gap-2 text-start flex-1 min-w-0"
                         title={L('انقر لتغيير الحالة', 'Cliquer pour changer', 'Click to cycle status')}
                       >
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                             step.status === 'done'
                               ? 'bg-emerald-500/25 text-emerald-200'
                               : step.status === 'in_progress'
@@ -785,20 +1005,24 @@ export function AdminPolicyBroadcastStudio({
                         >
                           {step.status}
                         </span>
-                        <span className="truncate text-white/90">{isAr ? step.labelAr : step.labelEn}</span>
+                        <span className="truncate text-white/90">
+                          {isAr ? step.labelAr : isFr ? step.labelFr || step.labelEn : step.labelEn}
+                        </span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setGlobalConfig((c) => ({
-                            ...c,
-                            maintenanceChecklist: (c.maintenanceChecklist || []).filter((s) => s.id !== step.id),
-                          }))
-                        }
-                        className="text-rose-300/80 hover:text-rose-200 p-1"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {canManageConfig && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setGlobalConfig((c) => ({
+                              ...c,
+                              maintenanceChecklist: (c.maintenanceChecklist || []).filter((s) => s.id !== step.id),
+                            }))
+                          }
+                          className="text-rose-300/80 hover:text-rose-200 p-1"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -806,34 +1030,35 @@ export function AdminPolicyBroadcastStudio({
             </div>
 
             {/* Access Control, Platforms & VIP Whitelist */}
-            <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/10 space-y-3.5">
+            <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-3.5">
               <h4 className="text-xs font-black text-violet-200 flex items-center gap-2">
                 <Users className="w-4 h-4" />
                 {L('قواعد الاستثناء والمنصات المستهدفة', 'Exceptions & Plateformes', 'Bypass Rules & Target Platforms')}
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {[
-                  ['maintenanceAllowAdmins', L('استثناء المدراء', 'Admins exemptés', 'Allow Admins')],
-                  ['maintenanceAllowAnonymous', L('استثناء الضيوف', 'Invités exemptés', 'Allow Guests')],
-                  ['maintenanceAllowOfflineBypass', L('سماح بالوضع المحلي', 'Mode hors-ligne', 'Offline Bypass')],
-                ].map(([key, label]) => (
-                  <label
+                {(
+                  [
+                    ['maintenanceAllowAdmins', L('استثناء المدراء', 'Admins exemptés', 'Allow Admins')],
+                    ['maintenanceAllowAnonymous', L('استثناء الضيوف', 'Invités exemptés', 'Allow Guests')],
+                    ['maintenanceAllowOfflineBypass', L('الوضع المحلي', 'Hors-ligne', 'Offline Bypass')],
+                  ] as const
+                ).map(([key, label]) => (
+                  <div
                     key={key}
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/60 border border-white/10 text-[11px] text-white/85 cursor-pointer"
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950/60 border border-white/10 text-[11px] text-white/85"
                   >
-                    <span>{label}</span>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(globalConfig[key as keyof GlobalAdminConfig])}
-                      onChange={(e) => setGlobalConfig((c) => ({ ...c, [key]: e.target.checked }))}
-                      className="accent-violet-400 w-3.5 h-3.5"
+                    <span className="truncate">{label}</span>
+                    <GlassToggle
+                      checked={Boolean(globalConfig[key])}
+                      disabled={!canManageConfig}
+                      accent="violet"
+                      onChange={(next) => setGlobalConfig((c) => ({ ...c, [key]: next }))}
                     />
-                  </label>
+                  </div>
                 ))}
               </div>
 
-              {/* Platforms */}
               <div>
                 <p className="text-[10px] text-white/60 mb-1.5">
                   {L('المنصات المشمولة بالصيانة:', 'Plateformes ciblées :', 'Targeted Platforms:')}
@@ -845,10 +1070,11 @@ export function AdminPolicyBroadcastStudio({
                       <button
                         key={plat}
                         type="button"
+                        disabled={!canManageConfig}
                         onClick={() => togglePlatform('maintenanceTargetPlatforms', plat)}
-                        className={`px-3 py-1 rounded-xl text-xs font-bold border uppercase ${
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border uppercase transition ${
                           active
-                            ? 'bg-violet-500/25 border-violet-400 text-violet-100'
+                            ? 'bg-violet-500/25 border-violet-400/60 text-violet-100'
                             : 'bg-white/5 border-white/10 text-white/50'
                         }`}
                       >
@@ -859,7 +1085,6 @@ export function AdminPolicyBroadcastStudio({
                 </div>
               </div>
 
-              {/* VIP Whitelist Emails */}
               <div className="space-y-2">
                 <p className="text-[10px] text-white/60">
                   {L('قائمة البريد المستثناة (مختبري الجودة / VIP):', 'Emails autorisés (VIP/QA) :', 'Whitelisted Emails (VIP / QA):')}
@@ -867,16 +1092,18 @@ export function AdminPolicyBroadcastStudio({
                 <div className="flex gap-2">
                   <input
                     type="email"
+                    disabled={!canManageConfig}
                     value={newWhitelistEmail}
                     onChange={(e) => setNewWhitelistEmail(e.target.value)}
                     placeholder="qa@example.com"
-                    className="flex-1 rounded-xl bg-slate-900/80 border border-white/15 px-3 py-1.5 text-xs text-white"
+                    className={inputClass}
                     dir="ltr"
                   />
                   <button
                     type="button"
+                    disabled={!canManageConfig}
                     onClick={addWhitelistEmail}
-                    className="px-3 py-1.5 rounded-xl bg-violet-500/20 border border-violet-400/40 text-xs font-bold text-violet-100"
+                    className="px-3.5 py-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/40 text-xs font-bold text-violet-100 shrink-0 disabled:opacity-40"
                   >
                     {L('إضافة', 'Ajouter', 'Add')}
                   </button>
@@ -888,18 +1115,20 @@ export function AdminPolicyBroadcastStudio({
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] text-white/90"
                     >
                       {email}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setGlobalConfig((c) => ({
-                            ...c,
-                            maintenanceAllowedEmails: (c.maintenanceAllowedEmails || []).filter((e) => e !== email),
-                          }))
-                        }
-                        className="text-rose-300 hover:text-rose-200"
-                      >
-                        ×
-                      </button>
+                      {canManageConfig && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setGlobalConfig((c) => ({
+                              ...c,
+                              maintenanceAllowedEmails: (c.maintenanceAllowedEmails || []).filter((e) => e !== email),
+                            }))
+                          }
+                          className="text-rose-300 hover:text-rose-200"
+                        >
+                          ×
+                        </button>
+                      )}
                     </span>
                   ))}
                 </div>
@@ -912,49 +1141,61 @@ export function AdminPolicyBroadcastStudio({
       {/* SUB-TAB 2: BROADCAST & ANNOUNCEMENT STUDIO */}
       {subTab === 'broadcast' && (
         <div className="space-y-4">
-          {/* Templates + Master Toggle */}
-          <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/10 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-white/70">
-                {L('قوالب إعلان جاهزة:', 'Modèles :', 'Templates:')}
+          <div className="rounded-2xl p-4 bg-gradient-to-r from-white/[0.05] to-white/[0.02] border border-white/10 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold text-white/60 me-1">
+                {L('قوالب جاهزة:', 'Modèles :', 'Templates:')}
               </span>
               <button
                 type="button"
+                disabled={!canEditBroadcast}
                 onClick={() => applyBroadcastTemplate('update')}
-                className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-bold text-emerald-100"
+                className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[11px] font-bold text-emerald-100 disabled:opacity-40"
               >
                 {L('تحديث جديد', 'Mise à jour', 'New Update')}
               </button>
               <button
                 type="button"
+                disabled={!canEditBroadcast}
                 onClick={() => applyBroadcastTemplate('celebration')}
-                className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-[11px] font-bold text-amber-100"
+                className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-[11px] font-bold text-amber-100 disabled:opacity-40"
               >
                 {L('تهنئة / موسمية', 'Célébration', 'Celebration')}
               </button>
               <button
                 type="button"
+                disabled={!canEditBroadcast}
                 onClick={() => applyBroadcastTemplate('maint_warn')}
-                className="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/30 text-[11px] font-bold text-sky-100"
+                className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-[11px] font-bold text-sky-100 disabled:opacity-40"
               >
                 {L('تنبيه صيانة', 'Alerte maint.', 'Maint. Notice')}
               </button>
               <button
                 type="button"
+                disabled={!canEditBroadcast}
                 onClick={() => applyBroadcastTemplate('security')}
-                className="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-400/30 text-[11px] font-bold text-rose-100"
+                className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-[11px] font-bold text-rose-100 disabled:opacity-40"
               >
                 {L('إلزامي / أمني', 'Critique', 'Critical Ack')}
               </button>
-            </div>
-
-            <div className="flex items-center gap-2.5">
               <button
                 type="button"
+                disabled={!canEditBroadcast}
+                onClick={() => applyBroadcastTemplate('clear')}
+                className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-white/75 disabled:opacity-40"
+              >
+                {L('إيقاف البث', 'Désactiver', 'Stop Broadcast')}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={!canEditBroadcast}
                 onClick={() =>
                   setGlobalConfig((c) => ({ ...c, broadcastId: `bc-${Date.now()}` }))
                 }
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-white/85"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-white/85 disabled:opacity-40"
                 title={L('يضمن إعادة ظهور الإعلان لمن أغلقه سابقاً', 'Réafficher à tous', 'Force re-show to all users')}
               >
                 <RefreshCw className="w-3 h-3" />
@@ -963,51 +1204,74 @@ export function AdminPolicyBroadcastStudio({
               <button
                 type="button"
                 onClick={() => setShowBroadcastPreview((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/35 text-xs font-bold text-sky-100"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold ${
+                  showBroadcastPreview
+                    ? 'bg-sky-500/25 border-sky-400/50 text-sky-100'
+                    : 'bg-sky-500/10 border-sky-400/30 text-sky-200'
+                }`}
               >
                 <Eye className="w-3.5 h-3.5" />
                 {showBroadcastPreview ? L('إخفاء المعاينة', 'Masquer', 'Hide') : L('معاينة', 'Aperçu', 'Preview')}
               </button>
-              <label className="inline-flex items-center gap-2 cursor-pointer px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35">
-                <input
-                  type="checkbox"
-                  checked={globalConfig.broadcastEnabled}
-                  onChange={(e) => setGlobalConfig((c) => ({ ...c, broadcastEnabled: e.target.checked }))}
-                  className="accent-emerald-400 w-4 h-4"
-                />
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-400/30">
                 <span className="text-xs font-black text-emerald-100">
-                  {L('نشر الإعلان', 'Publier', 'Publish')}
+                  {L('نشر البث', 'Publier', 'Publish')}
                 </span>
-              </label>
+                <GlassToggle
+                  checked={globalConfig.broadcastEnabled}
+                  disabled={!canEditBroadcast}
+                  accent="emerald"
+                  onChange={(next) => setGlobalConfig((c) => ({ ...c, broadcastEnabled: next }))}
+                />
+              </div>
             </div>
           </div>
 
           {showBroadcastPreview && (
-            <div className="rounded-2xl p-4 bg-black/30 border border-white/10 space-y-2">
-              <p className="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
-                <Eye className="w-3.5 h-3.5" />
-                {L('معاينة حية للإعلان:', 'Aperçu en direct :', 'Live Broadcast Preview:')}
-                <span className="text-white/50 font-mono text-[10px]">({globalConfig.broadcastStyle})</span>
-              </p>
-              <GlobalBroadcastOverlay
-                config={globalConfig}
-                isAdminUser={true}
-                isAuthenticated={true}
-                platform="web"
-                previewMode
-              />
+            <div className="rounded-2xl p-4 bg-black/40 border border-sky-400/25 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
+                  <Eye className="w-3.5 h-3.5" />
+                  {L('معاينة حية للإعلان:', 'Aperçu en direct :', 'Live Broadcast Preview:')}
+                  <span className="text-white/50 font-mono text-[10px]">({globalConfig.broadcastStyle})</span>
+                </p>
+                <div className="flex items-center gap-1 bg-white/5 rounded-lg p-0.5 border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewFrame('desktop')}
+                    className={`p-1 rounded-md ${previewFrame === 'desktop' ? 'bg-sky-500/25 text-sky-100' : 'text-white/50'}`}
+                  >
+                    <Monitor className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewFrame('mobile')}
+                    className={`p-1 rounded-md ${previewFrame === 'mobile' ? 'bg-sky-500/25 text-sky-100' : 'text-white/50'}`}
+                  >
+                    <Smartphone className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+              <div className={previewFrame === 'mobile' ? 'max-w-[360px] mx-auto' : 'w-full'}>
+                <GlobalBroadcastOverlay
+                  config={globalConfig}
+                  isAdminUser={true}
+                  isAuthenticated={true}
+                  platform={previewFrame === 'mobile' ? 'android' : 'web'}
+                  previewMode
+                />
+              </div>
             </div>
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Style, Severity, Icon & Multilingual Content */}
-            <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/10 space-y-3.5">
+            <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-3.5">
               <h4 className="text-xs font-black text-sky-200 flex items-center gap-2">
                 <Layers className="w-4 h-4" />
                 {L('نمط العرض والشدة والمحتوى', 'Style, Gravité & Contenu', 'Display Style, Severity & Content')}
               </h4>
 
-              {/* 4 Display Styles */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                 {(
                   [
@@ -1020,11 +1284,12 @@ export function AdminPolicyBroadcastStudio({
                   <button
                     key={st}
                     type="button"
+                    disabled={!canEditBroadcast}
                     onClick={() => setGlobalConfig((c) => ({ ...c, broadcastStyle: st }))}
                     className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border transition ${
                       globalConfig.broadcastStyle === st
-                        ? 'bg-sky-500/25 border-sky-400 text-sky-100'
-                        : 'bg-white/5 border-white/10 text-white/60'
+                        ? 'bg-sky-500/25 border-sky-400/60 text-sky-100'
+                        : 'bg-white/5 border-white/10 text-white/60 hover:text-white'
                     }`}
                   >
                     {label}
@@ -1032,17 +1297,17 @@ export function AdminPolicyBroadcastStudio({
                 ))}
               </div>
 
-              {/* 5 Severities */}
-              <div className="grid grid-cols-5 gap-1.5">
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
                 {(['info', 'success', 'warning', 'critical', 'celebration'] as BroadcastSeverity[]).map((sev) => (
                   <button
                     key={sev}
                     type="button"
+                    disabled={!canEditBroadcast}
                     onClick={() => setGlobalConfig((c) => ({ ...c, broadcastSeverity: sev }))}
-                    className={`py-1.5 rounded-xl text-[10px] font-black border uppercase transition ${
+                    className={`py-1.5 px-1.5 rounded-xl text-[10px] font-black border uppercase transition truncate ${
                       globalConfig.broadcastSeverity === sev
-                        ? 'bg-amber-400/25 border-amber-300 text-amber-100'
-                        : 'bg-white/5 border-white/10 text-white/55'
+                        ? 'bg-amber-400/25 border-amber-300/60 text-amber-100'
+                        : 'bg-white/5 border-white/10 text-white/55 hover:text-white'
                     }`}
                   >
                     {sev}
@@ -1050,12 +1315,12 @@ export function AdminPolicyBroadcastStudio({
                 ))}
               </div>
 
-              {/* Icon & Badge */}
               <div className="grid grid-cols-2 gap-2.5">
                 <select
+                  disabled={!canEditBroadcast}
                   value={globalConfig.broadcastIcon}
                   onChange={(e) => setGlobalConfig((c) => ({ ...c, broadcastIcon: e.target.value as BroadcastIconType }))}
-                  className="rounded-xl bg-slate-900/90 border border-white/15 px-2.5 py-2 text-xs text-white"
+                  className={inputClass}
                 >
                   <option value="megaphone">Megaphone</option>
                   <option value="sparkles">Sparkles</option>
@@ -1067,31 +1332,41 @@ export function AdminPolicyBroadcastStudio({
                 </select>
                 <input
                   type="text"
+                  disabled={!canEditBroadcast}
                   value={globalConfig.broadcastBadgeText}
                   onChange={(e) => setGlobalConfig((c) => ({ ...c, broadcastBadgeText: e.target.value }))}
                   placeholder={L('شارة قصيرة (مثلاً: جديد)', 'Badge (ex: Nouveau)', 'Badge text (e.g. NEW)')}
-                  className="rounded-xl bg-slate-900/80 border border-white/15 px-3 py-2 text-xs text-white"
+                  className={inputClass}
                 />
               </div>
 
-              {/* Multilingual Content */}
-              <div className="flex gap-1.5">
-                {(['ar', 'en', 'fr'] as const).map((lng) => (
-                  <button
-                    key={lng}
-                    type="button"
-                    onClick={() => setBLangTab(lng)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
-                      bLangTab === lng ? 'bg-white/15 border-white/40 text-white' : 'bg-white/5 border-white/10 text-white/50'
-                    }`}
-                  >
-                    {lng.toUpperCase()}
-                  </button>
-                ))}
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-white/55 flex items-center gap-1">
+                  <Languages className="w-3.5 h-3.5 text-sky-300" />
+                  {L('لغة الإعلان:', 'Langue :', 'Broadcast Locale:')}
+                </span>
+                <div className="flex gap-1">
+                  {(['ar', 'en', 'fr'] as const).map((lng) => (
+                    <button
+                      key={lng}
+                      type="button"
+                      onClick={() => setBLangTab(lng)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black border transition ${
+                        bLangTab === lng
+                          ? 'bg-sky-500/25 border-sky-400/50 text-sky-100'
+                          : 'bg-white/5 border-white/10 text-white/50 hover:text-white'
+                      }`}
+                    >
+                      {lng.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <input
                 type="text"
+                disabled={!canEditBroadcast}
+                dir={bLangTab === 'ar' ? 'rtl' : 'ltr'}
                 value={
                   bLangTab === 'ar'
                     ? globalConfig.broadcastTitleAr || globalConfig.broadcastTitle
@@ -1111,11 +1386,13 @@ export function AdminPolicyBroadcastStudio({
                   }));
                 }}
                 placeholder={L('عنوان الإعلان...', 'Titre...', 'Announcement title...')}
-                className="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3 py-2 text-xs text-white"
+                className={inputClass}
               />
 
               <textarea
                 rows={3}
+                disabled={!canEditBroadcast}
+                dir={bLangTab === 'ar' ? 'rtl' : 'ltr'}
                 value={
                   bLangTab === 'ar'
                     ? globalConfig.broadcastBodyAr || globalConfig.broadcastBody
@@ -1135,19 +1412,18 @@ export function AdminPolicyBroadcastStudio({
                   }));
                 }}
                 placeholder={L('نص الإعلان...', 'Message...', 'Announcement body...')}
-                className="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3 py-2 text-xs text-white"
+                className={inputClass}
               />
             </div>
 
             {/* CTA, Scheduling & Audience Targeting */}
-            <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/10 space-y-3.5">
+            <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-3.5">
               <h4 className="text-xs font-black text-emerald-200 flex items-center gap-2">
                 <Bell className="w-4 h-4" />
                 {L('التفاعل والجدولة والاستهداف الدقيق', 'CTA, Planification & Ciblage', 'CTA, Scheduling & Targeting')}
               </h4>
 
-              {/* CTA Builder */}
-              <div className="p-3 rounded-xl bg-slate-900/60 border border-white/10 space-y-2">
+              <div className="p-3 rounded-xl bg-slate-950/60 border border-white/10 space-y-2.5">
                 <p className="text-[10px] font-bold text-white/65">{L('زر الإجراء التفاعلي (CTA):', 'Bouton CTA :', 'Interactive CTA Button:')}</p>
                 <div className="grid grid-cols-3 gap-1.5">
                   {(
@@ -1160,10 +1436,11 @@ export function AdminPolicyBroadcastStudio({
                     <button
                       key={act}
                       type="button"
+                      disabled={!canEditBroadcast}
                       onClick={() => setGlobalConfig((c) => ({ ...c, broadcastCtaAction: act }))}
-                      className={`py-1.5 px-2 rounded-lg text-[10px] font-bold border ${
+                      className={`py-1.5 px-2 rounded-lg text-[10px] font-bold border transition ${
                         globalConfig.broadcastCtaAction === act
-                          ? 'bg-emerald-500/25 border-emerald-400 text-emerald-100'
+                          ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-100'
                           : 'bg-white/5 border-white/10 text-white/55'
                       }`}
                     >
@@ -1176,101 +1453,123 @@ export function AdminPolicyBroadcastStudio({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                     {globalConfig.broadcastCtaAction === 'open_sheet' ? (
                       <select
+                        disabled={!canEditBroadcast}
                         value={globalConfig.broadcastCtaTarget}
                         onChange={(e) => setGlobalConfig((c) => ({ ...c, broadcastCtaTarget: e.target.value }))}
-                        className="rounded-xl bg-slate-950 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                        className={inputClass}
                       >
                         <option value="">{L('اختر القسم...', 'Choisir...', 'Select Sheet...')}</option>
                         <option value="updates">{L('مركز التحديثات', 'Mises à jour', 'Updates Center')}</option>
                         <option value="quran">{L('المصحف الشريف', 'Coran', 'Quran')}</option>
                         <option value="khatmah">{L('ورد الختمة', 'Khatmah', 'Khatmah')}</option>
-                        <option value="hifz">{L('الحفظ والمراجعة', 'Hifz', 'Hifz')}</option>
+                        <option value="hifz">{L('الحفظ والمراجعة', 'Hifz', 'Hifz Studio')}</option>
+                        <option value="tajweed">{L('استوديو التجويد', 'Tajweed', 'Tajweed Studio')}</option>
+                        <option value="majlis">{L('مجالس الختمة', 'Majlis', 'Majlis Rooms')}</option>
                         <option value="ai">{L('رفيق مِشكاة الذكي', 'Compagnon IA', 'AI Companion')}</option>
-                        <option value="worship">{L('العبادات والأذكار', 'Adoration', 'Worship')}</option>
-                        <option value="qibla">{L('القبلة', 'Qibla', 'Qibla')}</option>
+                        <option value="worship">{L('العبادات والأذكار', 'Adoration', 'Worship & Athkar')}</option>
+                        <option value="qibla">{L('القبلة المعززة', 'Qibla', 'AR Qibla')}</option>
+                        <option value="sunnah_manasik">{L('السنن والمناسك', 'Sunnah & Manasik', 'Sunnah & Manasik')}</option>
+                        <option value="insights_legacy">{L('الإحصائيات والإرث', 'Statistiques', 'Insights & Legacy')}</option>
+                        <option value="night">{L('الليالي المباركة والهجري', 'Calendrier Hijri', 'Night & Hijri')}</option>
+                        <option value="google">{L('المزامنة السحابية', 'Synchro Google', 'Google Cloud Sync')}</option>
+                        <option value="security">{L('خزنة الأمان', 'Coffre Sécurité', 'Security Vault')}</option>
                       </select>
                     ) : (
                       <input
                         type="url"
+                        disabled={!canEditBroadcast}
                         value={globalConfig.broadcastCtaTarget}
                         onChange={(e) => setGlobalConfig((c) => ({ ...c, broadcastCtaTarget: e.target.value }))}
                         placeholder="https://..."
-                        className="rounded-xl bg-slate-950 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                        className={inputClass}
                         dir="ltr"
                       />
                     )}
                     <input
                       type="text"
-                      value={isAr ? globalConfig.broadcastCtaLabelAr : globalConfig.broadcastCtaLabelEn}
-                      onChange={(e) =>
+                      disabled={!canEditBroadcast}
+                      dir={bLangTab === 'ar' ? 'rtl' : 'ltr'}
+                      value={
+                        bLangTab === 'ar'
+                          ? globalConfig.broadcastCtaLabelAr
+                          : bLangTab === 'fr'
+                            ? globalConfig.broadcastCtaLabelFr
+                            : globalConfig.broadcastCtaLabelEn
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
                         setGlobalConfig((c) => ({
                           ...c,
-                          ...(isAr ? { broadcastCtaLabelAr: e.target.value } : { broadcastCtaLabelEn: e.target.value }),
-                        }))
-                      }
-                      placeholder={L('نص الزر...', 'Texte bouton...', 'Button label...')}
-                      className="rounded-xl bg-slate-950 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                          ...(bLangTab === 'ar'
+                            ? { broadcastCtaLabelAr: val }
+                            : bLangTab === 'fr'
+                              ? { broadcastCtaLabelFr: val }
+                              : { broadcastCtaLabelEn: val }),
+                        }));
+                      }}
+                      placeholder={L(`نص الزر (${bLangTab.toUpperCase()})...`, `Texte bouton (${bLangTab.toUpperCase()})...`, `Button label (${bLangTab.toUpperCase()})...`)}
+                      className={inputClass}
                     />
                   </div>
                 )}
               </div>
 
-              {/* Scheduling */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[10px] text-white/60 mb-1">{L('بدء النشر (اختياري)', 'Début', 'Start At')}</label>
                   <input
                     type="datetime-local"
+                    disabled={!canEditBroadcast}
                     value={toLocalDatetimeValue(globalConfig.broadcastStartAt)}
                     onChange={(e) =>
                       setGlobalConfig((c) => ({ ...c, broadcastStartAt: fromLocalDatetimeValue(e.target.value) }))
                     }
-                    className="w-full rounded-xl bg-slate-900/80 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                    className={inputClass}
                   />
                 </div>
                 <div>
                   <label className="block text-[10px] text-white/60 mb-1">{L('انتهاء الصلاحية (اختياري)', 'Expiration', 'Expires At')}</label>
                   <input
                     type="datetime-local"
+                    disabled={!canEditBroadcast}
                     value={toLocalDatetimeValue(globalConfig.broadcastExpiresAt)}
                     onChange={(e) =>
                       setGlobalConfig((c) => ({ ...c, broadcastExpiresAt: fromLocalDatetimeValue(e.target.value) }))
                     }
-                    className="w-full rounded-xl bg-slate-900/80 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                    className={inputClass}
                   />
                 </div>
               </div>
 
-              {/* Dismiss & Acknowledge */}
               <div className="grid grid-cols-2 gap-2">
-                <label className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/60 border border-white/10 text-[11px] text-white/85 cursor-pointer">
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-white/10 text-[11px] text-white/85">
                   <span>{L('قابل للإغلاق', 'Fermable', 'Dismissible')}</span>
-                  <input
-                    type="checkbox"
+                  <GlassToggle
                     checked={globalConfig.broadcastDismissible}
-                    onChange={(e) => setGlobalConfig((c) => ({ ...c, broadcastDismissible: e.target.checked }))}
-                    className="accent-sky-400"
+                    disabled={!canEditBroadcast}
+                    accent="sky"
+                    onChange={(next) => setGlobalConfig((c) => ({ ...c, broadcastDismissible: next }))}
                   />
-                </label>
-                <label className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/60 border border-white/10 text-[11px] text-white/85 cursor-pointer">
-                  <span>{L('يتطلب تأكيد القراءة', 'Confirmation requise', 'Require Ack')}</span>
-                  <input
-                    type="checkbox"
+                </div>
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-white/10 text-[11px] text-white/85">
+                  <span>{L('يتطلب تأكيد القراءة', 'Confirmation', 'Require Ack')}</span>
+                  <GlassToggle
                     checked={globalConfig.broadcastRequireAcknowledge}
-                    onChange={(e) => setGlobalConfig((c) => ({ ...c, broadcastRequireAcknowledge: e.target.checked }))}
-                    className="accent-rose-400"
+                    disabled={!canEditBroadcast}
+                    accent="rose"
+                    onChange={(next) => setGlobalConfig((c) => ({ ...c, broadcastRequireAcknowledge: next }))}
                   />
-                </label>
+                </div>
               </div>
 
-              {/* Audience, Platforms, Locales */}
               <div className="space-y-2">
                 <select
+                  disabled={!canEditBroadcast}
                   value={globalConfig.broadcastTargetAudience}
                   onChange={(e) =>
                     setGlobalConfig((c) => ({ ...c, broadcastTargetAudience: e.target.value as BroadcastAudience }))
                   }
-                  className="w-full rounded-xl bg-slate-900/90 border border-white/15 px-2.5 py-1.5 text-xs text-white"
+                  className={inputClass}
                 >
                   <option value="all">{L('الجمهور: جميع المستخدمين', 'Audience : Tous', 'Audience: All Users')}</option>
                   <option value="authenticated">{L('المسجلين بحساب Google فقط', 'Connectés uniquement', 'Authenticated Only')}</option>
@@ -1284,10 +1583,11 @@ export function AdminPolicyBroadcastStudio({
                       <button
                         key={plat}
                         type="button"
+                        disabled={!canEditBroadcast}
                         onClick={() => togglePlatform('broadcastTargetPlatforms', plat)}
                         className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border uppercase ${
                           (globalConfig.broadcastTargetPlatforms || []).includes(plat)
-                            ? 'bg-sky-500/25 border-sky-400 text-sky-100'
+                            ? 'bg-sky-500/25 border-sky-400/60 text-sky-100'
                             : 'bg-white/5 border-white/10 text-white/50'
                         }`}
                       >
@@ -1300,10 +1600,11 @@ export function AdminPolicyBroadcastStudio({
                       <button
                         key={loc}
                         type="button"
+                        disabled={!canEditBroadcast}
                         onClick={() => toggleLocale(loc)}
                         className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border uppercase ${
                           (globalConfig.broadcastTargetLocales || []).includes(loc)
-                            ? 'bg-emerald-500/25 border-emerald-400 text-emerald-100'
+                            ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-100'
                             : 'bg-white/5 border-white/10 text-white/50'
                         }`}
                       >
@@ -1321,7 +1622,7 @@ export function AdminPolicyBroadcastStudio({
       {/* SUB-TAB 3: VERSION GATE & FEATURE FLAGS */}
       {subTab === 'flags' && (
         <div className="space-y-4">
-          <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/10 space-y-3.5">
+          <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-3.5">
             <h4 className="text-xs font-black text-amber-200 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4" />
               {L('بوابة الإصدار الأدنى (Minimum Version Gate)', 'Version minimale requise', 'Minimum App Version Gate')}
@@ -1333,9 +1634,11 @@ export function AdminPolicyBroadcastStudio({
                 </label>
                 <input
                   type="text"
+                  disabled={!canManageConfig}
+                  dir="ltr"
                   value={globalConfig.minAppVersion}
                   onChange={(e) => setGlobalConfig((c) => ({ ...c, minAppVersion: e.target.value }))}
-                  className="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3 py-2 text-xs font-mono text-white"
+                  className={`${inputClass} font-mono`}
                 />
               </div>
               <div>
@@ -1343,11 +1646,12 @@ export function AdminPolicyBroadcastStudio({
                   {L('سياسة التحديث', 'Politique', 'Enforcement Mode')}
                 </label>
                 <select
+                  disabled={!canManageConfig}
                   value={globalConfig.minVersionEnforceMode}
                   onChange={(e) =>
                     setGlobalConfig((c) => ({ ...c, minVersionEnforceMode: e.target.value as MinVersionEnforceMode }))
                   }
-                  className="w-full rounded-xl bg-slate-900/90 border border-white/15 px-3 py-2 text-xs text-white"
+                  className={inputClass}
                 >
                   <option value="off">{L('معطّل', 'Désactivé', 'Off')}</option>
                   <option value="soft_nudge">{L('تنبيه لطيف (Soft Nudge)', 'Rappel doux', 'Soft Nudge Banner')}</option>
@@ -1360,17 +1664,18 @@ export function AdminPolicyBroadcastStudio({
                 </label>
                 <input
                   type="url"
+                  disabled={!canManageConfig}
                   value={globalConfig.minVersionUpdateUrl}
                   onChange={(e) => setGlobalConfig((c) => ({ ...c, minVersionUpdateUrl: e.target.value }))}
                   placeholder="https://..."
-                  className="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3 py-2 text-xs text-white"
+                  className={inputClass}
                   dir="ltr"
                 />
               </div>
             </div>
           </div>
 
-          <div className="rounded-2xl p-4 bg-white/[0.04] border border-white/10 space-y-3">
+          <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-3">
             <h4 className="text-xs font-black text-white flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-300" />
               {L('مفاتيح الميزات عن بُعد (Feature Flags)', 'Feature Flags', 'Remote Feature Flags')}
@@ -1378,33 +1683,40 @@ export function AdminPolicyBroadcastStudio({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {(
                 [
-                  ['aiCompanionEnabled', L('رفيق الذكاء الاصطناعي (Gemini)', 'Compagnon IA', 'AI Companion (Gemini)')],
-                  ['liveTajweedEnabled', L('التجويد الصوتي المباشر', 'Tajweed Live', 'Live Tajweed Studio')],
-                  ['majlisRoomsEnabled', L('مجالس الختمة الجماعية', 'Salons Majlis', 'Majlis Khatmah Rooms')],
-                  ['cloudVaultEnabled', L('الخزنة المشفرة السحابية', 'Coffre Cloud', 'Cloud Encrypted Vault')],
-                  ['autoUpdatesEnabled', L('التحديثات الحية التلقائية', 'Mises à jour Live', 'Live App Updates')],
+                  ['aiCompanionEnabled', L('رفيق الذكاء الاصطناعي (Gemini)', 'Compagnon IA', 'AI Companion (Gemini)'), L('تفعيل محادثة الذكاء الاصطناعي وتفسير الآيات.', 'Chat IA Gemini actif.', 'Gemini AI chat & Tafsir assistant.')],
+                  ['liveTajweedEnabled', L('التجويد الصوتي المباشر', 'Tajweed Live', 'Live Tajweed Studio'), L('تفعيل تحليل التلاوة الصوتي المباشر.', 'Analyse vocale Tajweed.', 'Real-time voice Tajweed analyzer.')],
+                  ['majlisRoomsEnabled', L('مجالس الختمة الجماعية', 'Salons Majlis', 'Majlis Khatmah Rooms'), L('السماح بإنشاء والانضمام لمجالس الختمة.', 'Cercles Majlis en direct.', 'Collaborative Khatmah rooms.')],
+                  ['cloudVaultEnabled', L('الخزنة المشفرة السحابية', 'Coffre Cloud', 'Cloud Encrypted Vault'), L('السماح برفع واستعادة النسخ المشفرة.', 'Sauvegarde chiffrée AES.', 'AES-GCM-256 encrypted cloud vault.')],
+                  ['autoUpdatesEnabled', L('التحديثات الحية التلقائية', 'Mises à jour Live', 'Live App Updates'), L('فحص وتنبيه التحديثات الجديدة تلقائياً.', 'Vérification auto des Maj.', 'Automatic release update checks.')],
                 ] as const
-              ).map(([key, label]) => (
-                <label
+              ).map(([key, label, desc]) => (
+                <div
                   key={key}
-                  className="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-white/10 cursor-pointer hover:border-white/25"
+                  className={`flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition ${
+                    globalConfig.featureFlags[key]
+                      ? 'bg-emerald-500/[0.07] border-emerald-400/30'
+                      : 'bg-slate-950/60 border-white/10'
+                  }`}
                 >
-                  <span className="text-xs font-semibold text-white/90">{label}</span>
-                  <input
-                    type="checkbox"
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-white truncate">{label}</p>
+                    <p className="text-[10px] text-white/50 truncate mt-0.5">{desc}</p>
+                  </div>
+                  <GlassToggle
                     checked={globalConfig.featureFlags[key]}
-                    onChange={(e) =>
+                    disabled={!canManageConfig}
+                    accent="emerald"
+                    onChange={(next) =>
                       setGlobalConfig((c) => ({
                         ...c,
                         featureFlags: {
                           ...c.featureFlags,
-                          [key]: e.target.checked,
+                          [key]: next,
                         },
                       }))
                     }
-                    className="accent-emerald-400 w-4 h-4"
                   />
-                </label>
+                </div>
               ))}
             </div>
           </div>
@@ -1412,17 +1724,36 @@ export function AdminPolicyBroadcastStudio({
       )}
 
       {/* Save / Publish Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
-        <p className="text-xs text-emerald-300 font-semibold">{configMsg}</p>
+      <div className="sticky bottom-0 z-10 -mx-3 sm:mx-0 px-3 sm:px-0 py-3 sm:py-0 sm:pt-3 bg-slate-950/90 sm:bg-transparent backdrop-blur-xl sm:backdrop-blur-none border-t border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
+        {configFeedback ? (
+          <p
+            className={`text-xs font-bold px-3 py-1.5 rounded-xl border text-center sm:text-start ${
+              configFeedback.type === 'error'
+                ? 'bg-rose-500/15 border-rose-400/35 text-rose-200'
+                : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+            }`}
+          >
+            {configFeedback.text}
+          </p>
+        ) : (
+          <span className="hidden sm:inline text-[11px] text-white/50">
+            {canPublishCurrent
+              ? L('التغييرات تُنشر فورياً لحظياً لجميع الأجهزة المتصلة.', 'Modifications publiées en temps réel.', 'Changes sync live in real time to all connected clients.')
+              : L('وضع القراءة فقط — لا تملك صلاحية تعديل هذا القسم.', 'Mode lecture seule.', 'Read-only mode — elevated permission required.')}
+          </span>
+        )}
         <button
           type="button"
           onClick={onSave}
-          disabled={configSaving || !canManageConfig}
-          className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 font-black text-xs hover:brightness-110 disabled:opacity-50 transition"
+          disabled={configSaving || !canPublishCurrent}
+          className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-300 to-emerald-400 text-slate-950 font-black text-xs hover:brightness-110 disabled:opacity-45 transition shadow-[0_8px_28px_rgba(251,191,36,0.22)] flex items-center justify-center gap-2"
         >
+          <CheckCircle2 className="w-4 h-4" />
           {configSaving
-            ? L('جاري الحفظ...', 'Enregistrement...', 'Publishing...')
-            : L('حفظ ونشر السياسات والإعدادات سحابياً', 'Publier la configuration', 'Publish Global Config')}
+            ? L('جاري النشر السحابي...', 'Publication...', 'Publishing...')
+            : subTab === 'broadcast' && !canManageConfig
+              ? L('نشر الإعلان سحابياً', 'Publier l’annonce', 'Publish Broadcast')
+              : L('حفظ ونشر السياسات والإعدادات سحابياً', 'Publier la configuration', 'Publish Global Config')}
         </button>
       </div>
     </div>

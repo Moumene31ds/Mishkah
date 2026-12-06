@@ -1,5 +1,5 @@
-/* Mishkah Offline-First Service Worker v6.6.0 (Zero-Lag Engine: WebGL 60/24fps Pacing, Cached Intl Formatters, Zero Layout Thrashing, Hardware Android WebView) */
-const VERSION = 'mishkah-v6.6.0';
+/* Mishkah Offline-First Service Worker v6.7.0 (Sovereign Admin Command Center, Real-Time Remote Config, Telemetry Charts) */
+const VERSION = 'mishkah-v6.7.0';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
 const RUNTIME_QURAN = `quran-api-${VERSION}`;
