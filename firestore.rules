@@ -943,6 +943,24 @@ service cloud.firestore {
         (!('broadcastTargetLocales' in data) || (data.broadcastTargetLocales is list && data.broadcastTargetLocales.size() <= 5 && data.broadcastTargetLocales.hasOnly(['ar', 'en', 'fr'])));
     }
 
+    // Validate featureFlags map on admin_config/global (Firestore Rules Map has no .values() method)
+    function isValidFeatureFlagsMap(flags) {
+      let allowedKeys = [
+        'aiCompanionEnabled',
+        'liveTajweedEnabled',
+        'majlisRoomsEnabled',
+        'cloudVaultEnabled',
+        'autoUpdatesEnabled'
+      ];
+      return flags is map &&
+        flags.keys().hasOnly(allowedKeys) &&
+        (!('aiCompanionEnabled' in flags) || flags.aiCompanionEnabled is bool) &&
+        (!('liveTajweedEnabled' in flags) || flags.liveTajweedEnabled is bool) &&
+        (!('majlisRoomsEnabled' in flags) || flags.majlisRoomsEnabled is bool) &&
+        (!('cloudVaultEnabled' in flags) || flags.cloudVaultEnabled is bool) &&
+        (!('autoUpdatesEnabled' in flags) || flags.autoUpdatesEnabled is bool);
+    }
+
     // Validate admin_config/global document (used on both create and update)
     function isValidAdminGlobalConfig(data) {
       let allowedFields = [
@@ -977,7 +995,7 @@ service cloud.firestore {
         (!('minVersionEnforceMode' in data) || (data.minVersionEnforceMode is string && data.minVersionEnforceMode in ['off', 'soft_nudge', 'hard_block'])) &&
         (!('minVersionUpdateUrl' in data) || (data.minVersionUpdateUrl is string && data.minVersionUpdateUrl.size() <= 500)) &&
         isValidAdminGlobalBroadcastFields(data) &&
-        (!('featureFlags' in data) || (data.featureFlags is map && data.featureFlags.size() <= 30 && data.featureFlags.values().hasOnly([true, false]))) &&
+        (!('featureFlags' in data) || isValidFeatureFlagsMap(data.featureFlags)) &&
         isValidPositiveTimestampOrNumber(data.updatedAt) &&
         data.updatedBy is string &&
         data.updatedBy.lower() == request.auth.token.email.lower();

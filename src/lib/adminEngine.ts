@@ -2082,7 +2082,7 @@ export interface FirestoreProbeItem {
   error?: string;
 }
 
-export async function probeFirestoreAdminHealth(): Promise<{
+export async function probeFirestoreAdminHealth(isRoot = false): Promise<{
   session: AdminFirebaseSessionResult;
   probes: FirestoreProbeItem[];
 }> {
@@ -2122,7 +2122,11 @@ export async function probeFirestoreAdminHealth(): Promise<{
       getDocs(query(collection(clients.db, 'majlis_rooms'), limit(1)))
     ),
     runProbe('admin_roles', () =>
-      getDocs(query(collection(clients.db, 'admin_roles'), limit(1)))
+      isRoot
+        ? getDocs(query(collection(clients.db, 'admin_roles'), limit(1)))
+        : session.email
+          ? getDoc(doc(clients.db, 'admin_roles', session.email))
+          : Promise.resolve(null)
     ),
     runProbe('admin_audit_logs', () =>
       getDocs(query(collection(clients.db, 'admin_audit_logs'), limit(1)))

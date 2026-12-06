@@ -307,7 +307,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
             fetchUpdateManifestSnapshot(),
             fetchAdminConfigSnapshots(25),
             fetchAdminNotes(50),
-            probeFirestoreAdminHealth(),
+            probeFirestoreAdminHealth(Boolean(effAccess?.isRoot)),
           ]);
 
         if (tel) setTelemetry(tel);
