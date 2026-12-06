@@ -1,50 +1,50 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-05T21:10:53.918Z",
+  "generatedAt": "2026-12-06T13:33:25.852Z",
   "channels": {
     "stable": {
-      "version": "6.6.0",
-      "versionCode": 660,
+      "version": "6.7.0",
+      "versionCode": 670,
       "channel": "stable",
-      "releasedAt": "2026-12-05T21:10:59.186Z",
+      "releasedAt": "2026-12-06T13:33:25.852Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "أداء فائق السلاسة بدون أي لاق مطلقاً",
-        "fr": "Fluidité absolue zéro lag dans toute l’application",
-        "en": "Absolute Zero-Lag Performance Overhaul"
+        "ar": "مركز القيادة السيادي v6.7.0 — تصميم عصري وميزات متقدمة",
+        "fr": "Centre de Commandement Souverain v6.7.0",
+        "en": "Sovereign Command Center v6.7.0 Overhaul"
       },
       "summary": {
-        "ar": "تحسينات عميقة لمحرك WebGL والزجاج السائل، تخزين منسقات الوقت والأرقام، إيقاف إعادة الحساب أثناء التمرير والتسبيح، وتسريع عتادي كامل على Android WebView.",
-        "fr": "Optimisations profondes du moteur WebGL, mise en cache Intl, zéro recalcul lors du défilement et accélération matérielle WebView.",
-        "en": "Deep WebGL frame pacing, cached Intl formatters, zero scroll/tasbih recomputation, and hardware-accelerated Android WebView."
+        "ar": "تصميم عصري جديد بالكامل للوحة الإدارة، رسوم بيانية تفاعلية حية، عارض مجالس الختمة، لوحة أوامر سريعة، ومزامنة لحظية للميزات.",
+        "fr": "Refonte complète du panneau Admin, graphiques télémétriques en direct, inspecteur Majlis et synchronisation temps réel.",
+        "en": "Modern Sovereign Admin Command Center redesign, live SVG telemetry charts, Majlis 30-Juz inspector, command palette, and real-time remote config sync."
       },
       "changelog": [
         {
-          "type": "performance",
-          "ar": "ضبط ذكي لإطارات WebGL (60fps أثناء التفاعل و24fps في السكون) وتجميد إعادة رسم الـ FBO الخلفي أثناء التمرير السريع",
-          "fr": "Régulation intelligente WebGL (60 ips actif / 24 ips inactif) et gel du FBO pendant le défilement tactile",
-          "en": "Smart WebGL frame pacing (60fps active / 24fps idle) and FBO freeze during touch scrolling"
+          "type": "feature",
+          "ar": "تصميم عصري للوحة الإدارة مع شريط قيادة جانبي ورسوم بيانية حية للأمان والنشاط وتوزيع المنصات ولوحة أوامر سريعة (⌘K)",
+          "fr": "Nouvelle interface Admin avec barre latérale, graphiques en direct et palette de commandes (⌘K)",
+          "en": "Modern Admin UI with sidebar command rail, live SVG telemetry charts, and quick command palette (⌘K)"
         },
         {
-          "type": "performance",
-          "ar": "تخزين مؤقت لمنسقات Intl وعزل حسابات المواقيت لـ 3 أيام وتخفيف الضبابية المزدوجة وإزالة تقطيع التمرير والنقر",
-          "fr": "Mise en cache Intl, isolation des calculs multi-jours et réduction du flou pour une réactivité instantanée",
-          "en": "Cached Intl formatters, isolated 3-day OS sync memoization, and lighter compositor blur for instant tap/scroll response"
+          "type": "feature",
+          "ar": "عارض تفاصيل مجالس الختمة (30 جزءاً)، تصدير CSV آمن، ملاحظات تدقيق موقعة SHA-256، وتطبيق فوري لمفاتيح الميزات عن بُعد",
+          "fr": "Inspecteur Majlis 30 Juz, export CSV sécurisé, notes d’audit SHA-256 et synchronisation temps réel",
+          "en": "30-Juz Majlis inspector, formula-safe CSV export, signed SHA-256 operator notes, and live Feature Flags sync"
         },
         {
-          "type": "performance",
-          "ar": "تفعيل التسريع العتادي الكامل وأولوية التصيير في Android WebView لسلاسة ثابتة على جميع الهواتف",
-          "fr": "Accélération matérielle complète et priorité de rendu activées sur Android WebView",
-          "en": "Enabled full hardware layer acceleration and high renderer priority on Android WebView"
+          "type": "fix",
+          "ar": "إصلاح صلاحيات RBAC على الخادم، مؤقت الجلسة، تلوين رسائل الخطأ، ودعم كامل للغة الفرنسية وتعقيم الروابط الخارجية",
+          "fr": "Correction des permissions RBAC serveur, du minuteur de session, du multilinguisme FR et sécurisation des liens",
+          "en": "Fixed server RBAC permission mapping, session auto-lock timer, FR localization, and external URL sanitization"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.6.0/Mishkah-v6.6.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.7.0/Mishkah-v6.7.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "bd00269b1d75b32836c9a8cb248dc0aeaabf86380d218782063ce14b748ac226",
-        "fileSizeBytes": 40294173,
+        "sha256": "74426e3130d1754c3aaf95611061e13dbcc9a7fd00ef1078bb22d8e7b6468068",
+        "fileSizeBytes": 40314864,
         "minSdk": 24
       },
       "ios": {
@@ -53,7 +53,7 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.6.0",
+        "swVersion": "mishkah-v6.7.0",
         "forceReload": false
       }
     },
