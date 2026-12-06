@@ -7,6 +7,7 @@
 //
 // Collection: majlis_rooms
 // Document ID: {roomId} (string, 3..32 chars; invite-only via exact get, list for Admin only;
+//   update allowed for host, non-host member, or active Admin moderation;
 //   delete allowed for room host or active Admin)
 // Fields:
 //   - id: string (required, immutable, must equal roomId, 3..32 chars)
@@ -30,9 +31,10 @@
 //
 // Subcollection: majlis_rooms/{roomId}/participants
 // Document ID: {participantId} (must equal request.auth.uid for writes)
-// Read Access:
-//   - get: authenticated owner (participantId == uid), existing room member, or room host
-//   - list: authenticated existing room member or room host (bounded limit 1..50)
+// Read & Delete Access:
+//   - get: active Admin, authenticated owner (participantId == uid), existing room member, or room host
+//   - list: active Admin, authenticated existing room member, or room host (bounded limit 1..50)
+//   - delete: active Admin, authenticated owner (participantId == uid), or room host
 // Fields:
 //   - uid: string (required, immutable, must equal participantId and request.auth.uid, 1..128 chars)
 //   - name: string (required, 1..40 chars)
@@ -46,9 +48,10 @@
 // Collection: user_profiles
 // Document ID: {userId} (string, 1..128 chars; must equal request.auth.uid; list denied)
 // Access:
-//   - get, create, update, delete: ONLY authenticated non-anonymous owner
-//     (request.auth.uid == userId && sign_in_provider != 'anonymous')
-//   - list: denied (no user enumeration)
+//   - get: ONLY authenticated non-anonymous or linked-Google owner OR active Admin
+//     (request.auth.uid == userId && (sign_in_provider != 'anonymous' || 'google.com' in identities))
+//   - create, update, delete: ONLY authenticated non-anonymous or linked-Google owner
+//   - list: active Admin only with bounded limit (1..100) (no user enumeration)
 // Fields:
 //   - uid: string (required, immutable, 1..128 chars, must equal userId and request.auth.uid)
 //   - email: string (optional, <= 160 chars, empty or valid email format)
@@ -68,8 +71,9 @@
 // Subcollection: user_profiles/{userId}/devices
 // Document ID: {deviceId} (string, 1..64 chars)
 // Access:
-//   - get, create, update, delete: ONLY authenticated non-anonymous owner (userId)
-//   - list: ONLY authenticated non-anonymous owner with bounded limit (1..20)
+//   - get: authenticated non-anonymous/linked-Google owner (userId) OR active Admin
+//   - list: authenticated non-anonymous/linked-Google owner (userId) OR active Admin with bounded limit (1..20)
+//   - create, update, delete: ONLY authenticated non-anonymous/linked-Google owner (userId)
 // Fields:
 //   - deviceId: string (required, immutable, 1..64 chars, must equal deviceId)
 //   - label: string (required, 1..80 chars)
@@ -81,7 +85,7 @@
 // Collection: admin_roles
 // Document ID: {adminEmail} (lowercase email, string 5..160 chars)
 // Access:
-//   - get: isRootAdmin() OR (isVerifiedGoogleUser() && request.auth.token.email == adminEmail)
+//   - get: isRootAdmin() OR (isVerifiedGoogleUser() && request.auth.token.email.lower() == adminEmail)
 //   - list: isRootAdmin() with bounded limit (1..50)
 //   - create, update: isRootAdmin() with strict schema validation (email & createdAt immutable)
 //   - delete: isRootAdmin() && adminEmail != 'attouabdelkarim2@gmail.com'
@@ -91,10 +95,10 @@
 //   - active: bool (required)
 //   - permissions: map (required, hasOnly: canManageConfig, canViewUsers,
 //       canSendBroadcasts, canViewAuditLogs; all values bool)
-//   - addedBy: string (required, must equal request.auth.token.email)
+//   - addedBy: string (required, case-insensitive match to request.auth.token.email)
 //   - createdAt: timestamp or number (required, immutable, > 0)
 //   - updatedAt: timestamp or number (required, > 0)
-//   - expiresAt: timestamp or number or null (optional, > 0 when non-null)
+//   - expiresAt: timestamp or number or null (optional, > 0 when non-null; enforced by isAdmin())
 //   - note: string or null (optional, <= 300 chars)
 //
 // Collection: admin_config
@@ -143,7 +147,7 @@
 //   - broadcastTargetLocales: list (optional, <= 5 items, values in ['ar', 'en', 'fr'])
 //   - featureFlags: map (optional, <= 30 keys, bool values only)
 //   - updatedAt: timestamp or number (required, > 0)
-//   - updatedBy: string (required, must equal request.auth.token.email)
+//   - updatedBy: string (required, case-insensitive match to request.auth.token.email)
 //
 // Collection: admin_audit_logs
 // Document ID: {logId} (string, 1..80 chars)
@@ -155,7 +159,7 @@
 // Fields:
 //   - id: string (required, 1..80 chars, must equal logId)
 //   - ts: timestamp or number (required, > 0)
-//   - actorEmail: string (required, must equal request.auth.token.email)
+//   - actorEmail: string (required, case-insensitive match to request.auth.token.email)
 //   - actorUid: string (required, must equal request.auth.uid)
 //   - action: string (required, 1..80 chars)
 //   - target: string (required, 0..160 chars)
@@ -163,6 +167,40 @@
 //   - severity: string (required, 'info' | 'warning' | 'critical')
 //   - prevHash: string (required, 1..128 chars)
 //   - entryHash: string (required, 1..128 chars)
+//
+// Collection: admin_config_snapshots
+// Document ID: {snapshotId} (string, 1..80 chars)
+// Access (IMMUTABLE config history / rollback snapshots):
+//   - get: isAdmin()
+//   - list: isAdmin() with bounded limit (1..50)
+//   - create: isAdmin() with strict 5-field schema validation
+//   - update: false (immutable)
+//   - delete: isAdmin()
+// Fields:
+//   - id: string (required, 1..80 chars, must equal snapshotId)
+//   - label: string (required, 1..120 chars)
+//   - createdAt: timestamp or number (required, > 0)
+//   - createdBy: string (required, case-insensitive match to request.auth.token.email)
+//   - config: map (required, <= 70 keys)
+//
+// Collection: admin_notes
+// Document ID: {noteId} (string, 1..80 chars)
+// Access (Shared Admin Operations & Incident Notes/Tasks):
+//   - get: isAdmin()
+//   - list: isAdmin() with bounded limit (1..50)
+//   - create: isAdmin() with strict 9-field schema validation and authorEmail bound to caller
+//   - update: isAdmin() with immutable id/createdAt/authorEmail and strict 9-field validation
+//   - delete: isAdmin()
+// Fields:
+//   - id: string (required, immutable, 1..80 chars, must equal noteId)
+//   - title: string (required, 1..160 chars)
+//   - body: string (required, 0..2000 chars)
+//   - priority: string (required, 'low' | 'normal' | 'high' | 'urgent')
+//   - status: string (required, 'open' | 'in_progress' | 'resolved')
+//   - pinned: bool (required)
+//   - authorEmail: string (required, immutable, 5..160 chars, matches caller on create)
+//   - createdAt: timestamp or number (required, immutable, > 0)
+//   - updatedAt: timestamp or number (required, > 0)
 //
 // ===============================================================
 
@@ -256,15 +294,27 @@ service cloud.firestore {
       return exists(roomPath) && get(roomPath).data.hostId == request.auth.uid;
     }
 
-    // Check if the caller is authenticated via a non-anonymous provider and owns userId
-    function isNonAnonymousOwner(userId) {
-      return isOwner(userId) &&
-        ('firebase' in request.auth.token) &&
+    // Check if the caller's Firebase token is from a non-anonymous provider or has a linked Google identity
+    function hasNonAnonymousOrLinkedGoogleProvider() {
+      return ('firebase' in request.auth.token) &&
         request.auth.token.firebase is map &&
-        ('sign_in_provider' in request.auth.token.firebase) &&
-        request.auth.token.firebase.sign_in_provider is string &&
-        request.auth.token.firebase.sign_in_provider != '' &&
-        request.auth.token.firebase.sign_in_provider != 'anonymous';
+        (
+          (
+            ('sign_in_provider' in request.auth.token.firebase) &&
+            request.auth.token.firebase.sign_in_provider is string &&
+            request.auth.token.firebase.sign_in_provider != '' &&
+            request.auth.token.firebase.sign_in_provider != 'anonymous'
+          ) || (
+            ('identities' in request.auth.token.firebase) &&
+            request.auth.token.firebase.identities is map &&
+            'google.com' in request.auth.token.firebase.identities
+          )
+        );
+    }
+
+    // Check if the caller is authenticated via a non-anonymous provider (or linked Google) and owns userId
+    function isNonAnonymousOwner(userId) {
+      return isOwner(userId) && hasNonAnonymousOrLinkedGoogleProvider();
     }
 
     // Validate userId path segment length constraints
@@ -291,16 +341,14 @@ service cloud.firestore {
         (val.size() == 0 || val.matches('^https://.*') || val.matches('^http://.*'));
     }
 
-    // Check if the caller is a verified non-anonymous Google/federated user with a verified email
+    // Check if the caller is a verified non-anonymous/linked Google user with a verified email
     function isVerifiedGoogleUser() {
       return isAuthenticated() &&
-        ('firebase' in request.auth.token) &&
-        request.auth.token.firebase is map &&
-        ('sign_in_provider' in request.auth.token.firebase) &&
-        request.auth.token.firebase.sign_in_provider != 'anonymous' &&
+        hasNonAnonymousOrLinkedGoogleProvider() &&
         ('email' in request.auth.token) &&
         request.auth.token.email != null &&
         request.auth.token.email is string &&
+        request.auth.token.email.size() > 0 &&
         ('email_verified' in request.auth.token) &&
         request.auth.token.email_verified == true;
     }
@@ -308,15 +356,29 @@ service cloud.firestore {
     // Check if the caller is the bootstrapped Root Admin
     function isRootAdmin() {
       return isVerifiedGoogleUser() &&
-        request.auth.token.email == 'attouabdelkarim2@gmail.com';
+        request.auth.token.email.lower() == 'attouabdelkarim2@gmail.com';
     }
 
-    // Check if the caller is the Root Admin or an active delegated Admin in admin_roles
+    // Check whether an admin_roles document is active and not expired
+    function hasActiveNonExpiredRole(roleData) {
+      return roleData is map &&
+        roleData.get('active', false) == true &&
+        (
+          !('expiresAt' in roleData) ||
+          roleData.expiresAt == null ||
+          (roleData.expiresAt is number && roleData.expiresAt > request.time.toMillis()) ||
+          (roleData.expiresAt is timestamp && roleData.expiresAt > request.time)
+        );
+    }
+
+    // Check if the caller is the Root Admin or an active, non-expired delegated Admin in admin_roles
     function isAdmin() {
       return isRootAdmin() || (
         isVerifiedGoogleUser() &&
-        exists(/databases/$(database)/documents/admin_roles/$(request.auth.token.email)) &&
-        get(/databases/$(database)/documents/admin_roles/$(request.auth.token.email)).data.active == true
+        exists(/databases/$(database)/documents/admin_roles/$(request.auth.token.email.lower())) &&
+        hasActiveNonExpiredRole(
+          get(/databases/$(database)/documents/admin_roles/$(request.auth.token.email.lower())).data
+        )
       );
     }
 
@@ -811,7 +873,7 @@ service cloud.firestore {
         data.active is bool &&
         isValidAdminPermissions(data.permissions) &&
         data.addedBy is string &&
-        data.addedBy == request.auth.token.email &&
+        data.addedBy.lower() == request.auth.token.email.lower() &&
         isValidPositiveTimestampOrNumber(data.createdAt) &&
         isValidPositiveTimestampOrNumber(data.updatedAt) &&
         (!('expiresAt' in data) || data.expiresAt == null || isValidPositiveTimestampOrNumber(data.expiresAt)) &&
@@ -918,7 +980,7 @@ service cloud.firestore {
         (!('featureFlags' in data) || (data.featureFlags is map && data.featureFlags.size() <= 30 && data.featureFlags.values().hasOnly([true, false]))) &&
         isValidPositiveTimestampOrNumber(data.updatedAt) &&
         data.updatedBy is string &&
-        data.updatedBy == request.auth.token.email;
+        data.updatedBy.lower() == request.auth.token.email.lower();
     }
 
     // Validate admin_audit_logs/{logId} immutable forensic entry (used on create)
@@ -933,7 +995,7 @@ service cloud.firestore {
         data.id == logId &&
         isValidPositiveTimestampOrNumber(data.ts) &&
         data.actorEmail is string &&
-        data.actorEmail == request.auth.token.email &&
+        data.actorEmail.lower() == request.auth.token.email.lower() &&
         data.actorUid is string &&
         data.actorUid == request.auth.uid &&
         validStringLength(data.action, 1, 80) &&
@@ -943,6 +1005,43 @@ service cloud.firestore {
         data.severity in ['info', 'warning', 'critical'] &&
         validStringLength(data.prevHash, 1, 128) &&
         validStringLength(data.entryHash, 1, 128);
+    }
+
+    // Validate admin_config_snapshots/{snapshotId} immutable rollback snapshot (used on create)
+    function isValidAdminConfigSnapshot(data, snapshotId) {
+      let requiredFields = ['id', 'label', 'createdAt', 'createdBy', 'config'];
+      return hasOnlyAllowedFields(requiredFields) &&
+        hasRequiredFields(requiredFields) &&
+        validStringLength(data.id, 1, 80) &&
+        data.id == snapshotId &&
+        validStringLength(data.label, 1, 120) &&
+        isValidPositiveTimestampOrNumber(data.createdAt) &&
+        data.createdBy is string &&
+        data.createdBy.lower() == request.auth.token.email.lower() &&
+        data.config is map &&
+        data.config.keys().size() <= 70;
+    }
+
+    // Validate admin_notes/{noteId} shared operations & incident notes (used on create and update)
+    function isValidAdminNote(data, noteId) {
+      let requiredFields = [
+        'id', 'title', 'body', 'priority', 'status',
+        'pinned', 'authorEmail', 'createdAt', 'updatedAt'
+      ];
+      return hasOnlyAllowedFields(requiredFields) &&
+        hasRequiredFields(requiredFields) &&
+        validStringLength(data.id, 1, 80) &&
+        data.id == noteId &&
+        validStringLength(data.title, 1, 160) &&
+        validStringLength(data.body, 0, 2000) &&
+        data.priority is string &&
+        data.priority in ['low', 'normal', 'high', 'urgent'] &&
+        data.status is string &&
+        data.status in ['open', 'in_progress', 'resolved'] &&
+        data.pinned is bool &&
+        validStringLength(data.authorEmail, 5, 160) &&
+        isValidPositiveTimestampOrNumber(data.createdAt) &&
+        isValidPositiveTimestampOrNumber(data.updatedAt);
     }
 
     // ===============================================================
@@ -964,37 +1063,47 @@ service cloud.firestore {
         request.resource.data.get('khatmahCycle', 0) == 1 &&
         isValidMajlisRoom(request.resource.data, roomId);
 
-      // Room update: immutable id/hostId/createdAt; valid room schema; monotonic khatmahCycle (+0 or +1 with empty juzStatus).
-      // - Host may update title, hostName, juzStatus, khatmahCycle, updatedAt.
+      // Room update: immutable id/hostId/createdAt; valid room schema.
+      // - Host may update title, hostName, juzStatus, khatmahCycle, updatedAt (with monotonic khatmahCycle).
       // - Existing non-host members may update at most 1 Juz (respecting ownership & ownerId binding)
       //   OR complete a Khatmah cycle when >= 29 Juz are completed and the remaining Juz is completable by caller.
+      // - Active Admin may moderate title, juzStatus, khatmahCycle, updatedAt (including cycle reset).
       allow update: if isAuthenticated() &&
         isValidRoomId(roomId) &&
         resource != null &&
         areImmutableFieldsUnchanged(['id', 'hostId', 'createdAt']) &&
         isValidMajlisRoomBase(request.resource.data, roomId) &&
-        isValidKhatmahTransition(request.resource.data, resource.data) &&
         (
           (
-            resource.data.hostId == request.auth.uid &&
-            request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['title', 'hostName', 'juzStatus', 'khatmahCycle', 'updatedAt']) &&
-            isValidHostJuzUpdate(request.resource.data, resource.data)
-          ) || (
-            resource.data.hostId != request.auth.uid &&
-            isRoomMember(roomId) &&
-            request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['juzStatus', 'khatmahCycle', 'updatedAt']) &&
+            isValidKhatmahTransition(request.resource.data, resource.data) &&
             (
               (
-                request.resource.data.khatmahCycle == resource.data.khatmahCycle &&
-                isValidParticipantJuzUpdate(request.resource.data, resource.data)
+                resource.data.hostId == request.auth.uid &&
+                request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['title', 'hostName', 'juzStatus', 'khatmahCycle', 'updatedAt']) &&
+                isValidHostJuzUpdate(request.resource.data, resource.data)
               ) || (
-                request.resource.data.khatmahCycle == resource.data.khatmahCycle + 1 &&
-                request.resource.data.juzStatus.size() == 0 &&
-                canCompleteKhatmah(resource.data.juzStatus)
+                resource.data.hostId != request.auth.uid &&
+                isRoomMember(roomId) &&
+                request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['juzStatus', 'khatmahCycle', 'updatedAt']) &&
+                (
+                  (
+                    request.resource.data.khatmahCycle == resource.data.khatmahCycle &&
+                    isValidParticipantJuzUpdate(request.resource.data, resource.data)
+                  ) || (
+                    request.resource.data.khatmahCycle == resource.data.khatmahCycle + 1 &&
+                    request.resource.data.juzStatus.size() == 0 &&
+                    canCompleteKhatmah(resource.data.juzStatus)
+                  )
+                )
               )
             )
+          ) || (
+            isAdmin() &&
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['title', 'juzStatus', 'khatmahCycle', 'updatedAt']) &&
+            isValidHostJuzUpdate(request.resource.data, resource.data)
           )
         );
 
@@ -1006,19 +1115,23 @@ service cloud.firestore {
 
       // Participant presence and progress subcollection
       match /participants/{participantId} {
-        // Own doc readable during join/check; other participants readable only by room members or host
-        allow get: if isAuthenticated() && (
-          isOwner(participantId) ||
-          isRoomMember(roomId) ||
-          isRoomHost(roomId)
+        // Own doc readable during join/check; other participants readable by room members, host, or active Admin
+        allow get: if isAdmin() || (
+          isAuthenticated() && (
+            isOwner(participantId) ||
+            isRoomMember(roomId) ||
+            isRoomHost(roomId)
+          )
         );
 
-        // Bounded participant listing restricted to existing room members or room host
-        allow list: if isAuthenticated() &&
-          request.query.limit is int &&
+        // Bounded participant listing restricted to active Admin, existing room members, or room host
+        allow list: if request.query.limit is int &&
           request.query.limit > 0 &&
           request.query.limit <= 50 &&
-          (isRoomMember(roomId) || isRoomHost(roomId));
+          (
+            isAdmin() ||
+            (isAuthenticated() && (isRoomMember(roomId) || isRoomHost(roomId)))
+          );
 
         // Join room: owner creates own participant doc with completedJuzCount == 0
         // (uses roomExistsAfter to support atomic room + host participant batch/transaction create)
@@ -1037,9 +1150,11 @@ service cloud.firestore {
           request.resource.data.completedJuzCount >= resource.data.completedJuzCount &&
           request.resource.data.completedJuzCount <= resource.data.completedJuzCount + 1;
 
-        // Leave room (owner) or remove participant (room host)
-        allow delete: if isAuthenticated() &&
-          (isOwner(participantId) || isRoomHost(roomId));
+        // Leave room (owner), remove participant (room host), or moderate (active Admin)
+        allow delete: if isAdmin() || (
+          isAuthenticated() &&
+          (isOwner(participantId) || isRoomHost(roomId))
+        );
       }
     }
 
@@ -1072,16 +1187,20 @@ service cloud.firestore {
 
       // Synced devices subcollection under user_profiles/{userId}
       match /devices/{deviceId} {
-        allow get: if isNonAnonymousOwner(userId) &&
+        allow get: if (
+          isNonAnonymousOwner(userId) &&
           isValidUserId(userId) &&
-          isValidDeviceId(deviceId);
+          isValidDeviceId(deviceId)
+        ) || isAdmin();
 
-        // Bounded device listing for the authenticated non-anonymous owner
-        allow list: if isNonAnonymousOwner(userId) &&
-          isValidUserId(userId) &&
-          request.query.limit is int &&
+        // Bounded device listing for the authenticated non-anonymous/linked owner or active Admin
+        allow list: if request.query.limit is int &&
           request.query.limit > 0 &&
-          request.query.limit <= 20;
+          request.query.limit <= 20 &&
+          (
+            (isNonAnonymousOwner(userId) && isValidUserId(userId)) ||
+            isAdmin()
+          );
 
         // Device registration: non-anonymous owner with valid schema and matching deviceId
         allow create: if isNonAnonymousOwner(userId) &&
@@ -1111,7 +1230,7 @@ service cloud.firestore {
     // Delegated admin role assignments (managed exclusively by Root Admin)
     match /admin_roles/{adminEmail} {
       allow get: if isRootAdmin() ||
-        (isVerifiedGoogleUser() && request.auth.token.email == adminEmail);
+        (isVerifiedGoogleUser() && request.auth.token.email.lower() == adminEmail);
 
       allow list: if isRootAdmin() &&
         request.query.limit is int &&
@@ -1167,6 +1286,47 @@ service cloud.firestore {
         isValidAdminAuditLog(request.resource.data, logId);
 
       allow update, delete: if false;
+    }
+
+    // Config history / rollback snapshots (immutable once created; deletable by active admins)
+    match /admin_config_snapshots/{snapshotId} {
+      allow get: if isAdmin();
+
+      allow list: if isAdmin() &&
+        request.query.limit is int &&
+        request.query.limit > 0 &&
+        request.query.limit <= 50;
+
+      allow create: if isAdmin() &&
+        validStringLength(snapshotId, 1, 80) &&
+        isValidAdminConfigSnapshot(request.resource.data, snapshotId);
+
+      allow update: if false;
+
+      allow delete: if isAdmin();
+    }
+
+    // Shared admin operations & incident notes/tasks
+    match /admin_notes/{noteId} {
+      allow get: if isAdmin();
+
+      allow list: if isAdmin() &&
+        request.query.limit is int &&
+        request.query.limit > 0 &&
+        request.query.limit <= 50;
+
+      allow create: if isAdmin() &&
+        validStringLength(noteId, 1, 80) &&
+        isValidAdminNote(request.resource.data, noteId) &&
+        request.resource.data.authorEmail.lower() == request.auth.token.email.lower();
+
+      allow update: if isAdmin() &&
+        validStringLength(noteId, 1, 80) &&
+        resource != null &&
+        areImmutableFieldsUnchanged(['id', 'createdAt', 'authorEmail']) &&
+        isValidAdminNote(request.resource.data, noteId);
+
+      allow delete: if isAdmin();
     }
 
     // ===============================================================

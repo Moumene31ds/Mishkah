@@ -1,5 +1,5 @@
-/* Mishkah Offline-First Service Worker v6.7.0 (Sovereign Admin Command Center, Real-Time Remote Config, Telemetry Charts) */
-const VERSION = 'mishkah-v6.7.0';
+/* Mishkah Offline-First Service Worker v6.8.0 (Admin Permissions Zero-Trust Fix, Deep Analytics, Config Snapshots, Ops Hub & Room Moderation) */
+const VERSION = 'mishkah-v6.8.0';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
 const RUNTIME_QURAN = `quran-api-${VERSION}`;

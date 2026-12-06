@@ -6,7 +6,10 @@ import {
   Bell,
   CalendarClock,
   CheckCircle2,
+  Download,
   Eye,
+  GitCompare,
+  History,
   Languages,
   Layers,
   ListChecks,
@@ -16,14 +19,19 @@ import {
   Palette,
   Plus,
   RefreshCw,
+  RotateCcw,
   Shield,
   Sliders,
   Smartphone,
   Sparkles,
   Trash2,
+  Upload,
   Users,
 } from 'lucide-react';
 import {
+  computeConfigDiff,
+  normalizeGlobalAdminConfig,
+  type AdminConfigSnapshot,
   type BroadcastAudience,
   type BroadcastCtaAction,
   type BroadcastIconType,
@@ -50,15 +58,20 @@ export interface AdminFeedbackMessage {
 interface AdminPolicyBroadcastStudioProps {
   globalConfig: GlobalAdminConfig;
   setGlobalConfig: React.Dispatch<React.SetStateAction<GlobalAdminConfig>>;
+  savedConfig?: GlobalAdminConfig;
   canManageConfig: boolean;
   canSendBroadcasts: boolean;
   hasUnsavedChanges?: boolean;
   configSaving: boolean;
   configFeedback: AdminFeedbackMessage | null;
   onSave: () => void;
+  snapshots?: AdminConfigSnapshot[];
+  onSaveSnapshot?: (label: string) => Promise<void>;
+  onRestoreSnapshot?: (snap: AdminConfigSnapshot) => void;
+  onDeleteSnapshot?: (snapshotId: string) => Promise<void>;
 }
 
-type StudioSubTab = 'maintenance' | 'broadcast' | 'flags';
+type StudioSubTab = 'maintenance' | 'broadcast' | 'flags' | 'snapshots';
 
 function toLocalDatetimeValue(ts: number | null | undefined): string {
   if (!ts) return '';
@@ -119,12 +132,17 @@ function GlassToggle({
 export function AdminPolicyBroadcastStudio({
   globalConfig,
   setGlobalConfig,
+  savedConfig,
   canManageConfig,
   canSendBroadcasts,
   hasUnsavedChanges = false,
   configSaving,
   configFeedback,
   onSave,
+  snapshots = [],
+  onSaveSnapshot,
+  onRestoreSnapshot,
+  onDeleteSnapshot,
 }: AdminPolicyBroadcastStudioProps) {
   const { locale } = useI18n();
   const isAr = locale === 'ar';
@@ -143,6 +161,9 @@ export function AdminPolicyBroadcastStudio({
   const [showMaintPreview, setShowMaintPreview] = useState(false);
   const [showBroadcastPreview, setShowBroadcastPreview] = useState(true);
   const [previewFrame, setPreviewFrame] = useState<'desktop' | 'mobile'>('desktop');
+  const [snapshotLabel, setSnapshotLabel] = useState('');
+  const [snapshotBusy, setSnapshotBusy] = useState(false);
+  const [jsonStatus, setJsonStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (!canManageConfig && canSendBroadcasts && subTab !== 'broadcast') {
@@ -429,6 +450,14 @@ export function AdminPolicyBroadcastStudio({
               id: 'flags' as const,
               icon: Sliders,
               label: L('بوابة الإصدار والميزات', 'Version & Flags', 'Version & Feature Flags'),
+              locked: !canManageConfig,
+            },
+            {
+              id: 'snapshots' as const,
+              icon: History,
+              label: L('النسخ والمقارنة', 'Snapshots & Diff', 'Snapshots & Diff'),
+              badge: snapshots.length > 0 ? String(snapshots.length) : undefined,
+              badgeTone: 'emerald',
               locked: !canManageConfig,
             },
           ].map((item) => {
@@ -1719,6 +1748,174 @@ export function AdminPolicyBroadcastStudio({
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-TAB 4: SNAPSHOTS, ROLLBACK, DIFF & JSON BACKUP */}
+      {subTab === 'snapshots' && (
+        <div className="space-y-4">
+          {/* Live Draft vs Published Diff */}
+          <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-xs font-black text-amber-200 flex items-center gap-2">
+                <GitCompare className="w-4 h-4" />
+                {L('مقارنة التعديلات قبل النشر (Draft Diff)', 'Diff avant publication', 'Pending Draft vs Live Config Diff')}
+              </h4>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const blob = new Blob([JSON.stringify(globalConfig, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `mishkah-admin-config-${Date.now()}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-[11px] font-bold text-sky-100"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {L('تصدير JSON', 'Exporter JSON', 'Export Config')}
+                </button>
+                {canManageConfig && (
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/35 text-[11px] font-bold text-violet-100 cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    {L('استيراد JSON', 'Importer JSON', 'Import Config')}
+                    <input
+                      type="file"
+                      accept="application/json,.json"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          try {
+                            const parsed = JSON.parse(String(reader.result || '{}')) as Partial<GlobalAdminConfig>;
+                            setGlobalConfig(normalizeGlobalAdminConfig(parsed));
+                            setJsonStatus(L('تم استيراد الإعدادات إلى المسودة بنجاح ✓ (اضغط نشر لتطبيقها)', 'Config importée dans le brouillon ✓', 'Config imported to draft ✓ — click Publish to apply.'));
+                          } catch {
+                            setJsonStatus(L('ملف JSON غير صالح.', 'JSON invalide.', 'Invalid JSON config file.'));
+                          }
+                        };
+                        reader.readAsText(file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+            </div>
+            {jsonStatus && <p className="text-[11px] font-bold text-emerald-300">{jsonStatus}</p>}
+            {(() => {
+              const diffs = savedConfig ? computeConfigDiff(globalConfig, savedConfig) : [];
+              if (diffs.length === 0) {
+                return (
+                  <p className="text-xs text-white/55">
+                    {L('المسودة متطابقة تماماً مع النسخة المنشورة سحابياً.', 'Aucune différence avec la version publiée.', 'Draft matches live published configuration.')}
+                  </p>
+                );
+              }
+              return (
+                <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                  {diffs.map((d) => (
+                    <div
+                      key={d.key}
+                      className="rounded-xl p-2.5 bg-slate-950/70 border border-amber-300/20 text-[11px] space-y-1"
+                    >
+                      <span className="font-mono font-black text-amber-200">{d.key}</span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 font-mono text-[10px]">
+                        <div className="px-2 py-1 rounded bg-rose-500/10 text-rose-200 truncate">- {d.before}</div>
+                        <div className="px-2 py-1 rounded bg-emerald-500/10 text-emerald-200 truncate">+ {d.after}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+          </div>
+
+          {/* Save Cloud Snapshot */}
+          <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-3">
+            <h4 className="text-xs font-black text-emerald-200 flex items-center gap-2">
+              <History className="w-4 h-4" />
+              {L('نقاط الاستعادة السحابية (Config Snapshots & Rollback)', 'Points de restauration', 'Cloud Config Snapshots & Instant Rollback')}
+            </h4>
+            {canManageConfig && onSaveSnapshot && (
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={snapshotLabel}
+                  onChange={(e) => setSnapshotLabel(e.target.value)}
+                  placeholder={L('اسم النسخة (مثلاً: قبل صيانة رمضان)...', 'Nom du snapshot...', 'Snapshot label (e.g. Pre-Ramadan stable)...')}
+                  className={inputClass}
+                />
+                <button
+                  type="button"
+                  disabled={snapshotBusy || !snapshotLabel.trim()}
+                  onClick={async () => {
+                    if (!snapshotLabel.trim()) return;
+                    setSnapshotBusy(true);
+                    try {
+                      await onSaveSnapshot(snapshotLabel.trim());
+                      setSnapshotLabel('');
+                    } finally {
+                      setSnapshotBusy(false);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-bold text-emerald-100 whitespace-nowrap disabled:opacity-40"
+                >
+                  {snapshotBusy ? L('جاري الحفظ...', 'Sauvegarde...', 'Saving...') : L('حفظ نقطة استعادة', 'Créer Snapshot', 'Save Snapshot')}
+                </button>
+              </div>
+            )}
+
+            {snapshots.length === 0 ? (
+              <p className="text-xs text-white/55">
+                {L('لا توجد نقاط استعادة محفوظة سحابياً بعد.', 'Aucun snapshot enregistré.', 'No cloud config snapshots saved yet.')}
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {snapshots.map((snap) => (
+                  <div
+                    key={snap.id}
+                    className="rounded-xl p-3 bg-slate-950/65 border border-white/10 flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-white truncate">{snap.label}</p>
+                      <p className="text-[10px] text-white/50 truncate">
+                        {new Date(snap.createdAt).toLocaleString()} • {snap.createdBy} • maint={String(snap.config.maintenanceMode)}, bc={String(snap.config.broadcastEnabled)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {canManageConfig && onRestoreSnapshot && (
+                        <button
+                          type="button"
+                          onClick={() => onRestoreSnapshot(snap)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/35 text-[11px] font-bold text-amber-100"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          {L('استعادة للمسودة', 'Restaurer', 'Load Draft')}
+                        </button>
+                      )}
+                      {canManageConfig && onDeleteSnapshot && (
+                        <button
+                          type="button"
+                          onClick={() => void onDeleteSnapshot(snap.id)}
+                          className="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200"
+                          aria-label="Delete snapshot"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

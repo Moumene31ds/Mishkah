@@ -11,9 +11,20 @@ import {
   orderBy,
   query,
   setDoc,
+  updateDoc,
 } from 'firebase/firestore';
-import { getFirebaseClients, isFirebaseConfigured, type MajlisRoom } from '@/lib/firebaseMajlis';
-import type { CloudUserProfileDoc, MishkahGoogleUser } from '@/lib/googleAuthEngine';
+import {
+  getFirebaseClients,
+  isFirebaseConfigured,
+  type JuzEntry,
+  type MajlisParticipant,
+  type MajlisRoom,
+} from '@/lib/firebaseMajlis';
+import type {
+  CloudUserProfileDoc,
+  MishkahGoogleUser,
+  SyncedDeviceRecord,
+} from '@/lib/googleAuthEngine';
 import { getSetting, setSetting } from '@/lib/offlineStore';
 import { compareSemver } from '@/lib/appVersion';
 
@@ -48,6 +59,11 @@ export interface AdminAccessStatus {
   permissions: AdminPermissions;
   serverVerified: boolean;
   verificationMethod: 'RS256_GOOGLE_X509_JWKS' | 'FIREBASE_CLAIMS_ONLY' | 'DENIED';
+  hasFirebaseSession?: boolean;
+  needsReauth?: boolean;
+  tokenEmail?: string;
+  signInProvider?: string;
+  firebaseUid?: string;
   authTime?: number;
   tokenExp?: number;
   reason?: string;
@@ -480,23 +496,180 @@ export async function verifyAdminElevationPin(
   };
 }
 
-export async function getFreshFirebaseIdToken(forceRefresh = false): Promise<string | null> {
-  const clients = getFirebaseClients();
-  if (!clients) return null;
-  const current = clients.auth.currentUser;
-  if (!current || current.isAnonymous) return null;
-  try {
-    return await current.getIdToken(forceRefresh);
-  } catch {
-    return null;
+export function resolveAdminApiUrl(path: string): string {
+  const base = (process.env.NEXT_PUBLIC_API_BASE_URL || '').trim().replace(/\/+$/, '');
+  if (!base) return path;
+  return `${base}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+export interface AdminFirebaseSessionResult {
+  ok: boolean;
+  uid: string;
+  email: string;
+  tokenEmail: string;
+  token: string;
+  emailVerified: boolean;
+  signInProvider: string;
+  authTimeSec?: number;
+  expSec?: number;
+  code?: 'FIREBASE_NOT_CONFIGURED' | 'NO_FIREBASE_USER' | 'ANONYMOUS_USER' | 'EMAIL_UNVERIFIED' | 'TOKEN_FAILED';
+  message?: string;
+}
+
+export function translateFirestoreAdminError(err: unknown, fallback = 'Firestore operation failed'): string {
+  const code = String((err as { code?: string })?.code || '').toLowerCase();
+  const rawMsg = err instanceof Error ? err.message : String(err || fallback);
+  const lower = rawMsg.toLowerCase();
+  if (code.includes('permission-denied') || lower.includes('missing or insufficient permissions')) {
+    return 'Missing or insufficient permissions (Firestore Rules rejected this operation — verify Google sign-in token refresh, delegated admin role, or deploy latest firestore.rules).';
   }
+  if (code.includes('unauthenticated') || lower.includes('unauthenticated')) {
+    return 'Firebase authentication session is missing or expired — please re-authenticate with Google.';
+  }
+  if (code.includes('unavailable') || lower.includes('offline')) {
+    return 'Firestore is currently unreachable (offline or network blocked).';
+  }
+  return rawMsg || fallback;
+}
+
+export async function ensureAdminFirebaseSession(
+  forceRefresh = false
+): Promise<AdminFirebaseSessionResult> {
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) {
+    return {
+      ok: false,
+      uid: '',
+      email: '',
+      tokenEmail: '',
+      token: '',
+      emailVerified: false,
+      signInProvider: 'none',
+      code: 'FIREBASE_NOT_CONFIGURED',
+      message: 'Firebase is not configured.',
+    };
+  }
+
+  // Wait for Firebase Auth persistence hydration before inspecting currentUser
+  try {
+    if (typeof clients.auth.authStateReady === 'function') {
+      await clients.auth.authStateReady();
+    }
+  } catch {
+    // Ignore authStateReady errors and inspect currentUser directly
+  }
+
+  const current = clients.auth.currentUser;
+  if (!current) {
+    return {
+      ok: false,
+      uid: '',
+      email: '',
+      tokenEmail: '',
+      token: '',
+      emailVerified: false,
+      signInProvider: 'none',
+      code: 'NO_FIREBASE_USER',
+      message: 'No active Firebase Auth session on this device. Please sign in with Google again.',
+    };
+  }
+
+  if (current.isAnonymous) {
+    return {
+      ok: false,
+      uid: current.uid,
+      email: '',
+      tokenEmail: '',
+      token: '',
+      emailVerified: false,
+      signInProvider: 'anonymous',
+      code: 'ANONYMOUS_USER',
+      message: 'Active Firebase session is anonymous. Please sign in with your verified Google account.',
+    };
+  }
+
+  try {
+    let tokenResult = await current.getIdTokenResult(forceRefresh);
+    const fbClaims = tokenResult.claims?.firebase as
+      | { sign_in_provider?: string; identities?: Record<string, unknown> }
+      | undefined;
+    // If user just linked Google from anonymous, force a token refresh so claims update
+    if (!forceRefresh && fbClaims?.sign_in_provider === 'anonymous') {
+      await current.reload().catch(() => {});
+      tokenResult = await current.getIdTokenResult(true);
+    }
+
+    const updatedFbClaims = tokenResult.claims?.firebase as
+      | { sign_in_provider?: string; identities?: Record<string, unknown> }
+      | undefined;
+    const rawTokenEmail =
+      (typeof tokenResult.claims?.email === 'string' && tokenResult.claims.email) ||
+      current.email ||
+      current.providerData?.find((p) => p.email)?.email ||
+      '';
+    const emailVerified =
+      tokenResult.claims?.email_verified === true || Boolean(current.emailVerified);
+    const signInProvider =
+      updatedFbClaims?.sign_in_provider || tokenResult.signInProvider || 'google.com';
+    const authTimeSec = tokenResult.authTime
+      ? Math.floor(new Date(tokenResult.authTime).getTime() / 1000)
+      : undefined;
+    const expSec = tokenResult.expirationTime
+      ? Math.floor(new Date(tokenResult.expirationTime).getTime() / 1000)
+      : undefined;
+
+    if (!rawTokenEmail || !emailVerified) {
+      return {
+        ok: false,
+        uid: current.uid,
+        email: normalizeEmail(rawTokenEmail),
+        tokenEmail: rawTokenEmail,
+        token: tokenResult.token,
+        emailVerified,
+        signInProvider,
+        authTimeSec,
+        expSec,
+        code: 'EMAIL_UNVERIFIED',
+        message: 'Verified Google email claim is missing from Firebase ID token.',
+      };
+    }
+
+    return {
+      ok: true,
+      uid: current.uid,
+      email: normalizeEmail(rawTokenEmail),
+      tokenEmail: rawTokenEmail,
+      token: tokenResult.token,
+      emailVerified,
+      signInProvider,
+      authTimeSec,
+      expSec,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      uid: current.uid,
+      email: normalizeEmail(current.email),
+      tokenEmail: current.email || '',
+      token: '',
+      emailVerified: Boolean(current.emailVerified),
+      signInProvider: 'unknown',
+      code: 'TOKEN_FAILED',
+      message: err instanceof Error ? err.message : 'Failed to obtain Firebase ID token.',
+    };
+  }
+}
+
+export async function getFreshFirebaseIdToken(forceRefresh = false): Promise<string | null> {
+  const session = await ensureAdminFirebaseSession(forceRefresh);
+  return session.ok ? session.token : null;
 }
 
 export async function verifyAdminAccess(
   user: MishkahGoogleUser | null,
   options?: { forceRefreshToken?: boolean }
 ): Promise<AdminAccessStatus> {
-  const denied = (reason: string): AdminAccessStatus => ({
+  const denied = (reason: string, extra?: Partial<AdminAccessStatus>): AdminAccessStatus => ({
     isAdmin: false,
     isRoot: false,
     role: null,
@@ -509,27 +682,34 @@ export async function verifyAdminAccess(
     },
     serverVerified: false,
     verificationMethod: 'DENIED',
+    hasFirebaseSession: false,
+    needsReauth: false,
     reason,
+    ...extra,
   });
 
   if (!user || user.isAnonymous) {
     return denied('Google Sign-In required.');
   }
-  if (!user.emailVerified) {
-    return denied('Verified Google email required.');
+
+  const session = await ensureAdminFirebaseSession(Boolean(options?.forceRefreshToken));
+  const email = session.ok ? session.email : normalizeEmail(user.email);
+  if (!user.emailVerified && !session.emailVerified) {
+    return denied('Verified Google email required.', {
+      hasFirebaseSession: session.ok,
+      needsReauth: !session.ok,
+    });
   }
 
-  const email = normalizeEmail(user.email);
   const isRoot = isRootAdminEmail(email);
 
   // 1. Try cryptographic server-side RS256 verification
-  const idToken = await getFreshFirebaseIdToken(Boolean(options?.forceRefreshToken));
-  if (idToken) {
+  if (session.ok && session.token) {
     try {
-      const res = await fetch('/api/admin/verify', {
+      const res = await fetch(resolveAdminApiUrl('/api/admin/verify'), {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${idToken}`,
+          Authorization: `Bearer ${session.token}`,
           'Content-Type': 'application/json',
         },
         cache: 'no-store',
@@ -554,19 +734,27 @@ export async function verifyAdminAccess(
             permissions: data.admin.permissions,
             serverVerified: true,
             verificationMethod: 'RS256_GOOGLE_X509_JWKS',
-            authTime: data.admin.authTime,
-            tokenExp: data.admin.exp,
+            hasFirebaseSession: true,
+            needsReauth: false,
+            tokenEmail: session.tokenEmail,
+            signInProvider: session.signInProvider,
+            firebaseUid: session.uid,
+            authTime: data.admin.authTime ?? session.authTimeSec,
+            tokenExp: data.admin.exp ?? session.expSec,
           };
         }
       } else if (res.status === 403 || res.status === 401) {
-        return denied('Server rejected administrative authorization.');
+        return denied('Server rejected administrative authorization.', {
+          hasFirebaseSession: session.ok,
+          tokenEmail: session.tokenEmail,
+        });
       }
     } catch {
       // Offline or Capacitor static build without remote API: fall through to Firestore/claims check
     }
   }
 
-  // 2. Fallback for offline/Capacitor mode: Root email or Firestore admin_roles/{email}
+  // 2. Fallback for offline/Capacitor mode or active Firebase session: Root email or Firestore admin_roles/{email}
   if (isRoot) {
     return {
       isAdmin: true,
@@ -581,11 +769,19 @@ export async function verifyAdminAccess(
       },
       serverVerified: false,
       verificationMethod: 'FIREBASE_CLAIMS_ONLY',
+      hasFirebaseSession: session.ok,
+      needsReauth: !session.ok,
+      tokenEmail: session.tokenEmail || undefined,
+      signInProvider: session.signInProvider,
+      firebaseUid: session.uid || undefined,
+      authTime: session.authTimeSec,
+      tokenExp: session.expSec,
+      reason: session.ok ? undefined : session.message,
     };
   }
 
   const clients = getFirebaseClients();
-  if (clients && isFirebaseConfigured()) {
+  if (clients && isFirebaseConfigured() && session.ok) {
     try {
       const snap = await getDoc(doc(clients.db, 'admin_roles', email));
       if (snap.exists()) {
@@ -600,6 +796,13 @@ export async function verifyAdminAccess(
             permissions: data.permissions,
             serverVerified: false,
             verificationMethod: 'FIREBASE_CLAIMS_ONLY',
+            hasFirebaseSession: true,
+            needsReauth: false,
+            tokenEmail: session.tokenEmail,
+            signInProvider: session.signInProvider,
+            firebaseUid: session.uid,
+            authTime: session.authTimeSec,
+            tokenExp: session.expSec,
           };
         }
       }
@@ -608,14 +811,22 @@ export async function verifyAdminAccess(
     }
   }
 
-  return denied('Not authorized as Mishkah Admin.');
+  return denied(
+    session.ok
+      ? 'Not authorized as Mishkah Admin.'
+      : session.message || 'Not authorized as Mishkah Admin.',
+    {
+      hasFirebaseSession: session.ok,
+      needsReauth: !session.ok,
+    }
+  );
 }
 
 export async function fetchServerAdminTelemetry(): Promise<ServerTelemetrySnapshot | null> {
   const token = await getFreshFirebaseIdToken(false);
   if (!token) return null;
   try {
-    const res = await fetch('/api/admin/telemetry', {
+    const res = await fetch(resolveAdminApiUrl('/api/admin/telemetry'), {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -819,21 +1030,219 @@ export function evaluateBroadcastVisibility(
   }
 }
 
+export interface AdminCollectionResult<T> {
+  items: T[];
+  ok: boolean;
+  permissionDenied?: boolean;
+  error?: string;
+}
+
+function isPermissionDeniedError(err: unknown): boolean {
+  const code = String((err as { code?: string })?.code || '').toLowerCase();
+  const msg = err instanceof Error ? err.message.toLowerCase() : String(err || '').toLowerCase();
+  return code.includes('permission-denied') || msg.includes('missing or insufficient permissions');
+}
+
+export function sanitizeGlobalAdminConfigForFirestore(
+  config: GlobalAdminConfig,
+  actorTokenEmail: string
+): GlobalAdminConfig {
+  const norm = normalizeGlobalAdminConfig(config);
+  const cleanStr = (val: unknown, max: number) => String(val ?? '').slice(0, max);
+  const cleanNullableTs = (val: unknown): number | null =>
+    typeof val === 'number' && Number.isFinite(val) && val >= 0 ? Math.round(val) : null;
+
+  const validPlatforms: TargetPlatform[] = ['web', 'android', 'ios'];
+  const validLocales: TargetLocale[] = ['ar', 'en', 'fr'];
+
+  const maintPlatforms = (norm.maintenanceTargetPlatforms || []).filter((p): p is TargetPlatform =>
+    validPlatforms.includes(p)
+  );
+  const bcPlatforms = (norm.broadcastTargetPlatforms || []).filter((p): p is TargetPlatform =>
+    validPlatforms.includes(p)
+  );
+  const bcLocales = (norm.broadcastTargetLocales || []).filter((l): l is TargetLocale =>
+    validLocales.includes(l)
+  );
+
+  const checklist: MaintenanceChecklistItem[] = (norm.maintenanceChecklist || [])
+    .slice(0, 20)
+    .map((item, idx) => ({
+      id: cleanStr(item?.id || `step-${idx + 1}`, 64) || `step-${idx + 1}`,
+      labelAr: cleanStr(item?.labelAr, 200),
+      labelEn: cleanStr(item?.labelEn, 200),
+      ...(item?.labelFr ? { labelFr: cleanStr(item.labelFr, 200) } : {}),
+      status:
+        item?.status === 'done' || item?.status === 'in_progress' || item?.status === 'pending'
+          ? item.status
+          : 'pending',
+    }));
+
+  const allowedEmails = Array.from(
+    new Set(
+      (norm.maintenanceAllowedEmails || [])
+        .map((e) => normalizeEmail(String(e)))
+        .filter((e) => e.length >= 3 && e.length <= 160)
+    )
+  ).slice(0, 50);
+
+  const progress =
+    typeof norm.maintenanceProgressPercent === 'number' &&
+    Number.isFinite(norm.maintenanceProgressPercent)
+      ? Math.max(0, Math.min(100, Math.round(norm.maintenanceProgressPercent)))
+      : null;
+
+  return {
+    maintenanceMode: Boolean(norm.maintenanceMode),
+    maintenanceModeType:
+      norm.maintenanceModeType === 'graceful_countdown' || norm.maintenanceModeType === 'read_only_banner'
+        ? norm.maintenanceModeType
+        : 'full_lock',
+    maintenanceTheme:
+      norm.maintenanceTheme === 'emerald_serenity' ||
+      norm.maintenanceTheme === 'crimson_emergency' ||
+      norm.maintenanceTheme === 'indigo_cosmic'
+        ? norm.maintenanceTheme
+        : 'amber_gold',
+    maintenanceIcon:
+      norm.maintenanceIcon === 'wrench' ||
+      norm.maintenanceIcon === 'sparkles' ||
+      norm.maintenanceIcon === 'clock' ||
+      norm.maintenanceIcon === 'alert'
+        ? norm.maintenanceIcon
+        : 'shield',
+    maintenanceTitleAr: cleanStr(norm.maintenanceTitleAr, 200),
+    maintenanceTitleEn: cleanStr(norm.maintenanceTitleEn, 200),
+    maintenanceTitleFr: cleanStr(norm.maintenanceTitleFr, 200),
+    maintenanceMessageAr: cleanStr(norm.maintenanceMessageAr, 1000),
+    maintenanceMessageEn: cleanStr(norm.maintenanceMessageEn, 1000),
+    maintenanceMessageFr: cleanStr(norm.maintenanceMessageFr, 1000),
+    maintenanceScheduledStartAt: cleanNullableTs(norm.maintenanceScheduledStartAt),
+    maintenanceEstimatedEndAt: cleanNullableTs(norm.maintenanceEstimatedEndAt),
+    maintenanceAutoDisableAtEnd: Boolean(norm.maintenanceAutoDisableAtEnd),
+    maintenanceProgressPercent: progress,
+    maintenanceProgressLabelAr: cleanStr(norm.maintenanceProgressLabelAr, 200),
+    maintenanceProgressLabelEn: cleanStr(norm.maintenanceProgressLabelEn, 200),
+    maintenanceProgressLabelFr: cleanStr(norm.maintenanceProgressLabelFr, 200),
+    maintenanceChecklist: checklist,
+    maintenanceAllowAdmins: Boolean(norm.maintenanceAllowAdmins),
+    maintenanceAllowAnonymous: Boolean(norm.maintenanceAllowAnonymous),
+    maintenanceAllowedEmails: allowedEmails,
+    maintenanceAllowOfflineBypass: Boolean(norm.maintenanceAllowOfflineBypass),
+    maintenanceTargetPlatforms: maintPlatforms.length > 0 ? maintPlatforms.slice(0, 5) : ['web', 'android', 'ios'],
+    maintenanceShowCountdown: Boolean(norm.maintenanceShowCountdown),
+    maintenanceShowRefreshButton: Boolean(norm.maintenanceShowRefreshButton),
+    maintenanceSupportUrl: cleanStr(norm.maintenanceSupportUrl, 500),
+    maintenanceSupportLabelAr: cleanStr(norm.maintenanceSupportLabelAr, 120),
+    maintenanceSupportLabelEn: cleanStr(norm.maintenanceSupportLabelEn, 120),
+    maintenanceSupportLabelFr: cleanStr(norm.maintenanceSupportLabelFr, 120),
+
+    minAppVersion: cleanStr(norm.minAppVersion || '5.0.0', 24),
+    minVersionEnforceMode:
+      norm.minVersionEnforceMode === 'soft_nudge' || norm.minVersionEnforceMode === 'hard_block'
+        ? norm.minVersionEnforceMode
+        : 'off',
+    minVersionUpdateUrl: cleanStr(norm.minVersionUpdateUrl, 500),
+
+    broadcastEnabled: Boolean(norm.broadcastEnabled),
+    broadcastId: cleanStr(norm.broadcastId || 'default-broadcast', 120),
+    broadcastTitle: cleanStr(norm.broadcastTitle, 200),
+    broadcastBody: cleanStr(norm.broadcastBody, 1500),
+    broadcastTitleAr: cleanStr(norm.broadcastTitleAr, 200),
+    broadcastTitleEn: cleanStr(norm.broadcastTitleEn, 200),
+    broadcastTitleFr: cleanStr(norm.broadcastTitleFr, 200),
+    broadcastBodyAr: cleanStr(norm.broadcastBodyAr, 1500),
+    broadcastBodyEn: cleanStr(norm.broadcastBodyEn, 1500),
+    broadcastBodyFr: cleanStr(norm.broadcastBodyFr, 1500),
+    broadcastSeverity:
+      norm.broadcastSeverity === 'warning' ||
+      norm.broadcastSeverity === 'critical' ||
+      norm.broadcastSeverity === 'success' ||
+      norm.broadcastSeverity === 'celebration'
+        ? norm.broadcastSeverity
+        : 'info',
+    broadcastStyle:
+      norm.broadcastStyle === 'modal_card' ||
+      norm.broadcastStyle === 'top_ticker' ||
+      norm.broadcastStyle === 'bottom_toast'
+        ? norm.broadcastStyle
+        : 'floating_banner',
+    broadcastIcon:
+      norm.broadcastIcon === 'sparkles' ||
+      norm.broadcastIcon === 'bell' ||
+      norm.broadcastIcon === 'gift' ||
+      norm.broadcastIcon === 'shield' ||
+      norm.broadcastIcon === 'flame' ||
+      norm.broadcastIcon === 'info'
+        ? norm.broadcastIcon
+        : 'megaphone',
+    broadcastBadgeText: cleanStr(norm.broadcastBadgeText, 80),
+    broadcastCtaLabelAr: cleanStr(norm.broadcastCtaLabelAr, 100),
+    broadcastCtaLabelEn: cleanStr(norm.broadcastCtaLabelEn, 100),
+    broadcastCtaLabelFr: cleanStr(norm.broadcastCtaLabelFr, 100),
+    broadcastCtaAction:
+      norm.broadcastCtaAction === 'external_url' || norm.broadcastCtaAction === 'open_sheet'
+        ? norm.broadcastCtaAction
+        : 'none',
+    broadcastCtaTarget: cleanStr(norm.broadcastCtaTarget, 500),
+    broadcastStartAt: cleanNullableTs(norm.broadcastStartAt),
+    broadcastExpiresAt: cleanNullableTs(norm.broadcastExpiresAt),
+    broadcastDismissible: Boolean(norm.broadcastDismissible),
+    broadcastRequireAcknowledge: Boolean(norm.broadcastRequireAcknowledge),
+    broadcastTargetAudience:
+      norm.broadcastTargetAudience === 'authenticated' ||
+      norm.broadcastTargetAudience === 'guests' ||
+      norm.broadcastTargetAudience === 'admins_only'
+        ? norm.broadcastTargetAudience
+        : 'all',
+    broadcastTargetPlatforms: bcPlatforms.length > 0 ? bcPlatforms.slice(0, 5) : ['web', 'android', 'ios'],
+    broadcastTargetLocales: bcLocales.length > 0 ? bcLocales.slice(0, 5) : ['ar', 'en', 'fr'],
+
+    featureFlags: {
+      aiCompanionEnabled: Boolean(norm.featureFlags.aiCompanionEnabled),
+      liveTajweedEnabled: Boolean(norm.featureFlags.liveTajweedEnabled),
+      majlisRoomsEnabled: Boolean(norm.featureFlags.majlisRoomsEnabled),
+      cloudVaultEnabled: Boolean(norm.featureFlags.cloudVaultEnabled),
+      autoUpdatesEnabled: Boolean(norm.featureFlags.autoUpdatesEnabled),
+    },
+    updatedAt: Date.now(),
+    updatedBy: actorTokenEmail,
+  };
+}
+
 export async function saveGlobalAdminConfig(
   config: GlobalAdminConfig,
   actor: MishkahGoogleUser
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; saved?: GlobalAdminConfig; error?: string }> {
   const clients = getFirebaseClients();
   if (!clients || !isFirebaseConfigured()) {
     return { ok: false, error: 'Firebase is not configured.' };
   }
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { ok: false, error: session.message || 'Firebase auth session is missing.' };
+  }
+
+  const writeAttempt = async (tokenEmail: string) => {
+    const payload = sanitizeGlobalAdminConfigForFirestore(config, tokenEmail);
+    // Full document write (not merge: true) guarantees no stale legacy keys fail hasOnlyAllowedFields
+    await setDoc(doc(clients.db, 'admin_config', 'global'), payload);
+    return payload;
+  };
+
   try {
-    const payload: GlobalAdminConfig = {
-      ...config,
-      updatedAt: Date.now(),
-      updatedBy: normalizeEmail(actor.email),
-    };
-    await setDoc(doc(clients.db, 'admin_config', 'global'), payload, { merge: true });
+    let payload: GlobalAdminConfig;
+    try {
+      payload = await writeAttempt(session.tokenEmail);
+    } catch (err) {
+      if (isPermissionDeniedError(err)) {
+        const refreshed = await ensureAdminFirebaseSession(true);
+        if (!refreshed.ok) throw err;
+        payload = await writeAttempt(refreshed.tokenEmail);
+      } else {
+        throw err;
+      }
+    }
     await appendAdminAuditLog({
       actor,
       action: 'CONFIG_UPDATED',
@@ -841,9 +1250,9 @@ export async function saveGlobalAdminConfig(
       detail: `maintenance=${payload.maintenanceMode}, broadcast=${payload.broadcastEnabled}, minVer=${payload.minAppVersion}`,
       severity: payload.maintenanceMode || payload.broadcastSeverity === 'critical' ? 'warning' : 'info',
     });
-    return { ok: true };
+    return { ok: true, saved: payload };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Failed to save config' };
+    return { ok: false, error: translateFirestoreAdminError(err, 'Failed to save config') };
   }
 }
 
@@ -855,40 +1264,61 @@ export async function saveBroadcastOnlyConfig(
   if (!clients || !isFirebaseConfigured()) {
     return { ok: false, error: 'Firebase is not configured.' };
   }
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { ok: false, error: session.message || 'Firebase auth session is missing.' };
+  }
+
+  const buildPayload = (latest: GlobalAdminConfig, tokenEmail: string): GlobalAdminConfig =>
+    sanitizeGlobalAdminConfigForFirestore(
+      {
+        ...latest,
+        broadcastEnabled: draftConfig.broadcastEnabled,
+        broadcastId: draftConfig.broadcastId,
+        broadcastTitle: draftConfig.broadcastTitle,
+        broadcastBody: draftConfig.broadcastBody,
+        broadcastTitleAr: draftConfig.broadcastTitleAr,
+        broadcastTitleEn: draftConfig.broadcastTitleEn,
+        broadcastTitleFr: draftConfig.broadcastTitleFr,
+        broadcastBodyAr: draftConfig.broadcastBodyAr,
+        broadcastBodyEn: draftConfig.broadcastBodyEn,
+        broadcastBodyFr: draftConfig.broadcastBodyFr,
+        broadcastSeverity: draftConfig.broadcastSeverity,
+        broadcastStyle: draftConfig.broadcastStyle,
+        broadcastIcon: draftConfig.broadcastIcon,
+        broadcastBadgeText: draftConfig.broadcastBadgeText,
+        broadcastCtaLabelAr: draftConfig.broadcastCtaLabelAr,
+        broadcastCtaLabelEn: draftConfig.broadcastCtaLabelEn,
+        broadcastCtaLabelFr: draftConfig.broadcastCtaLabelFr,
+        broadcastCtaAction: draftConfig.broadcastCtaAction,
+        broadcastCtaTarget: draftConfig.broadcastCtaTarget,
+        broadcastStartAt: draftConfig.broadcastStartAt,
+        broadcastExpiresAt: draftConfig.broadcastExpiresAt,
+        broadcastDismissible: draftConfig.broadcastDismissible,
+        broadcastRequireAcknowledge: draftConfig.broadcastRequireAcknowledge,
+        broadcastTargetAudience: draftConfig.broadcastTargetAudience,
+        broadcastTargetPlatforms: draftConfig.broadcastTargetPlatforms,
+        broadcastTargetLocales: draftConfig.broadcastTargetLocales,
+      },
+      tokenEmail
+    );
+
   try {
     const latest = await fetchGlobalAdminConfig();
-    const payload: GlobalAdminConfig = {
-      ...latest,
-      broadcastEnabled: draftConfig.broadcastEnabled,
-      broadcastId: draftConfig.broadcastId,
-      broadcastTitle: draftConfig.broadcastTitle,
-      broadcastBody: draftConfig.broadcastBody,
-      broadcastTitleAr: draftConfig.broadcastTitleAr,
-      broadcastTitleEn: draftConfig.broadcastTitleEn,
-      broadcastTitleFr: draftConfig.broadcastTitleFr,
-      broadcastBodyAr: draftConfig.broadcastBodyAr,
-      broadcastBodyEn: draftConfig.broadcastBodyEn,
-      broadcastBodyFr: draftConfig.broadcastBodyFr,
-      broadcastSeverity: draftConfig.broadcastSeverity,
-      broadcastStyle: draftConfig.broadcastStyle,
-      broadcastIcon: draftConfig.broadcastIcon,
-      broadcastBadgeText: draftConfig.broadcastBadgeText,
-      broadcastCtaLabelAr: draftConfig.broadcastCtaLabelAr,
-      broadcastCtaLabelEn: draftConfig.broadcastCtaLabelEn,
-      broadcastCtaLabelFr: draftConfig.broadcastCtaLabelFr,
-      broadcastCtaAction: draftConfig.broadcastCtaAction,
-      broadcastCtaTarget: draftConfig.broadcastCtaTarget,
-      broadcastStartAt: draftConfig.broadcastStartAt,
-      broadcastExpiresAt: draftConfig.broadcastExpiresAt,
-      broadcastDismissible: draftConfig.broadcastDismissible,
-      broadcastRequireAcknowledge: draftConfig.broadcastRequireAcknowledge,
-      broadcastTargetAudience: draftConfig.broadcastTargetAudience,
-      broadcastTargetPlatforms: draftConfig.broadcastTargetPlatforms,
-      broadcastTargetLocales: draftConfig.broadcastTargetLocales,
-      updatedAt: Date.now(),
-      updatedBy: normalizeEmail(actor.email),
-    };
-    await setDoc(doc(clients.db, 'admin_config', 'global'), payload, { merge: true });
+    let payload: GlobalAdminConfig;
+    try {
+      payload = buildPayload(latest, session.tokenEmail);
+      await setDoc(doc(clients.db, 'admin_config', 'global'), payload);
+    } catch (err) {
+      if (isPermissionDeniedError(err)) {
+        const refreshed = await ensureAdminFirebaseSession(true);
+        if (!refreshed.ok) throw err;
+        payload = buildPayload(latest, refreshed.tokenEmail);
+        await setDoc(doc(clients.db, 'admin_config', 'global'), payload);
+      } else {
+        throw err;
+      }
+    }
     await appendAdminAuditLog({
       actor,
       action: 'BROADCAST_UPDATED',
@@ -898,15 +1328,26 @@ export async function saveBroadcastOnlyConfig(
     });
     return { ok: true, merged: payload };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Failed to publish broadcast' };
+    return { ok: false, error: translateFirestoreAdminError(err, 'Failed to publish broadcast') };
   }
 }
 
-export async function fetchAdminAuditLogs(maxCount = 50): Promise<AdminAuditLogEntry[]> {
+export async function fetchAdminAuditLogsResult(
+  maxCount = 50
+): Promise<AdminCollectionResult<AdminAuditLogEntry>> {
   const localLogs = await getSetting<AdminAuditLogEntry[]>(LOCAL_AUDIT_KEY, []);
   const clients = getFirebaseClients();
   if (!clients || !isFirebaseConfigured()) {
-    return localLogs;
+    return { items: localLogs, ok: true };
+  }
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return {
+      items: localLogs,
+      ok: false,
+      permissionDenied: true,
+      error: session.message,
+    };
   }
   try {
     const q = query(
@@ -916,18 +1357,28 @@ export async function fetchAdminAuditLogs(maxCount = 50): Promise<AdminAuditLogE
     );
     const snap = await getDocs(q);
     const remoteLogs = snap.docs.map((d) => d.data() as AdminAuditLogEntry);
-    if (remoteLogs.length === 0) return localLogs;
     const byId = new Map<string, AdminAuditLogEntry>();
     for (const entry of remoteLogs) byId.set(entry.id, entry);
     for (const entry of localLogs) {
       if (!byId.has(entry.id)) byId.set(entry.id, entry);
     }
-    return Array.from(byId.values())
+    const merged = Array.from(byId.values())
       .sort((a, b) => b.ts - a.ts)
       .slice(0, Math.min(maxCount, 100));
-  } catch {
-    return localLogs;
+    return { items: merged, ok: true };
+  } catch (err) {
+    return {
+      items: localLogs,
+      ok: false,
+      permissionDenied: isPermissionDeniedError(err),
+      error: translateFirestoreAdminError(err, 'Failed to read admin audit logs'),
+    };
   }
+}
+
+export async function fetchAdminAuditLogs(maxCount = 50): Promise<AdminAuditLogEntry[]> {
+  const res = await fetchAdminAuditLogsResult(maxCount);
+  return res.items;
 }
 
 export async function appendAdminAuditLog(params: {
@@ -941,7 +1392,9 @@ export async function appendAdminAuditLog(params: {
   let prevHash = existing.length > 0 ? existing[0].entryHash : '';
 
   const clients = getFirebaseClients();
-  if (!prevHash && clients && isFirebaseConfigured()) {
+  const session = clients && isFirebaseConfigured() ? await ensureAdminFirebaseSession(false) : null;
+
+  if (!prevHash && clients && session?.ok) {
     try {
       const q = query(
         collection(clients.db, 'admin_audit_logs'),
@@ -961,11 +1414,14 @@ export async function appendAdminAuditLog(params: {
 
   const id = `adm_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const ts = Date.now();
+  const actorEmail = session?.ok ? session.tokenEmail : normalizeEmail(params.actor.email);
+  const actorUid = session?.ok ? session.uid : params.actor.uid;
+
   const base: Omit<AdminAuditLogEntry, 'entryHash'> = {
     id,
     ts,
-    actorEmail: normalizeEmail(params.actor.email),
-    actorUid: params.actor.uid,
+    actorEmail,
+    actorUid,
     action: params.action.slice(0, 80),
     target: params.target.slice(0, 160),
     detail: params.detail.slice(0, 1000),
@@ -978,7 +1434,7 @@ export async function appendAdminAuditLog(params: {
   const updatedLocal = [fullEntry, ...existing].slice(0, 150);
   await setSetting(LOCAL_AUDIT_KEY, updatedLocal);
 
-  if (clients && isFirebaseConfigured()) {
+  if (clients && isFirebaseConfigured() && session?.ok) {
     try {
       await setDoc(doc(clients.db, 'admin_audit_logs', id), fullEntry);
     } catch {
@@ -1022,9 +1478,15 @@ export async function verifyAdminAuditChain(
   };
 }
 
-export async function fetchAdminUserProfiles(maxCount = 50): Promise<CloudUserProfileDoc[]> {
+export async function fetchAdminUserProfilesResult(
+  maxCount = 100
+): Promise<AdminCollectionResult<CloudUserProfileDoc>> {
   const clients = getFirebaseClients();
-  if (!clients || !isFirebaseConfigured()) return [];
+  if (!clients || !isFirebaseConfigured()) return { items: [], ok: false, error: 'Firebase not configured.' };
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { items: [], ok: false, permissionDenied: true, error: session.message };
+  }
   try {
     const q = query(
       collection(clients.db, 'user_profiles'),
@@ -1032,15 +1494,60 @@ export async function fetchAdminUserProfiles(maxCount = 50): Promise<CloudUserPr
       limit(Math.min(maxCount, 100))
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as CloudUserProfileDoc);
-  } catch {
-    return [];
+    return { items: snap.docs.map((d) => d.data() as CloudUserProfileDoc), ok: true };
+  } catch (err) {
+    return {
+      items: [],
+      ok: false,
+      permissionDenied: isPermissionDeniedError(err),
+      error: translateFirestoreAdminError(err, 'Failed to load user profiles'),
+    };
   }
 }
 
-export async function fetchAdminMajlisRooms(maxCount = 40): Promise<MajlisRoom[]> {
+export async function fetchAdminUserProfiles(maxCount = 50): Promise<CloudUserProfileDoc[]> {
+  const res = await fetchAdminUserProfilesResult(maxCount);
+  return res.items;
+}
+
+export async function fetchAdminUserDevices(
+  userId: string
+): Promise<AdminCollectionResult<SyncedDeviceRecord>> {
   const clients = getFirebaseClients();
-  if (!clients || !isFirebaseConfigured()) return [];
+  if (!clients || !isFirebaseConfigured() || !userId) {
+    return { items: [], ok: false };
+  }
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { items: [], ok: false, permissionDenied: true, error: session.message };
+  }
+  try {
+    const q = query(
+      collection(clients.db, 'user_profiles', userId, 'devices'),
+      orderBy('lastSeen', 'desc'),
+      limit(20)
+    );
+    const snap = await getDocs(q);
+    return { items: snap.docs.map((d) => d.data() as SyncedDeviceRecord), ok: true };
+  } catch (err) {
+    return {
+      items: [],
+      ok: false,
+      permissionDenied: isPermissionDeniedError(err),
+      error: translateFirestoreAdminError(err, 'Failed to load user devices'),
+    };
+  }
+}
+
+export async function fetchAdminMajlisRoomsResult(
+  maxCount = 60
+): Promise<AdminCollectionResult<MajlisRoom>> {
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) return { items: [], ok: false, error: 'Firebase not configured.' };
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { items: [], ok: false, permissionDenied: true, error: session.message };
+  }
   try {
     const q = query(
       collection(clients.db, 'majlis_rooms'),
@@ -1048,22 +1555,169 @@ export async function fetchAdminMajlisRooms(maxCount = 40): Promise<MajlisRoom[]
       limit(Math.min(maxCount, 100))
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as MajlisRoom);
-  } catch {
-    return [];
+    return { items: snap.docs.map((d) => d.data() as MajlisRoom), ok: true };
+  } catch (err) {
+    return {
+      items: [],
+      ok: false,
+      permissionDenied: isPermissionDeniedError(err),
+      error: translateFirestoreAdminError(err, 'Failed to load Majlis rooms'),
+    };
+  }
+}
+
+export async function fetchAdminMajlisRooms(maxCount = 40): Promise<MajlisRoom[]> {
+  const res = await fetchAdminMajlisRoomsResult(maxCount);
+  return res.items;
+}
+
+export async function fetchAdminRoomParticipants(
+  roomId: string
+): Promise<AdminCollectionResult<MajlisParticipant>> {
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured() || !roomId) {
+    return { items: [], ok: false };
+  }
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { items: [], ok: false, permissionDenied: true, error: session.message };
+  }
+  try {
+    const q = query(
+      collection(clients.db, 'majlis_rooms', roomId, 'participants'),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    return {
+      items: snap.docs
+        .map((d) => d.data() as MajlisParticipant)
+        .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0)),
+      ok: true,
+    };
+  } catch (err) {
+    return {
+      items: [],
+      ok: false,
+      permissionDenied: isPermissionDeniedError(err),
+      error: translateFirestoreAdminError(err, 'Failed to load participants'),
+    };
+  }
+}
+
+export async function moderateAdminMajlisRoom(
+  roomId: string,
+  updates: {
+    title?: string;
+    khatmahCycle?: number;
+    juzStatus?: Record<string, JuzEntry>;
+  },
+  actor: MishkahGoogleUser,
+  auditReason: string
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanId = roomId.trim();
+  if (!cleanId) return { ok: false, error: 'Invalid room ID.' };
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) {
+    return { ok: false, error: 'Firebase is not configured.' };
+  }
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { ok: false, error: session.message || 'Firebase auth session is missing.' };
+  }
+
+  const patch: Record<string, unknown> = {
+    updatedAt: Date.now(),
+  };
+  if (typeof updates.title === 'string' && updates.title.trim()) {
+    patch.title = updates.title.trim().slice(0, 80);
+  }
+  if (typeof updates.khatmahCycle === 'number' && updates.khatmahCycle >= 1) {
+    patch.khatmahCycle = Math.min(100000, Math.round(updates.khatmahCycle));
+  }
+  if (updates.juzStatus) {
+    patch.juzStatus = updates.juzStatus;
+  }
+
+  try {
+    try {
+      await updateDoc(doc(clients.db, 'majlis_rooms', cleanId), patch);
+    } catch (err) {
+      if (isPermissionDeniedError(err)) {
+        const refreshed = await ensureAdminFirebaseSession(true);
+        if (!refreshed.ok) throw err;
+        await updateDoc(doc(clients.db, 'majlis_rooms', cleanId), patch);
+      } else {
+        throw err;
+      }
+    }
+    await appendAdminAuditLog({
+      actor,
+      action: 'MAJLIS_ROOM_MODERATED',
+      target: `majlis_rooms/${cleanId}`,
+      detail: auditReason.slice(0, 300),
+      severity: 'warning',
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: translateFirestoreAdminError(err, 'Failed to moderate Majlis room') };
+  }
+}
+
+export async function removeAdminMajlisParticipant(
+  roomId: string,
+  participantId: string,
+  actor: MishkahGoogleUser
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanRoom = roomId.trim();
+  const cleanPart = participantId.trim();
+  if (!cleanRoom || !cleanPart) return { ok: false, error: 'Invalid participant or room ID.' };
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) {
+    return { ok: false, error: 'Firebase is not configured.' };
+  }
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { ok: false, error: session.message || 'Firebase auth session is missing.' };
+  }
+  try {
+    await deleteDoc(doc(clients.db, 'majlis_rooms', cleanRoom, 'participants', cleanPart));
+    await appendAdminAuditLog({
+      actor,
+      action: 'MAJLIS_PARTICIPANT_REMOVED',
+      target: `majlis_rooms/${cleanRoom}/participants/${cleanPart}`,
+      detail: `Removed participant ${cleanPart} from room ${cleanRoom}`,
+      severity: 'warning',
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: translateFirestoreAdminError(err, 'Failed to remove participant') };
+  }
+}
+
+export async function fetchDelegatedAdminRolesResult(): Promise<AdminCollectionResult<AdminRoleDoc>> {
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) return { items: [], ok: false, error: 'Firebase not configured.' };
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { items: [], ok: false, permissionDenied: true, error: session.message };
+  }
+  try {
+    const q = query(collection(clients.db, 'admin_roles'), limit(50));
+    const snap = await getDocs(q);
+    return { items: snap.docs.map((d) => d.data() as AdminRoleDoc), ok: true };
+  } catch (err) {
+    return {
+      items: [],
+      ok: false,
+      permissionDenied: isPermissionDeniedError(err),
+      error: translateFirestoreAdminError(err, 'Failed to load delegated admin roles'),
+    };
   }
 }
 
 export async function fetchDelegatedAdminRoles(): Promise<AdminRoleDoc[]> {
-  const clients = getFirebaseClients();
-  if (!clients || !isFirebaseConfigured()) return [];
-  try {
-    const q = query(collection(clients.db, 'admin_roles'), limit(50));
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as AdminRoleDoc);
-  } catch {
-    return [];
-  }
+  const res = await fetchDelegatedAdminRolesResult();
+  return res.items;
 }
 
 export async function upsertDelegatedAdminRole(
@@ -1081,7 +1735,12 @@ export async function upsertDelegatedAdminRole(
   if (email === ROOT_ADMIN_EMAIL) {
     return { ok: false, error: 'Root Super Admin cannot be modified.' };
   }
-  try {
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { ok: false, error: session.message || 'Firebase auth session is missing.' };
+  }
+
+  const doUpsert = async (addedByEmail: string) => {
     const now = Date.now();
     const docRef = doc(clients.db, 'admin_roles', email);
     const existing = await getDoc(docRef);
@@ -1089,8 +1748,13 @@ export async function upsertDelegatedAdminRole(
       email,
       role: roleDoc.role,
       active: roleDoc.active,
-      permissions: roleDoc.permissions,
-      addedBy: normalizeEmail(actor.email),
+      permissions: {
+        canManageConfig: Boolean(roleDoc.permissions.canManageConfig),
+        canViewUsers: Boolean(roleDoc.permissions.canViewUsers),
+        canSendBroadcasts: Boolean(roleDoc.permissions.canSendBroadcasts),
+        canViewAuditLogs: Boolean(roleDoc.permissions.canViewAuditLogs),
+      },
+      addedBy: addedByEmail,
       createdAt: existing.exists()
         ? (existing.data() as AdminRoleDoc).createdAt || now
         : now,
@@ -1099,16 +1763,32 @@ export async function upsertDelegatedAdminRole(
       ...(roleDoc.note ? { note: roleDoc.note.slice(0, 160) } : {}),
     };
     await setDoc(docRef, payload);
+    return { existed: existing.exists(), payload };
+  };
+
+  try {
+    let result: { existed: boolean; payload: AdminRoleDoc };
+    try {
+      result = await doUpsert(session.tokenEmail);
+    } catch (err) {
+      if (isPermissionDeniedError(err)) {
+        const refreshed = await ensureAdminFirebaseSession(true);
+        if (!refreshed.ok) throw err;
+        result = await doUpsert(refreshed.tokenEmail);
+      } else {
+        throw err;
+      }
+    }
     await appendAdminAuditLog({
       actor,
-      action: existing.exists() ? 'ADMIN_ROLE_UPDATED' : 'ADMIN_ROLE_GRANTED',
+      action: result.existed ? 'ADMIN_ROLE_UPDATED' : 'ADMIN_ROLE_GRANTED',
       target: `admin_roles/${email}`,
-      detail: `role=${payload.role}, active=${payload.active}`,
+      detail: `role=${result.payload.role}, active=${result.payload.active}`,
       severity: 'warning',
     });
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Failed to update admin role' };
+    return { ok: false, error: translateFirestoreAdminError(err, 'Failed to update admin role') };
   }
 }
 
@@ -1124,6 +1804,10 @@ export async function revokeDelegatedAdminRole(
   if (!clients || !isFirebaseConfigured()) {
     return { ok: false, error: 'Firebase is not configured.' };
   }
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { ok: false, error: session.message || 'Firebase auth session is missing.' };
+  }
   try {
     await deleteDoc(doc(clients.db, 'admin_roles', email));
     await appendAdminAuditLog({
@@ -1135,7 +1819,7 @@ export async function revokeDelegatedAdminRole(
     });
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Failed to revoke role' };
+    return { ok: false, error: translateFirestoreAdminError(err, 'Failed to revoke role') };
   }
 }
 
@@ -1149,6 +1833,10 @@ export async function deleteAdminMajlisRoom(
   if (!clients || !isFirebaseConfigured()) {
     return { ok: false, error: 'Firebase is not configured.' };
   }
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { ok: false, error: session.message || 'Firebase auth session is missing.' };
+  }
   try {
     await deleteDoc(doc(clients.db, 'majlis_rooms', cleanId));
     await appendAdminAuditLog({
@@ -1160,8 +1848,432 @@ export async function deleteAdminMajlisRoom(
     });
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Failed to delete Majlis room' };
+    return { ok: false, error: translateFirestoreAdminError(err, 'Failed to delete Majlis room') };
   }
+}
+
+// ==================== CONFIG SNAPSHOTS & ROLLBACK ====================
+
+export interface AdminConfigSnapshot {
+  id: string;
+  label: string;
+  createdAt: number;
+  createdBy: string;
+  config: GlobalAdminConfig;
+}
+
+export async function fetchAdminConfigSnapshots(
+  maxCount = 25
+): Promise<AdminCollectionResult<AdminConfigSnapshot>> {
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) return { items: [], ok: false };
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) return { items: [], ok: false, permissionDenied: true, error: session.message };
+  try {
+    const q = query(
+      collection(clients.db, 'admin_config_snapshots'),
+      orderBy('createdAt', 'desc'),
+      limit(Math.min(maxCount, 50))
+    );
+    const snap = await getDocs(q);
+    return { items: snap.docs.map((d) => d.data() as AdminConfigSnapshot), ok: true };
+  } catch (err) {
+    return {
+      items: [],
+      ok: false,
+      permissionDenied: isPermissionDeniedError(err),
+      error: translateFirestoreAdminError(err, 'Failed to load config snapshots'),
+    };
+  }
+}
+
+export async function saveAdminConfigSnapshot(
+  label: string,
+  config: GlobalAdminConfig,
+  actor: MishkahGoogleUser
+): Promise<{ ok: boolean; snapshot?: AdminConfigSnapshot; error?: string }> {
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) {
+    return { ok: false, error: 'Firebase is not configured.' };
+  }
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { ok: false, error: session.message || 'Firebase auth session is missing.' };
+  }
+  const cleanLabel = label.trim().slice(0, 120);
+  if (!cleanLabel) return { ok: false, error: 'Snapshot label is required.' };
+  const id = `snap_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const snapshot: AdminConfigSnapshot = {
+    id,
+    label: cleanLabel,
+    createdAt: Date.now(),
+    createdBy: session.tokenEmail,
+    config: sanitizeGlobalAdminConfigForFirestore(config, session.tokenEmail),
+  };
+  try {
+    await setDoc(doc(clients.db, 'admin_config_snapshots', id), snapshot);
+    await appendAdminAuditLog({
+      actor,
+      action: 'CONFIG_SNAPSHOT_SAVED',
+      target: `admin_config_snapshots/${id}`,
+      detail: `Saved snapshot "${cleanLabel}"`,
+      severity: 'info',
+    });
+    return { ok: true, snapshot };
+  } catch (err) {
+    return { ok: false, error: translateFirestoreAdminError(err, 'Failed to save snapshot') };
+  }
+}
+
+export async function deleteAdminConfigSnapshot(
+  snapshotId: string,
+  actor: MishkahGoogleUser
+): Promise<{ ok: boolean; error?: string }> {
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) {
+    return { ok: false, error: 'Firebase is not configured.' };
+  }
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { ok: false, error: session.message || 'Firebase auth session is missing.' };
+  }
+  try {
+    await deleteDoc(doc(clients.db, 'admin_config_snapshots', snapshotId));
+    await appendAdminAuditLog({
+      actor,
+      action: 'CONFIG_SNAPSHOT_DELETED',
+      target: `admin_config_snapshots/${snapshotId}`,
+      detail: `Deleted config snapshot ${snapshotId}`,
+      severity: 'info',
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: translateFirestoreAdminError(err, 'Failed to delete snapshot') };
+  }
+}
+
+// ==================== SHARED ADMIN OPERATIONS NOTES ====================
+
+export type AdminNotePriority = 'low' | 'normal' | 'high' | 'urgent';
+export type AdminNoteStatus = 'open' | 'in_progress' | 'resolved';
+
+export interface AdminOperationalNote {
+  id: string;
+  title: string;
+  body: string;
+  priority: AdminNotePriority;
+  status: AdminNoteStatus;
+  pinned: boolean;
+  authorEmail: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export async function fetchAdminNotes(
+  maxCount = 50
+): Promise<AdminCollectionResult<AdminOperationalNote>> {
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) return { items: [], ok: false };
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) return { items: [], ok: false, permissionDenied: true, error: session.message };
+  try {
+    const q = query(
+      collection(clients.db, 'admin_notes'),
+      orderBy('updatedAt', 'desc'),
+      limit(Math.min(maxCount, 50))
+    );
+    const snap = await getDocs(q);
+    return { items: snap.docs.map((d) => d.data() as AdminOperationalNote), ok: true };
+  } catch (err) {
+    return {
+      items: [],
+      ok: false,
+      permissionDenied: isPermissionDeniedError(err),
+      error: translateFirestoreAdminError(err, 'Failed to load admin notes'),
+    };
+  }
+}
+
+export async function saveAdminNote(
+  note: {
+    id?: string;
+    title: string;
+    body: string;
+    priority: AdminNotePriority;
+    status: AdminNoteStatus;
+    pinned: boolean;
+    createdAt?: number;
+    authorEmail?: string;
+  },
+  actor: MishkahGoogleUser
+): Promise<{ ok: boolean; note?: AdminOperationalNote; error?: string }> {
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) {
+    return { ok: false, error: 'Firebase is not configured.' };
+  }
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { ok: false, error: session.message || 'Firebase auth session is missing.' };
+  }
+  const title = note.title.trim().slice(0, 160);
+  if (!title) return { ok: false, error: 'Note title is required.' };
+  const now = Date.now();
+  const id = note.id || `note_${now}_${Math.random().toString(36).slice(2, 7)}`;
+  const payload: AdminOperationalNote = {
+    id,
+    title,
+    body: note.body.trim().slice(0, 2000),
+    priority: note.priority,
+    status: note.status,
+    pinned: Boolean(note.pinned),
+    authorEmail: note.authorEmail || session.tokenEmail,
+    createdAt: note.createdAt || now,
+    updatedAt: now,
+  };
+  try {
+    await setDoc(doc(clients.db, 'admin_notes', id), payload);
+    await appendAdminAuditLog({
+      actor,
+      action: note.id ? 'ADMIN_NOTE_UPDATED' : 'ADMIN_NOTE_CREATED',
+      target: `admin_notes/${id}`,
+      detail: `${payload.priority.toUpperCase()} [${payload.status}] ${payload.title}`,
+      severity: payload.priority === 'urgent' ? 'warning' : 'info',
+    });
+    return { ok: true, note: payload };
+  } catch (err) {
+    return { ok: false, error: translateFirestoreAdminError(err, 'Failed to save operational note') };
+  }
+}
+
+export async function deleteAdminNote(
+  noteId: string,
+  actor: MishkahGoogleUser
+): Promise<{ ok: boolean; error?: string }> {
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) {
+    return { ok: false, error: 'Firebase is not configured.' };
+  }
+  const session = await ensureAdminFirebaseSession(false);
+  if (!session.ok) {
+    return { ok: false, error: session.message || 'Firebase auth session is missing.' };
+  }
+  try {
+    await deleteDoc(doc(clients.db, 'admin_notes', noteId));
+    await appendAdminAuditLog({
+      actor,
+      action: 'ADMIN_NOTE_DELETED',
+      target: `admin_notes/${noteId}`,
+      detail: `Deleted operational note ${noteId}`,
+      severity: 'info',
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: translateFirestoreAdminError(err, 'Failed to delete note') };
+  }
+}
+
+// ==================== FIRESTORE HEALTH MATRIX & DIFF & DEEP ANALYTICS ====================
+
+export interface FirestoreProbeItem {
+  collection: string;
+  ok: boolean;
+  permissionDenied: boolean;
+  latencyMs: number;
+  error?: string;
+}
+
+export async function probeFirestoreAdminHealth(): Promise<{
+  session: AdminFirebaseSessionResult;
+  probes: FirestoreProbeItem[];
+}> {
+  const session = await ensureAdminFirebaseSession(false);
+  const clients = getFirebaseClients();
+  if (!clients || !isFirebaseConfigured()) {
+    return { session, probes: [] };
+  }
+
+  const runProbe = async (col: string, fn: () => Promise<unknown>): Promise<FirestoreProbeItem> => {
+    const t0 = performance.now();
+    try {
+      await fn();
+      return {
+        collection: col,
+        ok: true,
+        permissionDenied: false,
+        latencyMs: Math.round(performance.now() - t0),
+      };
+    } catch (err) {
+      return {
+        collection: col,
+        ok: false,
+        permissionDenied: isPermissionDeniedError(err),
+        latencyMs: Math.round(performance.now() - t0),
+        error: translateFirestoreAdminError(err),
+      };
+    }
+  };
+
+  const probes = await Promise.all([
+    runProbe('admin_config', () => getDoc(doc(clients.db, 'admin_config', 'global'))),
+    runProbe('user_profiles', () =>
+      getDocs(query(collection(clients.db, 'user_profiles'), limit(1)))
+    ),
+    runProbe('majlis_rooms', () =>
+      getDocs(query(collection(clients.db, 'majlis_rooms'), limit(1)))
+    ),
+    runProbe('admin_roles', () =>
+      getDocs(query(collection(clients.db, 'admin_roles'), limit(1)))
+    ),
+    runProbe('admin_audit_logs', () =>
+      getDocs(query(collection(clients.db, 'admin_audit_logs'), limit(1)))
+    ),
+    runProbe('admin_config_snapshots', () =>
+      getDocs(query(collection(clients.db, 'admin_config_snapshots'), limit(1)))
+    ),
+    runProbe('admin_notes', () =>
+      getDocs(query(collection(clients.db, 'admin_notes'), limit(1)))
+    ),
+  ]);
+
+  return { session, probes };
+}
+
+export interface ConfigDiffItem {
+  key: string;
+  before: string;
+  after: string;
+}
+
+export function computeConfigDiff(
+  draft: GlobalAdminConfig,
+  saved: GlobalAdminConfig
+): ConfigDiffItem[] {
+  const diffs: ConfigDiffItem[] = [];
+  const keys = Object.keys(DEFAULT_GLOBAL_ADMIN_CONFIG) as (keyof GlobalAdminConfig)[];
+  for (const k of keys) {
+    if (k === 'updatedAt' || k === 'updatedBy') continue;
+    const a = JSON.stringify(saved[k]);
+    const b = JSON.stringify(draft[k]);
+    if (a !== b) {
+      diffs.push({
+        key: String(k),
+        before: a.length > 90 ? `${a.slice(0, 87)}...` : a,
+        after: b.length > 90 ? `${b.slice(0, 87)}...` : b,
+      });
+    }
+  }
+  return diffs;
+}
+
+export interface DeepAdminAnalytics {
+  active24h: number;
+  active7d: number;
+  active30d: number;
+  dormant: number;
+  vaultAdoptionPct: number;
+  notifAdoptionPct: number;
+  localeBreakdown: { key: string; count: number }[];
+  methodBreakdown: { key: string; count: number }[];
+  glassBreakdown: { key: string; count: number }[];
+  topTasbihUsers: CloudUserProfileDoc[];
+  topKhatmahUsers: CloudUserProfileDoc[];
+  topStreakUsers: CloudUserProfileDoc[];
+  majlisHealth: {
+    completed: number;
+    inProgress: number;
+    empty: number;
+    avgCompletionPct: number;
+  };
+}
+
+export function computeDeepAdminAnalytics(
+  users: CloudUserProfileDoc[],
+  majlisRooms: MajlisRoom[],
+  now = Date.now()
+): DeepAdminAnalytics {
+  const dayMs = 24 * 60 * 60 * 1000;
+  let active24h = 0;
+  let active7d = 0;
+  let active30d = 0;
+  let dormant = 0;
+  let vaults = 0;
+  let notifs = 0;
+
+  const locales = new Map<string, number>();
+  const methods = new Map<string, number>();
+  const glasses = new Map<string, number>();
+
+  for (const u of users) {
+    const age = u.updatedAt ? now - u.updatedAt : Infinity;
+    if (age <= dayMs) active24h += 1;
+    else if (age <= 7 * dayMs) active7d += 1;
+    else if (age <= 30 * dayMs) active30d += 1;
+    else dormant += 1;
+
+    if (u.encryptedVault?.payloadJson) vaults += 1;
+    if (u.preferences?.notificationsJson) notifs += 1;
+
+    const loc = u.preferences?.locale || 'unknown';
+    locales.set(loc, (locales.get(loc) || 0) + 1);
+
+    const meth = u.preferences?.method || 'default';
+    methods.set(meth, (methods.get(meth) || 0) + 1);
+
+    const gls = u.preferences?.glassMode || 'standard';
+    glasses.set(gls, (glasses.get(gls) || 0) + 1);
+  }
+
+  const toSortedList = (m: Map<string, number>) =>
+    Array.from(m.entries())
+      .map(([key, count]) => ({ key, count }))
+      .sort((a, b) => b.count - a.count);
+
+  const topTasbihUsers = [...users]
+    .sort((a, b) => (b.spiritualStats?.totalTasbih ?? 0) - (a.spiritualStats?.totalTasbih ?? 0))
+    .slice(0, 8);
+
+  const topKhatmahUsers = [...users]
+    .sort((a, b) => (b.spiritualStats?.khatmahCycle ?? 1) - (a.spiritualStats?.khatmahCycle ?? 1))
+    .slice(0, 8);
+
+  const topStreakUsers = [...users]
+    .sort((a, b) => (b.spiritualStats?.streakDays ?? 0) - (a.spiritualStats?.streakDays ?? 0))
+    .slice(0, 8);
+
+  let completed = 0;
+  let inProgress = 0;
+  let empty = 0;
+  let pctSum = 0;
+
+  for (const r of majlisRooms) {
+    const done = Object.values(r.juzStatus || {}).filter((e) => e.status === 'completed').length;
+    const pct = Math.round((done / 30) * 100);
+    pctSum += pct;
+    if (done >= 30) completed += 1;
+    else if (done > 0 || Object.values(r.juzStatus || {}).some((e) => e.status === 'reading')) inProgress += 1;
+    else empty += 1;
+  }
+
+  return {
+    active24h,
+    active7d,
+    active30d,
+    dormant,
+    vaultAdoptionPct: users.length > 0 ? Math.round((vaults / users.length) * 100) : 0,
+    notifAdoptionPct: users.length > 0 ? Math.round((notifs / users.length) * 100) : 0,
+    localeBreakdown: toSortedList(locales),
+    methodBreakdown: toSortedList(methods),
+    glassBreakdown: toSortedList(glasses),
+    topTasbihUsers,
+    topKhatmahUsers,
+    topStreakUsers,
+    majlisHealth: {
+      completed,
+      inProgress,
+      empty,
+      avgCompletionPct: majlisRooms.length > 0 ? Math.round(pctSum / majlisRooms.length) : 0,
+    },
+  };
 }
 
 export interface AdminLatencyDiagnostics {
@@ -1187,7 +2299,7 @@ export async function runAdminLatencyDiagnostics(): Promise<AdminLatencyDiagnost
   if (token) {
     const t0 = performance.now();
     try {
-      const res = await fetch('/api/admin/telemetry', {
+      const res = await fetch(resolveAdminApiUrl('/api/admin/telemetry'), {
         method: 'GET',
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',

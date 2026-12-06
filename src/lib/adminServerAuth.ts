@@ -237,7 +237,10 @@ export async function verifyAdminRequest(req: NextRequest): Promise<AdminAuthRes
     auth_time?: number;
     email?: string;
     email_verified?: boolean;
-    firebase?: { sign_in_provider?: string };
+    firebase?: {
+      sign_in_provider?: string;
+      identities?: Record<string, unknown>;
+    };
   };
 
   try {
@@ -346,7 +349,11 @@ export async function verifyAdminRequest(req: NextRequest): Promise<AdminAuthRes
   }
 
   const provider = payload.firebase?.sign_in_provider || 'unknown';
-  if (provider === 'anonymous') {
+  const identities = payload.firebase?.identities;
+  const hasGoogleIdentity = Boolean(
+    identities && typeof identities === 'object' && 'google.com' in identities
+  );
+  if (provider === 'anonymous' && !hasGoogleIdentity) {
     return {
       ok: false,
       status: 403,

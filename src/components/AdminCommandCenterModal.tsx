@@ -4,9 +4,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Activity,
+  Award,
+  BarChart3,
   BookOpen,
   Check,
   CheckCircle2,
+  ClipboardList,
   Command,
   Copy,
   Cpu,
@@ -23,20 +26,24 @@ import {
   Lock,
   Megaphone,
   PauseCircle,
+  Pin,
   PlayCircle,
   Plus,
   Radio,
   RefreshCw,
+  RotateCcw,
   Search,
   Server,
   Shield,
   ShieldAlert,
   ShieldCheck,
   Sliders,
+  Smartphone,
   Sparkles,
   Terminal,
   Trash2,
   UserCheck,
+  UserMinus,
   Users,
   Wifi,
   X,
@@ -52,28 +59,45 @@ import {
   SecurityPostureRing,
 } from '@/components/AdminTelemetryCharts';
 import { useI18n } from '@/lib/i18n';
-import type { CloudUserProfileDoc, MishkahGoogleUser } from '@/lib/googleAuthEngine';
-import type { MajlisRoom } from '@/lib/firebaseMajlis';
+import {
+  signInWithGooglePro,
+  type CloudUserProfileDoc,
+  type MishkahGoogleUser,
+  type SyncedDeviceRecord,
+} from '@/lib/googleAuthEngine';
+import type { MajlisParticipant, MajlisRoom } from '@/lib/firebaseMajlis';
 import {
   appendAdminAuditLog,
   clearAdminElevationPin,
   computeActivityTimeline,
   computeAdminAnalytics,
+  computeDeepAdminAnalytics,
   DEFAULT_GLOBAL_ADMIN_CONFIG,
+  deleteAdminConfigSnapshot,
   deleteAdminMajlisRoom,
+  deleteAdminNote,
   exportCsvSafe,
-  fetchAdminAuditLogs,
-  fetchAdminMajlisRooms,
-  fetchAdminUserProfiles,
-  fetchDelegatedAdminRoles,
+  fetchAdminAuditLogsResult,
+  fetchAdminConfigSnapshots,
+  fetchAdminMajlisRoomsResult,
+  fetchAdminNotes,
+  fetchAdminRoomParticipants,
+  fetchAdminUserDevices,
+  fetchAdminUserProfilesResult,
+  fetchDelegatedAdminRolesResult,
   fetchGlobalAdminConfig,
   fetchServerAdminTelemetry,
   fetchUpdateManifestSnapshot,
   getAdminElevationPinState,
   getDefaultRolePermissions,
+  moderateAdminMajlisRoom,
+  probeFirestoreAdminHealth,
+  removeAdminMajlisParticipant,
   ROOT_ADMIN_EMAIL,
   revokeDelegatedAdminRole,
   runAdminLatencyDiagnostics,
+  saveAdminConfigSnapshot,
+  saveAdminNote,
   saveBroadcastOnlyConfig,
   saveGlobalAdminConfig,
   setAdminElevationPin,
@@ -83,16 +107,22 @@ import {
   verifyAdminElevationPin,
   type AdminAccessStatus,
   type AdminAuditLogEntry,
+  type AdminConfigSnapshot,
+  type AdminFirebaseSessionResult,
   type AdminLatencyDiagnostics,
+  type AdminNotePriority,
+  type AdminNoteStatus,
+  type AdminOperationalNote,
   type AdminRoleDoc,
   type AdminUpdateManifestSnapshot,
+  type FirestoreProbeItem,
   type GlobalAdminConfig,
   type ServerTelemetrySnapshot,
 } from '@/lib/adminEngine';
 import { APP_VERSION, APP_VERSION_CODE, compareSemver } from '@/lib/appVersion';
 import { isCapacitorNative, getNativePlatform } from '@/lib/nativeBridge';
 
-type AdminTab = 'overview' | 'users' | 'config' | 'rbac' | 'security' | 'system';
+type AdminTab = 'overview' | 'analytics' | 'users' | 'config' | 'ops' | 'rbac' | 'security' | 'system';
 
 interface AdminCommandCenterModalProps {
   open: boolean;
@@ -176,9 +206,33 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
   const [userFilter, setUserFilter] = useState<'all' | '24h' | '7d' | 'android' | 'ios' | 'web'>('all');
   const [userSort, setUserSort] = useState<'recent' | 'tasbih' | 'khatmah'>('recent');
   const [selectedUser, setSelectedUser] = useState<CloudUserProfileDoc | null>(null);
+  const [selectedUserDevices, setSelectedUserDevices] = useState<SyncedDeviceRecord[]>([]);
+  const [loadingUserDevices, setLoadingUserDevices] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState<MajlisRoom | null>(null);
+  const [selectedRoomParticipants, setSelectedRoomParticipants] = useState<MajlisParticipant[]>([]);
+  const [loadingRoomParticipants, setLoadingRoomParticipants] = useState(false);
+  const [roomTitleDraft, setRoomTitleDraft] = useState('');
   const [confirmDeleteRoomId, setConfirmDeleteRoomId] = useState<string | null>(null);
   const [majlisRooms, setMajlisRooms] = useState<MajlisRoom[]>([]);
+
+  // Snapshots, Operational Notes, Analytics & Firestore Permissions Health
+  const [configSnapshots, setConfigSnapshots] = useState<AdminConfigSnapshot[]>([]);
+  const [adminNotes, setAdminNotes] = useState<AdminOperationalNote[]>([]);
+  const [opNoteTitle, setOpNoteTitle] = useState('');
+  const [opNoteBody, setOpNoteBody] = useState('');
+  const [opNotePriority, setOpNotePriority] = useState<AdminNotePriority>('normal');
+  const [opNoteSaving, setOpNoteSaving] = useState(false);
+  const [leaderboardMode, setLeaderboardMode] = useState<'tasbih' | 'khatmah' | 'streak'>('tasbih');
+  const [collectionErrors, setCollectionErrors] = useState<{
+    collection: string;
+    permissionDenied: boolean;
+    message: string;
+  }[]>([]);
+  const [firestoreHealth, setFirestoreHealth] = useState<{
+    session: AdminFirebaseSessionResult;
+    probes: FirestoreProbeItem[];
+  } | null>(null);
+  const [reauthing, setReauthing] = useState(false);
 
   // RBAC & Audit
   const [adminRoles, setAdminRoles] = useState<AdminRoleDoc[]>([]);
@@ -226,9 +280,9 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
   }, []);
 
   const refreshAuditAndChain = useCallback(async () => {
-    const logs = await fetchAdminAuditLogs(100);
-    setAuditLogs(logs);
-    setChainVerifyResult(await verifyAdminAuditChain(logs));
+    const res = await fetchAdminAuditLogsResult(100);
+    setAuditLogs(res.items);
+    setChainVerifyResult(await verifyAdminAuditChain(res.items));
   }, []);
 
   const loadAllDashboardData = useCallback(
@@ -236,24 +290,57 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
       const effAccess = overrideAccess ?? accessRef.current;
       setLoadingData(true);
       try {
-        const [tel, cfg, profs, rooms, roles, logs, manifest] = await Promise.all([
-          fetchServerAdminTelemetry(),
-          fetchGlobalAdminConfig(),
-          effAccess?.permissions.canViewUsers !== false ? fetchAdminUserProfiles(100) : Promise.resolve([]),
-          fetchAdminMajlisRooms(60),
-          effAccess?.isRoot ? fetchDelegatedAdminRoles() : Promise.resolve([]),
-          effAccess?.permissions.canViewAuditLogs !== false ? fetchAdminAuditLogs(100) : Promise.resolve([]),
-          fetchUpdateManifestSnapshot(),
-        ]);
+        const [tel, cfg, profRes, roomRes, roleRes, logRes, manifest, snapRes, notesRes, fsHealth] =
+          await Promise.all([
+            fetchServerAdminTelemetry(),
+            fetchGlobalAdminConfig(),
+            effAccess?.permissions.canViewUsers !== false
+              ? fetchAdminUserProfilesResult(100)
+              : Promise.resolve({ items: [], ok: true }),
+            fetchAdminMajlisRoomsResult(60),
+            effAccess?.isRoot
+              ? fetchDelegatedAdminRolesResult()
+              : Promise.resolve({ items: [], ok: true }),
+            effAccess?.permissions.canViewAuditLogs !== false
+              ? fetchAdminAuditLogsResult(100)
+              : Promise.resolve({ items: [], ok: true }),
+            fetchUpdateManifestSnapshot(),
+            fetchAdminConfigSnapshots(25),
+            fetchAdminNotes(50),
+            probeFirestoreAdminHealth(),
+          ]);
+
         if (tel) setTelemetry(tel);
         setGlobalConfig(cfg);
         setSavedConfigSnapshot(JSON.stringify(cfg));
-        setUsers(profs);
-        setMajlisRooms(rooms);
-        setAdminRoles(roles);
-        setAuditLogs(logs);
+        setUsers(profRes.items);
+        setMajlisRooms(roomRes.items);
+        setAdminRoles(roleRes.items);
+        setAuditLogs(logRes.items);
         setManifestSnap(manifest);
-        const chainCheck = await verifyAdminAuditChain(logs);
+        setConfigSnapshots(snapRes.items);
+        setAdminNotes(notesRes.items);
+        setFirestoreHealth(fsHealth);
+
+        const errs: { collection: string; permissionDenied: boolean; message: string }[] = [];
+        const pushErr = (col: string, r: { ok: boolean; permissionDenied?: boolean; error?: string }) => {
+          if (!r.ok && r.error) {
+            errs.push({
+              collection: col,
+              permissionDenied: Boolean(r.permissionDenied),
+              message: r.error,
+            });
+          }
+        };
+        if (effAccess?.permissions.canViewUsers !== false) pushErr('user_profiles', profRes);
+        pushErr('majlis_rooms', roomRes);
+        if (effAccess?.isRoot) pushErr('admin_roles', roleRes);
+        if (effAccess?.permissions.canViewAuditLogs !== false) pushErr('admin_audit_logs', logRes);
+        pushErr('admin_config_snapshots', snapRes);
+        pushErr('admin_notes', notesRes);
+        setCollectionErrors(errs);
+
+        const chainCheck = await verifyAdminAuditChain(logRes.items);
         setChainVerifyResult(chainCheck);
       } finally {
         setLoadingData(false);
@@ -512,7 +599,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
         type: 'success',
         text: L('تمت إضافة / تحديث الصلاحية بنجاح ✓', 'Rôle enregistré ✓', 'Admin role saved ✓'),
       });
-      setAdminRoles(await fetchDelegatedAdminRoles());
+      setAdminRoles((await fetchDelegatedAdminRolesResult()).items);
       await refreshAuditAndChain();
     } else {
       setRbacFeedback({ type: 'error', text: res.error || 'Error updating role' });
@@ -533,7 +620,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
       googleUser
     );
     if (res.ok) {
-      setAdminRoles(await fetchDelegatedAdminRoles());
+      setAdminRoles((await fetchDelegatedAdminRolesResult()).items);
       await refreshAuditAndChain();
       showQuickToast({
         type: 'success',
@@ -550,7 +637,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     if (!googleUser) return;
     const res = await revokeDelegatedAdminRole(email, googleUser);
     if (res.ok) {
-      setAdminRoles(await fetchDelegatedAdminRoles());
+      setAdminRoles((await fetchDelegatedAdminRolesResult()).items);
       await refreshAuditAndChain();
       showQuickToast({
         type: 'success',
@@ -778,6 +865,270 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     setCachePurgeMsg(L('تم إرسال أمر تفريغ ذاكرة التخزين المؤقت ✓', 'Caches purgés ✓', 'Runtime caches purge requested ✓'));
   };
 
+  // Fetch real synced devices whenever a user is inspected
+  useEffect(() => {
+    if (!selectedUser) {
+      setSelectedUserDevices([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingUserDevices(true);
+    void fetchAdminUserDevices(selectedUser.uid).then((res) => {
+      if (!cancelled) {
+        setSelectedUserDevices(res.items);
+        setLoadingUserDevices(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedUser]);
+
+  // Fetch real participants whenever a Majlis room is inspected
+  useEffect(() => {
+    if (!selectedRoom) {
+      setSelectedRoomParticipants([]);
+      setRoomTitleDraft('');
+      return;
+    }
+    setRoomTitleDraft(selectedRoom.title);
+    let cancelled = false;
+    setLoadingRoomParticipants(true);
+    void fetchAdminRoomParticipants(selectedRoom.id).then((res) => {
+      if (!cancelled) {
+        setSelectedRoomParticipants(res.items);
+        setLoadingRoomParticipants(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedRoom]);
+
+  const handleRefreshSessionAndReload = async () => {
+    setReauthing(true);
+    try {
+      const status = await verifyAdminAccess(googleUser, { forceRefreshToken: true });
+      setAccess(status);
+      await loadAllDashboardData(status);
+      showQuickToast({
+        type: status.hasFirebaseSession ? 'success' : 'error',
+        text: status.hasFirebaseSession
+          ? L('تم تحديث التوكن وإعادة المزامنة بنجاح ✓', 'Jeton rafraîchi et synchronisé ✓', 'Firebase token refreshed & synced ✓')
+          : L('جلسة Firebase غير نشطة — يرجى إعادة تسجيل الدخول بـ Google.', 'Session Firebase inactive — reconnectez Google.', 'Firebase session inactive — please re-sign in with Google.'),
+      });
+    } finally {
+      setReauthing(false);
+    }
+  };
+
+  const handleForceGoogleReauth = async () => {
+    setReauthing(true);
+    try {
+      const signRes = await signInWithGooglePro({
+        locale,
+        forceAccountPicker: true,
+      });
+      if (signRes.ok && signRes.user) {
+        const status = await verifyAdminAccess(signRes.user, { forceRefreshToken: true });
+        setAccess(status);
+        await loadAllDashboardData(status);
+        showQuickToast({
+          type: 'success',
+          text: L('تم تجديد مصادقة Google وFirebase بنجاح ✓', 'Authentification renouvelée ✓', 'Google & Firebase session renewed ✓'),
+        });
+      } else {
+        showQuickToast({
+          type: 'error',
+          text: signRes.errorMessage || L('تعذر تجديد تسجيل الدخول.', 'Échec de reconnexion.', 'Re-authentication failed.'),
+        });
+      }
+    } finally {
+      setReauthing(false);
+    }
+  };
+
+  const handleSaveSnapshot = async (label: string) => {
+    if (!googleUser) return;
+    const res = await saveAdminConfigSnapshot(label, globalConfig, googleUser);
+    if (res.ok && res.snapshot) {
+      setConfigSnapshots((prev) => [res.snapshot!, ...prev]);
+      showQuickToast({
+        type: 'success',
+        text: L('تم حفظ نقطة الاستعادة سحابياً ✓', 'Snapshot enregistré ✓', 'Cloud snapshot saved ✓'),
+      });
+      await refreshAuditAndChain();
+    } else {
+      showQuickToast({ type: 'error', text: res.error || 'Failed to save snapshot' });
+    }
+  };
+
+  const handleRestoreSnapshot = (snap: AdminConfigSnapshot) => {
+    setGlobalConfig(snap.config);
+    showQuickToast({
+      type: 'success',
+      text: L(`تم تحميل "${snap.label}" للمسودة — اضغط نشر لتطبيقها`, `"${snap.label}" chargé dans le brouillon`, `Loaded "${snap.label}" to draft — click Publish`),
+    });
+  };
+
+  const handleDeleteSnapshot = async (snapshotId: string) => {
+    if (!googleUser) return;
+    const res = await deleteAdminConfigSnapshot(snapshotId, googleUser);
+    if (res.ok) {
+      setConfigSnapshots((prev) => prev.filter((s) => s.id !== snapshotId));
+      await refreshAuditAndChain();
+    } else {
+      showQuickToast({ type: 'error', text: res.error || 'Failed to delete snapshot' });
+    }
+  };
+
+  const handleAddOpNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!googleUser || !opNoteTitle.trim()) return;
+    setOpNoteSaving(true);
+    try {
+      const res = await saveAdminNote(
+        {
+          title: opNoteTitle,
+          body: opNoteBody,
+          priority: opNotePriority,
+          status: 'open',
+          pinned: opNotePriority === 'urgent',
+        },
+        googleUser
+      );
+      if (res.ok && res.note) {
+        setAdminNotes((prev) => [res.note!, ...prev]);
+        setOpNoteTitle('');
+        setOpNoteBody('');
+        setOpNotePriority('normal');
+        showQuickToast({
+          type: 'success',
+          text: L('تم حفظ المهمة / الملاحظة التشغيلية ✓', 'Note enregistrée ✓', 'Operational note saved ✓'),
+        });
+        await refreshAuditAndChain();
+      } else {
+        showQuickToast({ type: 'error', text: res.error || 'Failed to save note' });
+      }
+    } finally {
+      setOpNoteSaving(false);
+    }
+  };
+
+  const handleCycleOpNoteStatus = async (note: AdminOperationalNote) => {
+    if (!googleUser) return;
+    const order: AdminNoteStatus[] = ['open', 'in_progress', 'resolved'];
+    const nextStatus = order[(order.indexOf(note.status) + 1) % order.length];
+    const res = await saveAdminNote({ ...note, status: nextStatus }, googleUser);
+    if (res.ok && res.note) {
+      setAdminNotes((prev) => prev.map((n) => (n.id === note.id ? res.note! : n)));
+    } else {
+      showQuickToast({ type: 'error', text: res.error || 'Failed to update note' });
+    }
+  };
+
+  const handleToggleOpNotePin = async (note: AdminOperationalNote) => {
+    if (!googleUser) return;
+    const res = await saveAdminNote({ ...note, pinned: !note.pinned }, googleUser);
+    if (res.ok && res.note) {
+      setAdminNotes((prev) => prev.map((n) => (n.id === note.id ? res.note! : n)));
+    }
+  };
+
+  const handleDeleteOpNote = async (noteId: string) => {
+    if (!googleUser) return;
+    const res = await deleteAdminNote(noteId, googleUser);
+    if (res.ok) {
+      setAdminNotes((prev) => prev.filter((n) => n.id !== noteId));
+    } else {
+      showQuickToast({ type: 'error', text: res.error || 'Failed to delete note' });
+    }
+  };
+
+  const handleResetSingleJuz = async (room: MajlisRoom, juzNum: string) => {
+    if (!googleUser || !access?.permissions.canManageConfig) return;
+    const nextMap = { ...(room.juzStatus || {}) };
+    nextMap[juzNum] = { status: 'available', updatedAt: Date.now() };
+    const res = await moderateAdminMajlisRoom(
+      room.id,
+      { juzStatus: nextMap },
+      googleUser,
+      `Reset Juz #${juzNum} to available`
+    );
+    if (res.ok) {
+      const updated = { ...room, juzStatus: nextMap, updatedAt: Date.now() };
+      setSelectedRoom(updated);
+      setMajlisRooms((prev) => prev.map((r) => (r.id === room.id ? updated : r)));
+      showQuickToast({
+        type: 'success',
+        text: L(`تم تحرير الجزء ${juzNum} ✓`, `Juz ${juzNum} libéré ✓`, `Juz #${juzNum} reset to available ✓`),
+      });
+      await refreshAuditAndChain();
+    } else {
+      showQuickToast({ type: 'error', text: res.error || 'Failed to reset Juz' });
+    }
+  };
+
+  const handleUpdateRoomTitle = async (room: MajlisRoom) => {
+    if (!googleUser || !access?.permissions.canManageConfig || !roomTitleDraft.trim()) return;
+    const clean = roomTitleDraft.trim().slice(0, 80);
+    const res = await moderateAdminMajlisRoom(
+      room.id,
+      { title: clean },
+      googleUser,
+      `Renamed room to "${clean}"`
+    );
+    if (res.ok) {
+      const updated = { ...room, title: clean, updatedAt: Date.now() };
+      setSelectedRoom(updated);
+      setMajlisRooms((prev) => prev.map((r) => (r.id === room.id ? updated : r)));
+      showQuickToast({
+        type: 'success',
+        text: L('تم تحديث عنوان المجلس ✓', 'Titre mis à jour ✓', 'Room title updated ✓'),
+      });
+      await refreshAuditAndChain();
+    } else {
+      showQuickToast({ type: 'error', text: res.error || 'Failed to rename room' });
+    }
+  };
+
+  const handleResetRoomCycle = async (room: MajlisRoom, nextCycle: number) => {
+    if (!googleUser || !access?.permissions.canManageConfig) return;
+    const res = await moderateAdminMajlisRoom(
+      room.id,
+      { khatmahCycle: nextCycle, juzStatus: {} },
+      googleUser,
+      `Reset room juzStatus & set khatmahCycle=${nextCycle}`
+    );
+    if (res.ok) {
+      const updated = { ...room, khatmahCycle: nextCycle, juzStatus: {}, updatedAt: Date.now() };
+      setSelectedRoom(updated);
+      setMajlisRooms((prev) => prev.map((r) => (r.id === room.id ? updated : r)));
+      showQuickToast({
+        type: 'success',
+        text: L(`تم بدء الدورة #${nextCycle} وتصفير الأجزاء ✓`, `Cycle #${nextCycle} démarré ✓`, `Started cycle #${nextCycle} ✓`),
+      });
+      await refreshAuditAndChain();
+    } else {
+      showQuickToast({ type: 'error', text: res.error || 'Failed to reset room cycle' });
+    }
+  };
+
+  const handleRemoveRoomParticipant = async (roomId: string, participantId: string) => {
+    if (!googleUser || !access?.permissions.canManageConfig) return;
+    const res = await removeAdminMajlisParticipant(roomId, participantId, googleUser);
+    if (res.ok) {
+      setSelectedRoomParticipants((prev) => prev.filter((p) => p.uid !== participantId));
+      showQuickToast({
+        type: 'success',
+        text: L('تم إخراج المشارك من المجلس ✓', 'Participant retiré ✓', 'Participant removed ✓'),
+      });
+      await refreshAuditAndChain();
+    } else {
+      showQuickToast({ type: 'error', text: res.error || 'Failed to remove participant' });
+    }
+  };
+
   const securityPostureScore = useMemo(() => {
     let score = 40;
     if (access?.serverVerified) score += 25;
@@ -787,7 +1138,19 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     return Math.min(100, score);
   }, [access, pinState.enabled, chainVerifyResult]);
 
+  const savedConfigObj = useMemo<GlobalAdminConfig>(() => {
+    try {
+      return JSON.parse(savedConfigSnapshot) as GlobalAdminConfig;
+    } catch {
+      return DEFAULT_GLOBAL_ADMIN_CONFIG;
+    }
+  }, [savedConfigSnapshot]);
+
   const analytics = useMemo(() => computeAdminAnalytics(users, majlisRooms), [users, majlisRooms]);
+  const deepAnalytics = useMemo(
+    () => computeDeepAdminAnalytics(users, majlisRooms),
+    [users, majlisRooms]
+  );
   const activityTimeline = useMemo(
     () => computeActivityTimeline(users, auditLogs, 14),
     [users, auditLogs]
@@ -851,6 +1214,13 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
         group: 'COMMAND',
       },
       {
+        id: 'analytics' as const,
+        icon: BarChart3,
+        label: L('التحليلات والترتيب', 'Analytique & Classement', 'Deep Analytics'),
+        mobileLabel: L('التحليلات', 'Stats', 'Stats'),
+        group: 'COMMAND',
+      },
+      {
         id: 'users' as const,
         icon: Users,
         label: L('المستخدمون والمجالس', 'Utilisateurs & Majlis', 'Users & Majlis'),
@@ -864,6 +1234,17 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
         label: L('السياسات والبث', 'Config & Annonces', 'Studio & Config'),
         mobileLabel: L('التحكم', 'Config', 'Studio'),
         dot: globalConfig.maintenanceMode ? 'rose' : globalConfig.broadcastEnabled ? 'emerald' : undefined,
+        group: 'OPERATIONS',
+      },
+      {
+        id: 'ops' as const,
+        icon: ClipboardList,
+        label: L('العمليات والمهام', 'Opérations & Notes', 'Ops & Runbook'),
+        mobileLabel: L('العمليات', 'Ops', 'Ops'),
+        badge:
+          adminNotes.filter((n) => n.status !== 'resolved').length > 0
+            ? `${adminNotes.filter((n) => n.status !== 'resolved').length}`
+            : undefined,
         group: 'OPERATIONS',
       },
       {
@@ -885,12 +1266,24 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
       {
         id: 'system' as const,
         icon: Server,
-        label: L('فحص النظام والـ APIs', 'Système & APIs', 'System & APIs'),
+        label: L('فحص النظام والصلاحيات', 'Système & Permissions', 'System & Permissions'),
         mobileLabel: L('النظام', 'Sys', 'System'),
+        dot: collectionErrors.some((e) => e.permissionDenied) ? 'rose' : undefined,
         group: 'SECURITY',
       },
     ],
-    [L, users.length, majlisRooms.length, globalConfig.maintenanceMode, globalConfig.broadcastEnabled, access?.isRoot, adminRoles.length, chainVerifyResult]
+    [
+      L,
+      users.length,
+      majlisRooms.length,
+      globalConfig.maintenanceMode,
+      globalConfig.broadcastEnabled,
+      adminNotes,
+      access?.isRoot,
+      adminRoles.length,
+      chainVerifyResult,
+      collectionErrors,
+    ]
   );
 
   // Command palette items
@@ -920,6 +1313,16 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
         icon: RefreshCw,
         run: () => {
           void loadAllDashboardData();
+          setCmdOpen(false);
+        },
+      },
+      {
+        id: 'act-reauth',
+        label: L('تحديث توكن Firebase وإعادة التحقق من الصلاحيات', 'Rafraîchir jeton Firebase', 'Refresh Firebase Token & Permissions'),
+        hint: 'Auth',
+        icon: KeyRound,
+        run: () => {
+          void handleRefreshSessionAndReload();
           setCmdOpen(false);
         },
       },
@@ -1359,6 +1762,77 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
 
               {/* Scrollable Content Stage */}
               <main className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-5">
+                {/* Firebase Auth Session & Firestore Permission Doctor Banner */}
+                {(access.needsReauth || collectionErrors.some((e) => e.permissionDenied)) && (
+                  <div className="rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-rose-500/20 via-amber-500/15 to-rose-500/10 border border-rose-400/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-xs font-black text-rose-100 flex items-center gap-2">
+                        <ShieldAlert className="w-4 h-4 text-rose-300 shrink-0" />
+                        {access.needsReauth
+                          ? L(
+                              'جلسة Firebase Auth غير نشطة على هذا الجهاز (يسبب خطأ Missing or insufficient permissions)',
+                              'Session Firebase Auth inactive sur cet appareil',
+                              'Firebase Auth session is not active on this device'
+                            )
+                          : L(
+                              `رُصدت مشكلة صلاحيات Firestore في: ${collectionErrors
+                                .filter((e) => e.permissionDenied)
+                                .map((e) => e.collection)
+                                .join(', ')}`,
+                              `Erreur de permissions Firestore détectée (${collectionErrors
+                                .filter((e) => e.permissionDenied)
+                                .map((e) => e.collection)
+                                .join(', ')})`,
+                              `Firestore permission issue detected on: ${collectionErrors
+                                .filter((e) => e.permissionDenied)
+                                .map((e) => e.collection)
+                                .join(', ')}`
+                            )}
+                      </p>
+                      <p className="text-[11px] text-white/75 leading-relaxed">
+                        {access.needsReauth
+                          ? L(
+                              'لتنفيذ قراءة وكتابة سحابية في Firestore، أعد تسجيل الدخول بحساب Google الموثق أو حدّث التوكن.',
+                              'Reconnectez votre compte Google vérifié pour activer les écritures Firestore.',
+                              'Re-sign in with your verified Google account or force-refresh the Firebase ID token.'
+                            )
+                          : L(
+                              'جرّب تحديث التوكن أولاً، وإذا استمرت المشكلة فتأكد من نشر قواعد firestore.rules المحدّثة على مشروع Firebase.',
+                              'Rafraîchissez le jeton ou vérifiez le déploiement de firestore.rules.',
+                              'Try refreshing your token first; if it persists, deploy the updated firestore.rules to Firebase.'
+                            )}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={reauthing}
+                        onClick={() => void handleRefreshSessionAndReload()}
+                        className="px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 text-[11px] font-bold text-amber-100 disabled:opacity-50"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 inline me-1 ${reauthing ? 'animate-spin' : ''}`} />
+                        {L('تحديث التوكن', 'Rafraîchir', 'Refresh Token')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={reauthing}
+                        onClick={() => void handleForceGoogleReauth()}
+                        className="px-3 py-2 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/45 text-[11px] font-bold text-emerald-100 disabled:opacity-50"
+                      >
+                        <KeyRound className="w-3.5 h-3.5 inline me-1" />
+                        {L('تجديد دخول Google', 'Reconnecter Google', 'Re-Sign In Google')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab('system')}
+                        className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white"
+                      >
+                        {L('التشخيص', 'Diagnostic', 'Inspect')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <AnimatePresence mode="wait">
                   {/* ==================== TAB 1: OVERVIEW ==================== */}
                   {tab === 'overview' && (
@@ -1945,6 +2419,181 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                     </motion.div>
                   )}
 
+                  {/* ==================== TAB 2: DEEP ANALYTICS & LEADERBOARDS ==================== */}
+                  {tab === 'analytics' && (
+                    <motion.div
+                      key="analytics"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.16 }}
+                      className="space-y-5"
+                    >
+                      {/* Retention & Adoption Cohorts */}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                        {[
+                          { label: L('نشط 24 ساعة', 'Actif 24h', '24h Active'), val: deepAnalytics.active24h, tone: 'text-emerald-300' },
+                          { label: L('نشط 7 أيام', 'Actif 7j', '7d Active'), val: deepAnalytics.active7d, tone: 'text-sky-300' },
+                          { label: L('نشط 30 يوماً', 'Actif 30j', '30d Active'), val: deepAnalytics.active30d, tone: 'text-amber-200' },
+                          { label: L('خامل (+30ي)', 'Inactif', 'Dormant'), val: deepAnalytics.dormant, tone: 'text-white/55' },
+                          { label: L('تبني الخزنة', 'Coffres AES', 'Vault Adoption'), val: `${deepAnalytics.vaultAdoptionPct}%`, tone: 'text-emerald-200' },
+                          { label: L('تفعيل التنبيهات', 'Alertes ON', 'Notifs Active'), val: `${deepAnalytics.notifAdoptionPct}%`, tone: 'text-violet-200' },
+                        ].map((card) => (
+                          <div key={card.label} className="rounded-2xl p-3.5 bg-white/[0.03] border border-white/10">
+                            <p className="text-[10px] text-white/55">{card.label}</p>
+                            <p className={`text-xl font-black mt-1 ${card.tone}`}>{card.val}</p>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Locale, Prayer Method, Glass Mode & Majlis Health */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                        {[
+                          { title: L('توزيع اللغات', 'Langues', 'Locales'), items: deepAnalytics.localeBreakdown, accent: 'bg-sky-400' },
+                          { title: L('طرق الحساب الفلكي', 'Méthodes Prière', 'Prayer Methods'), items: deepAnalytics.methodBreakdown, accent: 'bg-amber-400' },
+                          { title: L('أنماط الزجاج السائل', 'Modes Glass', 'Glass Modes'), items: deepAnalytics.glassBreakdown, accent: 'bg-emerald-400' },
+                        ].map((grp) => (
+                          <div key={grp.title} className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-2.5">
+                            <h3 className="text-xs font-black text-white">{grp.title}</h3>
+                            {grp.items.length === 0 ? (
+                              <p className="text-[11px] text-white/45">{L('لا توجد بيانات', 'Aucune donnée', 'No data')}</p>
+                            ) : (
+                              <div className="space-y-2">
+                                {grp.items.slice(0, 5).map((item) => {
+                                  const pct = users.length > 0 ? Math.round((item.count / users.length) * 100) : 0;
+                                  return (
+                                    <div key={item.key} className="space-y-1">
+                                      <div className="flex justify-between text-[11px]">
+                                        <span className="text-white/80 font-mono truncate">{item.key}</span>
+                                        <span className="text-white/60 font-mono">{item.count} ({pct}%)</span>
+                                      </div>
+                                      <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                                        <div className={`h-full ${grp.accent}`} style={{ width: `${pct}%` }} />
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+
+                        {/* Majlis Health Card */}
+                        <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-2.5">
+                          <h3 className="text-xs font-black text-white flex items-center gap-1.5">
+                            <Flame className="w-3.5 h-3.5 text-amber-300" />
+                            {L('صحة مجالس الختمة', 'Santé Majlis', 'Majlis Health')}
+                          </h3>
+                          <div className="space-y-2 text-xs">
+                            <div className="flex justify-between px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-white/10">
+                              <span className="text-white/65">{L('مكتملة (30/30)', 'Complètes', 'Completed')}</span>
+                              <span className="font-black text-emerald-300">{deepAnalytics.majlisHealth.completed}</span>
+                            </div>
+                            <div className="flex justify-between px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-white/10">
+                              <span className="text-white/65">{L('قيد التلاوة', 'En cours', 'Active')}</span>
+                              <span className="font-black text-amber-200">{deepAnalytics.majlisHealth.inProgress}</span>
+                            </div>
+                            <div className="flex justify-between px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-white/10">
+                              <span className="text-white/65">{L('فارغة / جديدة', 'Vides', 'Empty')}</span>
+                              <span className="font-black text-white/60">{deepAnalytics.majlisHealth.empty}</span>
+                            </div>
+                            <div className="flex justify-between px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-white/10">
+                              <span className="text-white/65">{L('متوسط الإنجاز', 'Moyenne', 'Avg Progress')}</span>
+                              <span className="font-black text-sky-300">{deepAnalytics.majlisHealth.avgCompletionPct}%</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Spiritual Leaderboards */}
+                      <div className="rounded-3xl p-4 sm:p-5 bg-white/[0.03] border border-white/10 space-y-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm font-black text-white flex items-center gap-2">
+                            <Award className="w-4 h-4 text-amber-300" />
+                            {L('لوحة الصدارة الروحية (أعلى المشاركين)', 'Classement Spirituel', 'Top Spiritual Contributors')}
+                          </h3>
+                          <div className="flex items-center gap-1.5">
+                            {(
+                              [
+                                ['tasbih', L('التسبيح', 'Tasbih', 'Tasbih')],
+                                ['khatmah', L('الختمات', 'Khatmah', 'Khatmahs')],
+                                ['streak', L('السلسلة', 'Série', 'Streaks')],
+                              ] as const
+                            ).map(([mode, lbl]) => (
+                              <button
+                                key={mode}
+                                type="button"
+                                onClick={() => setLeaderboardMode(mode)}
+                                className={`px-3 py-1 rounded-xl text-[11px] font-bold border transition ${
+                                  leaderboardMode === mode
+                                    ? 'bg-amber-400/20 border-amber-300/50 text-amber-100'
+                                    : 'bg-white/5 border-white/10 text-white/60 hover:text-white'
+                                }`}
+                              >
+                                {lbl}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {(() => {
+                          const list =
+                            leaderboardMode === 'khatmah'
+                              ? deepAnalytics.topKhatmahUsers
+                              : leaderboardMode === 'streak'
+                                ? deepAnalytics.topStreakUsers
+                                : deepAnalytics.topTasbihUsers;
+                          if (list.length === 0) {
+                            return (
+                              <p className="text-xs text-white/55 py-4 text-center">
+                                {L('لا توجد بيانات مستخدمين متاحة.', 'Aucune donnée.', 'No synced users available.')}
+                              </p>
+                            );
+                          }
+                          return (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              {list.map((u, idx) => (
+                                <button
+                                  key={u.uid}
+                                  type="button"
+                                  onClick={() => setSelectedUser(u)}
+                                  className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-950/65 hover:bg-white/[0.06] border border-white/10 text-start transition"
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <span
+                                      className={`w-7 h-7 rounded-xl font-black text-xs flex items-center justify-center shrink-0 ${
+                                        idx === 0
+                                          ? 'bg-amber-400/25 text-amber-200 border border-amber-300/50'
+                                          : idx === 1
+                                            ? 'bg-slate-300/20 text-slate-200 border border-slate-300/40'
+                                            : idx === 2
+                                              ? 'bg-orange-500/20 text-orange-200 border border-orange-400/40'
+                                              : 'bg-white/5 text-white/60'
+                                      }`}
+                                    >
+                                      #{idx + 1}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-bold text-white truncate">{u.displayName}</p>
+                                      <p className="text-[10px] text-white/50 truncate">{u.email || u.uid}</p>
+                                    </div>
+                                  </div>
+                                  <span className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/30 font-mono text-xs font-black text-emerald-200 shrink-0">
+                                    {leaderboardMode === 'khatmah'
+                                      ? `${u.spiritualStats?.khatmahCycle ?? 1}×`
+                                      : leaderboardMode === 'streak'
+                                        ? `${u.spiritualStats?.streakDays ?? 0}d`
+                                        : (u.spiritualStats?.totalTasbih ?? 0).toLocaleString()}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    </motion.div>
+                  )}
+
                   {/* ==================== TAB 3: REMOTE CONFIG & BROADCASTS ==================== */}
                   {tab === 'config' && (
                     <motion.div
@@ -1957,13 +2606,239 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                       <AdminPolicyBroadcastStudio
                         globalConfig={globalConfig}
                         setGlobalConfig={setGlobalConfig}
+                        savedConfig={savedConfigObj}
                         canManageConfig={access.permissions.canManageConfig}
                         canSendBroadcasts={access.permissions.canSendBroadcasts}
                         hasUnsavedChanges={hasUnsavedChanges}
                         configSaving={configSaving}
                         configFeedback={configFeedback}
                         onSave={handleSaveConfig}
+                        snapshots={configSnapshots}
+                        onSaveSnapshot={handleSaveSnapshot}
+                        onRestoreSnapshot={handleRestoreSnapshot}
+                        onDeleteSnapshot={handleDeleteSnapshot}
                       />
+                    </motion.div>
+                  )}
+
+                  {/* ==================== TAB 3B: OPERATIONS HUB & SHARED NOTES ==================== */}
+                  {tab === 'ops' && (
+                    <motion.div
+                      key="ops"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.16 }}
+                      className="space-y-5"
+                    >
+                      {/* Emergency Command Matrix */}
+                      {access.permissions.canManageConfig && (
+                        <div className="rounded-2xl p-4 bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-emerald-500/10 border border-white/15 space-y-3">
+                          <h3 className="text-sm font-black text-white flex items-center gap-2">
+                            <ShieldAlert className="w-4 h-4 text-amber-300" />
+                            {L('مصفوفة التدخل السريع للطوارئ', 'Matrice d’intervention rapide', 'Emergency Operations Matrix')}
+                          </h3>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <button
+                              type="button"
+                              disabled={configSaving}
+                              onClick={() =>
+                                void handleQuickToggleConfig(
+                                  (c) => ({
+                                    ...c,
+                                    maintenanceMode: false,
+                                    broadcastEnabled: false,
+                                    featureFlags: {
+                                      aiCompanionEnabled: true,
+                                      liveTajweedEnabled: true,
+                                      majlisRoomsEnabled: true,
+                                      cloudVaultEnabled: true,
+                                      autoUpdatesEnabled: true,
+                                    },
+                                  }),
+                                  L('تمت استعادة الوضع الطبيعي بالكامل ✓', 'État normal restauré ✓', 'All systems restored to normal ✓')
+                                )
+                              }
+                              className="p-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-start space-y-1 transition"
+                            >
+                              <p className="text-xs font-black text-emerald-100">{L('وضع التشغيل الكامل', 'Tout activer', 'All Systems Green')}</p>
+                              <p className="text-[10px] text-white/60">{L('إيقاف الصيانة وتفعيل كافة الميزات.', 'Désactive maint. & active tout.', 'Disable maintenance & enable all flags.')}</p>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={configSaving}
+                              onClick={() =>
+                                void handleQuickToggleConfig(
+                                  (c) => ({
+                                    ...c,
+                                    maintenanceMode: true,
+                                    maintenanceModeType: 'read_only_banner',
+                                    maintenanceTheme: 'amber_gold',
+                                  }),
+                                  L('تم تفعيل شريط التنبيه فقط ✓', 'Bannière lecture seule active ✓', 'Read-only notice banner enabled ✓')
+                                )
+                              }
+                              className="p-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-start space-y-1 transition"
+                            >
+                              <p className="text-xs font-black text-amber-100">{L('تنبيه صيانة غير معطّل', 'Bannière préventive', 'Soft Read-Only Banner')}</p>
+                              <p className="text-[10px] text-white/60">{L('تنبيه المستخدمين دون قفل التطبيق.', 'Avertir sans bloquer.', 'Warn users without locking app.')}</p>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={configSaving}
+                              onClick={() =>
+                                void handleQuickToggleConfig(
+                                  (c) => ({
+                                    ...c,
+                                    maintenanceMode: true,
+                                    maintenanceModeType: 'full_lock',
+                                    maintenanceTheme: 'crimson_emergency',
+                                    maintenanceIcon: 'alert',
+                                  }),
+                                  L('تم تفعيل الإغلاق الأمني الفوري!', 'Verrouillage d’urgence actif !', 'Emergency full lock enabled!')
+                                )
+                              }
+                              className="p-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/45 text-start space-y-1 transition"
+                            >
+                              <p className="text-xs font-black text-rose-100">{L('قفل طوارئ فوري', 'Verrouillage d’urgence', 'Emergency Hard Lock')}</p>
+                              <p className="text-[10px] text-white/60">{L('حجب فوري للجميع ما عدا المدراء.', 'Bloque tout sauf admins.', 'Immediate gate except admins.')}</p>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Shared Admin Operational Notes / Incident Board */}
+                      <form
+                        onSubmit={handleAddOpNote}
+                        className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-3"
+                      >
+                        <h3 className="text-sm font-black text-white flex items-center gap-2">
+                          <ClipboardList className="w-4 h-4 text-sky-300" />
+                          {L('لوحة مهام وملاحظات المشرفين السحابية', 'Notes & Tâches Opérationnelles', 'Shared Admin Operations & Incident Board')}
+                        </h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                          <input
+                            type="text"
+                            maxLength={160}
+                            value={opNoteTitle}
+                            onChange={(e) => setOpNoteTitle(e.target.value)}
+                            placeholder={L('عنوان المهمة أو الملاحظة...', 'Titre de la note...', 'Task or incident title...')}
+                            className="sm:col-span-3 rounded-xl bg-slate-950/80 border border-white/15 px-3 py-2 text-xs text-white"
+                          />
+                          <select
+                            value={opNotePriority}
+                            onChange={(e) => setOpNotePriority(e.target.value as AdminNotePriority)}
+                            className="rounded-xl bg-slate-950/80 border border-white/15 px-3 py-2 text-xs text-white"
+                          >
+                            <option value="low">{L('منخفضة (Low)', 'Faible', 'Low')}</option>
+                            <option value="normal">{L('عادية (Normal)', 'Normal', 'Normal')}</option>
+                            <option value="high">{L('عالية (High)', 'Haute', 'High')}</option>
+                            <option value="urgent">{L('عاجلة (Urgent)', 'Urgent', 'Urgent')}</option>
+                          </select>
+                        </div>
+                        <textarea
+                          rows={2}
+                          maxLength={2000}
+                          value={opNoteBody}
+                          onChange={(e) => setOpNoteBody(e.target.value)}
+                          placeholder={L('تفاصيل المتابعة أو خطوات الحل...', 'Détails...', 'Operational context, checklist, or incident follow-up...')}
+                          className="w-full rounded-xl bg-slate-950/80 border border-white/15 px-3 py-2 text-xs text-white"
+                        />
+                        <div className="flex justify-end">
+                          <button
+                            type="submit"
+                            disabled={opNoteSaving || !opNoteTitle.trim()}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-xs font-bold text-sky-100 disabled:opacity-45"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            {opNoteSaving ? L('جاري الحفظ...', 'Sauvegarde...', 'Saving...') : L('إضافة للوحة العمليات', 'Ajouter', 'Add Operational Note')}
+                          </button>
+                        </div>
+                      </form>
+
+                      <div className="space-y-2.5">
+                        {adminNotes.length === 0 ? (
+                          <div className="rounded-2xl p-6 bg-white/[0.03] border border-white/10 text-center text-xs text-white/55">
+                            {L('لا توجد ملاحظات أو مهام تشغيلية مسجلة بعد.', 'Aucune note enregistrée.', 'No operational notes logged yet.')}
+                          </div>
+                        ) : (
+                          [...adminNotes]
+                            .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt)
+                            .map((note) => (
+                              <div
+                                key={note.id}
+                                className={`rounded-2xl p-3.5 border space-y-2 ${
+                                  note.pinned
+                                    ? 'bg-amber-500/[0.07] border-amber-300/40'
+                                    : 'bg-white/[0.03] border-white/10'
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div className="min-w-0 space-y-0.5">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      {note.pinned && <Pin className="w-3 h-3 text-amber-300 shrink-0" />}
+                                      <p className="text-xs font-black text-white">{note.title}</p>
+                                      <span
+                                        className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase border ${
+                                          note.priority === 'urgent'
+                                            ? 'bg-rose-500/25 text-rose-200 border-rose-400/45'
+                                            : note.priority === 'high'
+                                              ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                                              : 'bg-white/10 text-white/70 border-white/15'
+                                        }`}
+                                      >
+                                        {note.priority}
+                                      </span>
+                                    </div>
+                                    {note.body && (
+                                      <p className="text-[11px] text-white/70 whitespace-pre-line">{note.body}</p>
+                                    )}
+                                    <p className="text-[10px] text-white/45">
+                                      {note.authorEmail} • {new Date(note.updatedAt).toLocaleString()}
+                                    </p>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleCycleOpNoteStatus(note)}
+                                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border ${
+                                        note.status === 'resolved'
+                                          ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+                                          : note.status === 'in_progress'
+                                            ? 'bg-amber-500/20 text-amber-200 border-amber-400/40'
+                                            : 'bg-sky-500/20 text-sky-200 border-sky-400/40'
+                                      }`}
+                                      title={L('انقر لتغيير الحالة', 'Changer statut', 'Cycle status')}
+                                    >
+                                      {note.status}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleToggleOpNotePin(note)}
+                                      className={`p-1.5 rounded-lg border ${
+                                        note.pinned
+                                          ? 'bg-amber-400/20 border-amber-300/45 text-amber-200'
+                                          : 'bg-white/5 border-white/10 text-white/55'
+                                      }`}
+                                      title={L('تثبيت', 'Épingler', 'Pin')}
+                                    >
+                                      <Pin className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleDeleteOpNote(note.id)}
+                                      className="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200"
+                                      title={L('حذف', 'Supprimer', 'Delete')}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            ))
+                        )}
+                      </div>
                     </motion.div>
                   )}
 
@@ -2716,13 +3591,73 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                           </div>
                         )}
                       </div>
+
+                      {/* Firestore Session & Permissions Matrix */}
+                      <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h3 className="text-sm font-black text-white flex items-center gap-2">
+                              <ShieldCheck className="w-4 h-4 text-emerald-300" />
+                              {L('فحص صلاحيات Firestore وجلسة Firebase Auth', 'Matrice des permissions Firestore', 'Firestore Permissions & Session Matrix')}
+                            </h3>
+                            <p className="text-[11px] text-white/60">
+                              {firestoreHealth?.session.ok
+                                ? `UID: ${firestoreHealth.session.uid} • Token: ${firestoreHealth.session.tokenEmail} • Provider: ${firestoreHealth.session.signInProvider}`
+                                : firestoreHealth?.session.message || L('جلسة Firebase Auth غير نشطة.', 'Session Firebase inactive.', 'Firebase session inactive.')}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={reauthing}
+                              onClick={() => void handleRefreshSessionAndReload()}
+                              className="px-3 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/35 text-[11px] font-bold text-amber-100"
+                            >
+                              {L('تحديث التوكن', 'Rafraîchir Token', 'Refresh Token')}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={reauthing}
+                              onClick={() => void handleForceGoogleReauth()}
+                              className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-[11px] font-bold text-emerald-100"
+                            >
+                              {L('تجديد Google', 'Reconnecter', 'Re-Auth Google')}
+                            </button>
+                          </div>
+                        </div>
+
+                        {firestoreHealth && firestoreHealth.probes.length > 0 && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                            {firestoreHealth.probes.map((p) => (
+                              <div
+                                key={p.collection}
+                                className={`rounded-xl p-2.5 border flex items-center justify-between gap-2 ${
+                                  p.ok
+                                    ? 'bg-emerald-500/10 border-emerald-400/30'
+                                    : 'bg-rose-500/10 border-rose-400/35'
+                                }`}
+                                title={p.error || 'OK'}
+                              >
+                                <span className="font-mono text-[11px] text-white truncate">{p.collection}</span>
+                                <span
+                                  className={`text-[10px] font-black font-mono shrink-0 ${
+                                    p.ok ? 'text-emerald-300' : 'text-rose-300'
+                                  }`}
+                                >
+                                  {p.ok ? `OK (${p.latencyMs}ms)` : p.permissionDenied ? 'DENIED' : 'ERR'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
               </main>
 
-              {/* Mobile Bottom Tab Bar */}
-              <nav className="sm:hidden shrink-0 border-t border-white/10 bg-slate-950/95 backdrop-blur-xl px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-6 gap-1">
+              {/* Mobile Bottom Tab Bar (Horizontally Scrollable for all 8 tabs) */}
+              <nav className="sm:hidden shrink-0 border-t border-white/10 bg-slate-950/95 backdrop-blur-xl px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 {navItems.map((item) => {
                   const Icon = item.icon;
                   const active = tab === item.id;
@@ -2731,14 +3666,14 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                       key={item.id}
                       type="button"
                       onClick={() => setTab(item.id)}
-                      className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-[10px] font-bold transition touch-manipulation ${
+                      className={`relative flex flex-col items-center justify-center gap-0.5 min-w-[60px] px-2 py-1.5 rounded-xl text-[10px] font-bold transition touch-manipulation shrink-0 ${
                         active
                           ? 'bg-amber-400/20 text-amber-200 border border-amber-300/40'
                           : 'text-white/55 hover:text-white border border-transparent'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
-                      <span className="truncate max-w-full px-0.5">{item.mobileLabel}</span>
+                      <span className="truncate max-w-full">{item.mobileLabel}</span>
                       {item.dot && (
                         <span
                           className={`absolute top-1 end-2 w-1.5 h-1.5 rounded-full ${
@@ -2918,6 +3853,43 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                 )}
               </div>
 
+              {/* Synced Cloud Devices */}
+              <div className="rounded-2xl p-3 bg-white/[0.03] border border-white/10 space-y-2 text-[11px]">
+                <div className="flex items-center justify-between">
+                  <span className="text-white/75 font-bold flex items-center gap-1.5">
+                    <Smartphone className="w-3.5 h-3.5 text-sky-300" />
+                    {L('الأجهزة المتصلة بالمزامنة', 'Appareils synchronisés', 'Synced Devices')}
+                  </span>
+                  <span className="text-white/50 font-mono">
+                    {loadingUserDevices ? '...' : selectedUserDevices.length}
+                  </span>
+                </div>
+                {loadingUserDevices ? (
+                  <p className="text-white/45">{L('جاري تحميل الأجهزة...', 'Chargement...', 'Loading devices...')}</p>
+                ) : selectedUserDevices.length === 0 ? (
+                  <p className="text-white/45">{L('لا توجد أجهزة مسجلة في السحابة.', 'Aucun appareil enregistré.', 'No synced devices recorded.')}</p>
+                ) : (
+                  <div className="space-y-1.5 max-h-32 overflow-y-auto">
+                    {selectedUserDevices.map((dev) => (
+                      <div
+                        key={dev.deviceId}
+                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-white/10"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-white truncate">{dev.label}</p>
+                          <p className="text-[10px] text-white/50">
+                            {dev.platform} {dev.isFoldable ? `• Foldable (${dev.posture || 'flat'})` : ''}
+                          </p>
+                        </div>
+                        <span className="text-[10px] text-white/50 font-mono shrink-0">
+                          {dev.lastSeen ? new Date(dev.lastSeen).toLocaleDateString() : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -2987,25 +3959,128 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                   const juzNum = String(idx + 1);
                   const entry = selectedRoom.juzStatus?.[juzNum];
                   const status = entry?.status || 'available';
+                  const canReset = access?.permissions.canManageConfig && status !== 'available';
                   return (
-                    <div
+                    <button
                       key={juzNum}
-                      className={`rounded-xl p-2 border text-center space-y-0.5 ${
+                      type="button"
+                      disabled={!canReset}
+                      onClick={() => canReset && void handleResetSingleJuz(selectedRoom, juzNum)}
+                      className={`rounded-xl p-2 border text-center space-y-0.5 transition ${
                         status === 'completed'
-                          ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-100'
+                          ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-100 hover:bg-emerald-500/30'
                           : status === 'reading'
-                            ? 'bg-amber-400/20 border-amber-300/45 text-amber-100'
+                            ? 'bg-amber-400/20 border-amber-300/45 text-amber-100 hover:bg-amber-400/30'
                             : 'bg-white/[0.03] border-white/10 text-white/45'
                       }`}
-                      title={entry?.ownerName ? `${juzNum}: ${entry.ownerName}` : `Juz ${juzNum}`}
+                      title={
+                        canReset
+                          ? L(`انقر لتحرير الجزء ${juzNum}`, `Cliquer pour libérer Juz ${juzNum}`, `Click to reset Juz ${juzNum} to available`)
+                          : entry?.ownerName
+                            ? `${juzNum}: ${entry.ownerName}`
+                            : `Juz ${juzNum}`
+                      }
                     >
                       <p className="text-xs font-black font-mono">{juzNum}</p>
                       <p className="text-[9px] truncate">
                         {entry?.ownerName || (status === 'available' ? L('متاح', 'Libre', 'Free') : status)}
                       </p>
-                    </div>
+                    </button>
                   );
                 })}
+              </div>
+
+              {/* Admin Moderation Controls */}
+              {access?.permissions.canManageConfig && (
+                <div className="rounded-2xl p-3 bg-white/[0.03] border border-white/10 space-y-2.5 text-xs">
+                  <p className="text-[11px] font-bold text-amber-200">
+                    {L('أدوات إشراف المجلس (انقر على أي جزء أعلاه لتحريره)', 'Modération du Majlis', 'Room Moderation Tools (click any Juz above to release)')}
+                  </p>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={roomTitleDraft}
+                      onChange={(e) => setRoomTitleDraft(e.target.value)}
+                      className="flex-1 rounded-xl bg-slate-950/80 border border-white/15 px-3 py-1.5 text-xs text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleUpdateRoomTitle(selectedRoom)}
+                      className="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-[11px] font-bold text-sky-100"
+                    >
+                      {L('تعديل الاسم', 'Renommer', 'Rename')}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleResetRoomCycle(selectedRoom, (selectedRoom.khatmahCycle || 1) + 1)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-[11px] font-bold text-emerald-100"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      {L(`بدء الدورة #${(selectedRoom.khatmahCycle || 1) + 1}`, `Cycle #${(selectedRoom.khatmahCycle || 1) + 1}`, `Advance to Cycle #${(selectedRoom.khatmahCycle || 1) + 1}`)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleResetRoomCycle(selectedRoom, selectedRoom.khatmahCycle || 1)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-[11px] font-bold text-amber-100"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      {L('تصفير جميع الأجزاء', 'Réinitialiser Juz', 'Reset All Juz')}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Live Room Participants */}
+              <div className="rounded-2xl p-3 bg-white/[0.03] border border-white/10 space-y-2 text-[11px]">
+                <div className="flex items-center justify-between">
+                  <span className="text-white/75 font-bold flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-emerald-300" />
+                    {L('المشاركون في المجلس', 'Participants', 'Room Participants')}
+                  </span>
+                  <span className="font-mono text-white/55">
+                    {loadingRoomParticipants ? '...' : selectedRoomParticipants.length}
+                  </span>
+                </div>
+                {loadingRoomParticipants ? (
+                  <p className="text-white/45">{L('جاري التحميل...', 'Chargement...', 'Loading...')}</p>
+                ) : selectedRoomParticipants.length === 0 ? (
+                  <p className="text-white/45">{L('لا يوجد مشاركون مسجلون.', 'Aucun participant.', 'No recorded participants.')}</p>
+                ) : (
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                    {selectedRoomParticipants.map((p) => (
+                      <div
+                        key={p.uid}
+                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-white/10"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: p.orbColor || '#34d399' }}
+                          />
+                          <div className="min-w-0">
+                            <p className="font-bold text-white truncate">{p.name}</p>
+                            <p className="text-[10px] text-white/50">
+                              Juz {p.currentJuz} • {p.completedJuzCount} {L('منجز', 'faits', 'done')}
+                            </p>
+                          </div>
+                        </div>
+                        {access?.permissions.canManageConfig && p.uid !== selectedRoom.hostId && (
+                          <button
+                            type="button"
+                            onClick={() => void handleRemoveRoomParticipant(selectedRoom.id, p.uid)}
+                            className="p-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-200"
+                            title={L('إزالة المشارك', 'Retirer', 'Remove participant')}
+                          >
+                            <UserMinus className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/55 pt-1 border-t border-white/10">

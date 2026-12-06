@@ -491,6 +491,11 @@ export async function signInWithGooglePro(params: {
         finalUser = signInRes.user;
       }
 
+      if (linked) {
+        await finalUser.reload().catch(() => {});
+        await finalUser.getIdToken(true).catch(() => {});
+      }
+
       const mapped = mapFirebaseUserToGoogleUser(finalUser);
       cacheGoogleUser(mapped);
       if (!mapped) {
@@ -535,6 +540,11 @@ export async function signInWithGooglePro(params: {
     } else {
       const res = await signInWithPopup(clients.auth, provider);
       finalUser = res.user;
+    }
+
+    if (linked) {
+      await finalUser.reload().catch(() => {});
+      await finalUser.getIdToken(true).catch(() => {});
     }
 
     const mapped = mapFirebaseUserToGoogleUser(finalUser);

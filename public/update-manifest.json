@@ -1,50 +1,50 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-06T13:33:25.852Z",
+  "generatedAt": "2026-12-06T18:41:47.792Z",
   "channels": {
     "stable": {
-      "version": "6.7.0",
-      "versionCode": 670,
+      "version": "6.8.0",
+      "versionCode": 680,
       "channel": "stable",
-      "releasedAt": "2026-12-06T13:33:25.852Z",
+      "releasedAt": "2026-12-06T18:41:47.793Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "مركز القيادة السيادي v6.7.0 — تصميم عصري وميزات متقدمة",
-        "fr": "Centre de Commandement Souverain v6.7.0",
-        "en": "Sovereign Command Center v6.7.0 Overhaul"
+        "ar": "لوحة الإدارة المتطورة v6.8.0 — إصلاح الصلاحيات نهائياً وميزات جديدة",
+        "fr": "Panneau Admin Avancé v6.8.0 — Permissions corrigées & nouvelles fonctions",
+        "en": "Advanced Admin Suite v6.8.0 — Permanent Permission Fix & New Features"
       },
       "summary": {
-        "ar": "تصميم عصري جديد بالكامل للوحة الإدارة، رسوم بيانية تفاعلية حية، عارض مجالس الختمة، لوحة أوامر سريعة، ومزامنة لحظية للميزات.",
-        "fr": "Refonte complète du panneau Admin, graphiques télémétriques en direct, inspecteur Majlis et synchronisation temps réel.",
-        "en": "Modern Sovereign Admin Command Center redesign, live SVG telemetry charts, Majlis 30-Juz inspector, command palette, and real-time remote config sync."
+        "ar": "معالجة نهائية لخطأ Missing or insufficient permissions، تحليلات متقدمة ولوحة صدارة، نقاط استعادة سحابية للسياسات، مركز عمليات ومهام، وإدارة حية لمجالس الختمة.",
+        "fr": "Correction définitive des permissions Firestore, analytique approfondie, snapshots de config, centre d’opérations et modération Majlis.",
+        "en": "Permanent Firestore permission fix, deep analytics & leaderboards, cloud config snapshots & diff, shared ops runbook, and live Majlis room moderation."
       },
       "changelog": [
         {
-          "type": "feature",
-          "ar": "تصميم عصري للوحة الإدارة مع شريط قيادة جانبي ورسوم بيانية حية للأمان والنشاط وتوزيع المنصات ولوحة أوامر سريعة (⌘K)",
-          "fr": "Nouvelle interface Admin avec barre latérale, graphiques en direct et palette de commandes (⌘K)",
-          "en": "Modern Admin UI with sidebar command rail, live SVG telemetry charts, and quick command palette (⌘K)"
-        },
-        {
-          "type": "feature",
-          "ar": "عارض تفاصيل مجالس الختمة (30 جزءاً)، تصدير CSV آمن، ملاحظات تدقيق موقعة SHA-256، وتطبيق فوري لمفاتيح الميزات عن بُعد",
-          "fr": "Inspecteur Majlis 30 Juz, export CSV sécurisé, notes d’audit SHA-256 et synchronisation temps réel",
-          "en": "30-Juz Majlis inspector, formula-safe CSV export, signed SHA-256 operator notes, and live Feature Flags sync"
-        },
-        {
           "type": "fix",
-          "ar": "إصلاح صلاحيات RBAC على الخادم، مؤقت الجلسة، تلوين رسائل الخطأ، ودعم كامل للغة الفرنسية وتعقيم الروابط الخارجية",
-          "fr": "Correction des permissions RBAC serveur, du minuteur de session, du multilinguisme FR et sécurisation des liens",
-          "en": "Fixed server RBAC permission mapping, session auto-lock timer, FR localization, and external URL sanitization"
+          "ar": "حل جذري لخطأ Missing or insufficient permissions عبر تحديث قواعد Firestore ودعم الحسابات المرتبطة وتجديد التوكن التلقائي ومصفوفة تشخيص الصلاحيات",
+          "fr": "Résolution définitive de Missing or insufficient permissions via règles Firestore, comptes liés et rafraîchissement automatique du jeton",
+          "en": "Permanent fix for Missing or insufficient permissions via case-insensitive Firestore rules, linked-account support, auto token refresh, and live health matrix"
+        },
+        {
+          "type": "feature",
+          "ar": "تبويب التحليلات والترتيب (Retention & Leaderboards)، ومركز العمليات والمهام السحابي (admin_notes)، ونقاط الاستعادة الفورية للسياسات (Snapshots & Diff)",
+          "fr": "Onglet Analytique & Classement, Centre d’Opérations (admin_notes), et Snapshots avec comparaison Diff et import/export JSON",
+          "en": "Deep Analytics & Leaderboards tab, Shared Admin Ops Runbook (admin_notes), and Cloud Config Snapshots with live Draft Diff & JSON import/export"
+        },
+        {
+          "type": "feature",
+          "ar": "معاينة الأجهزة المتزامنة لكل مستخدم وأدوات إشراف مجالس الختمة (تحرير الأجزاء، تعديل الاسم، تصفير الدورات، وإزالة المشاركين)",
+          "fr": "Inspection des appareils synchronisés et modération en direct des salons Majlis (libération de Juz, renommage, cycles, participants)",
+          "en": "User synced devices inspector and live Majlis moderation tools (Juz release, room rename, cycle reset, and participant management)"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.7.0/Mishkah-v6.7.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.8.0/Mishkah-v6.8.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "74426e3130d1754c3aaf95611061e13dbcc9a7fd00ef1078bb22d8e7b6468068",
-        "fileSizeBytes": 40314864,
+        "sha256": "a78d78f2beed6a3e5946b251a6e531b521990777e4a16275fcdcba6c98e1aa6e",
+        "fileSizeBytes": 40329075,
         "minSdk": 24
       },
       "ios": {
@@ -53,7 +53,7 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.7.0",
+        "swVersion": "mishkah-v6.8.0",
         "forceReload": false
       }
     },
