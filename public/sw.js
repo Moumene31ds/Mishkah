@@ -1,5 +1,5 @@
-/* Mishkah Offline-First Service Worker v6.8.0 (Admin Permissions Zero-Trust Fix, Deep Analytics, Config Snapshots, Ops Hub & Room Moderation) */
-const VERSION = 'mishkah-v6.8.0';
+/* Mishkah Offline-First Service Worker v6.9.0 (Full Site Admin Control, 20 Announcement & Maintenance Templates, Intelligence Studio, Full-Fill Tasbih Lens & Smart Reciter Removal) */
+const VERSION = 'mishkah-v6.9.0';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
 const RUNTIME_QURAN = `quran-api-${VERSION}`;

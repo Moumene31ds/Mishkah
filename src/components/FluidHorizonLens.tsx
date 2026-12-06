@@ -68,6 +68,7 @@ interface FluidHorizonLensProps {
   externalPhraseSelection?: { label: string; seq: number } | null;
   onIncrementTasbih: () => void;
   onResetTasbih: () => void;
+  onTasbihProgressChange?: (progress: number, active: boolean) => void;
   compactCover?: boolean;
 }
 
@@ -80,6 +81,7 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
   externalPhraseSelection = null,
   onIncrementTasbih,
   onResetTasbih,
+  onTasbihProgressChange,
   compactCover = false,
 }: FluidHorizonLensProps) {
   const lensRef = useRef<HTMLDivElement | null>(null);
@@ -150,6 +152,12 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
       : ((tasbihCount - 1) % Math.max(1, activePhrase.target)) + 1;
   const effectiveTarget = chain100Mode ? 100 : Math.max(1, activePhrase.target);
   const cycleProgress = cycleCount / effectiveTarget;
+  const isTasbihActive = cycleCount > 0;
+  const isTasbihComplete = isTasbihActive && cycleCount >= effectiveTarget;
+
+  useEffect(() => {
+    onTasbihProgressChange?.(cycleProgress, isTasbihActive);
+  }, [cycleProgress, isTasbihActive, onTasbihProgressChange]);
 
   useEffect(() => {
     registerLensElement(lensRef.current);
@@ -250,7 +258,11 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
       }
       setChainStep(nextStep);
     } else {
-      audioEngine.playMisbahaBead(tasbihCount, true, activePhrase.target);
+      const target = Math.max(1, activePhrase.target);
+      audioEngine.playMisbahaBead(tasbihCount, true, target);
+      if ((tasbihCount + 1) % target === 0) {
+        triggerCrescentMerge('#fde68a');
+      }
     }
     onIncrementTasbih();
 
@@ -420,12 +432,22 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
           {useCssGlass && (
             <>
               <div
-                className="absolute inset-x-0 bottom-0 transition-all duration-700"
+                className="absolute inset-x-0 bottom-0 transition-all duration-500 ease-out"
                 style={{
-                  height: `${Math.max(8, Math.round(progressRatio * 100))}%`,
-                  background: `linear-gradient(180deg, ${schedule.palette.accentHex}2e 0%, ${schedule.palette.accentHex}0e 100%)`,
-                  borderTop: `1.5px solid ${schedule.palette.accentHex}85`,
-                  boxShadow: `inset 0 6px 20px ${schedule.palette.accentHex}28`,
+                  height: `${
+                    isTasbihActive
+                      ? Math.min(100, Math.round(cycleProgress * 100))
+                      : Math.max(8, Math.round(progressRatio * 72))
+                  }%`,
+                  background: isTasbihComplete
+                    ? `linear-gradient(180deg, ${schedule.palette.accentHex}52 0%, ${schedule.palette.accentHex}24 100%)`
+                    : `linear-gradient(180deg, ${schedule.palette.accentHex}38 0%, ${schedule.palette.accentHex}12 100%)`,
+                  borderTop: isTasbihComplete
+                    ? 'none'
+                    : `1.5px solid ${schedule.palette.accentHex}85`,
+                  boxShadow: isTasbihComplete
+                    ? `inset 0 0 36px ${schedule.palette.accentHex}45`
+                    : `inset 0 6px 20px ${schedule.palette.accentHex}28`,
                 }}
               />
               {cssRipples.map((rid) => (

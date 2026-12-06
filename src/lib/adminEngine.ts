@@ -89,6 +89,105 @@ export interface MaintenanceChecklistItem {
   status: 'done' | 'in_progress' | 'pending';
 }
 
+export interface SiteControlConfig {
+  // Live Branding & Header Identity
+  brandTitleAr: string;
+  brandTitleEn: string;
+  brandTitleFr: string;
+  brandSubtitleAr: string;
+  brandSubtitleEn: string;
+  brandSubtitleFr: string;
+  seasonalBadgeText: string;
+
+  // Visual Atmosphere & Glass Engine Override
+  forceGlassMode: 'auto' | 'clear' | 'tinted';
+  forceThemePhase: 'auto' | 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
+  accentColorOverride: '' | 'gold' | 'emerald' | 'sky' | 'violet' | 'rose';
+  enableLiquidAnimations: boolean;
+
+  // Granular Module & Navigation Kill-Switches
+  quranEnabled: boolean;
+  hifzEnabled: boolean;
+  khatmahEnabled: boolean;
+  qiblaEnabled: boolean;
+  worshipEnabled: boolean;
+  muezzinEnabled: boolean;
+  sunnahEnabled: boolean;
+  insightsEnabled: boolean;
+  nightHijriEnabled: boolean;
+  backdropStudioEnabled: boolean;
+  googleSyncEnabled: boolean;
+  spotlightEnabled: boolean;
+  tasbihEnabled: boolean;
+  showBottomDock: boolean;
+  showDailyReflection: boolean;
+  showPrayerStrip: boolean;
+
+  // Live Spiritual CMS & Global Dhikr
+  customReflectionAr: string;
+  customReflectionEn: string;
+  customReflectionFr: string;
+  featuredDhikrAr: string;
+  featuredDhikrTarget: number;
+  ramadanModeOverride: 'auto' | 'force_on' | 'force_off';
+  hijriGlobalOffset: number;
+
+  // Access, Policy & Footer Notice
+  allowGuestAccess: boolean;
+  allowMajlisCreation: boolean;
+  supportUrl: string;
+  footerNoticeAr: string;
+  footerNoticeEn: string;
+  footerNoticeFr: string;
+}
+
+export const DEFAULT_SITE_CONTROL_CONFIG: SiteControlConfig = {
+  brandTitleAr: '',
+  brandTitleEn: '',
+  brandTitleFr: '',
+  brandSubtitleAr: '',
+  brandSubtitleEn: '',
+  brandSubtitleFr: '',
+  seasonalBadgeText: '',
+
+  forceGlassMode: 'auto',
+  forceThemePhase: 'auto',
+  accentColorOverride: '',
+  enableLiquidAnimations: true,
+
+  quranEnabled: true,
+  hifzEnabled: true,
+  khatmahEnabled: true,
+  qiblaEnabled: true,
+  worshipEnabled: true,
+  muezzinEnabled: true,
+  sunnahEnabled: true,
+  insightsEnabled: true,
+  nightHijriEnabled: true,
+  backdropStudioEnabled: true,
+  googleSyncEnabled: true,
+  spotlightEnabled: true,
+  tasbihEnabled: true,
+  showBottomDock: true,
+  showDailyReflection: true,
+  showPrayerStrip: true,
+
+  customReflectionAr: '',
+  customReflectionEn: '',
+  customReflectionFr: '',
+  featuredDhikrAr: '',
+  featuredDhikrTarget: 33,
+  ramadanModeOverride: 'auto',
+  hijriGlobalOffset: 0,
+
+  allowGuestAccess: true,
+  allowMajlisCreation: true,
+  supportUrl: '',
+  footerNoticeAr: '',
+  footerNoticeEn: '',
+  footerNoticeFr: '',
+};
+
 export interface GlobalAdminConfig {
   // Core & Advanced Maintenance Policy
   maintenanceMode: boolean;
@@ -161,6 +260,7 @@ export interface GlobalAdminConfig {
     cloudVaultEnabled: boolean;
     autoUpdatesEnabled: boolean;
   };
+  siteControl: SiteControlConfig;
   updatedAt: number;
   updatedBy: string;
 }
@@ -234,6 +334,7 @@ export const DEFAULT_GLOBAL_ADMIN_CONFIG: GlobalAdminConfig = {
     cloudVaultEnabled: true,
     autoUpdatesEnabled: true,
   },
+  siteControl: { ...DEFAULT_SITE_CONTROL_CONFIG },
   updatedAt: 0,
   updatedBy: ROOT_ADMIN_EMAIL,
 };
@@ -863,6 +964,10 @@ export function normalizeGlobalAdminConfig(raw?: Partial<GlobalAdminConfig> | nu
       ...DEFAULT_GLOBAL_ADMIN_CONFIG.featureFlags,
       ...(raw.featureFlags || {}),
     },
+    siteControl: {
+      ...DEFAULT_SITE_CONTROL_CONFIG,
+      ...(raw.siteControl || {}),
+    },
   };
 }
 
@@ -1204,6 +1309,74 @@ export function sanitizeGlobalAdminConfigForFirestore(
       majlisRoomsEnabled: Boolean(norm.featureFlags.majlisRoomsEnabled),
       cloudVaultEnabled: Boolean(norm.featureFlags.cloudVaultEnabled),
       autoUpdatesEnabled: Boolean(norm.featureFlags.autoUpdatesEnabled),
+    },
+    siteControl: {
+      brandTitleAr: cleanStr(norm.siteControl.brandTitleAr, 80),
+      brandTitleEn: cleanStr(norm.siteControl.brandTitleEn, 80),
+      brandTitleFr: cleanStr(norm.siteControl.brandTitleFr, 80),
+      brandSubtitleAr: cleanStr(norm.siteControl.brandSubtitleAr, 160),
+      brandSubtitleEn: cleanStr(norm.siteControl.brandSubtitleEn, 160),
+      brandSubtitleFr: cleanStr(norm.siteControl.brandSubtitleFr, 160),
+      seasonalBadgeText: cleanStr(norm.siteControl.seasonalBadgeText, 64),
+
+      forceGlassMode:
+        norm.siteControl.forceGlassMode === 'clear' || norm.siteControl.forceGlassMode === 'tinted'
+          ? norm.siteControl.forceGlassMode
+          : 'auto',
+      forceThemePhase:
+        norm.siteControl.forceThemePhase === 'fajr' ||
+        norm.siteControl.forceThemePhase === 'sunrise' ||
+        norm.siteControl.forceThemePhase === 'dhuhr' ||
+        norm.siteControl.forceThemePhase === 'asr' ||
+        norm.siteControl.forceThemePhase === 'maghrib' ||
+        norm.siteControl.forceThemePhase === 'isha'
+          ? norm.siteControl.forceThemePhase
+          : 'auto',
+      accentColorOverride:
+        norm.siteControl.accentColorOverride === 'gold' ||
+        norm.siteControl.accentColorOverride === 'emerald' ||
+        norm.siteControl.accentColorOverride === 'sky' ||
+        norm.siteControl.accentColorOverride === 'violet' ||
+        norm.siteControl.accentColorOverride === 'rose'
+          ? norm.siteControl.accentColorOverride
+          : '',
+      enableLiquidAnimations: Boolean(norm.siteControl.enableLiquidAnimations),
+
+      quranEnabled: Boolean(norm.siteControl.quranEnabled),
+      hifzEnabled: Boolean(norm.siteControl.hifzEnabled),
+      khatmahEnabled: Boolean(norm.siteControl.khatmahEnabled),
+      qiblaEnabled: Boolean(norm.siteControl.qiblaEnabled),
+      worshipEnabled: Boolean(norm.siteControl.worshipEnabled),
+      muezzinEnabled: Boolean(norm.siteControl.muezzinEnabled),
+      sunnahEnabled: Boolean(norm.siteControl.sunnahEnabled),
+      insightsEnabled: Boolean(norm.siteControl.insightsEnabled),
+      nightHijriEnabled: Boolean(norm.siteControl.nightHijriEnabled),
+      backdropStudioEnabled: Boolean(norm.siteControl.backdropStudioEnabled),
+      googleSyncEnabled: Boolean(norm.siteControl.googleSyncEnabled),
+      spotlightEnabled: Boolean(norm.siteControl.spotlightEnabled),
+      tasbihEnabled: Boolean(norm.siteControl.tasbihEnabled),
+      showBottomDock: Boolean(norm.siteControl.showBottomDock),
+      showDailyReflection: Boolean(norm.siteControl.showDailyReflection),
+      showPrayerStrip: Boolean(norm.siteControl.showPrayerStrip),
+
+      customReflectionAr: cleanStr(norm.siteControl.customReflectionAr, 360),
+      customReflectionEn: cleanStr(norm.siteControl.customReflectionEn, 360),
+      customReflectionFr: cleanStr(norm.siteControl.customReflectionFr, 360),
+      featuredDhikrAr: cleanStr(norm.siteControl.featuredDhikrAr, 140),
+      featuredDhikrTarget: Math.max(1, Math.min(1000, Math.round(Number(norm.siteControl.featuredDhikrTarget) || 33))),
+      ramadanModeOverride:
+        norm.siteControl.ramadanModeOverride === 'force_on' ||
+        norm.siteControl.ramadanModeOverride === 'force_off'
+          ? norm.siteControl.ramadanModeOverride
+          : 'auto',
+      hijriGlobalOffset: Math.max(-2, Math.min(2, Math.round(Number(norm.siteControl.hijriGlobalOffset) || 0))),
+
+      allowGuestAccess: Boolean(norm.siteControl.allowGuestAccess),
+      allowMajlisCreation: Boolean(norm.siteControl.allowMajlisCreation),
+      supportUrl: cleanStr(sanitizeExternalHttpUrl(norm.siteControl.supportUrl), 512),
+      footerNoticeAr: cleanStr(norm.siteControl.footerNoticeAr, 220),
+      footerNoticeEn: cleanStr(norm.siteControl.footerNoticeEn, 220),
+      footerNoticeFr: cleanStr(norm.siteControl.footerNoticeFr, 220),
     },
     updatedAt: Date.now(),
     updatedBy: actorTokenEmail,

@@ -21,6 +21,7 @@ import {
   FileSpreadsheet,
   Flame,
   Gauge,
+  Globe,
   HardDrive,
   KeyRound,
   Lock,
@@ -29,6 +30,7 @@ import {
   Pin,
   PlayCircle,
   Plus,
+  Radar,
   Radio,
   RefreshCw,
   RotateCcw,
@@ -53,6 +55,8 @@ import {
   AdminPolicyBroadcastStudio,
   type AdminFeedbackMessage,
 } from '@/components/AdminPolicyBroadcastStudio';
+import { AdminIntelligenceStudio } from '@/components/AdminIntelligenceStudio';
+import { AdminSiteControlStudio } from '@/components/AdminSiteControlStudio';
 import {
   ActivityPulseChart,
   PlatformDonutChart,
@@ -122,7 +126,7 @@ import {
 import { APP_VERSION, APP_VERSION_CODE, compareSemver } from '@/lib/appVersion';
 import { isCapacitorNative, getNativePlatform } from '@/lib/nativeBridge';
 
-type AdminTab = 'overview' | 'analytics' | 'users' | 'config' | 'ops' | 'rbac' | 'security' | 'system';
+type AdminTab = 'overview' | 'site' | 'intelligence' | 'analytics' | 'users' | 'config' | 'ops' | 'rbac' | 'security' | 'system';
 
 interface AdminCommandCenterModalProps {
   open: boolean;
@@ -233,6 +237,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     probes: FirestoreProbeItem[];
   } | null>(null);
   const [reauthing, setReauthing] = useState(false);
+  const [autoRefreshSec, setAutoRefreshSec] = useState<0 | 30 | 60>(0);
 
   // RBAC & Audit
   const [adminRoles, setAdminRoles] = useState<AdminRoleDoc[]>([]);
@@ -407,6 +412,15 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
       })();
     }
   }, [open, access, stepUpUnlocked, googleUser, loadAllDashboardData]);
+
+  // Live Auto-Refresh Pulse timer (30s / 60s)
+  useEffect(() => {
+    if (!open || !access?.isAdmin || !stepUpUnlocked || autoRefreshSec === 0) return;
+    const id = window.setInterval(() => {
+      void loadAllDashboardData(access);
+    }, autoRefreshSec * 1000);
+    return () => window.clearInterval(id);
+  }, [open, access, stepUpUnlocked, autoRefreshSec, loadAllDashboardData]);
 
   // Countdown auto-lock timer (decrement safely without side-effects in state updater)
   useEffect(() => {
@@ -1214,6 +1228,22 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
         group: 'COMMAND',
       },
       {
+        id: 'site' as const,
+        icon: Globe,
+        label: L('التحكم بالموقع والقوالب', 'Contrôle Site & Modèles', 'Site Control & Templates'),
+        mobileLabel: L('الموقع', 'Site', 'Site'),
+        badge: 'PRO',
+        group: 'COMMAND',
+      },
+      {
+        id: 'intelligence' as const,
+        icon: Radar,
+        label: L('الذكاء والمحاكي', 'Intelligence & Sim', 'Intelligence Studio'),
+        mobileLabel: L('الذكاء', 'Intel', 'Intel'),
+        badge: 'NEW',
+        group: 'COMMAND',
+      },
+      {
         id: 'analytics' as const,
         icon: BarChart3,
         label: L('التحليلات والترتيب', 'Analytique & Classement', 'Deep Analytics'),
@@ -1514,6 +1544,22 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                     <Lock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-300" />
                     {formatCountdown(sessionSecLeft)}
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAutoRefreshSec((prev) => (prev === 0 ? 30 : prev === 30 ? 60 : 0))
+                    }
+                    className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-mono font-bold transition ${
+                      autoRefreshSec > 0
+                        ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200'
+                        : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/15 text-white/65'
+                    }`}
+                    title={L('تحديث تلقائي مباشر للوحة', 'Actualisation automatique', 'Live Auto-Refresh Pulse')}
+                  >
+                    <Radio className={`w-3 h-3 ${autoRefreshSec > 0 ? 'animate-pulse text-emerald-300' : ''}`} />
+                    {autoRefreshSec > 0 ? `LIVE ${autoRefreshSec}s` : L('يدوي', 'Manuel', 'Manual')}
+                  </button>
 
                   <button
                     type="button"
@@ -2144,7 +2190,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                                 {(
                                   [
                                     ['aiCompanionEnabled', L('الذكاء', 'IA', 'AI')],
-                                    ['liveTajweedEnabled', L('التجويد', 'Tajweed', 'Tajweed')],
                                     ['majlisRoomsEnabled', L('المجالس', 'Majlis', 'Majlis')],
                                     ['cloudVaultEnabled', L('الخزنة', 'Coffre', 'Vault')],
                                     ['autoUpdatesEnabled', L('التحديث', 'Maj', 'Updates')],
@@ -2591,6 +2636,57 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                           );
                         })()}
                       </div>
+                    </motion.div>
+                  )}
+
+                  {/* ==================== TAB 1A: FULL SITE CONTROL & TEMPLATES STUDIO ==================== */}
+                  {tab === 'site' && (
+                    <motion.div
+                      key="site"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.16 }}
+                    >
+                      <AdminSiteControlStudio
+                        L={L}
+                        globalConfig={globalConfig}
+                        setGlobalConfig={setGlobalConfig}
+                        canManageConfig={access.permissions.canManageConfig}
+                        canSendBroadcasts={access.permissions.canSendBroadcasts}
+                        configSaving={configSaving}
+                        onSaveFullConfig={handleSaveConfig}
+                        onQuickApplyConfig={handleQuickToggleConfig}
+                        onJumpToConfigStudio={() => setTab('config')}
+                      />
+                    </motion.div>
+                  )}
+
+                  {/* ==================== TAB 1B: INTELLIGENCE, SIMULATOR & EXECUTIVE REPORT ==================== */}
+                  {tab === 'intelligence' && (
+                    <motion.div
+                      key="intelligence"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.16 }}
+                    >
+                      <AdminIntelligenceStudio
+                        L={L}
+                        locale={locale}
+                        users={users}
+                        majlisRooms={majlisRooms}
+                        globalConfig={globalConfig}
+                        auditLogs={auditLogs}
+                        adminNotes={adminNotes}
+                        chainValid={chainVerifyResult ? chainVerifyResult.valid : null}
+                        canManageConfig={access.permissions.canManageConfig}
+                        canSendBroadcasts={access.permissions.canSendBroadcasts}
+                        configSaving={configSaving}
+                        onApplyConfigPatch={handleQuickToggleConfig}
+                        onDeleteMajlisRoom={handleDeleteMajlisRoom}
+                        onJumpToTab={(targetTab) => setTab(targetTab)}
+                      />
                     </motion.div>
                   )}
 

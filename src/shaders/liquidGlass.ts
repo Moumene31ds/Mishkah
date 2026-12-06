@@ -334,21 +334,24 @@ void main() {
   float bgLuma = dot(refracted, vec3(0.299, 0.587, 0.114));
   vec3 saturatedRefract = mix(vec3(bgLuma), refracted, 1.22);
 
-  // Internal liquid meniscus simulation (responds to gyro tilt + gentle harmonic slosh)
-  float tiltSlope = uTilt.x * 0.25;
-  float slosh = sin(p.x * 4.6 + uTime * 2.1 + uTilt.x * 2.5) * 0.019
-              + cos(p.x * 7.2 - uTime * 1.6) * 0.009;
-  float targetY = mix(-0.88, 0.88, clamp(uFluidLevel, 0.02, 0.98));
+  // Internal liquid meniscus simulation (responds to gyro tilt + gentle harmonic slosh; fills 100% cleanly on tasbih completion)
+  float fillNorm = clamp(uFluidLevel, 0.0, 1.0);
+  float sloshAmp = 1.0 - smoothstep(0.92, 1.0, fillNorm);
+  float tiltSlope = uTilt.x * 0.25 * sloshAmp;
+  float slosh = (sin(p.x * 4.6 + uTime * 2.1 + uTilt.x * 2.5) * 0.019
+              + cos(p.x * 7.2 - uTime * 1.6) * 0.009) * sloshAmp;
+  float targetY = mix(-0.98, 1.15, fillNorm);
   float liquidDist = (p.y + p.x * tiltSlope + slosh) - targetY;
   float liquidMask = smoothstep(0.035, -0.035, liquidDist);
-  float meniscusLine = exp(-abs(liquidDist) * 38.0) * 0.84;
+  float meniscusLine = exp(-abs(liquidDist) * 38.0) * 0.84 * sloshAmp;
+  float fullFillGlow = smoothstep(0.95, 1.0, fillNorm);
 
   // Translucent liquid volume tint & internal caustic shimmer (remains crystal clear!)
-  vec3 liquidCol = mix(saturatedRefract * 0.88, uFluidColor, 0.30);
+  vec3 liquidCol = mix(saturatedRefract * 0.88, uFluidColor, 0.30 + fullFillGlow * 0.14);
   float internalCaustic = 0.5 + 0.5 * sin(p.x * 7.5 + p.y * 5.5 + uTime * 1.4);
-  liquidCol += uAccentColor * internalCaustic * 0.095;
+  liquidCol += uAccentColor * (internalCaustic * 0.095 + fullFillGlow * 0.12);
 
-  vec3 glassBody = mix(saturatedRefract, liquidCol, liquidMask * 0.64);
+  vec3 glassBody = mix(saturatedRefract, liquidCol, liquidMask * (0.64 + fullFillGlow * 0.16));
   glassBody += mix(uAccentColor, vec3(1.0), 0.58) * meniscusLine * 0.56;
 
   // Luminance-Adaptive Optical Depth: keeps pure crystal clarity on dark cosmos,

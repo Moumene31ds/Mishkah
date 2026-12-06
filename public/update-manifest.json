@@ -1,50 +1,50 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-06T18:41:47.792Z",
+  "generatedAt": "2026-12-06T20:45:00.306Z",
   "channels": {
     "stable": {
-      "version": "6.8.0",
-      "versionCode": 680,
+      "version": "6.9.0",
+      "versionCode": 690,
       "channel": "stable",
-      "releasedAt": "2026-12-06T18:41:47.793Z",
+      "releasedAt": "2026-12-06T20:45:00.311Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "لوحة الإدارة المتطورة v6.8.0 — إصلاح الصلاحيات نهائياً وميزات جديدة",
-        "fr": "Panneau Admin Avancé v6.8.0 — Permissions corrigées & nouvelles fonctions",
-        "en": "Advanced Admin Suite v6.8.0 — Permanent Permission Fix & New Features"
+        "ar": "التحكم الشامل بالموقع v6.9.0 — قوالب الإعلانات والصيانة وامتلاء عدسة التسبيح",
+        "fr": "Contrôle Total du Site v6.9.0 — Modèles, Studio Intelligence & Lentille Tasbih",
+        "en": "Full Site Control v6.9.0 — 20 Templates, Intelligence Studio & Full-Fill Tasbih Lens"
       },
       "summary": {
-        "ar": "معالجة نهائية لخطأ Missing or insufficient permissions، تحليلات متقدمة ولوحة صدارة، نقاط استعادة سحابية للسياسات، مركز عمليات ومهام، وإدارة حية لمجالس الختمة.",
-        "fr": "Correction définitive des permissions Firestore, analytique approfondie, snapshots de config, centre d’opérations et modération Majlis.",
-        "en": "Permanent Firestore permission fix, deep analytics & leaderboards, cloud config snapshots & diff, shared ops runbook, and live Majlis room moderation."
+        "ar": "تحكم كامل وفوري في هوية ومظهر وأقسام الموقع من لوحة الإدارة، 20 قالباً احترافياً للإعلانات والصيانة، استوديو الذكاء والمحاكي، امتلاء السائل كاملاً في العدسة الوسطى عند إتمام التسبيح، وتبسيط الشريط السفلي.",
+        "fr": "Contrôle total du site en temps réel depuis l’admin, 20 modèles d’annonces et de maintenance, Studio Intelligence & Simulateur, remplissage complet de la lentille Tasbih.",
+        "en": "Real-time full site control from the Admin Command Center, 20 announcement & maintenance templates, Intelligence & Simulator Studio, full liquid fill on tasbih completion, and streamlined 6-tab dock."
       },
       "changelog": [
         {
-          "type": "fix",
-          "ar": "حل جذري لخطأ Missing or insufficient permissions عبر تحديث قواعد Firestore ودعم الحسابات المرتبطة وتجديد التوكن التلقائي ومصفوفة تشخيص الصلاحيات",
-          "fr": "Résolution définitive de Missing or insufficient permissions via règles Firestore, comptes liés et rafraîchissement automatique du jeton",
-          "en": "Permanent fix for Missing or insufficient permissions via case-insensitive Firestore rules, linked-account support, auto token refresh, and live health matrix"
+          "type": "feature",
+          "ar": "استوديو التحكم الشامل بالموقع (Site Control): تعديل اسم الموقع والشارة الموسمية، تثبيت أجواء السماء والزجاج، 16 مفتاح تحكم للأقسام والواجهة، وحقن ذكر مميز وتأمل يومي حي لجميع المستخدمين",
+          "fr": "Studio de contrôle total du site : marque & badge saisonnier, atmosphère, 16 interrupteurs modulaires, réflexion du jour et dhikr vedette en temps réel",
+          "en": "Full Site Control Studio: live branding & seasonal badge, sky/glass override, 16 granular module switches, custom daily reflection, and featured lens dhikr CMS"
         },
         {
           "type": "feature",
-          "ar": "تبويب التحليلات والترتيب (Retention & Leaderboards)، ومركز العمليات والمهام السحابي (admin_notes)، ونقاط الاستعادة الفورية للسياسات (Snapshots & Diff)",
-          "fr": "Onglet Analytique & Classement, Centre d’Opérations (admin_notes), et Snapshots avec comparaison Diff et import/export JSON",
-          "en": "Deep Analytics & Leaderboards tab, Shared Admin Ops Runbook (admin_notes), and Cloud Config Snapshots with live Draft Diff & JSON import/export"
+          "ar": "مكتبة 20 قالباً احترافياً (12 قالب إعلانات للمواسم والتحديثات + 8 قوالب صيانة متقدمة بقوائم تحقق حية) مع النشر الفوري أو التخصيص، بالإضافة إلى استوديو الذكاء ومحاكي السياسات والتقرير التنفيذي",
+          "fr": "20 modèles professionnels (12 annonces + 8 maintenance avec checklists), Studio Intelligence, Simulateur de politiques en direct et générateur de rapport exécutif",
+          "en": "20 professional templates (12 announcement + 8 maintenance with live checklists), plus Intelligence Studio, live Policy Simulator, JSON diff importer, and Executive Report builder"
         },
         {
-          "type": "feature",
-          "ar": "معاينة الأجهزة المتزامنة لكل مستخدم وأدوات إشراف مجالس الختمة (تحرير الأجزاء، تعديل الاسم، تصفير الدورات، وإزالة المشاركين)",
-          "fr": "Inspection des appareils synchronisés et modération en direct des salons Majlis (libération de Juz, renommage, cycles, participants)",
-          "en": "User synced devices inspector and live Majlis moderation tools (Juz release, room rename, cycle reset, and participant management)"
+          "type": "improvement",
+          "ar": "امتلاء السائل في العدسة الوسطى بنسبة 100% مع توهج احتفالي عند إتمام دورة التسبيح، وإزالة المقرئ الذكي لتبسيط الشريط السفلي إلى 6 أقسام متناسقة",
+          "fr": "Remplissage liquide à 100 % de la lentille centrale à la fin du Tasbih et simplification de la barre inférieure à 6 onglets",
+          "en": "Central lens liquid now fills 100% with celebratory glow on tasbih completion, and Smart Reciter removed for a cleaner 6-tab bottom dock"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.8.0/Mishkah-v6.8.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.9.0/Mishkah-v6.9.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "a78d78f2beed6a3e5946b251a6e531b521990777e4a16275fcdcba6c98e1aa6e",
-        "fileSizeBytes": 40329075,
+        "sha256": "03140bdde27973b19404d85fbb276203a31c84a0bf9a3ff8c64bdfb5c11f2bfd",
+        "fileSizeBytes": 40357096,
         "minSdk": 24
       },
       "ios": {
@@ -53,7 +53,7 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.8.0",
+        "swVersion": "mishkah-v6.9.0",
         "forceReload": false
       }
     },

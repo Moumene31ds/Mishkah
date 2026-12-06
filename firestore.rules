@@ -146,6 +146,7 @@
 //   - broadcastTargetPlatforms: list (optional, <= 5 items, values in ['web', 'android', 'ios'])
 //   - broadcastTargetLocales: list (optional, <= 5 items, values in ['ar', 'en', 'fr'])
 //   - featureFlags: map (optional, <= 30 keys, bool values only)
+//   - siteControl: map (optional, <= 45 keys, strict 40-key allowlist for branding, theme, module toggles, spiritual content & access)
 //   - updatedAt: timestamp or number (required, > 0)
 //   - updatedBy: string (required, case-insensitive match to request.auth.token.email)
 //
@@ -898,6 +899,32 @@ service cloud.firestore {
         (!('autoUpdatesEnabled' in flags) || flags.autoUpdatesEnabled is bool);
     }
 
+    // Validate optional siteControl map on admin_config/global
+    // Kept concise to stay well under Cloud Firestore's 1,000-expression evaluation limit
+    function isValidSiteControlMap(sc) {
+      let allowedKeys = [
+        'brandTitleAr', 'brandTitleEn', 'brandTitleFr',
+        'brandSubtitleAr', 'brandSubtitleEn', 'brandSubtitleFr',
+        'seasonalBadgeText',
+        'forceGlassMode', 'forceThemePhase', 'accentColorOverride', 'enableLiquidAnimations',
+        'quranEnabled', 'hifzEnabled', 'khatmahEnabled', 'qiblaEnabled', 'worshipEnabled',
+        'muezzinEnabled', 'sunnahEnabled', 'insightsEnabled', 'nightHijriEnabled',
+        'backdropStudioEnabled', 'googleSyncEnabled', 'spotlightEnabled', 'tasbihEnabled',
+        'showBottomDock', 'showDailyReflection', 'showPrayerStrip',
+        'customReflectionAr', 'customReflectionEn', 'customReflectionFr',
+        'featuredDhikrAr', 'featuredDhikrTarget',
+        'ramadanModeOverride', 'hijriGlobalOffset',
+        'allowGuestAccess', 'allowMajlisCreation', 'supportUrl',
+        'footerNoticeAr', 'footerNoticeEn', 'footerNoticeFr'
+      ];
+      return sc is map &&
+        sc.keys().size() <= 45 &&
+        sc.keys().hasOnly(allowedKeys) &&
+        (!('supportUrl' in sc) || isValidOptionalUrl(sc.supportUrl)) &&
+        (!('hijriGlobalOffset' in sc) || (sc.hijriGlobalOffset is int && sc.hijriGlobalOffset >= -5 && sc.hijriGlobalOffset <= 5)) &&
+        (!('featuredDhikrTarget' in sc) || (sc.featuredDhikrTarget is int && sc.featuredDhikrTarget >= 1 && sc.featuredDhikrTarget <= 1000));
+    }
+
     // Validate admin_config/global document (used on both create and update)
     // Kept concise to stay well under Cloud Firestore's 1,000-expression evaluation limit
     function isValidAdminGlobalConfig(data) {
@@ -921,7 +948,7 @@ service cloud.firestore {
         'broadcastStartAt', 'broadcastExpiresAt',
         'broadcastDismissible', 'broadcastRequireAcknowledge',
         'broadcastTargetAudience', 'broadcastTargetPlatforms', 'broadcastTargetLocales',
-        'featureFlags', 'updatedAt', 'updatedBy'
+        'featureFlags', 'siteControl', 'updatedAt', 'updatedBy'
       ];
       let requiredFields = [
         'maintenanceMode', 'broadcastEnabled', 'updatedAt', 'updatedBy'
@@ -937,6 +964,7 @@ service cloud.firestore {
         (!('broadcastTargetPlatforms' in data) || (data.broadcastTargetPlatforms is list && data.broadcastTargetPlatforms.size() <= 5)) &&
         (!('broadcastTargetLocales' in data) || (data.broadcastTargetLocales is list && data.broadcastTargetLocales.size() <= 5)) &&
         (!('featureFlags' in data) || isValidFeatureFlagsMap(data.featureFlags)) &&
+        (!('siteControl' in data) || isValidSiteControlMap(data.siteControl)) &&
         isValidPositiveTimestampOrNumber(data.updatedAt) &&
         data.updatedBy is string &&
         data.updatedBy.lower() == request.auth.token.email.lower();

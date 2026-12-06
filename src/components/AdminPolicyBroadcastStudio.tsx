@@ -1492,7 +1492,6 @@ export function AdminPolicyBroadcastStudio({
                         <option value="quran">{L('المصحف الشريف', 'Coran', 'Quran')}</option>
                         <option value="khatmah">{L('ورد الختمة', 'Khatmah', 'Khatmah')}</option>
                         <option value="hifz">{L('الحفظ والمراجعة', 'Hifz', 'Hifz Studio')}</option>
-                        <option value="tajweed">{L('استوديو التجويد', 'Tajweed', 'Tajweed Studio')}</option>
                         <option value="majlis">{L('مجالس الختمة', 'Majlis', 'Majlis Rooms')}</option>
                         <option value="ai">{L('رفيق مِشكاة الذكي', 'Compagnon IA', 'AI Companion')}</option>
                         <option value="worship">{L('العبادات والأذكار', 'Adoration', 'Worship & Athkar')}</option>
@@ -1713,7 +1712,6 @@ export function AdminPolicyBroadcastStudio({
               {(
                 [
                   ['aiCompanionEnabled', L('رفيق الذكاء الاصطناعي (Gemini)', 'Compagnon IA', 'AI Companion (Gemini)'), L('تفعيل محادثة الذكاء الاصطناعي وتفسير الآيات.', 'Chat IA Gemini actif.', 'Gemini AI chat & Tafsir assistant.')],
-                  ['liveTajweedEnabled', L('التجويد الصوتي المباشر', 'Tajweed Live', 'Live Tajweed Studio'), L('تفعيل تحليل التلاوة الصوتي المباشر.', 'Analyse vocale Tajweed.', 'Real-time voice Tajweed analyzer.')],
                   ['majlisRoomsEnabled', L('مجالس الختمة الجماعية', 'Salons Majlis', 'Majlis Khatmah Rooms'), L('السماح بإنشاء والانضمام لمجالس الختمة.', 'Cercles Majlis en direct.', 'Collaborative Khatmah rooms.')],
                   ['cloudVaultEnabled', L('الخزنة المشفرة السحابية', 'Coffre Cloud', 'Cloud Encrypted Vault'), L('السماح برفع واستعادة النسخ المشفرة.', 'Sauvegarde chiffrée AES.', 'AES-GCM-256 encrypted cloud vault.')],
                   ['autoUpdatesEnabled', L('التحديثات الحية التلقائية', 'Mises à jour Live', 'Live App Updates'), L('فحص وتنبيه التحديثات الجديدة تلقائياً.', 'Vérification auto des Maj.', 'Automatic release update checks.')],

@@ -5,7 +5,6 @@ import {
   BookOpen,
   Compass,
   HeartHandshake,
-  Mic,
   MoonStar,
   Users,
   Volume2,
@@ -16,7 +15,6 @@ import { triggerNativeHapticTap } from '@/lib/nativeBridge';
 export type DockTabId =
   | 'home'
   | 'quran'
-  | 'tajweed'
   | 'qibla'
   | 'majlis'
   | 'worship'
@@ -26,7 +24,6 @@ export interface ModernDockLabels {
   navAria: string;
   home: string;
   quran: string;
-  reciter: string;
   qibla: string;
   majlis: string;
   companion: string;
@@ -41,7 +38,6 @@ interface ModernBottomDockProps {
   isAdhanPlaying: boolean;
   onSelectHome: () => void;
   onSelectQuran: () => void;
-  onSelectTajweed: () => void;
   onSelectQibla: () => void;
   onSelectMajlis: () => void;
   onSelectWorship: () => void;
@@ -56,11 +52,10 @@ interface ModernBottomDockProps {
 const TAB_INDEX: Record<DockTabId, number> = {
   home: 0,
   quran: 1,
-  tajweed: 2,
-  qibla: 3,
-  majlis: 4,
-  worship: 5,
-  muezzin: 6,
+  qibla: 2,
+  majlis: 3,
+  worship: 4,
+  muezzin: 5,
 };
 
 interface TabMeta {
@@ -88,14 +83,6 @@ const DOCK_TABS: readonly TabMeta[] = [
     accentGlow: 'drop-shadow-[0_0_8px_rgba(52,211,153,0.65)]',
     pillTint: 'from-emerald-300/24 via-white/14 to-emerald-400/10 border-emerald-200/35',
     dotColor: 'bg-emerald-300 shadow-[0_0_8px_rgba(52,211,153,0.9)]',
-  },
-  {
-    id: 'tajweed',
-    Icon: Mic,
-    accentText: 'text-sky-200',
-    accentGlow: 'drop-shadow-[0_0_8px_rgba(56,189,248,0.65)]',
-    pillTint: 'from-sky-300/24 via-white/14 to-sky-400/10 border-sky-200/35',
-    dotColor: 'bg-sky-300 shadow-[0_0_8px_rgba(56,189,248,0.9)]',
   },
   {
     id: 'qibla',
@@ -139,7 +126,6 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
   isAdhanPlaying,
   onSelectHome,
   onSelectQuran,
-  onSelectTajweed,
   onSelectQibla,
   onSelectMajlis,
   onSelectWorship,
@@ -161,8 +147,6 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
         return labels.home;
       case 'quran':
         return labels.quran;
-      case 'tajweed':
-        return labels.reciter;
       case 'qibla':
         return labels.qibla;
       case 'majlis':
@@ -185,9 +169,6 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
         case 'quran':
           onSelectQuran();
           break;
-        case 'tajweed':
-          onSelectTajweed();
-          break;
         case 'qibla':
           onSelectQibla();
           break;
@@ -205,7 +186,6 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
     [
       onSelectHome,
       onSelectQuran,
-      onSelectTajweed,
       onSelectQibla,
       onSelectMajlis,
       onSelectWorship,
@@ -217,7 +197,6 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
     (id: DockTabId) => {
       switch (id) {
         case 'quran':
-        case 'tajweed':
           onPreloadQuran();
           break;
         case 'qibla':
@@ -258,12 +237,12 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
           className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent"
         />
 
-        {/* Inner 7-column track with GPU-composited sliding liquid pill */}
-        <div className="relative grid grid-cols-7 items-center">
+        {/* Inner 6-column track with GPU-composited sliding liquid pill */}
+        <div className="relative grid grid-cols-6 items-center">
           {/* Hardware-Accelerated Sliding Liquid Glass Active Indicator (0ms JS layout cost) */}
           <div
             aria-hidden="true"
-            className="mishkah-dock-slider pointer-events-none absolute inset-y-0 start-0 w-[calc(100%/7)] p-[1px]"
+            className="mishkah-dock-slider pointer-events-none absolute inset-y-0 start-0 w-[calc(100%/6)] p-[1px]"
             style={{
               transform: `translate3d(${translatePct}%, 0, 0)`,
             }}

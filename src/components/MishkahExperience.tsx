@@ -332,7 +332,6 @@ type ActiveSheet =
   | 'muezzin'
   | 'alerts'
   | 'quran'
-  | 'tajweed'
   | 'hifz'
   | 'khatmah'
   | 'ai'
@@ -508,7 +507,16 @@ function MishkahWorkspace() {
   }));
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>('none');
   const [visitedSheets, setVisitedSheets] = useState<Set<string>>(() => new Set());
-  const lastQuranTabRef = useRef<'quran' | 'tajweed' | 'hifz' | 'khatmah' | 'ai'>('quran');
+  const lastQuranTabRef = useRef<'quran' | 'hifz' | 'khatmah' | 'ai'>('quran');
+  const [tasbihFluidState, setTasbihFluidState] = useState<{ progress: number; active: boolean }>({
+    progress: 0,
+    active: false,
+  });
+  const handleTasbihProgressChange = useCallback((progress: number, active: boolean) => {
+    setTasbihFluidState((prev) =>
+      prev.progress === progress && prev.active === active ? prev : { progress, active }
+    );
+  }, []);
   const [sunnahInitialTab, setSunnahInitialTab] = useState<SunnahManasikTab>('hadith');
   const [insightsInitialTab, setInsightsInitialTab] = useState<InsightsLegacyTab>('analytics');
   const parentSheetRef = useRef<ActiveSheet>('none');
@@ -887,7 +895,6 @@ function MishkahWorkspace() {
     if (activeSheet === 'none') return;
     if (
       activeSheet === 'quran' ||
-      activeSheet === 'tajweed' ||
       activeSheet === 'hifz' ||
       activeSheet === 'khatmah' ||
       activeSheet === 'ai'
@@ -896,7 +903,6 @@ function MishkahWorkspace() {
     }
     const key =
       activeSheet === 'quran' ||
-      activeSheet === 'tajweed' ||
       activeSheet === 'hifz' ||
       activeSheet === 'khatmah' ||
       activeSheet === 'ai'
@@ -1453,7 +1459,6 @@ function MishkahWorkspace() {
         }
         if (
           s === 'quran' ||
-          s === 'tajweed' ||
           s === 'khatmah' ||
           s === 'qibla' ||
           s === 'majlis' ||
@@ -1767,7 +1772,6 @@ function MishkahWorkspace() {
     const needsWakeLock =
       focusMode ||
       activeSheet === 'quran' ||
-      activeSheet === 'tajweed' ||
       activeSheet === 'standby' ||
       audioOverlay.isQuranPlaying;
     if (needsWakeLock) {
@@ -2154,18 +2158,20 @@ function MishkahWorkspace() {
     triggerEdgeLighting,
   ]);
 
-  // Sync circadian palette, solar elevation, lunar illumination, and fluid fill with WebGL shader (throttled to 30s or phase/tasbih change!)
+  // Sync circadian palette, solar elevation, lunar illumination, and fluid fill with WebGL shader
   const atmosphereBucket = Math.floor(now.getTime() / 30_000);
   useEffect(() => {
-    const tasbihFluidBoost = ((tasbihCount % 33) / 33) * 0.14;
+    const fluidLevel = tasbihFluidState.active
+      ? Math.max(0, Math.min(1, tasbihFluidState.progress))
+      : Math.min(0.75, schedule.nextPrayer.progressRatio * 0.72);
     setAtmosphere({
       palette: schedule.palette,
       solarElevationDeg: schedule.solarElevationDeg,
       lunarIlluminationPct: schedule.moon.illuminationPct,
-      fluidLevel: Math.min(0.95, schedule.nextPrayer.progressRatio * 0.8 + tasbihFluidBoost),
+      fluidLevel,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [atmosphereBucket, schedule.phase, tasbihCount, setAtmosphere]);
+  }, [atmosphereBucket, schedule.phase, tasbihFluidState.active, tasbihFluidState.progress, setAtmosphere]);
 
   const handleApplyLocation = useCallback(
     (nextLoc: GeoLocationRecord, applyRecommendedMethod: boolean) => {
@@ -2652,10 +2658,6 @@ function MishkahWorkspace() {
     setInitialSurahId(null);
     setActiveSheet((cur) => (cur === 'quran' || cur === 'khatmah' ? 'none' : 'quran'));
   }, []);
-  const handleOpenTajweed = useCallback(() => {
-    parentSheetRef.current = 'none';
-    setActiveSheet((cur) => (cur === 'tajweed' ? 'none' : 'tajweed'));
-  }, []);
   const handleOpenQibla = useCallback(() => {
     parentSheetRef.current = 'none';
     setActiveSheet((cur) => (cur === 'qibla' ? 'none' : 'qibla'));
@@ -2860,7 +2862,6 @@ function MishkahWorkspace() {
       navAria: t.dock.navAria,
       home: L('الرئيسية', 'Accueil', 'Home'),
       quran: t.dock.quran,
-      reciter: t.dock.reciter,
       qibla: t.dock.qibla,
       majlis: t.dock.majlis,
       companion: t.dock.companion,
@@ -2878,7 +2879,6 @@ function MishkahWorkspace() {
     ) {
       return 'quran';
     }
-    if (activeSheet === 'tajweed') return 'tajweed';
     if (activeSheet === 'qibla') return 'qibla';
     if (activeSheet === 'majlis') return 'majlis';
     if (activeSheet === 'worship') return 'worship';
@@ -3294,21 +3294,79 @@ function MishkahWorkspace() {
     };
   }, [mounted, googleUser]);
 
-  // Enforce Admin Remote Feature Flags for non-admin clients
+  // Enforce Admin Remote Feature Flags & Full Site Control for non-admin clients
+  const siteControl = globalAdminConfig.siteControl;
   useEffect(() => {
     if (!mounted || isAdminUser) return;
     const flags = globalAdminConfig.featureFlags;
+    const sc = globalAdminConfig.siteControl;
+    const blockedMsg = L('هذا القسم متوقف مؤقتاً من قبل الإدارة.', 'Section temporairement désactivée par l’administration.', 'This section is temporarily paused by Admin.');
     if (activeSheet === 'ai' && !flags.aiCompanionEnabled) {
       setActiveSheet('none');
       showToast(L('رفيق الذكاء الاصطناعي متوقف مؤقتاً للصيانة.', 'Compagnon IA temporairement désactivé.', 'AI Companion is temporarily paused by Admin.'));
-    } else if (activeSheet === 'tajweed' && !flags.liveTajweedEnabled) {
-      setActiveSheet('none');
-      showToast(L('استوديو التجويد المباشر متوقف مؤقتاً.', 'Tajweed Live temporairement désactivé.', 'Live Tajweed Studio is temporarily paused by Admin.'));
     } else if (activeSheet === 'majlis' && !flags.majlisRoomsEnabled) {
       setActiveSheet('none');
       showToast(L('مجالس الختمة متوقفة مؤقتاً للصيانة.', 'Salons Majlis temporairement désactivés.', 'Majlis Rooms are temporarily paused by Admin.'));
+    } else if (
+      (activeSheet === 'quran' && !sc.quranEnabled) ||
+      (activeSheet === 'hifz' && !sc.hifzEnabled) ||
+      (activeSheet === 'khatmah' && !sc.khatmahEnabled) ||
+      (activeSheet === 'qibla' && !sc.qiblaEnabled) ||
+      (activeSheet === 'worship' && !sc.worshipEnabled) ||
+      (activeSheet === 'muezzin' && !sc.muezzinEnabled) ||
+      (activeSheet === 'sunnah_manasik' && !sc.sunnahEnabled) ||
+      (activeSheet === 'insights_legacy' && !sc.insightsEnabled) ||
+      (activeSheet === 'night' && !sc.nightHijriEnabled) ||
+      (activeSheet === 'backdrop' && !sc.backdropStudioEnabled) ||
+      (activeSheet === 'google' && !sc.googleSyncEnabled) ||
+      (activeSheet === 'spotlight' && !sc.spotlightEnabled)
+    ) {
+      setActiveSheet('none');
+      showToast(blockedMsg);
     }
-  }, [mounted, isAdminUser, activeSheet, globalAdminConfig.featureFlags, L, showToast]);
+  }, [mounted, isAdminUser, activeSheet, globalAdminConfig.featureFlags, globalAdminConfig.siteControl, L, showToast]);
+
+  // Apply Admin Global Sky Theme Phase Override in real time
+  useEffect(() => {
+    const forced = globalAdminConfig.siteControl?.forceThemePhase;
+    if (!forced || forced === 'auto') return;
+    setPhaseOverride(forced as PrayerPhase);
+  }, [globalAdminConfig.siteControl?.forceThemePhase]);
+
+  const effectiveCustomAdhkar = useMemo(() => {
+    const featured = siteControl?.featuredDhikrAr?.trim();
+    if (!featured) return customAdhkar;
+    const exists = customAdhkar.some((c) => c.label === featured);
+    if (exists) return customAdhkar;
+    return [
+      {
+        id: 'admin-featured-dhikr',
+        label: featured,
+        target: Math.max(1, Math.min(1000, siteControl.featuredDhikrTarget || 33)),
+        createdAt: 0,
+      },
+      ...customAdhkar,
+    ];
+  }, [customAdhkar, siteControl?.featuredDhikrAr, siteControl?.featuredDhikrTarget]);
+
+  const effectiveBrandName = useMemo(() => {
+    const custom = isAr
+      ? siteControl?.brandTitleAr?.trim()
+      : isFr
+        ? siteControl?.brandTitleFr?.trim()
+        : siteControl?.brandTitleEn?.trim();
+    return custom || t.brandName;
+  }, [isAr, isFr, siteControl?.brandTitleAr, siteControl?.brandTitleFr, siteControl?.brandTitleEn, t.brandName]);
+
+  const effectiveFooterNotice = useMemo(() => {
+    return (
+      (isAr
+        ? siteControl?.footerNoticeAr?.trim()
+        : isFr
+          ? siteControl?.footerNoticeFr?.trim()
+          : siteControl?.footerNoticeEn?.trim()) || ''
+    );
+  }, [isAr, isFr, siteControl?.footerNoticeAr, siteControl?.footerNoticeFr, siteControl?.footerNoticeEn]);
 
   const activeIqamaWindow = useMemo(() => {
     if (!mounted) return null;
@@ -3329,7 +3387,20 @@ function MishkahWorkspace() {
     return null;
   }, [mounted, minuteBucket, modalSchedule.prayers]);
 
-  const activePhaseReflection = PHASE_DAILY_REFLECTIONS[schedule.phase] || PHASE_DAILY_REFLECTIONS.isha;
+  const activePhaseReflection = useMemo(() => {
+    const base = PHASE_DAILY_REFLECTIONS[schedule.phase] || PHASE_DAILY_REFLECTIONS.isha;
+    const customAr = siteControl?.customReflectionAr?.trim();
+    const customFr = siteControl?.customReflectionFr?.trim();
+    const customEn = siteControl?.customReflectionEn?.trim();
+    if (!customAr && !customFr && !customEn) return base;
+    return {
+      ...base,
+      arabicText: customAr || base.arabicText,
+      noteAr: customAr ? L('توجيه وإشراقة اليوم من مِشكاة', 'Message du jour Mishkah', 'Daily Message from Mishkah') : base.noteAr,
+      noteFr: customFr || base.noteFr,
+      noteEn: customEn || base.noteEn,
+    };
+  }, [schedule.phase, siteControl?.customReflectionAr, siteControl?.customReflectionFr, siteControl?.customReflectionEn, L]);
 
   const isSheetWithPersistentDock =
     !focusMode &&
@@ -4095,8 +4166,13 @@ function MishkahWorkspace() {
                       <MoonStar className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     </div>
                     <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-white whitespace-nowrap">
-                      {t.brandName}
+                      {effectiveBrandName}
                     </h1>
+                    {siteControl?.seasonalBadgeText?.trim() && (
+                      <span className="hidden xs:inline-flex items-center px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-[10px] font-extrabold text-amber-100 whitespace-nowrap">
+                        {siteControl.seasonalBadgeText.trim()}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-1 min-w-0 flex-1 sm:max-w-[240px]">
@@ -4732,10 +4808,11 @@ function MishkahWorkspace() {
           mounted={mounted}
           tasbihCount={tasbihCount}
           dailyTasbihTotal={dailyTasbihTotal}
-          customPhrases={customAdhkar}
+          customPhrases={effectiveCustomAdhkar}
           externalPhraseSelection={externalPhraseSelection}
           onIncrementTasbih={handleIncrementTasbih}
           onResetTasbih={handleResetTasbih}
+          onTasbihProgressChange={handleTasbihProgressChange}
           compactCover={foldable.isCoverCompact}
         />
 
@@ -4870,10 +4947,16 @@ function MishkahWorkspace() {
               )}
             </div>
 
-            {memoizedPrayerCardsGrid}
+            {(isAdminUser || siteControl?.showPrayerStrip !== false) && memoizedPrayerCardsGrid}
 
             {/* Collapsible Daily Circadian Ayah & Spiritual Reflection Card */}
-            {memoizedDailyAyahCard}
+            {(isAdminUser || siteControl?.showDailyReflection !== false) && memoizedDailyAyahCard}
+
+            {effectiveFooterNotice && (
+              <div className="px-3.5 py-2 rounded-2xl bg-white/[0.06] border border-white/15 text-center text-[11px] font-semibold text-amber-100/90">
+                {effectiveFooterNotice}
+              </div>
+            )}
           </section>
         )}
 
@@ -4969,7 +5052,7 @@ function MishkahWorkspace() {
         )}
 
       {/* Ultra-Modern Floating VisionOS / iOS 26 Liquid Glass Bottom Dock */}
-      {!focusMode && activeSheet !== 'standby' && (
+      {!focusMode && activeSheet !== 'standby' && (isAdminUser || siteControl?.showBottomDock !== false) && (
         <ModernBottomDock
           activeTab={activeDockTab}
           dir={dir}
@@ -4978,7 +5061,6 @@ function MishkahWorkspace() {
           isAdhanPlaying={audioOverlay.isAdhanPlaying}
           onSelectHome={handleOpenHome}
           onSelectQuran={handleOpenQuran}
-          onSelectTajweed={handleOpenTajweed}
           onSelectQibla={handleOpenQibla}
           onSelectMajlis={handleOpenMajlis}
           onSelectWorship={handleOpenWorship}
@@ -5044,21 +5126,18 @@ function MishkahWorkspace() {
 
       {(visitedSheets.has('quran_hub') ||
         activeSheet === 'quran' ||
-        activeSheet === 'tajweed' ||
         activeSheet === 'hifz' ||
         activeSheet === 'khatmah' ||
         activeSheet === 'ai') && (
         <SmartQuranSheet
           open={
             activeSheet === 'quran' ||
-            activeSheet === 'tajweed' ||
             activeSheet === 'hifz' ||
             activeSheet === 'khatmah' ||
             activeSheet === 'ai'
           }
           initialTab={
             activeSheet === 'quran' ||
-            activeSheet === 'tajweed' ||
             activeSheet === 'hifz' ||
             activeSheet === 'khatmah' ||
             activeSheet === 'ai'

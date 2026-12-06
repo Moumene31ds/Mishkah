@@ -498,7 +498,7 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
         palette: opts.palette,
         solarElevationNorm: Math.max(-1, Math.min(1, opts.solarElevationDeg / 45)),
         lunarIlluminationNorm: Math.max(0, Math.min(1, opts.lunarIlluminationPct / 100)),
-        fluidLevel: Math.max(0.04, Math.min(0.96, opts.fluidLevel)),
+        fluidLevel: Math.max(0.0, Math.min(1.0, opts.fluidLevel)),
       };
     },
     []

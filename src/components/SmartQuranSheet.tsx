@@ -8,8 +8,6 @@ import {
   Brain,
   CheckCircle2,
   HeartHandshake,
-  Mic,
-  MicOff,
   Play,
   RotateCcw,
   Sparkles,
@@ -43,7 +41,6 @@ import {
   getBundledQuranIndex,
   getKhatmahPlan,
   getLastReadPosition,
-  getSurahVersesOfflineFirst,
   getTodayDateKey,
   recordSpiritualActivityHour,
   resetCategoryAthkarProgress,
@@ -55,23 +52,19 @@ import {
   type KhatmahPlanState,
 } from '@/lib/offlineStore';
 import {
-  analyzeRecitationStructured,
   askSpiritualCompanionAI,
   getCustomGeminiApiKey,
   isGeminiAIReady,
   recalculateKhatmahStructured,
   setCustomGeminiApiKey,
-  startLiveTajweedListener,
   type CompanionAskResponse,
   type CompanionPersona,
   type KhatmahRecalcResponse,
-  type LiveRecitationController,
-  type TajweedAnalysisResponse,
 } from '@/lib/aiCompanion';
 import { audioEngine } from '@/lib/audioEngine';
 import { useI18n } from '@/lib/i18n';
 
-export type SheetTab = 'quran' | 'tajweed' | 'hifz' | 'khatmah' | 'ai';
+export type SheetTab = 'quran' | 'hifz' | 'khatmah' | 'ai';
 
 interface SmartQuranSheetProps {
   open: boolean;
@@ -98,22 +91,7 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
   const [tab, setTab] = useState<SheetTab>(initialTab);
   const [selectedSurahId, setSelectedSurahId] = useState<number>(initialSurahId || 97);
   const [jumpToPage, setJumpToPage] = useState<number | null>(null);
-  const [verses, setVerses] = useState<QuranVerse[]>([]);
-
-  // Tajweed Live Recitation state
-  const [reciteVerseIdx, setReciteVerseIdx] = useState(0);
-  const [isListening, setIsListening] = useState(false);
-  const [liveStatus, setLiveStatus] = useState<string>('');
-  const [liveTranscript, setLiveTranscript] = useState<string>('');
-  const [liveFeedback, setLiveFeedback] = useState<string>('');
-  const [tajweedResult, setTajweedResult] = useState<TajweedAnalysisResponse | null>(null);
-  const [analyzingTajweed, setAnalyzingTajweed] = useState(false);
-  const listenerRef = useRef<LiveRecitationController | null>(null);
-  const listeningCancelRef = useRef(false);
-  const liveTranscriptRef = useRef<string>('');
-  const waveCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const waveSamplesRef = useRef<Float32Array>(new Float32Array(128));
-  const waveRmsRef = useRef(0);
+  const handleVersesLoaded = useCallback(() => {}, []);
 
   // Khatmah & Athkar state
   const [khatmah, setKhatmah] = useState<KhatmahPlanState | null>(null);
@@ -238,75 +216,6 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
     }
   }, [open, initialSurahId]);
 
-  useEffect(() => {
-    if (!open || tab !== 'tajweed') return;
-    let active = true;
-    setReciteVerseIdx(0);
-    getSurahVersesOfflineFirst(selectedSurahId).then((res) => {
-      if (!active) return;
-      setVerses(res.verses);
-    });
-    return () => {
-      active = false;
-    };
-  }, [open, tab, selectedSurahId]);
-
-  // Draw fluid waveform in Tajweed tab (runs RAF ONLY while mic is actively listening; draws single static frame when idle!)
-  useEffect(() => {
-    if (!open || tab !== 'tajweed') return;
-    let raf = 0;
-    const renderFrame = (time: number) => {
-      const canvas = waveCanvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          const w = canvas.width;
-          const h = canvas.height;
-          ctx.clearRect(0, 0, w, h);
-
-          const rms = isListening ? Math.max(0.04, waveRmsRef.current * 4.5) : 0.025;
-          const samples = waveSamplesRef.current;
-
-          for (let layer = 0; layer < 3; layer++) {
-            ctx.beginPath();
-            const hue = layer === 0 ? '52, 211, 153' : layer === 1 ? '251, 191, 36' : '129, 140, 248';
-            ctx.strokeStyle = `rgba(${hue}, ${layer === 0 ? 0.9 : 0.45})`;
-            ctx.lineWidth = layer === 0 ? 2.5 : 1.5;
-
-            for (let x = 0; x <= w; x += 4) {
-              const norm = x / w;
-              const sIdx = Math.min(samples.length - 1, Math.floor(norm * samples.length));
-              const audioY = isListening ? samples[sIdx] * h * 1.15 : 0;
-              const harmonic =
-                Math.sin(norm * 10 + time * 0.004 * (layer + 1)) * h * 0.16 * rms;
-              const y = h * 0.5 + audioY + harmonic;
-              if (x === 0) ctx.moveTo(x, y);
-              else ctx.lineTo(x, y);
-            }
-            ctx.stroke();
-          }
-        }
-      }
-      if (isListening && (typeof document === 'undefined' || !document.hidden)) {
-        raf = requestAnimationFrame(renderFrame);
-      }
-    };
-    renderFrame(0);
-    return () => cancelAnimationFrame(raf);
-  }, [open, tab, isListening]);
-
-  // Cleanup ONLY mic listener on close — keep Quran playback running in background floating pill!
-  useEffect(() => {
-    if (!open) {
-      listeningCancelRef.current = true;
-      if (listenerRef.current) {
-        void listenerRef.current.stop();
-        listenerRef.current = null;
-        setIsListening(false);
-      }
-    }
-  }, [open]);
-
   const handleMarkPageReadFromMushaf = useCallback(async (pageNumber: number) => {
     const plan = await getKhatmahPlan();
     const todayKey = getTodayDateKey();
@@ -363,74 +272,6 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
   if (!open && !hasOpenedRef.current) return null;
 
   const currentSurah = ALL_SURAHS_META.find((s) => s.id === selectedSurahId) || ALL_SURAHS_META[0];
-  const targetReciteVerse = verses[reciteVerseIdx] || verses[0];
-
-  const handleToggleRecitationMic = async () => {
-    if (isListening) {
-      listeningCancelRef.current = true;
-      setIsListening(false);
-      const ctrl = listenerRef.current;
-      listenerRef.current = null;
-
-      const recResult = ctrl
-        ? await ctrl.stop()
-        : { hadSpeechAudio: false, audioBase64: undefined, mimeType: undefined };
-
-      if (targetReciteVerse) {
-        setAnalyzingTajweed(true);
-        try {
-          const analysis = await analyzeRecitationStructured({
-            expectedAyah: targetReciteVerse.textUthmani,
-            verseKey: targetReciteVerse.verseKey,
-            audioBase64: recResult.audioBase64,
-            mimeType: recResult.mimeType,
-            transcriptHint: liveTranscriptRef.current.trim(),
-            hadSpeechAudio: recResult.hadSpeechAudio,
-            locale,
-          });
-          setTajweedResult(analysis.data);
-        } finally {
-          setAnalyzingTajweed(false);
-        }
-      }
-      return;
-    }
-
-    if (!targetReciteVerse) return;
-    listeningCancelRef.current = false;
-    setTajweedResult(null);
-    liveTranscriptRef.current = '';
-    setLiveTranscript('');
-    setLiveFeedback('');
-    setIsListening(true);
-    void recordSpiritualActivityHour();
-
-    const ctrl = await startLiveTajweedListener({
-      expectedAyah: targetReciteVerse.textUthmani,
-      verseKey: targetReciteVerse.verseKey,
-      locale,
-      onWaveformFrame: (samples, rms) => {
-        waveSamplesRef.current = new Float32Array(samples);
-        waveRmsRef.current = rms;
-      },
-      onLiveTranscript: (txt) => {
-        liveTranscriptRef.current = `${liveTranscriptRef.current}${txt}`;
-        setLiveTranscript(liveTranscriptRef.current);
-      },
-      onLiveFeedbackText: (txt) => setLiveFeedback((prev) => `${prev}${txt}`),
-      onModeResolved: (_, noteAr) => setLiveStatus(noteAr),
-      onError: (msg) => {
-        setLiveStatus(msg);
-        setIsListening(false);
-      },
-    });
-
-    if (listeningCancelRef.current) {
-      await ctrl.stop();
-      return;
-    }
-    listenerRef.current = ctrl;
-  };
 
   const handleAdvanceKhatmah = async (pagesDelta: number, markMissedDay = false) => {
     if (!khatmah) return;
@@ -547,18 +388,6 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
               </button>
               <button
                 type="button"
-                onClick={() => setTab('tajweed')}
-                className={`shrink-0 inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[40px] rounded-2xl text-xs font-bold border active:scale-95 transition touch-manipulation ${
-                  tab === 'tajweed'
-                    ? 'bg-emerald-400/20 border-emerald-300/45 text-emerald-100'
-                    : 'bg-white/5 border-white/10 text-white/75 hover:bg-white/10'
-                }`}
-              >
-                <Mic className="w-4 h-4 shrink-0" />
-                <span>{t.quranModal.tabTajweed}</span>
-              </button>
-              <button
-                type="button"
                 onClick={() => setTab('hifz')}
                 className={`shrink-0 inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[40px] rounded-2xl text-xs font-bold border active:scale-95 transition touch-manipulation ${
                   tab === 'hifz'
@@ -611,7 +440,7 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
               <MushafReaderView
                 selectedSurahId={selectedSurahId}
                 onSelectSurahId={setSelectedSurahId}
-                onVersesLoaded={setVerses}
+                onVersesLoaded={handleVersesLoaded}
                 initialJuz={initialJuz}
                 initialPage={jumpToPage}
                 onMarkPageRead={handleMarkPageReadFromMushaf}
@@ -628,175 +457,6 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
                   setTab('quran');
                 }}
               />
-            )}
-
-            {tab === 'tajweed' && (
-              <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/15 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-bold text-white">{t.quranModal.tajweedTitle}</h3>
-                    <p className="text-xs text-white/65">{t.quranModal.tajweedSubtitle}</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      aria-label={t.mushaf.tabSurah}
-                      value={selectedSurahId}
-                      onChange={(e) => {
-                        setSelectedSurahId(Number(e.target.value));
-                        setReciteVerseIdx(0);
-                        setTajweedResult(null);
-                      }}
-                      className="rounded-xl bg-slate-900/90 border border-white/20 px-2.5 py-1.5 text-xs text-amber-100 font-semibold"
-                    >
-                      {ALL_SURAHS_META.map((s) => (
-                        <option key={s.id} value={s.id} className="bg-slate-900">
-                          {s.id}. {isAr ? `سورة ${s.nameArabic}` : `${s.nameTranslit} (${s.nameArabic})`}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      aria-label={t.quranModal.selectAyah}
-                      value={reciteVerseIdx}
-                      onChange={(e) => {
-                        setReciteVerseIdx(Number(e.target.value));
-                        setTajweedResult(null);
-                      }}
-                      className="rounded-xl bg-slate-900/90 border border-white/20 px-2.5 py-1.5 text-xs text-white"
-                    >
-                      {verses.map((v, i) => (
-                        <option key={v.verseKey} value={i} className="bg-slate-900">
-                          {L('آية', 'Verset', 'Ayah')} {v.ayahNumber}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {targetReciteVerse && (
-                  <div className="p-5 rounded-2xl bg-white/[0.06] border border-white/15 text-center space-y-3">
-                    <p dir="rtl" className="font-quran text-2xl sm:text-3xl leading-[2.3] text-amber-50">
-                      {targetReciteVerse.textUthmani}
-                    </p>
-
-                    {/* Reactive Liquid Waveform Canvas */}
-                    <div className="relative h-28 rounded-2xl bg-slate-950/50 border border-white/10 overflow-hidden">
-                      <canvas
-                        ref={waveCanvasRef}
-                        width={640}
-                        height={112}
-                        className="w-full h-full"
-                      />
-                      <div className="absolute inset-x-0 bottom-2 text-center text-[11px] text-white/70 px-2">
-                        {liveStatus || t.quranModal.startReciting}
-                      </div>
-                    </div>
-
-                    <div className="flex justify-center">
-                      <button
-                        type="button"
-                        disabled={analyzingTajweed}
-                        onClick={() => void handleToggleRecitationMic()}
-                        className={`inline-flex items-center gap-2 px-6 py-3 rounded-2xl font-bold text-sm border transition disabled:opacity-50 ${
-                          isListening
-                            ? 'bg-rose-500/25 border-rose-300/50 text-rose-100 animate-pulse'
-                            : 'bg-emerald-500/25 hover:bg-emerald-500/35 border-emerald-300/50 text-emerald-50'
-                        }`}
-                      >
-                        {isListening ? (
-                          <>
-                            <MicOff className="w-4 h-4" />
-                            <span>{t.quranModal.stopAnalyze}</span>
-                          </>
-                        ) : (
-                          <>
-                            <Mic className="w-4 h-4" />
-                            <span>
-                              {analyzingTajweed
-                                ? t.quranModal.analyzingBtn
-                                : t.quranModal.startReciting}
-                            </span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    {(liveTranscript || liveFeedback) && (
-                      <div className="text-start p-3.5 rounded-2xl bg-black/25 border border-white/10 space-y-1.5 text-xs">
-                        {liveTranscript && (
-                          <p className="text-white/85">
-                            <strong className="text-emerald-300">
-                              {t.quranModal.liveTranscriptLabel}:{' '}
-                            </strong>
-                            <span dir="rtl">{liveTranscript}</span>
-                          </p>
-                        )}
-                        {liveFeedback && (
-                          <p className="text-amber-100">
-                            <strong className="text-amber-300">
-                              {t.quranModal.liveGuidanceLabel}:{' '}
-                            </strong>
-                            {liveFeedback}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    {analyzingTajweed && (
-                      <p className="text-xs text-emerald-200 animate-pulse">
-                        {t.quranModal.analyzingBtn}
-                      </p>
-                    )}
-
-                    {tajweedResult && (
-                      <div className="text-start p-4 rounded-2xl bg-emerald-950/35 border border-emerald-300/30 space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-emerald-200">
-                            {tajweedResult.encouragementAr}
-                          </span>
-                          <span
-                            dir="ltr"
-                            className={`font-mono px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 ${
-                              tajweedResult.ungradedOffline
-                                ? 'bg-sky-400/20 text-sky-100'
-                                : tajweedResult.accuracyScore > 0
-                                  ? 'bg-emerald-400/20 text-emerald-100'
-                                  : 'bg-amber-400/20 text-amber-100'
-                            }`}
-                          >
-                            {tajweedResult.ungradedOffline
-                              ? L('تمرين أوفلاين', 'Hors ligne', 'Offline Practice')
-                              : `${t.quranModal.accuracyLabel}: ${Math.round(tajweedResult.accuracyScore)}%`}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          {tajweedResult.ruleNotes.map((note, idx) => (
-                            <div
-                              key={idx}
-                              className={`p-3 rounded-xl border text-xs space-y-1 ${
-                                note.severity === 'mastered'
-                                  ? 'bg-emerald-500/10 border-emerald-300/25'
-                                  : 'bg-amber-500/10 border-amber-300/25'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span dir="rtl" className="font-quran text-base text-white">
-                                  {note.word}
-                                </span>
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/85">
-                                  {note.ruleNameAr}
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-white/80 leading-relaxed">
-                                {note.guidanceAr}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
             )}
 
             {tab === 'khatmah' && (

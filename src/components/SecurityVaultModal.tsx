@@ -1651,9 +1651,9 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
                   </div>
                   <p>
                     {L(
-                      'تُحفظ عباداتك وملاحظاتك وحسابات الزكاة محلياً على جهازك فقط. تُستخدم الكاميرا محلياً داخل الجهاز لبوصلة القبلة الواقعية دون تسجيل أو رفع أي صور، ويُستخدم الميكروفون فقط عند ضغط زر المقرئ الذكي لتقييم التلاوة، وتُقرَّب إحداثيات الموقع عند جلب اسم المدينة لحماية خصوصية عنوانك الدقيق.',
-                      'Vos journaux, prières et calculs de Zakat restent stockés localement sur votre appareil. La caméra sert uniquement en local pour la boussole Qibla AR, le micro uniquement lors de la récitation Tajwid, et la position GPS est arrondie pour protéger votre adresse exacte.',
-                      'Your worship logs, journal, and Zakat data remain strictly on your device. Camera frames stay local for AR Qibla alignment, Microphone is active only when reciting to the Tajweed Tutor, and GPS coordinates are coarsened before city lookup.'
+                      'تُحفظ عباداتك وملاحظاتك وحسابات الزكاة محلياً على جهازك فقط. تُستخدم الكاميرا محلياً داخل الجهاز لبوصلة القبلة الواقعية دون تسجيل أو رفع أي صور، وتُقرَّب إحداثيات الموقع عند جلب اسم المدينة لحماية خصوصية عنوانك الدقيق.',
+                      'Vos journaux, prières et calculs de Zakat restent stockés localement sur votre appareil. La caméra sert uniquement en local pour la boussole Qibla AR, et la position GPS est arrondie pour protéger votre adresse exacte.',
+                      'Your worship logs, journal, and Zakat data remain strictly on your device. Camera frames stay local for AR Qibla alignment, and GPS coordinates are coarsened before city lookup.'
                     )}
                   </p>
                   {showFullPrivacy && (
