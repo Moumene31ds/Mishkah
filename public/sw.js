@@ -1,5 +1,5 @@
-/* Mishkah Offline-First Service Worker v6.9.0 (Full Site Admin Control, 20 Announcement & Maintenance Templates, Intelligence Studio, Full-Fill Tasbih Lens & Smart Reciter Removal) */
-const VERSION = 'mishkah-v6.9.0';
+/* Mishkah Offline-First Service Worker v6.9.1 (6-Stream Parallel APK Downloader with Resume & Instant ~1.5MB OTA Web Bundle Engine) */
+const VERSION = 'mishkah-v6.9.1';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
 const RUNTIME_QURAN = `quran-api-${VERSION}`;

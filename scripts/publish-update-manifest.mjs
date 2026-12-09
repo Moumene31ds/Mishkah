@@ -37,12 +37,41 @@ if (fs.existsSync(apkPath)) {
   console.log(`[Mishkah Release] Note: ${apkFilename} not found yet; keeping existing apk hash/size if present.`);
 }
 
+const otaFilename = `mishkah-ota-v${version}.zip`;
+const otaPath = path.join(root, 'public', 'ota', otaFilename);
+let otaSha256 = '';
+let otaSizeBytes = 0;
+
+if (fs.existsSync(otaPath)) {
+  const otaBuf = fs.readFileSync(otaPath);
+  otaSizeBytes = otaBuf.byteLength;
+  otaSha256 = crypto.createHash('sha256').update(otaBuf).digest('hex');
+  console.log(`[Mishkah Release] Found public/ota/${otaFilename} (${otaSizeBytes} bytes)`);
+  console.log(`[Mishkah Release] OTA SHA-256: ${otaSha256}`);
+}
+
 const apkUrlArg = process.argv.find((a) => a.startsWith('--apk-url='));
+const otaUrlArg = process.argv.find((a) => a.startsWith('--ota-url='));
+const minNativeArg = process.argv.find((a) => a.startsWith('--min-native-code='));
 const channelArg = process.argv.find((a) => a.startsWith('--channel='));
 const mandatoryArg = process.argv.includes('--mandatory');
 
 const targetChannel = channelArg ? channelArg.split('=')[1] : 'stable';
 const customApkUrl = apkUrlArg ? apkUrlArg.slice('--apk-url='.length) : '';
+const customOtaUrl = otaUrlArg ? otaUrlArg.slice('--ota-url='.length) : '';
+const minNativeVersionCode = minNativeArg
+  ? Number.parseInt(minNativeArg.slice('--min-native-code='.length), 10) || versionCode
+  : prevMinNativeOrDefault(manifestPath, targetChannel, versionCode);
+
+function prevMinNativeOrDefault(mPath, ch, fallbackCode) {
+  try {
+    if (!fs.existsSync(mPath)) return fallbackCode;
+    const parsed = JSON.parse(fs.readFileSync(mPath, 'utf8'));
+    return parsed?.channels?.[ch]?.ota?.minNativeVersionCode || fallbackCode;
+  } catch {
+    return fallbackCode;
+  }
+}
 
 const manifest = fs.existsSync(manifestPath)
   ? JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
@@ -64,6 +93,12 @@ manifest.channels[targetChannel] = {
     sha256: sha256 || prev.android?.sha256 || '',
     fileSizeBytes: fileSizeBytes || prev.android?.fileSizeBytes || 0,
     minSdk: prev.android?.minSdk || 24,
+  },
+  ota: {
+    bundleUrl: customOtaUrl || `https://mishkah-six.vercel.app/ota/${otaFilename}`,
+    sha256: otaSha256 || prev.ota?.sha256 || '',
+    fileSizeBytes: otaSizeBytes || prev.ota?.fileSizeBytes || 0,
+    minNativeVersionCode,
   },
   web: {
     ...(prev.web || {}),

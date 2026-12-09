@@ -58,6 +58,12 @@ export interface RemoteReleaseInfo {
     fileSizeBytes: number;
     minSdk: number;
   };
+  ota?: {
+    bundleUrl: string;
+    sha256: string;
+    fileSizeBytes: number;
+    minNativeVersionCode: number;
+  };
   ios: {
     appStoreUrl: string;
     testFlightUrl: string;
@@ -132,6 +138,10 @@ export interface LiveUpdateState {
   canInstallPackages: boolean;
   cachedApkReady: boolean;
   cachedApkSizeBytes: number;
+  otaSupported: boolean;
+  otaReady: boolean;
+  activeOtaVersion: string;
+  parallelApkStreams: number;
   download: DownloadTelemetry;
   verification: UpdateVerificationState;
   preferences: LiveUpdatePreferences;
@@ -145,6 +155,10 @@ interface NativeUpdateBridge {
   canRequestPackageInstallsNative?: () => boolean;
   openInstallPackagesSettings?: () => void;
   startNativeApkUpdate?: (apkUrl: string, expectedSha256: string, targetVersion: string) => boolean;
+  startNativeOtaWebUpdate?: (bundleUrl: string, expectedSha256: string, targetVersion: string) => boolean;
+  applyDownloadedOtaUpdate?: () => boolean;
+  confirmOtaBundleHealthy?: () => void;
+  clearOtaUpdate?: () => boolean;
   cancelNativeApkUpdate?: () => void;
   installDownloadedApk?: () => boolean;
   clearCachedUpdateApk?: () => boolean;
@@ -158,6 +172,9 @@ interface NativeAppVersionInfo {
   cachedApkReady?: boolean;
   cachedApkSize?: number;
   cachedApkSha256?: string;
+  otaSupported?: boolean;
+  parallelApkStreams?: number;
+  activeOtaVersion?: string;
 }
 
 interface NativeProgressEventDetail {
@@ -318,6 +335,7 @@ function normalizeManifestPayload(
   const titleObj = (rawRelease.title || {}) as Partial<LocalizedReleaseText>;
   const summaryObj = (rawRelease.summary || {}) as Partial<LocalizedReleaseText>;
   const androidObj = (rawRelease.android || {}) as Partial<RemoteReleaseInfo['android']>;
+  const otaObj = (rawRelease.ota || null) as Partial<NonNullable<RemoteReleaseInfo['ota']>> | null;
   const iosObj = (rawRelease.ios || {}) as Partial<RemoteReleaseInfo['ios']>;
   const webObj = (rawRelease.web || {}) as Partial<RemoteReleaseInfo['web']>;
   const rawChangelog = Array.isArray(rawRelease.changelog)
@@ -362,6 +380,15 @@ function normalizeManifestPayload(
       fileSizeBytes: Number(androidObj.fileSizeBytes || 0) || 0,
       minSdk: Number(androidObj.minSdk || 24) || 24,
     },
+    ota:
+      otaObj && otaObj.bundleUrl
+        ? {
+            bundleUrl: String(otaObj.bundleUrl),
+            sha256: String(otaObj.sha256 || '').toLowerCase(),
+            fileSizeBytes: Number(otaObj.fileSizeBytes || 0) || 0,
+            minNativeVersionCode: Number(otaObj.minNativeVersionCode || 0) || 0,
+          }
+        : undefined,
     ios: {
       appStoreUrl: String(iosObj.appStoreUrl || ''),
       testFlightUrl: String(iosObj.testFlightUrl || ''),
@@ -396,6 +423,10 @@ class LiveUpdateEngine {
     canInstallPackages: true,
     cachedApkReady: false,
     cachedApkSizeBytes: 0,
+    otaSupported: false,
+    otaReady: false,
+    activeOtaVersion: '',
+    parallelApkStreams: 1,
     download: {
       percent: 0,
       downloadedBytes: 0,
@@ -481,10 +512,15 @@ class LiveUpdateEngine {
     let canInstallPackages = true;
     let cachedApkReady = false;
     let cachedApkSizeBytes = 0;
+    let otaSupported = false;
+    let activeOtaVersion = '';
+    let parallelApkStreams = 1;
 
     if (platform === 'android-native') {
       const bridge = getNativeUpdateBridge();
       try {
+        // Confirm active OTA bundle booted cleanly (resets native crash-rollback watchdog)
+        bridge?.confirmOtaBundleHealthy?.();
         const raw = bridge?.getAppVersionInfoJson?.();
         if (raw) {
           const info = JSON.parse(raw) as NativeAppVersionInfo;
@@ -500,6 +536,18 @@ class LiveUpdateEngine {
           }
           if (typeof info.cachedApkSize === 'number') {
             cachedApkSizeBytes = info.cachedApkSize;
+          }
+          if (typeof info.otaSupported === 'boolean') {
+            otaSupported = info.otaSupported;
+          }
+          if (typeof info.parallelApkStreams === 'number' && info.parallelApkStreams > 0) {
+            parallelApkStreams = info.parallelApkStreams;
+          }
+          if (info.activeOtaVersion && info.activeOtaVersion.trim()) {
+            activeOtaVersion = info.activeOtaVersion.trim();
+            if (compareSemver(activeOtaVersion, currentVersion) > 0) {
+              currentVersion = activeOtaVersion;
+            }
           }
         }
       } catch {
@@ -518,6 +566,9 @@ class LiveUpdateEngine {
       canInstallPackages,
       cachedApkReady,
       cachedApkSizeBytes,
+      otaSupported,
+      activeOtaVersion,
+      parallelApkStreams,
       preferences: mergedPrefs,
     });
 
@@ -593,6 +644,37 @@ class LiveUpdateEngine {
             percent: 100,
           },
         });
+      } else if (phaseStr === 'ota-ready') {
+        const version = this.state.remoteRelease?.version || this.state.currentVersion;
+        const versionCode = this.state.remoteRelease?.versionCode || this.state.currentVersionCode;
+        const nextHistory = this.appendHistory('applied', version, versionCode, 'android-ota-bundle');
+        void this.persistPreferences({
+          ...this.state.preferences,
+          history: nextHistory,
+        });
+        this.setState({
+          phase: 'ready',
+          otaReady: true,
+          errorMessage: null,
+          download: {
+            ...this.state.download,
+            percent: 100,
+            etaSec: 0,
+          },
+          verification: {
+            httpsVerified: true,
+            sha256Matched: true,
+            computedSha256: detail.sha256 || null,
+            packageVerified: true,
+          },
+        });
+        // Apply instant OTA update immediately!
+        const bridge = getNativeUpdateBridge();
+        if (bridge?.applyDownloadedOtaUpdate) {
+          window.setTimeout(() => {
+            bridge.applyDownloadedOtaUpdate?.();
+          }, 450);
+        }
       } else if (phaseStr === 'ready') {
         const version = this.state.remoteRelease?.version || this.state.currentVersion;
         const versionCode = this.state.remoteRelease?.versionCode || this.state.currentVersionCode;
@@ -895,9 +977,49 @@ class LiveUpdateEngine {
   async startUpdateDownloadOrApply(): Promise<void> {
     if (this.state.platform === 'android-native') {
       const release = this.state.remoteRelease;
+      const otaUrl = release?.ota?.bundleUrl?.trim() || '';
+      const canUseFastOta =
+        Boolean(otaUrl && otaUrl.startsWith('https://')) &&
+        this.state.otaSupported &&
+        this.state.currentVersionCode >= (release?.ota?.minNativeVersionCode || 0);
       const apkUrl = release?.android.apkUrl?.trim() || '';
       const bridge = getNativeUpdateBridge();
 
+      // Priority 1: Ultra-fast ~1.5 MB OTA Web Bundle via Vercel Global Edge CDN
+      if (canUseFastOta && bridge?.startNativeOtaWebUpdate) {
+        this.setState({
+          phase: 'downloading',
+          otaReady: false,
+          errorMessage: null,
+          download: {
+            percent: 0,
+            downloadedBytes: 0,
+            totalBytes: release?.ota?.fileSizeBytes || 0,
+            speedBps: 0,
+            etaSec: null,
+          },
+          verification: {
+            httpsVerified: true,
+            sha256Matched: null,
+            computedSha256: null,
+            packageVerified: null,
+          },
+        });
+        const started = bridge.startNativeOtaWebUpdate(
+          otaUrl,
+          release?.ota?.sha256 || '',
+          release?.version || ''
+        );
+        if (!started) {
+          this.setState({
+            phase: 'error',
+            errorMessage: 'native_downloader_busy',
+          });
+        }
+        return;
+      }
+
+      // Priority 2: 6-Stream Parallel HTTP Range Native APK Downloader (with Resume)
       if (apkUrl && bridge?.startNativeApkUpdate) {
         if (!apkUrl.startsWith('https://')) {
           this.setState({
@@ -987,6 +1109,10 @@ class LiveUpdateEngine {
   installReadyApk(): boolean {
     if (this.state.platform !== 'android-native') return false;
     const bridge = getNativeUpdateBridge();
+    if (this.state.otaReady && bridge?.applyDownloadedOtaUpdate) {
+      this.setState({ phase: 'installing' });
+      return Boolean(bridge.applyDownloadedOtaUpdate());
+    }
     if (!bridge?.installDownloadedApk) return false;
 
     this.refreshNativePermissions();

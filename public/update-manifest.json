@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-06T20:45:00.306Z",
+  "generatedAt": "2026-12-09T17:12:16.410Z",
   "channels": {
     "stable": {
-      "version": "6.9.0",
-      "versionCode": 690,
+      "version": "6.9.1",
+      "versionCode": 691,
       "channel": "stable",
-      "releasedAt": "2026-12-06T20:45:00.311Z",
+      "releasedAt": "2026-12-09T17:12:16.410Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
@@ -41,10 +41,10 @@
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.9.0/Mishkah-v6.9.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.9.1/Mishkah-v6.9.1.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "03140bdde27973b19404d85fbb276203a31c84a0bf9a3ff8c64bdfb5c11f2bfd",
-        "fileSizeBytes": 40357096,
+        "sha256": "bb375bc0af6a93360bc7f2f62622ccfce542ff3e2c2ad80f91c9cf3d138c5c76",
+        "fileSizeBytes": 42212621,
         "minSdk": 24
       },
       "ios": {
@@ -53,8 +53,14 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.9.0",
+        "swVersion": "mishkah-v6.9.1",
         "forceReload": false
+      },
+      "ota": {
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v6.9.1.zip",
+        "sha256": "14b5825548093aedc05a5d6e092c7658eb32d11d5c55657031a70299b0c9b4df",
+        "fileSizeBytes": 1921278,
+        "minNativeVersionCode": 691
       }
     },
     "beta": {

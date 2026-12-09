@@ -1,12 +1,13 @@
 {
   "name": "mishkah",
-  "version": "6.9.0",
+  "version": "6.9.1",
   "private": true,
   "description": "مِشكاة — رفيقك الروحي بتقنية الزجاج السائل، المواقيت الفلكية، المصحف التفاعلي، التجويد الذكي، ومجالس الختمة",
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "build:capacitor": "node scripts/capacitor-export.mjs",
+    "build:ota": "node scripts/build-ota-bundle.mjs",
     "start": "next start",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",

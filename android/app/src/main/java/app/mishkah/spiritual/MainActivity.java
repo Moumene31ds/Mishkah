@@ -15,6 +15,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
 import android.content.pm.Signature;
+import android.content.res.AssetManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.Icon;
@@ -85,6 +86,7 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import java.io.BufferedInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.lang.reflect.Method;
@@ -97,7 +99,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
@@ -128,6 +134,10 @@ public class MainActivity extends BridgeActivity {
     private final AtomicBoolean updateDownloadInProgress = new AtomicBoolean(false);
     private final AtomicBoolean updateDownloadCancelled = new AtomicBoolean(false);
     private volatile String lastVerifiedApkSha256 = "";
+    private volatile String stagedOtaDirPath = "";
+    private volatile String stagedOtaVersion = "";
+    private static final String OTA_PREFS_NAME = "mishkah_ota_prefs_v1";
+    private static final int PARALLEL_APK_STREAMS = 6;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -139,6 +149,7 @@ public class MainActivity extends BridgeActivity {
             SystemBarStyle.dark(Color.TRANSPARENT)
         );
         super.onCreate(savedInstanceState);
+        applyActiveOtaBasePathIfHealthy();
         registerRingtonePickerLauncher();
         registerGoogleSignInLauncher();
         captureDeepLinkFromIntent(getIntent());
@@ -1727,6 +1738,9 @@ public class MainActivity extends BridgeActivity {
                 obj.put("cachedApkReady", cachedApk.exists() && cachedApk.length() > 0L);
                 obj.put("cachedApkSize", cachedApk.exists() ? cachedApk.length() : 0L);
                 obj.put("cachedApkSha256", lastVerifiedApkSha256 != null ? lastVerifiedApkSha256 : "");
+                obj.put("otaSupported", true);
+                obj.put("parallelApkStreams", PARALLEL_APK_STREAMS);
+                obj.put("activeOtaVersion", getActiveOtaVersionInternal());
             } catch (Throwable ignored) {
                 // Fallback
             }
@@ -1828,6 +1842,87 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
+        public boolean startNativeOtaWebUpdate(
+            final String bundleUrl,
+            final String expectedSha256,
+            final String targetVersion
+        ) {
+            if (bundleUrl == null || !bundleUrl.trim().startsWith("https://")) {
+                dispatchUpdateProgressEvent("error", 0, 0L, 0L, 0L, -1, "", false, false, "insecure_ota_url");
+                return false;
+            }
+            if (!updateDownloadInProgress.compareAndSet(false, true)) {
+                return false;
+            }
+            updateDownloadCancelled.set(false);
+            updateDownloadExecutor.execute(() ->
+                performNativeOtaWebDownloadAndExtract(
+                    bundleUrl.trim(),
+                    expectedSha256 != null ? expectedSha256.trim().toLowerCase(Locale.US) : "",
+                    targetVersion != null ? targetVersion.trim() : ""
+                )
+            );
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean applyDownloadedOtaUpdate() {
+            final String dirPath = stagedOtaDirPath;
+            final String ver = stagedOtaVersion;
+            if (dirPath == null || dirPath.isEmpty()) return false;
+            File indexFile = new File(dirPath, "index.html");
+            if (!indexFile.exists() || indexFile.length() <= 0L) return false;
+            try {
+                SharedPreferences prefs = getSharedPreferences(OTA_PREFS_NAME, Context.MODE_PRIVATE);
+                prefs.edit()
+                    .putString("activeOtaDir", dirPath)
+                    .putString("activeOtaVersion", ver != null ? ver : "")
+                    .putLong("activeOtaNativeCode", getCurrentVersionCodeInternal())
+                    .putInt("otaBootStrikes", 0)
+                    .apply();
+                runOnUiThread(() -> {
+                    if (bridge != null) {
+                        bridge.setServerBasePath(dirPath);
+                    }
+                });
+                return true;
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void confirmOtaBundleHealthy() {
+            try {
+                SharedPreferences prefs = getSharedPreferences(OTA_PREFS_NAME, Context.MODE_PRIVATE);
+                if (prefs.getInt("otaBootStrikes", 0) > 0) {
+                    prefs.edit().putInt("otaBootStrikes", 0).apply();
+                }
+            } catch (Throwable ignored) {
+                // Ignore
+            }
+        }
+
+        @JavascriptInterface
+        public boolean clearOtaUpdate() {
+            try {
+                SharedPreferences prefs = getSharedPreferences(OTA_PREFS_NAME, Context.MODE_PRIVATE);
+                prefs.edit().clear().apply();
+                stagedOtaDirPath = "";
+                stagedOtaVersion = "";
+                deleteRecursive(new File(getFilesDir(), "mishkah_ota"));
+                runOnUiThread(() -> {
+                    if (bridge != null) {
+                        bridge.setServerBasePath("public");
+                    }
+                });
+                return true;
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
         public boolean clearCachedUpdateApk() {
             try {
                 File dir = new File(getCacheDir(), "updates");
@@ -1905,6 +2000,292 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private long getCurrentVersionCodeInternal() {
+        try {
+            PackageInfo pkg = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                return pkg.getLongVersionCode();
+            }
+            //noinspection deprecation
+            return pkg.versionCode;
+        } catch (Throwable ignored) {
+            return 0L;
+        }
+    }
+
+    private String getActiveOtaVersionInternal() {
+        try {
+            SharedPreferences prefs = getSharedPreferences(OTA_PREFS_NAME, Context.MODE_PRIVATE);
+            String dirPath = prefs.getString("activeOtaDir", "");
+            long nativeCode = prefs.getLong("activeOtaNativeCode", -1L);
+            if (dirPath != null && !dirPath.isEmpty() && nativeCode == getCurrentVersionCodeInternal()) {
+                File idx = new File(dirPath, "index.html");
+                if (idx.exists() && idx.length() > 0L) {
+                    return prefs.getString("activeOtaVersion", "");
+                }
+            }
+        } catch (Throwable ignored) {
+            // Ignore
+        }
+        return "";
+    }
+
+    private void applyActiveOtaBasePathIfHealthy() {
+        try {
+            SharedPreferences prefs = getSharedPreferences(OTA_PREFS_NAME, Context.MODE_PRIVATE);
+            String dirPath = prefs.getString("activeOtaDir", "");
+            if (dirPath == null || dirPath.isEmpty()) return;
+
+            long savedNativeCode = prefs.getLong("activeOtaNativeCode", -1L);
+            long currentNativeCode = getCurrentVersionCodeInternal();
+            int strikes = prefs.getInt("otaBootStrikes", 0);
+            File idx = new File(dirPath, "index.html");
+
+            // Auto-clear OTA if native APK was upgraded or if previous boot crashed twice before JS confirmed healthy
+            if (savedNativeCode != currentNativeCode || strikes >= 2 || !idx.exists() || idx.length() <= 0L) {
+                prefs.edit().clear().apply();
+                deleteRecursive(new File(getFilesDir(), "mishkah_ota"));
+                return;
+            }
+
+            prefs.edit().putInt("otaBootStrikes", strikes + 1).apply();
+            if (bridge != null) {
+                bridge.setServerBasePath(dirPath);
+            }
+        } catch (Throwable ignored) {
+            // Fallback safely to bundled APK assets
+        }
+    }
+
+    private void deleteRecursive(File target) {
+        if (target == null || !target.exists()) return;
+        if (target.isDirectory()) {
+            File[] children = target.listFiles();
+            if (children != null) {
+                for (File child : children) {
+                    deleteRecursive(child);
+                }
+            }
+        }
+        //noinspection ResultOfMethodCallIgnored
+        target.delete();
+    }
+
+    private void copyAssetTreeToDir(AssetManager am, String assetPath, File destDir) throws Exception {
+        String[] entries = am.list(assetPath);
+        if (entries == null || entries.length == 0) {
+            // Single file
+            File parent = destDir.getParentFile();
+            if (parent != null && !parent.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                parent.mkdirs();
+            }
+            byte[] buf = new byte[65536];
+            try (InputStream in = am.open(assetPath); FileOutputStream out = new FileOutputStream(destDir)) {
+                int r;
+                while ((r = in.read(buf)) != -1) {
+                    out.write(buf, 0, r);
+                }
+            }
+            return;
+        }
+        if (!destDir.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            destDir.mkdirs();
+        }
+        for (String name : entries) {
+            copyAssetTreeToDir(am, assetPath + "/" + name, new File(destDir, name));
+        }
+    }
+
+    private static final class ResolvedDownloadTarget {
+        final String finalUrl;
+        final long totalBytes;
+        final boolean supportsRange;
+
+        ResolvedDownloadTarget(String finalUrl, long totalBytes, boolean supportsRange) {
+            this.finalUrl = finalUrl;
+            this.totalBytes = totalBytes;
+            this.supportsRange = supportsRange;
+        }
+    }
+
+    private ResolvedDownloadTarget resolveHttpsDownloadTarget(String initialUrl, String userAgent) throws Exception {
+        String currentUrl = initialUrl;
+        for (int redirects = 0; redirects < 6; redirects++) {
+            if (!currentUrl.startsWith("https://")) {
+                throw new SecurityException("insecure_redirect_url");
+            }
+            HttpURLConnection probe = (HttpURLConnection) new URL(currentUrl).openConnection();
+            try {
+                probe.setInstanceFollowRedirects(false);
+                probe.setConnectTimeout(15000);
+                probe.setReadTimeout(20000);
+                probe.setRequestProperty("User-Agent", userAgent);
+                probe.setRequestProperty("Accept-Encoding", "identity");
+                probe.setRequestProperty("Range", "bytes=0-0");
+                probe.connect();
+
+                int code = probe.getResponseCode();
+                if (code == HttpURLConnection.HTTP_MOVED_PERM
+                    || code == HttpURLConnection.HTTP_MOVED_TEMP
+                    || code == HttpURLConnection.HTTP_SEE_OTHER
+                    || code == 307
+                    || code == 308) {
+                    String location = probe.getHeaderField("Location");
+                    if (location == null || location.trim().isEmpty()) {
+                        throw new IllegalStateException("empty_redirect_location");
+                    }
+                    currentUrl = new URL(new URL(currentUrl), location).toString();
+                    continue;
+                }
+
+                if (code == HttpURLConnection.HTTP_PARTIAL) {
+                    String contentRange = probe.getHeaderField("Content-Range");
+                    long total = -1L;
+                    if (contentRange != null) {
+                        int slash = contentRange.lastIndexOf('/');
+                        if (slash > 0 && slash + 1 < contentRange.length()) {
+                            String totalStr = contentRange.substring(slash + 1).trim();
+                            if (!"*".equals(totalStr)) {
+                                total = Long.parseLong(totalStr);
+                            }
+                        }
+                    }
+                    return new ResolvedDownloadTarget(currentUrl, total, total > 0L);
+                }
+
+                if (code == HttpURLConnection.HTTP_OK) {
+                    long total = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+                        ? probe.getContentLengthLong()
+                        : probe.getContentLength();
+                    String acceptRanges = probe.getHeaderField("Accept-Ranges");
+                    boolean supportsRange = acceptRanges != null && acceptRanges.toLowerCase(Locale.US).contains("bytes") && total > 0L;
+                    return new ResolvedDownloadTarget(currentUrl, total, supportsRange);
+                }
+
+                throw new IllegalStateException("http_" + code);
+            } finally {
+                try {
+                    probe.disconnect();
+                } catch (Throwable ignored) {
+                    // Ignore
+                }
+            }
+        }
+        throw new IllegalStateException("too_many_redirects");
+    }
+
+    private void downloadChunkWithRetry(
+        final String finalUrl,
+        final String userAgent,
+        final File chunkFile,
+        final long rangeStart,
+        final long rangeEnd,
+        final AtomicLong globalDownloaded,
+        final long totalBytes,
+        final long startMs,
+        final AtomicLong lastEmitMsRef
+    ) throws Exception {
+        final long expectedLen = (rangeEnd - rangeStart) + 1L;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            if (updateDownloadCancelled.get() || Thread.currentThread().isInterrupted()) {
+                throw new InterruptedException("cancelled");
+            }
+            long existing = chunkFile.exists() ? chunkFile.length() : 0L;
+            if (existing == expectedLen) {
+                return;
+            }
+            if (existing > expectedLen) {
+                //noinspection ResultOfMethodCallIgnored
+                chunkFile.delete();
+                existing = 0L;
+            }
+            long resumeFrom = rangeStart + existing;
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(finalUrl).openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(25000);
+                conn.setRequestProperty("User-Agent", userAgent);
+                conn.setRequestProperty("Accept-Encoding", "identity");
+                conn.setRequestProperty("Range", "bytes=" + resumeFrom + "-" + rangeEnd);
+                conn.connect();
+
+                int code = conn.getResponseCode();
+                if (code != HttpURLConnection.HTTP_PARTIAL && code != HttpURLConnection.HTTP_OK) {
+                    throw new IllegalStateException("chunk_http_" + code);
+                }
+                boolean append = (code == HttpURLConnection.HTTP_PARTIAL && existing > 0L);
+                if (!append && existing > 0L) {
+                    globalDownloaded.addAndGet(-existing);
+                    existing = 0L;
+                }
+
+                byte[] buf = new byte[131072];
+                try (
+                    InputStream in = new BufferedInputStream(conn.getInputStream(), 262144);
+                    java.io.BufferedOutputStream out = new java.io.BufferedOutputStream(
+                        new FileOutputStream(chunkFile, append),
+                        262144
+                    )
+                ) {
+                    int read;
+                    while ((read = in.read(buf)) != -1) {
+                        if (updateDownloadCancelled.get() || Thread.currentThread().isInterrupted()) {
+                            throw new InterruptedException("cancelled");
+                        }
+                        out.write(buf, 0, read);
+                        long totalDone = globalDownloaded.addAndGet(read);
+                        long nowMs = System.currentTimeMillis();
+                        long prevEmit = lastEmitMsRef.get();
+                        if (nowMs - prevEmit >= 200L && lastEmitMsRef.compareAndSet(prevEmit, nowMs)) {
+                            long elapsedMs = Math.max(1L, nowMs - startMs);
+                            long speedBps = (totalDone * 1000L) / elapsedMs;
+                            int percent = totalBytes > 0L
+                                ? (int) Math.min(99L, (totalDone * 100L) / totalBytes)
+                                : 0;
+                            int etaSec = (totalBytes > 0L && speedBps > 0L)
+                                ? (int) Math.max(0L, (totalBytes - totalDone) / speedBps)
+                                : -1;
+                            dispatchUpdateProgressEvent(
+                                "downloading",
+                                percent,
+                                totalDone,
+                                totalBytes,
+                                speedBps,
+                                etaSec,
+                                "",
+                                false,
+                                false,
+                                ""
+                            );
+                        }
+                    }
+                    out.flush();
+                }
+
+                if (chunkFile.length() == expectedLen) {
+                    return;
+                }
+            } catch (InterruptedException ie) {
+                throw ie;
+            } catch (Throwable err) {
+                if (attempt >= 2) throw err;
+                Thread.sleep(600L * (attempt + 1));
+            } finally {
+                if (conn != null) {
+                    try {
+                        conn.disconnect();
+                    } catch (Throwable ignored) {
+                        // Ignore
+                    }
+                }
+            }
+        }
+    }
+
     private void performNativeApkDownloadAndVerify(
         final String apkUrl,
         final String expectedSha256,
@@ -1913,115 +2294,212 @@ public class MainActivity extends BridgeActivity {
         HttpURLConnection conn = null;
         File finalApk = getCachedUpdateApkFile();
         File partApk = new File(finalApk.getParentFile(), "mishkah-update.apk.part");
+        File chunksDir = new File(finalApk.getParentFile(), "chunks");
+        final String userAgent = "Mishkah-Android-Updater/" + targetVersion;
+        ExecutorService chunkPool = null;
         try {
-            if (partApk.exists()) {
-                //noinspection ResultOfMethodCallIgnored
-                partApk.delete();
-            }
+            ResolvedDownloadTarget target = resolveHttpsDownloadTarget(apkUrl, userAgent);
+            long totalBytes = target.totalBytes;
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            long downloaded = 0L;
 
-            String currentUrl = apkUrl;
-            int redirects = 0;
-            while (redirects < 5) {
-                if (!currentUrl.startsWith("https://")) {
-                    throw new SecurityException("insecure_redirect_url");
+            // Use 6-stream parallel HTTP Range download with resume for >= 2 MB files
+            if (target.supportsRange && totalBytes >= 2L * 1024L * 1024L) {
+                if (!chunksDir.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    chunksDir.mkdirs();
                 }
-                URL url = new URL(currentUrl);
-                conn = (HttpURLConnection) url.openConnection();
-                conn.setInstanceFollowRedirects(false);
+                File metaFile = new File(chunksDir, "meta.json");
+                boolean canResumeChunks = false;
+                if (metaFile.exists()) {
+                    try (FileInputStream fis = new FileInputStream(metaFile)) {
+                        byte[] raw = new byte[(int) Math.min(4096L, metaFile.length())];
+                        int n = fis.read(raw);
+                        if (n > 0) {
+                            JSONObject m = new JSONObject(new String(raw, 0, n, StandardCharsets.UTF_8));
+                            canResumeChunks =
+                                apkUrl.equals(m.optString("apkUrl", ""))
+                                && totalBytes == m.optLong("totalBytes", -1L)
+                                && PARALLEL_APK_STREAMS == m.optInt("streams", -1);
+                        }
+                    } catch (Throwable ignored) {
+                        canResumeChunks = false;
+                    }
+                }
+                if (!canResumeChunks) {
+                    deleteRecursive(chunksDir);
+                    //noinspection ResultOfMethodCallIgnored
+                    chunksDir.mkdirs();
+                    JSONObject m = new JSONObject();
+                    m.put("apkUrl", apkUrl);
+                    m.put("totalBytes", totalBytes);
+                    m.put("streams", PARALLEL_APK_STREAMS);
+                    try (FileOutputStream fos = new FileOutputStream(metaFile)) {
+                        fos.write(m.toString().getBytes(StandardCharsets.UTF_8));
+                    }
+                }
+
+                long chunkSize = (totalBytes + PARALLEL_APK_STREAMS - 1L) / PARALLEL_APK_STREAMS;
+                File[] chunkFiles = new File[PARALLEL_APK_STREAMS];
+                long alreadyDone = 0L;
+                for (int i = 0; i < PARALLEL_APK_STREAMS; i++) {
+                    long start = i * chunkSize;
+                    long end = Math.min(totalBytes - 1L, start + chunkSize - 1L);
+                    long expectedLen = (end - start) + 1L;
+                    chunkFiles[i] = new File(chunksDir, "chunk_" + i + ".part");
+                    if (chunkFiles[i].exists()) {
+                        long len = chunkFiles[i].length();
+                        if (len <= expectedLen) {
+                            alreadyDone += len;
+                        } else {
+                            //noinspection ResultOfMethodCallIgnored
+                            chunkFiles[i].delete();
+                        }
+                    }
+                }
+
+                final AtomicLong globalDownloaded = new AtomicLong(alreadyDone);
+                final AtomicLong lastEmitMsRef = new AtomicLong(0L);
+                final long startMs = System.currentTimeMillis();
+
+                chunkPool = Executors.newFixedThreadPool(PARALLEL_APK_STREAMS);
+                List<Future<?>> futures = new ArrayList<>();
+                for (int i = 0; i < PARALLEL_APK_STREAMS; i++) {
+                    final int idx = i;
+                    final long rangeStart = idx * chunkSize;
+                    final long rangeEnd = Math.min(totalBytes - 1L, rangeStart + chunkSize - 1L);
+                    if (rangeStart > rangeEnd) continue;
+                    futures.add(chunkPool.submit(() -> {
+                        try {
+                            downloadChunkWithRetry(
+                                target.finalUrl,
+                                userAgent,
+                                chunkFiles[idx],
+                                rangeStart,
+                                rangeEnd,
+                                globalDownloaded,
+                                totalBytes,
+                                startMs,
+                                lastEmitMsRef
+                            );
+                        } catch (Exception e) {
+                            throw new RuntimeException(e);
+                        }
+                    }));
+                }
+
+                for (Future<?> f : futures) {
+                    try {
+                        f.get();
+                    } catch (java.util.concurrent.ExecutionException ee) {
+                        Throwable cause = ee.getCause();
+                        if (cause instanceof RuntimeException && cause.getCause() != null) {
+                            cause = cause.getCause();
+                        }
+                        if (cause instanceof InterruptedException) {
+                            throw (InterruptedException) cause;
+                        }
+                        throw cause != null ? cause : ee;
+                    }
+                }
+
+                // Merge chunks into partApk while computing SHA-256
+                dispatchUpdateProgressEvent("verifying", 100, totalBytes, totalBytes, 0L, 0, "", false, false, "");
+                if (partApk.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    partApk.delete();
+                }
+                byte[] mergeBuf = new byte[262144];
+                try (java.io.BufferedOutputStream out = new java.io.BufferedOutputStream(new FileOutputStream(partApk), 262144)) {
+                    for (File cf : chunkFiles) {
+                        if (cf == null || !cf.exists()) continue;
+                        try (InputStream in = new BufferedInputStream(new FileInputStream(cf), 262144)) {
+                            int r;
+                            while ((r = in.read(mergeBuf)) != -1) {
+                                out.write(mergeBuf, 0, r);
+                                digest.update(mergeBuf, 0, r);
+                                downloaded += r;
+                            }
+                        }
+                    }
+                    out.flush();
+                }
+                deleteRecursive(chunksDir);
+            } else {
+                // Fallback single-stream download (with resume if server supports it)
+                if (partApk.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    partApk.delete();
+                }
+                conn = (HttpURLConnection) new URL(target.finalUrl).openConnection();
+                conn.setInstanceFollowRedirects(true);
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(30000);
-                conn.setRequestProperty("User-Agent", "Mishkah-Android-Updater/" + targetVersion);
+                conn.setRequestProperty("User-Agent", userAgent);
                 conn.setRequestProperty("Accept-Encoding", "identity");
                 conn.connect();
-
                 int code = conn.getResponseCode();
-                if (code == HttpURLConnection.HTTP_MOVED_PERM
-                    || code == HttpURLConnection.HTTP_MOVED_TEMP
-                    || code == HttpURLConnection.HTTP_SEE_OTHER
-                    || code == 307
-                    || code == 308) {
-                    String location = conn.getHeaderField("Location");
-                    conn.disconnect();
-                    if (location == null || location.trim().isEmpty()) {
-                        throw new IllegalStateException("empty_redirect_location");
-                    }
-                    currentUrl = new URL(url, location).toString();
-                    redirects++;
-                    continue;
-                }
                 if (code != HttpURLConnection.HTTP_OK) {
                     throw new IllegalStateException("http_" + code);
                 }
-                break;
-            }
 
-            if (conn == null) {
-                throw new IllegalStateException("connection_failed");
-            }
+                long startMs = System.currentTimeMillis();
+                long lastEmitMs = 0L;
+                byte[] buffer = new byte[131072];
+                try (
+                    InputStream in = new BufferedInputStream(conn.getInputStream(), 262144);
+                    java.io.BufferedOutputStream out = new java.io.BufferedOutputStream(new FileOutputStream(partApk), 262144)
+                ) {
+                    int read;
+                    while ((read = in.read(buffer)) != -1) {
+                        if (updateDownloadCancelled.get() || Thread.currentThread().isInterrupted()) {
+                            throw new InterruptedException("cancelled");
+                        }
+                        out.write(buffer, 0, read);
+                        digest.update(buffer, 0, read);
+                        downloaded += read;
 
-            long totalBytes = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-                ? conn.getContentLengthLong()
-                : conn.getContentLength();
-
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            long downloaded = 0L;
-            long startMs = System.currentTimeMillis();
-            long lastEmitMs = 0L;
-            byte[] buffer = new byte[131072];
-
-            try (
-                InputStream in = new BufferedInputStream(conn.getInputStream(), 262144);
-                java.io.BufferedOutputStream out = new java.io.BufferedOutputStream(new FileOutputStream(partApk), 262144)
-            ) {
-                int read;
-                while ((read = in.read(buffer)) != -1) {
-                    if (updateDownloadCancelled.get() || Thread.currentThread().isInterrupted()) {
-                        throw new InterruptedException("cancelled");
+                        long nowMs = System.currentTimeMillis();
+                        if (nowMs - lastEmitMs >= 200L) {
+                            lastEmitMs = nowMs;
+                            long elapsedMs = Math.max(1L, nowMs - startMs);
+                            long speedBps = (downloaded * 1000L) / elapsedMs;
+                            int percent = totalBytes > 0L
+                                ? (int) Math.min(99L, (downloaded * 100L) / totalBytes)
+                                : 0;
+                            int etaSec = (totalBytes > 0L && speedBps > 0L)
+                                ? (int) Math.max(0L, (totalBytes - downloaded) / speedBps)
+                                : -1;
+                            dispatchUpdateProgressEvent(
+                                "downloading",
+                                percent,
+                                downloaded,
+                                totalBytes,
+                                speedBps,
+                                etaSec,
+                                "",
+                                false,
+                                false,
+                                ""
+                            );
+                        }
                     }
-                    out.write(buffer, 0, read);
-                    digest.update(buffer, 0, read);
-                    downloaded += read;
-
-                    long nowMs = System.currentTimeMillis();
-                    if (nowMs - lastEmitMs >= 250L) {
-                        lastEmitMs = nowMs;
-                        long elapsedMs = Math.max(1L, nowMs - startMs);
-                        long speedBps = (downloaded * 1000L) / elapsedMs;
-                        int percent = totalBytes > 0L
-                            ? (int) Math.min(99L, (downloaded * 100L) / totalBytes)
-                            : 0;
-                        int etaSec = (totalBytes > 0L && speedBps > 0L)
-                            ? (int) Math.max(0L, (totalBytes - downloaded) / speedBps)
-                            : -1;
-                        dispatchUpdateProgressEvent(
-                            "downloading",
-                            percent,
-                            downloaded,
-                            totalBytes,
-                            speedBps,
-                            etaSec,
-                            "",
-                            false,
-                            false,
-                            ""
-                        );
-                    }
+                    out.flush();
                 }
-                out.flush();
-            }
 
-            dispatchUpdateProgressEvent(
-                "verifying",
-                100,
-                downloaded,
-                totalBytes > 0L ? totalBytes : downloaded,
-                0L,
-                0,
-                "",
-                false,
-                false,
-                ""
-            );
+                dispatchUpdateProgressEvent(
+                    "verifying",
+                    100,
+                    downloaded,
+                    totalBytes > 0L ? totalBytes : downloaded,
+                    0L,
+                    0,
+                    "",
+                    false,
+                    false,
+                    ""
+                );
+            }
 
             byte[] hashBytes = digest.digest();
             StringBuilder hex = new StringBuilder(hashBytes.length * 2);
@@ -2092,16 +2570,9 @@ public class MainActivity extends BridgeActivity {
                 ""
             );
         } catch (InterruptedException cancelled) {
-            if (partApk.exists()) {
-                //noinspection ResultOfMethodCallIgnored
-                partApk.delete();
-            }
+            // Keep chunksDir so user can seamlessly resume download later!
             dispatchUpdateProgressEvent("cancelled", 0, 0L, 0L, 0L, -1, "", false, false, "");
         } catch (Throwable err) {
-            if (partApk.exists()) {
-                //noinspection ResultOfMethodCallIgnored
-                partApk.delete();
-            }
             dispatchUpdateProgressEvent(
                 "error",
                 0,
@@ -2113,6 +2584,203 @@ public class MainActivity extends BridgeActivity {
                 false,
                 false,
                 err.getMessage() != null ? err.getMessage() : "download_failed"
+            );
+        } finally {
+            if (chunkPool != null) {
+                try {
+                    chunkPool.shutdownNow();
+                } catch (Throwable ignored) {
+                    // Ignore
+                }
+            }
+            if (conn != null) {
+                try {
+                    conn.disconnect();
+                } catch (Throwable ignored) {
+                    // Ignore
+                }
+            }
+            updateDownloadInProgress.set(false);
+        }
+    }
+
+    private void performNativeOtaWebDownloadAndExtract(
+        final String bundleUrl,
+        final String expectedSha256,
+        final String targetVersion
+    ) {
+        HttpURLConnection conn = null;
+        File otaRoot = new File(getFilesDir(), "mishkah_ota");
+        File zipFile = new File(getCacheDir(), "mishkah-ota-bundle.zip.part");
+        String safeVer = targetVersion.replaceAll("[^a-zA-Z0-9._-]", "_");
+        if (safeVer.isEmpty()) safeVer = String.valueOf(System.currentTimeMillis());
+        File targetDir = new File(otaRoot, "v_" + safeVer);
+        try {
+            if (zipFile.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                zipFile.delete();
+            }
+            String userAgent = "Mishkah-Android-OTA/" + targetVersion;
+            ResolvedDownloadTarget target = resolveHttpsDownloadTarget(bundleUrl, userAgent);
+
+            conn = (HttpURLConnection) new URL(target.finalUrl).openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(25000);
+            conn.setRequestProperty("User-Agent", userAgent);
+            conn.setRequestProperty("Accept-Encoding", "identity");
+            conn.connect();
+
+            int code = conn.getResponseCode();
+            if (code != HttpURLConnection.HTTP_OK) {
+                throw new IllegalStateException("ota_http_" + code);
+            }
+
+            long totalBytes = target.totalBytes > 0L
+                ? target.totalBytes
+                : (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N ? conn.getContentLengthLong() : conn.getContentLength());
+
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            long downloaded = 0L;
+            long startMs = System.currentTimeMillis();
+            long lastEmitMs = 0L;
+            byte[] buf = new byte[65536];
+
+            try (
+                InputStream in = new BufferedInputStream(conn.getInputStream(), 131072);
+                java.io.BufferedOutputStream out = new java.io.BufferedOutputStream(new FileOutputStream(zipFile), 131072)
+            ) {
+                int r;
+                while ((r = in.read(buf)) != -1) {
+                    if (updateDownloadCancelled.get() || Thread.currentThread().isInterrupted()) {
+                        throw new InterruptedException("cancelled");
+                    }
+                    out.write(buf, 0, r);
+                    digest.update(buf, 0, r);
+                    downloaded += r;
+                    long nowMs = System.currentTimeMillis();
+                    if (nowMs - lastEmitMs >= 150L) {
+                        lastEmitMs = nowMs;
+                        long elapsedMs = Math.max(1L, nowMs - startMs);
+                        long speedBps = (downloaded * 1000L) / elapsedMs;
+                        int percent = totalBytes > 0L ? (int) Math.min(95L, (downloaded * 95L) / totalBytes) : 50;
+                        int etaSec = (totalBytes > 0L && speedBps > 0L)
+                            ? (int) Math.max(0L, (totalBytes - downloaded) / speedBps)
+                            : -1;
+                        dispatchUpdateProgressEvent("downloading", percent, downloaded, totalBytes, speedBps, etaSec, "", false, false, "");
+                    }
+                }
+                out.flush();
+            }
+
+            dispatchUpdateProgressEvent("verifying", 97, downloaded, totalBytes > 0L ? totalBytes : downloaded, 0L, 0, "", false, false, "");
+            byte[] hashBytes = digest.digest();
+            StringBuilder hex = new StringBuilder(hashBytes.length * 2);
+            for (byte b : hashBytes) {
+                hex.append(String.format(Locale.US, "%02x", b));
+            }
+            String computedSha256 = hex.toString();
+            if (!expectedSha256.isEmpty() && !expectedSha256.equalsIgnoreCase(computedSha256)) {
+                //noinspection ResultOfMethodCallIgnored
+                zipFile.delete();
+                dispatchUpdateProgressEvent("error", 0, 0L, 0L, 0L, -1, computedSha256, false, false, "ota_sha256_mismatch");
+                return;
+            }
+
+            // Prepare clean extraction folder & hydrate heavy local static assets (audio/, data/, icons/) from APK (0 network bytes!)
+            deleteRecursive(targetDir);
+            if (!targetDir.mkdirs()) {
+                throw new IllegalStateException("ota_mkdir_failed");
+            }
+            AssetManager am = getAssets();
+            copyAssetTreeToDir(am, "public/audio", new File(targetDir, "audio"));
+            copyAssetTreeToDir(am, "public/data", new File(targetDir, "data"));
+            copyAssetTreeToDir(am, "public/icons", new File(targetDir, "icons"));
+
+            // Extract OTA zip with strict zip-slip canonical path verification
+            String canonicalTarget = targetDir.getCanonicalPath() + File.separator;
+            try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zipFile), 131072))) {
+                ZipEntry entry;
+                while ((entry = zis.getNextEntry()) != null) {
+                    if (updateDownloadCancelled.get()) {
+                        throw new InterruptedException("cancelled");
+                    }
+                    File outFile = new File(targetDir, entry.getName());
+                    if (!outFile.getCanonicalPath().startsWith(canonicalTarget)) {
+                        throw new SecurityException("zip_slip_blocked");
+                    }
+                    if (entry.isDirectory()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        outFile.mkdirs();
+                    } else {
+                        File parent = outFile.getParentFile();
+                        if (parent != null && !parent.exists()) {
+                            //noinspection ResultOfMethodCallIgnored
+                            parent.mkdirs();
+                        }
+                        try (java.io.BufferedOutputStream fos = new java.io.BufferedOutputStream(new FileOutputStream(outFile), 65536)) {
+                            int r;
+                            while ((r = zis.read(buf)) != -1) {
+                                fos.write(buf, 0, r);
+                            }
+                            fos.flush();
+                        }
+                    }
+                    zis.closeEntry();
+                }
+            }
+            //noinspection ResultOfMethodCallIgnored
+            zipFile.delete();
+
+            File indexFile = new File(targetDir, "index.html");
+            if (!indexFile.exists() || indexFile.length() <= 0L) {
+                deleteRecursive(targetDir);
+                throw new IllegalStateException("ota_missing_index_html");
+            }
+
+            // Cleanup older OTA versions to save storage
+            File[] siblings = otaRoot.listFiles();
+            if (siblings != null) {
+                for (File sib : siblings) {
+                    if (!sib.getAbsolutePath().equals(targetDir.getAbsolutePath())) {
+                        deleteRecursive(sib);
+                    }
+                }
+            }
+
+            stagedOtaDirPath = targetDir.getAbsolutePath();
+            stagedOtaVersion = targetVersion;
+
+            dispatchUpdateProgressEvent(
+                "ota-ready",
+                100,
+                downloaded,
+                totalBytes > 0L ? totalBytes : downloaded,
+                0L,
+                0,
+                computedSha256,
+                true,
+                true,
+                ""
+            );
+        } catch (InterruptedException cancelled) {
+            //noinspection ResultOfMethodCallIgnored
+            zipFile.delete();
+            dispatchUpdateProgressEvent("cancelled", 0, 0L, 0L, 0L, -1, "", false, false, "");
+        } catch (Throwable err) {
+            //noinspection ResultOfMethodCallIgnored
+            zipFile.delete();
+            dispatchUpdateProgressEvent(
+                "error",
+                0,
+                0L,
+                0L,
+                0L,
+                -1,
+                "",
+                false,
+                false,
+                err.getMessage() != null ? err.getMessage() : "ota_download_failed"
             );
         } finally {
             if (conn != null) {
