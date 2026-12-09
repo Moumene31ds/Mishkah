@@ -42,6 +42,7 @@ import {
   RotateCcw,
   Scale,
   Search,
+  Share,
   ShieldCheck,
   SkipBack,
   SkipForward,
@@ -49,6 +50,7 @@ import {
   Smartphone,
   Sparkles,
   Square,
+  Sun,
   Timer,
   Users,
   Volume2,
@@ -590,6 +592,34 @@ function MishkahWorkspace() {
   const [clipboardClearSec, setClipboardClearSec] = useState(0);
   const [dailyAyahCollapsed, setDailyAyahCollapsed] = useState(true);
   const [headerToolsOpen, setHeaderToolsOpen] = useState(false);
+  const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark');
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('mishkah_theme_mode');
+      if (saved === 'light' || saved === 'dark') {
+        setThemeMode(saved);
+        document.documentElement.setAttribute('data-theme', saved);
+        document.documentElement.classList.toggle('mishkah-light', saved === 'light');
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const handleToggleThemeMode = useCallback(() => {
+    setThemeMode((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        window.localStorage.setItem('mishkah_theme_mode', next);
+        document.documentElement.setAttribute('data-theme', next);
+        document.documentElement.classList.toggle('mishkah-light', next === 'light');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
   const [liveUpdateState, setLiveUpdateState] = useState<LiveUpdateState>(() =>
     liveUpdateEngine.getState()
   );
@@ -2862,10 +2892,9 @@ function MishkahWorkspace() {
       navAria: t.dock.navAria,
       home: L('الرئيسية', 'Accueil', 'Home'),
       quran: t.dock.quran,
-      qibla: t.dock.qibla,
+      qibla: L('القبلة', 'Qibla', 'Qibla'),
       majlis: t.dock.majlis,
       companion: t.dock.companion,
-      muezzin: t.dock.muezzin,
     }),
     [t.dock, L]
   );
@@ -2882,7 +2911,6 @@ function MishkahWorkspace() {
     if (activeSheet === 'qibla') return 'qibla';
     if (activeSheet === 'majlis') return 'majlis';
     if (activeSheet === 'worship') return 'worship';
-    if (activeSheet === 'muezzin' || activeSheet === 'alerts') return 'muezzin';
     return 'home';
   }, [activeSheet]);
   const handleEmergencyWipe = useCallback(async () => {
@@ -3651,15 +3679,17 @@ function MishkahWorkspace() {
   );
 
   return (
+    <>
     <div
       style={
         isSheetWithPersistentDock
           ? ({
-              '--dock-clearance': 'calc(4.75rem + var(--safe-bottom))',
+              '--dock-clearance': 'calc(5.25rem + var(--safe-bottom))',
             } as React.CSSProperties)
           : undefined
       }
-      className={`relative min-h-[100dvh] w-full flex flex-col justify-between overflow-x-hidden safe-area-shell ${
+      data-high-contrast={securityConfig.highContrastGlass ? 'true' : undefined}
+      className={`mishkah-app-shell ${
         securityConfig.highContrastGlass ? 'mishkah-high-contrast' : ''
       }`}
     >
@@ -4109,8 +4139,10 @@ function MishkahWorkspace() {
         </>
       )}
 
+      {/* Isolated Scrollable App Content (cards pass visibly behind the Liquid Glass dock) */}
+      <div className="app-scroll-content">
       {/* Top Navigation & Primary App Shell */}
-      <div className="relative z-20 w-full max-w-5xl mx-auto px-2.5 sm:px-6 pt-2 sm:pt-3.5 flex flex-col items-center gap-2">
+      <div className="mishkah-top-header-safe relative z-20 w-full max-w-5xl mx-auto px-2.5 sm:px-6 flex flex-col items-center gap-2">
         {/* iOS 18 / iOS 26 Dynamic Island Pro Live Prayer, Audio & Taptic Tasbih Capsule */}
         {!focusMode && mounted && (showIslandOverride ?? isIOSDevice) && (
           <IOSDynamicIslandBar
@@ -4331,8 +4363,8 @@ function MishkahWorkspace() {
                 </div>
               </div>
 
-              {/* Row 2: Single Uncluttered 5-Pill Primary Bar (Search · AI · Alerts · Ambient · Tools Studio) */}
-              <div className="grid grid-cols-5 sm:flex sm:flex-wrap sm:items-center sm:justify-center gap-1.5">
+              {/* Row 2: Uncluttered Primary Control Bar (Search · AI · Alerts · Muezzin · Ambient · Tools Studio) */}
+              <div className="grid grid-cols-3 sm:flex sm:flex-wrap sm:items-center sm:justify-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -4388,6 +4420,33 @@ function MishkahWorkspace() {
                       ? L('المسجد', 'Mosquée', 'Quiet')
                       : L('تنبيهات', 'Alertes', 'Alerts')}
                   </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHeaderToolsOpen(false);
+                    handleOpenMuezzin();
+                  }}
+                  onPointerEnter={() => void loadMuezzinModal()}
+                  aria-label={t.dock.muezzin}
+                  className={`relative inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 min-h-[34px] rounded-full text-[11px] font-bold border active:scale-95 transition touch-manipulation ${
+                    audioOverlay.isAdhanPlaying || activeSheet === 'muezzin'
+                      ? 'bg-amber-500/28 border-amber-300/55 text-amber-50'
+                      : 'bg-white/10 hover:bg-white/20 border-white/20 text-white'
+                  }`}
+                >
+                  <Volume2 className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span className="truncate">{t.dock.muezzin}</span>
+                  {audioOverlay.isAdhanPlaying && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1 end-1.5 flex h-2 w-2"
+                    >
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-300" />
+                    </span>
+                  )}
                 </button>
 
                 <button
@@ -4479,6 +4538,28 @@ function MishkahWorkspace() {
                       >
                         <Maximize2 className="w-3.5 h-3.5 text-indigo-200 shrink-0" />
                         <span className="truncate">{t.header.focusLabel}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleToggleThemeMode}
+                        aria-pressed={themeMode === 'light'}
+                        className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-bold transition touch-manipulation ${
+                          themeMode === 'light'
+                            ? 'bg-amber-400/25 border-amber-300/50 text-amber-50'
+                            : 'bg-white/8 hover:bg-white/18 border-white/15 text-white'
+                        }`}
+                      >
+                        {themeMode === 'light' ? (
+                          <Sun className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                        ) : (
+                          <Moon className="w-3.5 h-3.5 text-sky-200 shrink-0" />
+                        )}
+                        <span className="truncate">
+                          {themeMode === 'light'
+                            ? L('الوضع الفاتح', 'Clair', 'Light')
+                            : L('الوضع الداكن', 'Sombre', 'Dark')}
+                        </span>
                       </button>
 
                       <button
@@ -4623,7 +4704,7 @@ function MishkahWorkspace() {
 
       {/* Main Content Foreground Hero Stage */}
       <div
-        className={`relative z-10 flex-1 w-full mx-auto px-2.5 sm:px-6 pt-1 sm:pt-2 pb-[calc(5rem+var(--safe-bottom))] flex flex-col items-center justify-center gap-1.5 sm:gap-2.5 ${
+        className={`relative z-10 flex-1 w-full mx-auto px-2.5 sm:px-6 pt-1 sm:pt-2 pb-2 flex flex-col items-center justify-center gap-1.5 sm:gap-2.5 ${
           foldable.isDualBook
             ? 'max-w-6xl'
             : foldable.isCoverCompact
@@ -4631,49 +4712,6 @@ function MishkahWorkspace() {
               : 'max-w-5xl'
         }`}
       >
-
-        {/* Auto-Detected iOS / iPadOS Safari Install & Background Alerts Pill */}
-        {!focusMode && showIOSInstallBanner && (
-          <LiquidGlassSurface
-            radiusPx={20}
-            layerOrder={2}
-            className="w-full max-w-3xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 border border-amber-300/40"
-          >
-            <div className="flex items-center gap-2 text-xs text-amber-100 min-w-0 flex-1">
-              <Smartphone className="w-4 h-4 text-amber-300 shrink-0" />
-              <span className="leading-snug">
-                {L(
-                  'ثبّت «مِشكاة» على الشاشة الرئيسية للآيفون من Safari لملء الشاشة وتفعيل إشعارات الصلاة وتقويم آبل.',
-                  'Installez « Mishkah » sur l’écran d’accueil depuis Safari pour le plein écran et les alertes iOS.',
-                  'Add Mishkah to your iPhone Home Screen in Safari for full-screen Liquid Glass & iOS prayer alerts.'
-                )}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setIosStudioInitialTab('install');
-                  setActiveSheet('ios');
-                }}
-                className="px-3 py-1.5 min-h-[34px] rounded-full bg-amber-400/25 hover:bg-amber-400/35 border border-amber-300/50 text-[11px] font-extrabold text-amber-50 transition touch-manipulation"
-              >
-                {L('طريقة التثبيت', 'Installer', 'How to Install')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  snoozeIOSSafariInstallBanner(5);
-                  setShowIOSInstallBanner(false);
-                }}
-                aria-label={L('تأجيل', 'Fermer', 'Dismiss')}
-                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition touch-manipulation"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </LiquidGlassSurface>
-        )}
 
         {/* Travel & Qasr Distance Banner (> 82km from home) */}
         {!focusMode && travelBanner && (
@@ -5050,28 +5088,7 @@ function MishkahWorkspace() {
             </LiquidGlassSurface>
           </div>
         )}
-
-      {/* Ultra-Modern Floating VisionOS / iOS 26 Liquid Glass Bottom Dock */}
-      {!focusMode && activeSheet !== 'standby' && (isAdminUser || siteControl?.showBottomDock !== false) && (
-        <ModernBottomDock
-          activeTab={activeDockTab}
-          dir={dir}
-          labels={modernDockLabels}
-          isQuranPlaying={audioOverlay.isQuranPlaying}
-          isAdhanPlaying={audioOverlay.isAdhanPlaying}
-          onSelectHome={handleOpenHome}
-          onSelectQuran={handleOpenQuran}
-          onSelectQibla={handleOpenQibla}
-          onSelectMajlis={handleOpenMajlis}
-          onSelectWorship={handleOpenWorship}
-          onSelectMuezzin={handleOpenMuezzin}
-          onPreloadQuran={loadSmartQuranSheet}
-          onPreloadQibla={loadARQiblaCompass}
-          onPreloadMajlis={loadMajlisRoom}
-          onPreloadWorship={loadWorshipCompanionModal}
-          onPreloadMuezzin={loadMuezzinModal}
-        />
-      )}
+      </div>{/* End .app-scroll-content */}
 
       {/* Keep-Alive Zero-Lag Instant Sheets & Modals (mounted once on first visit, toggled in <0.5ms via GPU/display) */}
       {(visitedSheets.has('muezzin') || activeSheet === 'muezzin') && (
@@ -5498,6 +5515,77 @@ function MishkahWorkspace() {
         />
       )}
     </div>
+
+    {/* Dismissible Floating Liquid Glass iOS Safari "Add to Home Screen" Hint Toast (above dock) */}
+    {!focusMode &&
+      !isPinScreenVisible &&
+      !adhanWakeEvent &&
+      !windowPrivacyVeil &&
+      activeSheet === 'none' &&
+      showIOSInstallBanner && (
+        <div
+          role="status"
+          dir={dir}
+          className="mishkah-ios-install-toast px-3.5 py-2.5 flex items-center justify-between gap-2.5"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setIosStudioInitialTab('install');
+              setActiveSheet('ios');
+            }}
+            className="flex items-center gap-2.5 min-w-0 flex-1 text-start"
+          >
+            <span className="w-8 h-8 rounded-full bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-amber-300 shrink-0">
+              <Share className="w-4 h-4" />
+            </span>
+            <span className="text-[11.5px] leading-snug font-semibold">
+              {L(
+                'لتجربة ملء الشاشة الأصلية: اضغط على مشاركة ← «إضافة إلى الصفحة الرئيسية»',
+                'Plein écran natif : touchez Partager → « Sur l’écran d’accueil »',
+                'For full-screen native mode: tap Share → “Add to Home Screen”'
+              )}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              snoozeIOSSafariInstallBanner(5);
+              setShowIOSInstallBanner(false);
+            }}
+            aria-label={L('إغلاق', 'Fermer', 'Dismiss')}
+            className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0 opacity-80 hover:opacity-100 transition"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+    {/* Authentic iOS Liquid Glass Detached Bottom Dock (<nav> directly outside any transform/overflow:hidden parent) */}
+    {!focusMode &&
+      !isPinScreenVisible &&
+      !adhanWakeEvent &&
+      !windowPrivacyVeil &&
+      activeSheet !== 'standby' &&
+      activeSheet !== 'spotlight' &&
+      (isAdminUser || siteControl?.showBottomDock !== false) && (
+        <ModernBottomDock
+          activeTab={activeDockTab}
+          dir={dir}
+          labels={modernDockLabels}
+          isQuranPlaying={audioOverlay.isQuranPlaying}
+          onSelectHome={handleOpenHome}
+          onSelectQuran={handleOpenQuran}
+          onSelectQibla={handleOpenQibla}
+          onSelectMajlis={handleOpenMajlis}
+          onSelectWorship={handleOpenWorship}
+          onPreloadQuran={loadSmartQuranSheet}
+          onPreloadQibla={loadARQiblaCompass}
+          onPreloadMajlis={loadMajlisRoom}
+          onPreloadWorship={loadWorshipCompanionModal}
+        />
+      )}
+    </>
   );
 }
 

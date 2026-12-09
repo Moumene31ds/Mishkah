@@ -35,6 +35,7 @@
   [role="button"],
   a {
     touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
@@ -451,46 +452,211 @@ input[type="range"]::-moz-range-thumb {
   transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* Ultra-Modern Floating VisionOS / iOS 26 Liquid Glass Bottom Dock (120fps Compositor-Only) */
-.mishkah-modern-dock {
-  background: linear-gradient(
-    180deg,
-    rgba(16, 23, 44, 0.86) 0%,
-    rgba(7, 11, 24, 0.93) 100%
-  );
-  -webkit-backdrop-filter: saturate(170%) blur(10px);
-  backdrop-filter: saturate(170%) blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.20);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.30),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-    0 16px 38px -6px rgba(0, 0, 0, 0.68),
-    0 4px 14px rgba(0, 0, 0, 0.40);
-  transform: translate3d(0, 0, 0);
-  contain: layout style;
+/* ============================================================================
+   Maximum iOS Web / Safari PWA Native Shell & Authentic Liquid Glass Bottom Dock
+   ============================================================================ */
+
+/* Zero-Jitter Safari Scroll Lock (Anti-Rubber-Band) */
+.mishkah-app-shell {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  display: flex;
+  flex-direction: column;
 }
 
-.mishkah-high-contrast .mishkah-modern-dock {
-  background: rgba(4, 7, 17, 0.94);
+/* Isolated Inner Scroll Container so cards pass visibly behind the glass dock */
+.app-scroll-content {
+  position: relative;
+  z-index: 10;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  padding-bottom: 115px;
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* Top Header Safe-Area Inset for iPhone Notch / Dynamic Island & Android StatusBar */
+.mishkah-top-header-safe {
+  padding-top: calc(12px + max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)));
+}
+
+/* Detached Full-Pill iOS Liquid Glass Bottom Dock (Dark & Light Adaptive) */
+.mishkah-liquid-dock {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  max-width: 420px;
+  height: 64px;
+  margin: 0 auto;
+  border-radius: 9999px;
+  z-index: 9999;
+  /* Android Capacitor APK bottom placement */
+  bottom: calc(14px + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)));
+  /* Dark Mode (Mishkah Default) Multi-Layer Refractive Glass */
+  background: rgba(20, 25, 36, 0.52);
+  -webkit-backdrop-filter: blur(30px) saturate(210%);
+  backdrop-filter: blur(30px) saturate(210%);
+  border: 0.5px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.38),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  padding: 0 8px;
+  box-sizing: border-box;
+  transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+/* iOS Web / Safari PWA flush balanced placement right above Home Indicator */
+@supports (-webkit-touch-callout: none) {
+  .mishkah-liquid-dock {
+    bottom: calc(6px + env(safe-area-inset-bottom, 10px));
+  }
+}
+
+.mishkah-high-contrast ~ .mishkah-liquid-dock,
+[data-high-contrast="true"] .mishkah-liquid-dock {
+  background: rgba(10, 14, 24, 0.88);
   border-color: rgba(255, 255, 255, 0.34);
 }
 
-.mishkah-dock-slider {
-  will-change: transform;
-  transition: transform 280ms cubic-bezier(0.22, 1.18, 0.36, 1);
-}
-
-.ios-device .ios-dock-pill {
-  -webkit-backdrop-filter: saturate(170%) blur(10px);
-  backdrop-filter: saturate(170%) blur(10px);
+/* Light Mode: Bright iOS Frosted Glass */
+[data-theme="light"] .mishkah-liquid-dock,
+.mishkah-light .mishkah-liquid-dock {
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(30px) saturate(210%);
+  backdrop-filter: blur(30px) saturate(210%);
+  border: 0.5px solid rgba(255, 255, 255, 0.65);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    inset 0 0 22px rgba(255, 255, 255, 0.04),
-    0 18px 46px rgba(0, 0, 0, 0.55);
+    0 16px 36px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 1px rgba(15, 23, 42, 0.06);
 }
 
-.ios-standalone .ios-dock-nav {
-  padding-bottom: max(0.5rem, calc(var(--safe-bottom) * 0.55));
+/* Dock Tab Items: Zero-Delay Touch + iOS Spring Physics */
+.mishkah-dock-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 52px;
+  padding: 0 2px;
+  border-radius: 9999px;
+  background: transparent;
+  border: none;
+  color: rgba(248, 250, 252, 0.72);
+  font-family: -apple-system, BlinkMacSystemFont, var(--font-cairo), sans-serif;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: pointer;
+  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), color 180ms ease;
+}
+
+.mishkah-dock-tab:active {
+  transform: scale(0.86);
+  transition-duration: 90ms;
+}
+
+.mishkah-dock-tab[data-active="true"] {
+  color: #F4C44E;
+}
+
+.mishkah-dock-tab-icon {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+  transition: filter 200ms ease, transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mishkah-dock-tab[data-active="true"] .mishkah-dock-tab-icon {
+  filter: drop-shadow(0 0 10px rgba(244, 196, 78, 0.6));
+}
+
+.mishkah-dock-tab-label {
+  font-size: 11px;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mishkah-dock-tab[data-active="true"] .mishkah-dock-tab-label {
+  font-weight: 700;
+}
+
+/* Light Mode Tab Colors: Dark Slate (#1E293B) + Emerald/Gold Active Accent */
+[data-theme="light"] .mishkah-dock-tab,
+.mishkah-light .mishkah-dock-tab {
+  color: #1E293B;
+}
+
+[data-theme="light"] .mishkah-dock-tab[data-active="true"],
+.mishkah-light .mishkah-dock-tab[data-active="true"] {
+  color: #059669;
+}
+
+[data-theme="light"] .mishkah-dock-tab[data-active="true"] .mishkah-dock-tab-icon,
+.mishkah-light .mishkah-dock-tab[data-active="true"] .mishkah-dock-tab-icon {
+  filter: drop-shadow(0 0 10px rgba(5, 150, 105, 0.45));
+}
+
+/* Dismissible Floating Liquid Glass iOS Safari Install Hint Toast Above Dock */
+.mishkah-ios-install-toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  max-width: 420px;
+  margin: 0 auto;
+  z-index: 9998;
+  bottom: calc(88px + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)));
+  border-radius: 22px;
+  background: rgba(20, 25, 36, 0.66);
+  -webkit-backdrop-filter: blur(28px) saturate(210%);
+  backdrop-filter: blur(28px) saturate(210%);
+  border: 0.5px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.36),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+}
+
+@supports (-webkit-touch-callout: none) {
+  .mishkah-ios-install-toast {
+    bottom: calc(80px + env(safe-area-inset-bottom, 10px));
+  }
+}
+
+[data-theme="light"] .mishkah-ios-install-toast,
+.mishkah-light .mishkah-ios-install-toast {
+  background: rgba(255, 255, 255, 0.78);
+  border: 0.5px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 14px 32px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.92);
+  color: #1E293B;
 }
 
 /* Static optical glow on Dynamic Island (eliminates continuous box-shadow main-thread repaints) */

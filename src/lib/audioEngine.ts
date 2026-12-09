@@ -196,7 +196,24 @@ class MishkahAudioEngine {
       if (stateStr === 'suspended' || stateStr === 'interrupted') {
         void ctx.resume().catch(() => {});
       }
+      // Play a 1-sample silent buffer on first gesture to guarantee iOS Safari WebKit audio unlock
+      try {
+        const silentBuf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch {
+        // Ignore if already unlocked or restricted
+      }
     };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('touchstart', unlock, {
+        once: true,
+        capture: true,
+        passive: true,
+      });
+    }
     window.addEventListener('touchend', unlock, { capture: true, passive: true });
     window.addEventListener('click', unlock, { capture: true, passive: true });
     window.addEventListener('keydown', unlock, { capture: true, passive: true });
