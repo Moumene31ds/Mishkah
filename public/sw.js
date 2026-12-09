@@ -1,5 +1,5 @@
-/* Mishkah Offline-First Service Worker v7.0.1 (iOS 18/26 Liquid Glass PWA Polish, Edge-Swipe Back, Dynamic Type & Reduced Transparency) */
-const VERSION = 'mishkah-v7.0.1';
+/* Mishkah Offline-First Service Worker v7.0.2 (Modern Liquid Glass Crystal Crescent & Pearly Star App Icon) */
+const VERSION = 'mishkah-v7.0.2';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
 const RUNTIME_QURAN = `quran-api-${VERSION}`;

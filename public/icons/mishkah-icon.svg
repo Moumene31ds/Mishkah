@@ -1,24 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="35%" r="70%">
-      <stop offset="0%" stop-color="#172546"/>
-      <stop offset="55%" stop-color="#0a1022"/>
+    <radialGradient id="bg" cx="50%" cy="46%" r="65%">
+      <stop offset="0%" stop-color="#121c36"/>
+      <stop offset="60%" stop-color="#080d1c"/>
       <stop offset="100%" stop-color="#05070e"/>
     </radialGradient>
-    <linearGradient id="glass" x1="20%" y1="10%" x2="80%" y2="90%">
-      <stop offset="0%" stop-color="#fff4d6" stop-opacity="0.95"/>
-      <stop offset="48%" stop-color="#e6b980" stop-opacity="0.88"/>
-      <stop offset="100%" stop-color="#60d5b5" stop-opacity="0.72"/>
+    <linearGradient id="crystal" x1="25%" y1="15%" x2="72%" y2="88%">
+      <stop offset="0%" stop-color="#fff6db"/>
+      <stop offset="42%" stop-color="#f2c98a"/>
+      <stop offset="78%" stop-color="#6ee7cf"/>
+      <stop offset="100%" stop-color="#3bbba4"/>
     </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="46%" r="36%">
-      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.55"/>
-      <stop offset="100%" stop-color="#fde68a" stop-opacity="0"/>
+    <linearGradient id="starGrad" x1="20%" y1="15%" x2="80%" y2="85%">
+      <stop offset="0%" stop-color="#fffbeb"/>
+      <stop offset="55%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#eab676"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.32"/>
+      <stop offset="60%" stop-color="#5eead4" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#05070e" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="512" height="512" rx="116" fill="url(#bg)"/>
-  <circle cx="256" cy="242" r="185" fill="url(#glow)"/>
-  <circle cx="256" cy="256" r="158" stroke="url(#glass)" stroke-width="5" stroke-opacity="0.32"/>
-  <path d="M294 128c-66 18-114 78-114 149 0 85 69 154 154 154 34 0 65-11 91-30-26 9-54 10-82 1-69-22-111-94-94-165 11-44 37-81 71-104-9-2-17-4-26-5z" fill="url(#glass)"/>
-  <circle cx="322" cy="184" r="16" fill="#fef3c7"/>
-  <circle cx="256" cy="256" r="196" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
+  <circle cx="256" cy="256" r="210" fill="url(#glow)"/>
+  <!-- Crystal Crescent -->
+  <path d="M306 112c-84-8-162 52-176 138-14 88 46 171 134 185 52 8 103-10 139-45-35 16-75 20-115 8-77-23-121-104-98-181 17-56 64-95 116-105z" fill="url(#crystal)"/>
+  <path d="M294 122c-74-3-141 51-153 127-12 77 39 150 116 162 41 6 82-5 114-27-33 12-70 13-105 2-71-22-111-97-89-168 15-49 56-84 117-96z" stroke="#ffffff" stroke-opacity="0.45" stroke-width="3" fill="none"/>
+  <!-- 4-Point Pearly Star (Kawkab Durri) -->
+  <path d="M312 184 L329 231 L376 248 L329 265 L312 312 L295 265 L248 248 L295 231 Z" fill="url(#starGrad)"/>
+  <path d="M312 198 L324 236 L362 248 L324 260 L312 298 L300 260 L262 248 L300 236 Z" fill="#ffffff" fill-opacity="0.55"/>
 </svg>
