@@ -489,6 +489,48 @@ export function getBundledQuranIndexSync(): BundledQuranIndex | null {
   return bundledQuranSyncCache;
 }
 
+function yieldToMainThread(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.setTimeout(resolve, 0);
+    } else {
+      resolve();
+    }
+  });
+}
+
+export async function prewarmOfflineDatabase(): Promise<boolean> {
+  if (typeof window === 'undefined' || !db) return false;
+  try {
+    if (!db.isOpen()) {
+      await db.open();
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function prewarmTafsirData(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (!bundledTafsirPromise) {
+      bundledTafsirPromise = fetch('/data/tafsir-muyassar.json', { cache: 'force-cache' })
+        .then((res) => (res.ok ? (res.json() as Promise<string[]>) : null))
+        .catch(() => null);
+    }
+    const list = await bundledTafsirPromise;
+    if (!list) {
+      bundledTafsirPromise = null;
+      return false;
+    }
+    return true;
+  } catch {
+    bundledTafsirPromise = null;
+    return false;
+  }
+}
+
 export function prewarmNavigationData(): void {
   if (typeof window === 'undefined') return;
   void getBundledQuranIndex();
@@ -511,6 +553,7 @@ export async function getBundledQuranIndex(): Promise<BundledQuranIndex | null> 
       const allVerses: QuranVerse[] = [];
       const sajdaVerses: QuranVerse[] = [];
 
+      let processedSurahs = 0;
       for (const s of surahs) {
         const sList: QuranVerse[] = [];
         for (const tuple of s.ayahs) {
@@ -529,6 +572,11 @@ export async function getBundledQuranIndex(): Promise<BundledQuranIndex | null> 
           else byJuz.set(v.juzNumber, [v]);
         }
         bySurah.set(s.id, sList);
+        processedSurahs += 1;
+        // Yield periodically so 60 FPS animations and boot progress stay silky smooth
+        if (processedSurahs % 18 === 0) {
+          await yieldToMainThread();
+        }
       }
 
       const built: BundledQuranIndex = {

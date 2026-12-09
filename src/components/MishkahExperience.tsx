@@ -220,6 +220,14 @@ const DuaWirdAcademyModal = dynamic(loadDuaWirdAcademyModal, { ssr: false });
 const StudioJournalCosmicModal = dynamic(loadStudioJournalCosmicModal, { ssr: false });
 import { MaintenanceGateOverlay } from '@/components/MaintenanceGateOverlay';
 import { GlobalBroadcastOverlay } from '@/components/GlobalBroadcastOverlay';
+import { BootPreloaderOverlay } from '@/components/BootPreloaderOverlay';
+import {
+  detectBootHardwareTier,
+  runSmartBootPreload,
+  scheduleBackgroundHydration,
+  type BootModuleTask,
+  type BootProgressSnapshot,
+} from '@/lib/bootPreloader';
 import { getNativePlatform } from '@/lib/nativeBridge';
 import {
   DEFAULT_GLOBAL_ADMIN_CONFIG,
@@ -294,7 +302,6 @@ import {
   getTodayDateKey,
   getWorshipDayLog,
   incrementDailyTasbihLog,
-  prewarmNavigationData,
   recordSpiritualActivityHour,
   saveMonthlyPrayerCache,
   saveZakatState,
@@ -479,6 +486,15 @@ function MishkahWorkspace() {
   } = useLiquidGlass();
 
   const [mounted, setMounted] = useState(false);
+  const [bootPhase, setBootPhase] = useState<'loading' | 'exiting' | 'done'>('loading');
+  const [bootSnapshot, setBootSnapshot] = useState<BootProgressSnapshot>(() => ({
+    progress: 0,
+    stage: 'init',
+    tier: detectBootHardwareTier(),
+    completedTasks: 0,
+    totalTasks: 1,
+    elapsedMs: 0,
+  }));
   const [now, setNow] = useState<Date>(() => new Date('2026-03-15T12:00:00Z'));
   const [khushuMinutes, setKhushuMinutes] = useState<number>(15);
   const [khushuRemainingSec, setKhushuRemainingSec] = useState(15 * 60);
@@ -1062,59 +1078,80 @@ function MishkahWorkspace() {
 
   // Cooperative Idle Preloader: warms top primary sheets one-by-one ONLY during genuine browser idle slices
   // (after initial hydration & WebGL settle, skipping on Save-Data networks so startup INP/TBT is 0ms!)
+  const bootSkipTimerRef = useRef<number | null>(null);
+  const bootDismissedRef = useRef(false);
+
+  const finishBootTransition = useCallback(() => {
+    if (bootDismissedRef.current) return;
+    bootDismissedRef.current = true;
+    setBootPhase('exiting');
+    if (bootSkipTimerRef.current !== null) {
+      window.clearTimeout(bootSkipTimerRef.current);
+    }
+    bootSkipTimerRef.current = window.setTimeout(() => {
+      setBootPhase('done');
+    }, 320);
+  }, []);
+
+  // Tier-1 Smart Boot Preloader (before entry) + Tier-2 Silent Background Hydration (after entry)
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const navConn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (navConn?.saveData) return;
+    const controller = new AbortController();
+    let cancelTier2: (() => void) | null = null;
 
-    let cancelled = false;
-    let bootDelayTimer: number | null = null;
-    let idleHandle: number | null = null;
-
-    const tasks: Array<() => unknown> = [
-      () => prewarmNavigationData(),
-      () => loadSmartQuranSheet(),
-      () => loadWorshipCompanionModal(),
-      () => loadMuezzinModal(),
-      () => loadARQiblaCompass(),
-      () => loadSpotlightModal(),
+    const moduleTasks: BootModuleTask[] = [
+      { id: 'quran-sheet', priority: 'core', weight: 14, run: () => loadSmartQuranSheet() },
+      { id: 'worship', priority: 'core', weight: 12, run: () => loadWorshipCompanionModal() },
+      { id: 'qibla', priority: 'core', weight: 9, run: () => loadARQiblaCompass() },
+      { id: 'muezzin', priority: 'core', weight: 8, run: () => loadMuezzinModal() },
+      { id: 'majlis', priority: 'core', weight: 8, run: () => loadMajlisRoom() },
+      { id: 'spotlight', priority: 'core', weight: 7, run: () => loadSpotlightModal() },
+      { id: 'night-hijri', priority: 'enhanced', weight: 6, run: () => loadNightAndHijriModal() },
+      { id: 'sunnah', priority: 'enhanced', weight: 6, run: () => loadSunnahAndManasikModal() },
+      { id: 'location', priority: 'enhanced', weight: 5, run: () => loadLocationManagerModal() },
+      { id: 'sakinah', priority: 'enhanced', weight: 5, run: () => loadSakinahSanctuaryModal() },
+      { id: 'dua-wird', priority: 'enhanced', weight: 5, run: () => loadDuaWirdAcademyModal() },
     ];
 
-    type IdleWin = Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    const w = window as IdleWin;
+    void runSmartBootPreload({
+      moduleTasks,
+      signal: controller.signal,
+      onProgress: (snap) => {
+        setBootSnapshot(snap);
+      },
+    }).then((tier) => {
+      if (controller.signal.aborted) return;
+      finishBootTransition();
 
-    const scheduleNext = (idx: number) => {
-      if (cancelled || idx >= tasks.length) return;
-      const runStep = () => {
-        if (cancelled) return;
-        if (typeof document !== 'undefined' && document.hidden) return;
-        try {
-          void tasks[idx]();
-        } catch {
-          // Ignore background prewarm error
-        }
-        bootDelayTimer = window.setTimeout(() => scheduleNext(idx + 1), 220);
-      };
-      if (typeof w.requestIdleCallback === 'function') {
-        idleHandle = w.requestIdleCallback(runStep, { timeout: 3000 });
-      } else {
-        bootDelayTimer = window.setTimeout(runStep, 320);
-      }
-    };
+      const secondaryTasks: Array<() => Promise<unknown>> = [
+        ...(tier !== 'ultra'
+          ? [
+              () => loadNightAndHijriModal(),
+              () => loadSunnahAndManasikModal(),
+              () => loadLocationManagerModal(),
+              () => loadSakinahSanctuaryModal(),
+              () => loadDuaWirdAcademyModal(),
+            ]
+          : []),
+        () => loadSmartNotificationsModal(),
+        () => loadInsightsAndLegacyModal(),
+        () => loadStudioJournalCosmicModal(),
+        () => loadBackdropCustomizerModal(),
+        () => loadSecurityVaultModal(),
+        () => loadGoogleAccountModal(),
+      ];
 
-    bootDelayTimer = window.setTimeout(() => scheduleNext(0), 1600);
+      cancelTier2 = scheduleBackgroundHydration(secondaryTasks, tier);
+    });
 
     return () => {
-      cancelled = true;
-      if (bootDelayTimer !== null) window.clearTimeout(bootDelayTimer);
-      if (idleHandle !== null && typeof w.cancelIdleCallback === 'function') {
-        w.cancelIdleCallback(idleHandle);
+      controller.abort();
+      if (cancelTier2) cancelTier2();
+      if (bootSkipTimerRef.current !== null) {
+        window.clearTimeout(bootSkipTimerRef.current);
       }
     };
-  }, []);
+  }, [finishBootTransition]);
 
   // Adaptive astronomical ticker: 1s ONLY when Home Lens or StandBy clock is visible; 15s while browsing sheets (ZERO background re-render jank!)
   const needsLiveSecondTicker = activeSheet === 'none' || activeSheet === 'standby';
@@ -5727,6 +5764,16 @@ function MishkahWorkspace() {
           onPreloadQibla={loadARQiblaCompass}
           onPreloadMajlis={loadMajlisRoom}
           onPreloadWorship={loadWorshipCompanionModal}
+        />
+      )}
+
+      {bootPhase !== 'done' && (
+        <BootPreloaderOverlay
+          snapshot={bootSnapshot}
+          exiting={bootPhase === 'exiting'}
+          locale={locale}
+          dir={dir}
+          onSkip={finishBootTransition}
         />
       )}
     </>

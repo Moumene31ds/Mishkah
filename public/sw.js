@@ -1,5 +1,5 @@
-/* Mishkah Offline-First Service Worker v7.0.2 (Modern Liquid Glass Crystal Crescent & Pearly Star App Icon) */
-const VERSION = 'mishkah-v7.0.2';
+/* Mishkah Offline-First Service Worker v7.0.3 (Smart Boot Preloader & Non-Blocking Quran Indexing) */
+const VERSION = 'mishkah-v7.0.3';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
 const RUNTIME_QURAN = `quran-api-${VERSION}`;

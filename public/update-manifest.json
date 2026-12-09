@@ -1,44 +1,44 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-09T19:08:25.670Z",
+  "generatedAt": "2026-12-09T20:41:37.218Z",
   "channels": {
     "stable": {
-      "version": "7.0.2",
-      "versionCode": 702,
+      "version": "7.0.3",
+      "versionCode": 703,
       "channel": "stable",
-      "releasedAt": "2026-12-09T19:08:25.672Z",
+      "releasedAt": "2026-12-09T20:41:37.219Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.0.2 — الأيقونة الزجاجية الكريستالية الجديدة وتحسينات iOS و Android",
-        "fr": "Mishkah v7.0.2 — Nouvelle icône Liquid Glass cristal & améliorations iOS/Android",
-        "en": "Mishkah v7.0.2 — New Liquid Glass Crystal Icon & iOS/Android Polish"
+        "ar": "تحديث مِشكاة v7.0.3 — محرّك التهيئة المسبقة الذكي وسرعة تنقّل فورية",
+        "fr": "Mishkah v7.0.3 — Préchargement intelligent au démarrage & navigation instantanée",
+        "en": "Mishkah v7.0.3 — Smart Boot Preloader Engine & Instant 0ms Navigation"
       },
       "summary": {
-        "ar": "أيقونة تطبيق جديدة وعصرية بتصميم الهلال الكريستالي والكوكب الدرّي بأسلوب الزجاج السائل عبر الويب و Android (الأيقونات المتكيفة و Material You) و iOS (الوضع الداكن والملون)، مع تحسينات السلاسة والواجهة.",
-        "fr": "Nouvelle icône moderne en verre liquide (croissant de cristal et étoile nacrée) pour le Web, Android (Adaptive & Material You) et iOS (Sombre & Teinté), avec améliorations d’interface.",
-        "en": "Brand-new modern Liquid Glass app icon (crystal crescent & pearly star) across Web/PWA, Android Adaptive & Material You, and iOS Dark/Tinted modes, alongside UI polish."
+        "ar": "إضافة محرّك التهيئة المسبقة الذكي قبل الدخول (Smart Boot Preloader) مع فهرسة غير حاجبة للمصحف الشريف وتهيئة صامتة للتفسير والشاشات الثانوية دون أي تغيير في التصميم.",
+        "fr": "Ajout du moteur de préchargement adaptatif au démarrage (Smart Boot Preloader) avec indexation non-bloquante du Coran et préchauffage silencieux en arrière-plan, sans toucher au design.",
+        "en": "Added an adaptive Smart Boot Preloader before entering the app with non-blocking 6,236-verse Quran indexing and silent idle background hydration, keeping the visual design 100% intact."
       },
       "changelog": [
         {
-          "type": "improvement",
-          "ar": "أيقونة جديدة كلياً لتطبيق مِشكاة بتصميم الهلال الكريستالي والنجمة اللؤلؤية بتقنية الزجاج السائل، متوافقة مع الأيقونات المتكيفة (Adaptive) و Material You على Android والوضع الداكن والملوّن على iOS",
-          "fr": "Nouvelle icône cristal en verre liquide compatible Android Adaptive/Material You et iOS Sombre/Teinté",
-          "en": "Brand-new Liquid Glass crystal crescent & pearly star app icon across Web/PWA, Android Adaptive/Material You, and iOS Dark/Tinted"
+          "type": "performance",
+          "ar": "محرّك تهيئة مسبقة ذكي قبل الدخول يتكيّف تلقائياً مع قدرات الجهاز (Ultra / Balanced / Lite) لتجهيز الخطوط والذاكرة المحلية وفهرسة المصحف والشاشات الأساسية مسبقاً",
+          "fr": "Moteur de préchargement adaptatif (Ultra / Balanced / Lite) préparant polices, cache local, index du Coran et écrans principaux avant l'entrée",
+          "en": "Adaptive Smart Boot Preloader (Ultra / Balanced / Lite) prewarming fonts, IndexedDB, Quran index, and core screens before entry"
         },
         {
-          "type": "improvement",
-          "ar": "تحسينات شاملة لتجربة iOS 18/26 Liquid Glass PWA والسحب من الحافة للرجوع ودعم Dynamic Type",
-          "fr": "Améliorations complètes iOS 18/26 Liquid Glass PWA, retour par glissement et Dynamic Type",
-          "en": "Complete iOS 18/26 Liquid Glass PWA polish, edge-swipe back navigation, and Dynamic Type support"
+          "type": "performance",
+          "ar": "فهرسة غير حاجبة لآيات المصحف الشريف (6,236 آية) وتهيئة صامتة في الخلفية للتفسير الميسّر وبقية النوافذ للحفاظ على 60 إطار/ثانية",
+          "fr": "Indexation non-bloquante des 6 236 versets du Coran et préchauffage silencieux du Tafsir et des fenêtres secondaires à 60 ips",
+          "en": "Non-blocking chunked indexing of all 6,236 Quran verses plus silent idle hydration for Tafsir Al-Muyassar and secondary modals"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.0.2/Mishkah-v7.0.2.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.0.3/Mishkah-v7.0.3.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "553beec73f5cc4a0bc3c742eb58c42752c796ec4cf234e59818cf63718187d7b",
-        "fileSizeBytes": 42705757,
+        "sha256": "feb5a3845bb4abdf0f5402c6e59c198b3f888b060955710aed6faa9930ef7772",
+        "fileSizeBytes": 42719771,
         "minSdk": 24
       },
       "ios": {
@@ -47,13 +47,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.0.2",
+        "swVersion": "mishkah-v7.0.3",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.0.2.zip",
-        "sha256": "395eab2fc2ffa303fb3c13caff22576a71243adc35686404dc3a8ce306fc8554",
-        "fileSizeBytes": 1976884,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.0.3.zip",
+        "sha256": "1f3ceea172875f3b9191acfdf7005d28997af8f2c17cbcd3ec6340e672c16177",
+        "fileSizeBytes": 1979730,
         "minNativeVersionCode": 691
       }
     },

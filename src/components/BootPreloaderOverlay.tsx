@@ -1,0 +1,173 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import type { BootProgressSnapshot, BootStageId } from '@/lib/bootPreloader';
+
+interface BootPreloaderOverlayProps {
+  snapshot: BootProgressSnapshot;
+  exiting: boolean;
+  locale: string;
+  dir: 'rtl' | 'ltr';
+  onSkip: () => void;
+}
+
+function getStageLabel(stage: BootStageId, locale: string): string {
+  const isFr = locale === 'fr';
+  const isEn = locale !== 'ar' && locale !== 'ur' && !isFr;
+
+  switch (stage) {
+    case 'init':
+      return isFr
+        ? 'Initialisation du moteur Mishkah…'
+        : isEn
+          ? 'Initializing Mishkah Engine…'
+          : 'جارٍ تشغيل محرّك مِشكاة…';
+    case 'fonts':
+      return isFr
+        ? 'Préparation des polices et de l’interface…'
+        : isEn
+          ? 'Preparing typography & interface…'
+          : 'تجهيز الخطوط والواجهة…';
+    case 'storage':
+      return isFr
+        ? 'Connexion au cache local et aux horaires…'
+        : isEn
+          ? 'Warming offline cache & prayer schedule…'
+          : 'تهيئة الذاكرة المحلية والمواقيت…';
+    case 'quran':
+      return isFr
+        ? 'Indexation du Saint Coran (6 236 versets)…'
+        : isEn
+          ? 'Indexing Holy Quran (6,236 verses)…'
+          : 'فهرسة المصحف الشريف (6,236 آية)…';
+    case 'modules':
+      return isFr
+        ? 'Préchargement des écrans essentiels…'
+        : isEn
+          ? 'Preloading core screens for 0ms navigation…'
+          : 'تحميل الشاشات الأساسية لتنقل فوري…';
+    case 'tafsir':
+      return isFr
+        ? 'Préparation du Tafsir Al-Muyassar…'
+        : isEn
+          ? 'Warming offline Tafsir Al-Muyassar…'
+          : 'تجهيز التفسير الميسّر محليًا…';
+    case 'ready':
+      return isFr
+        ? 'Prêt ! Bienvenue sur Mishkah'
+        : isEn
+          ? 'Ready! Welcome to Mishkah'
+          : 'جاهز للدخول الفوري';
+  }
+}
+
+export function BootPreloaderOverlay({
+  snapshot,
+  exiting,
+  locale,
+  dir,
+  onSkip,
+}: BootPreloaderOverlayProps) {
+  const [showSkip, setShowSkip] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowSkip(true), 1800);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const isFr = locale === 'fr';
+  const isEn = locale !== 'ar' && locale !== 'ur' && !isFr;
+  const stageText = getStageLabel(snapshot.stage, locale);
+  const pct = Math.max(0, Math.min(100, snapshot.progress));
+
+  return (
+    <div
+      dir={dir}
+      role="status"
+      aria-live="polite"
+      aria-label={stageText}
+      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center px-6 transition-opacity duration-300 ease-out ${
+        exiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      }`}
+      style={{
+        background:
+          'radial-gradient(circle at 50% 35%, rgba(245, 158, 11, 0.14) 0%, rgba(10, 15, 30, 0.98) 52%, #05070e 100%)',
+      }}
+    >
+      <div className="w-full max-w-xs flex flex-col items-center text-center">
+        {/* Mishkah Emblem */}
+        <div className="relative mb-6 flex items-center justify-center">
+          <div
+            className="absolute inset-0 rounded-3xl blur-2xl opacity-45 animate-pulse"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(251,191,36,0.45) 0%, rgba(56,189,248,0.18) 65%, transparent 100%)',
+            }}
+          />
+          <img
+            src="/icons/mishkah-icon-192.png"
+            alt="مِشكاة"
+            width={76}
+            height={76}
+            className="relative w-[76px] h-[76px] rounded-[22px] shadow-2xl ring-1 ring-amber-300/25 object-cover"
+          />
+        </div>
+
+        {/* Title */}
+        <h1 className="text-xl font-bold tracking-tight text-white mb-1">
+          {isFr || isEn ? 'Mishkah' : 'مِشكاة'}
+        </h1>
+        <p className="text-xs text-white/60 mb-6 min-h-[18px] transition-all">
+          {stageText}
+        </p>
+
+        {/* Smooth GPU-accelerated Progress Bar */}
+        <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden ring-1 ring-white/10">
+          <div
+            className="h-full rounded-full transition-[width] duration-200 ease-out"
+            style={{
+              width: `${pct}%`,
+              background:
+                'linear-gradient(90deg, rgba(245,158,11,0.95) 0%, rgba(251,191,36,1) 60%, rgba(56,189,248,0.95) 100%)',
+            }}
+          />
+        </div>
+
+        {/* Percentage & Tier indicator */}
+        <div className="w-full flex items-center justify-between mt-2.5 text-[11px] font-mono text-white/45">
+          <span>
+            {snapshot.tier === 'ultra'
+              ? isFr
+                ? 'Mode Ultra'
+                : isEn
+                  ? 'Ultra Preload'
+                  : 'تهيئة فائقة'
+              : snapshot.tier === 'lite'
+                ? isFr
+                  ? 'Mode Léger'
+                  : isEn
+                    ? 'Lite Preload'
+                    : 'تهيئة خفيفة'
+                : isFr
+                  ? 'Mode Rapide'
+                  : isEn
+                    ? 'Smart Preload'
+                    : 'تهيئة ذكية'}
+          </span>
+          <span className="tabular-nums text-amber-200/80">{pct}%</span>
+        </div>
+
+        {/* Optional Skip button if taking longer than 1.8s */}
+        {showSkip && !exiting && (
+          <button
+            type="button"
+            onClick={onSkip}
+            className="mt-6 px-4 py-1.5 rounded-full text-xs font-medium text-white/75 bg-white/10 hover:bg-white/15 ring-1 ring-white/15 transition"
+          >
+            {isFr ? 'Entrer maintenant' : isEn ? 'Enter now' : 'دخول فوري'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
