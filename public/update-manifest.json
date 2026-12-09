@@ -1,50 +1,44 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-09T17:53:02.742Z",
+  "generatedAt": "2026-12-09T19:08:25.670Z",
   "channels": {
     "stable": {
-      "version": "7.0.0",
-      "versionCode": 700,
+      "version": "7.0.2",
+      "versionCode": 702,
       "channel": "stable",
-      "releasedAt": "2026-12-09T17:53:02.743Z",
+      "releasedAt": "2026-12-09T19:08:25.672Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "التحكم الشامل بالموقع v6.9.0 — قوالب الإعلانات والصيانة وامتلاء عدسة التسبيح",
-        "fr": "Contrôle Total du Site v6.9.0 — Modèles, Studio Intelligence & Lentille Tasbih",
-        "en": "Full Site Control v6.9.0 — 20 Templates, Intelligence Studio & Full-Fill Tasbih Lens"
+        "ar": "تحديث مِشكاة v7.0.2 — الأيقونة الزجاجية الكريستالية الجديدة وتحسينات iOS و Android",
+        "fr": "Mishkah v7.0.2 — Nouvelle icône Liquid Glass cristal & améliorations iOS/Android",
+        "en": "Mishkah v7.0.2 — New Liquid Glass Crystal Icon & iOS/Android Polish"
       },
       "summary": {
-        "ar": "تحكم كامل وفوري في هوية ومظهر وأقسام الموقع من لوحة الإدارة، 20 قالباً احترافياً للإعلانات والصيانة، استوديو الذكاء والمحاكي، امتلاء السائل كاملاً في العدسة الوسطى عند إتمام التسبيح، وتبسيط الشريط السفلي.",
-        "fr": "Contrôle total du site en temps réel depuis l’admin, 20 modèles d’annonces et de maintenance, Studio Intelligence & Simulateur, remplissage complet de la lentille Tasbih.",
-        "en": "Real-time full site control from the Admin Command Center, 20 announcement & maintenance templates, Intelligence & Simulator Studio, full liquid fill on tasbih completion, and streamlined 6-tab dock."
+        "ar": "أيقونة تطبيق جديدة وعصرية بتصميم الهلال الكريستالي والكوكب الدرّي بأسلوب الزجاج السائل عبر الويب و Android (الأيقونات المتكيفة و Material You) و iOS (الوضع الداكن والملون)، مع تحسينات السلاسة والواجهة.",
+        "fr": "Nouvelle icône moderne en verre liquide (croissant de cristal et étoile nacrée) pour le Web, Android (Adaptive & Material You) et iOS (Sombre & Teinté), avec améliorations d’interface.",
+        "en": "Brand-new modern Liquid Glass app icon (crystal crescent & pearly star) across Web/PWA, Android Adaptive & Material You, and iOS Dark/Tinted modes, alongside UI polish."
       },
       "changelog": [
         {
-          "type": "feature",
-          "ar": "استوديو التحكم الشامل بالموقع (Site Control): تعديل اسم الموقع والشارة الموسمية، تثبيت أجواء السماء والزجاج، 16 مفتاح تحكم للأقسام والواجهة، وحقن ذكر مميز وتأمل يومي حي لجميع المستخدمين",
-          "fr": "Studio de contrôle total du site : marque & badge saisonnier, atmosphère, 16 interrupteurs modulaires, réflexion du jour et dhikr vedette en temps réel",
-          "en": "Full Site Control Studio: live branding & seasonal badge, sky/glass override, 16 granular module switches, custom daily reflection, and featured lens dhikr CMS"
-        },
-        {
-          "type": "feature",
-          "ar": "مكتبة 20 قالباً احترافياً (12 قالب إعلانات للمواسم والتحديثات + 8 قوالب صيانة متقدمة بقوائم تحقق حية) مع النشر الفوري أو التخصيص، بالإضافة إلى استوديو الذكاء ومحاكي السياسات والتقرير التنفيذي",
-          "fr": "20 modèles professionnels (12 annonces + 8 maintenance avec checklists), Studio Intelligence, Simulateur de politiques en direct et générateur de rapport exécutif",
-          "en": "20 professional templates (12 announcement + 8 maintenance with live checklists), plus Intelligence Studio, live Policy Simulator, JSON diff importer, and Executive Report builder"
+          "type": "improvement",
+          "ar": "أيقونة جديدة كلياً لتطبيق مِشكاة بتصميم الهلال الكريستالي والنجمة اللؤلؤية بتقنية الزجاج السائل، متوافقة مع الأيقونات المتكيفة (Adaptive) و Material You على Android والوضع الداكن والملوّن على iOS",
+          "fr": "Nouvelle icône cristal en verre liquide compatible Android Adaptive/Material You et iOS Sombre/Teinté",
+          "en": "Brand-new Liquid Glass crystal crescent & pearly star app icon across Web/PWA, Android Adaptive/Material You, and iOS Dark/Tinted"
         },
         {
           "type": "improvement",
-          "ar": "امتلاء السائل في العدسة الوسطى بنسبة 100% مع توهج احتفالي عند إتمام دورة التسبيح، وإزالة المقرئ الذكي لتبسيط الشريط السفلي إلى 6 أقسام متناسقة",
-          "fr": "Remplissage liquide à 100 % de la lentille centrale à la fin du Tasbih et simplification de la barre inférieure à 6 onglets",
-          "en": "Central lens liquid now fills 100% with celebratory glow on tasbih completion, and Smart Reciter removed for a cleaner 6-tab bottom dock"
+          "ar": "تحسينات شاملة لتجربة iOS 18/26 Liquid Glass PWA والسحب من الحافة للرجوع ودعم Dynamic Type",
+          "fr": "Améliorations complètes iOS 18/26 Liquid Glass PWA, retour par glissement et Dynamic Type",
+          "en": "Complete iOS 18/26 Liquid Glass PWA polish, edge-swipe back navigation, and Dynamic Type support"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.0.0/Mishkah-v7.0.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.0.2/Mishkah-v7.0.2.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "6cafc19ed7fbabcde709bd6d11b0473beb7ec05ed9b7f67ada726fd275e15572",
-        "fileSizeBytes": 42257241,
+        "sha256": "553beec73f5cc4a0bc3c742eb58c42752c796ec4cf234e59818cf63718187d7b",
+        "fileSizeBytes": 42705757,
         "minSdk": 24
       },
       "ios": {
@@ -53,13 +47,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.0.0",
+        "swVersion": "mishkah-v7.0.2",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.0.0.zip",
-        "sha256": "b4f52509d0e1883125e10d598125988afc5ae0eefb92b2695ffd7b3b15a17a57",
-        "fileSizeBytes": 1965447,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.0.2.zip",
+        "sha256": "395eab2fc2ffa303fb3c13caff22576a71243adc35686404dc3a8ce306fc8554",
+        "fileSizeBytes": 1976884,
         "minNativeVersionCode": 691
       }
     },
