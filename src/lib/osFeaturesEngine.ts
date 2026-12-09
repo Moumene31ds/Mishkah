@@ -161,6 +161,7 @@ interface NativeOSBridge {
     fullScreenWake: boolean
   ) => boolean;
   getFoldableMetricsJson?: () => string;
+  signInWithApple?: (requestId: string) => void;
   signInWithGoogle?: (requestId: string, webClientId: string, forceAccountPicker: boolean) => void;
   signOutGoogleNative?: () => void;
   getAppSha1Fingerprint?: () => string;
@@ -202,6 +203,52 @@ export function consumeNativeIOSWidgetActions(): IOSWidgetSyncedActions | null {
   } catch {
     return null;
   }
+}
+
+export interface NativeAppleAuthResult {
+  ok: boolean;
+  idToken?: string;
+  rawNonce?: string;
+  email?: string;
+  displayName?: string;
+  user?: string;
+  error?: string;
+}
+
+export function requestNativeAppleSignIn(): Promise<NativeAppleAuthResult> {
+  const bridge = getNativeOSBridge();
+  if (!bridge?.signInWithApple || typeof window === 'undefined') {
+    return Promise.resolve({ ok: false, error: 'apple_signin_unavailable' });
+  }
+  const requestId = `apple_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  return new Promise((resolve) => {
+    const w = window as unknown as {
+      __mishkahAppleAuthResult?: (payload: NativeAppleAuthResult & { requestId?: string }) => void;
+    };
+    const prevHandler = w.__mishkahAppleAuthResult;
+    const timeout = window.setTimeout(() => {
+      w.__mishkahAppleAuthResult = prevHandler;
+      resolve({ ok: false, error: 'apple_signin_timeout' });
+    }, 60_000);
+
+    w.__mishkahAppleAuthResult = (payload) => {
+      if (payload?.requestId && payload.requestId !== requestId) {
+        prevHandler?.(payload);
+        return;
+      }
+      window.clearTimeout(timeout);
+      w.__mishkahAppleAuthResult = prevHandler;
+      resolve(payload || { ok: false, error: 'empty_response' });
+    };
+
+    try {
+      bridge.signInWithApple?.(requestId);
+    } catch (err) {
+      window.clearTimeout(timeout);
+      w.__mishkahAppleAuthResult = prevHandler;
+      resolve({ ok: false, error: err instanceof Error ? err.message : 'apple_signin_error' });
+    }
+  });
 }
 
 type BiometricResolver = (res: { ok: boolean; error?: string }) => void;

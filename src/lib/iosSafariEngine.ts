@@ -1149,6 +1149,55 @@ export function initIOSSafariEnhancements(): IOSSafariEnvironment {
       vv.addEventListener('resize', syncKeyboardOffset, { passive: true });
       vv.addEventListener('scroll', syncKeyboardOffset, { passive: true });
     }
+
+    // Sync native Swift Safe-Area insets into CSS variables when running inside Capacitor iOS
+    window.addEventListener('mishkah-ios-safe-insets', (ev) => {
+      const detail = (ev as CustomEvent<{ top?: number; right?: number; bottom?: number; left?: number }>).detail;
+      if (!detail) return;
+      const rootStyle = document.documentElement.style;
+      if (typeof detail.top === 'number') rootStyle.setProperty('--safe-area-inset-top', `${detail.top}px`);
+      if (typeof detail.right === 'number') rootStyle.setProperty('--safe-area-inset-right', `${detail.right}px`);
+      if (typeof detail.bottom === 'number') rootStyle.setProperty('--safe-area-inset-bottom', `${detail.bottom}px`);
+      if (typeof detail.left === 'number') rootStyle.setProperty('--safe-area-inset-left', `${detail.left}px`);
+    });
+
+    // Interactive edge-swipe back gesture for iOS Safari / Standalone PWA (mirrors native UIScreenEdgePanGestureRecognizer)
+    let edgeStartX = 0;
+    let edgeStartY = 0;
+    let edgeTracking = false;
+    window.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        const isRTL = document.documentElement.dir === 'rtl';
+        const vw = window.innerWidth;
+        const nearLeadingEdge = isRTL ? touch.clientX >= vw - 26 : touch.clientX <= 26;
+        if (nearLeadingEdge) {
+          edgeTracking = true;
+          edgeStartX = touch.clientX;
+          edgeStartY = touch.clientY;
+        } else {
+          edgeTracking = false;
+        }
+      },
+      { passive: true }
+    );
+    window.addEventListener(
+      'touchend',
+      (e) => {
+        if (!edgeTracking || e.changedTouches.length === 0) return;
+        edgeTracking = false;
+        const touch = e.changedTouches[0];
+        const isRTL = document.documentElement.dir === 'rtl';
+        const dx = isRTL ? edgeStartX - touch.clientX : touch.clientX - edgeStartX;
+        const dy = Math.abs(touch.clientY - edgeStartY);
+        if (dx > 68 && dy < 80) {
+          window.dispatchEvent(new CustomEvent('mishkah-ios-edge-back'));
+        }
+      },
+      { passive: true }
+    );
   }
 
   return env;

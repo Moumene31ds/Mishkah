@@ -1,5 +1,5 @@
-/* Mishkah Offline-First Service Worker v7.0.0 (Sakinah Studio, Dua Vault, Tajweed Academy, Visual Card Studio, Muhasabah Journal & Cosmic Almanac) */
-const VERSION = 'mishkah-v7.0.0';
+/* Mishkah Offline-First Service Worker v7.0.1 (iOS 18/26 Liquid Glass PWA Polish, Edge-Swipe Back, Dynamic Type & Reduced Transparency) */
+const VERSION = 'mishkah-v7.0.1';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
 const RUNTIME_QURAN = `quran-api-${VERSION}`;

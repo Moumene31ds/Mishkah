@@ -13,6 +13,7 @@
     --safe-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
     --safe-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
     --ios-kb-offset: 0px;
+    --ios-text-scale: 1;
   }
 
   html,
@@ -667,4 +668,71 @@ input[type="range"]::-moz-range-thumb {
     inset 0 1px 0 rgba(255, 255, 255, 0.30),
     0 10px 30px rgba(0, 0, 0, 0.52),
     0 0 16px 1px rgba(251, 191, 36, 0.14);
+}
+
+/* ============================================================================
+   iOS 18 / iOS 26 HIG Completeness: Dynamic Type, Sheet Grabber, Specular Rim,
+   Landscape Dynamic Island Safe Areas & Reduced Transparency Accessibility
+   ============================================================================ */
+.ios-device {
+  font-size: calc(16px * var(--ios-text-scale, 1));
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Native iOS-style top drag grabber pill on bottom sheets */
+.ios-device .mobile-sheet-frame {
+  position: relative;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.32),
+    0 -14px 44px rgba(0, 0, 0, 0.48);
+}
+
+@media (max-width: 640px) {
+  .ios-device .mobile-sheet-frame::before {
+    content: '';
+    display: block;
+    width: 36px;
+    height: 4.5px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.36);
+    margin: 8px auto 2px;
+    flex-shrink: 0;
+    pointer-events: none;
+  }
+
+  [data-theme="light"].ios-device .mobile-sheet-frame::before,
+  .mishkah-light.ios-device .mobile-sheet-frame::before {
+    background: rgba(15, 23, 42, 0.24);
+  }
+}
+
+/* Landscape iPhone safe-area padding for side Dynamic Island / Home Indicator */
+@media (orientation: landscape) and (max-height: 500px) {
+  .ios-device .mishkah-liquid-dock {
+    left: max(16px, var(--safe-left));
+    right: max(16px, var(--safe-right));
+    height: 56px;
+  }
+}
+
+/* iOS Accessibility: Reduce Transparency preference */
+@media (prefers-reduced-transparency: reduce) {
+  .ios-device .mishkah-liquid-dock,
+  .ios-device .ios-glass-surface,
+  .ios-device .ios-dynamic-island,
+  .ios-device .mishkah-ios-install-toast {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: rgba(12, 16, 28, 0.96) !important;
+    border-color: rgba(255, 255, 255, 0.28) !important;
+  }
+
+  [data-theme="light"].ios-device .mishkah-liquid-dock,
+  .mishkah-light.ios-device .mishkah-liquid-dock,
+  [data-theme="light"].ios-device .mishkah-ios-install-toast,
+  .mishkah-light.ios-device .mishkah-ios-install-toast {
+    background: rgba(248, 250, 252, 0.97) !important;
+    border-color: rgba(15, 23, 42, 0.16) !important;
+  }
 }

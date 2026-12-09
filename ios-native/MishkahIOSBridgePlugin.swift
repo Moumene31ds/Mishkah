@@ -1,9 +1,14 @@
 import ActivityKit
+import AudioToolbox
+import AuthenticationServices
+import AVFoundation
 import CoreHaptics
 import CoreLocation
 import CoreSpotlight
+import CryptoKit
 import Foundation
 import LocalAuthentication
+import Network
 import UIKit
 import UserNotifications
 import WebKit
@@ -11,11 +16,20 @@ import WidgetKit
 
 /// Bridges iOS 18 / iOS 26 Native capabilities (Interactive Dynamic Island Live Activities, APNs Live Activity Push Tokens,
 /// CoreLocation True-North Qibla Heading, CoreHaptics Crystal Engine, CoreSpotlight Indexing, Face ID / Touch ID,
-/// Quick Actions, WidgetKit App Group Bi-Directional Sync, WakeLock & Privacy Shield) to window.MishkahNativeOS.
+/// Sign in with Apple, Interactive Notification Actions, Native Share/Export Sheets, Safe-Area & Dynamic Type Sync,
+/// Native Edge-Swipe Back, NWPathMonitor Reachability, Quick Actions, WidgetKit App Group Sync, WakeLock & Privacy Shield)
+/// to window.MishkahNativeOS.
 @MainActor
-public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLLocationManagerDelegate {
-
+public final class MishkahIOSNativeBridge: NSObject,
+    WKScriptMessageHandler,
+    CLLocationManagerDelegate,
+    UNUserNotificationCenterDelegate,
+    ASAuthorizationControllerDelegate,
+    ASAuthorizationControllerPresentationContextProviding,
+    UIGestureRecognizerDelegate
+{
     public static let shared = MishkahIOSNativeBridge()
+
     private weak var webView: WKWebView?
     private var privacyBlurOverlay: UIVisualEffectView?
     private var screenSecureEnabled = false
@@ -23,6 +37,14 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
     private var locationManager: CLLocationManager?
     private var liveActivityTokenTask: Task<Void, Never>?
     private var pushToStartTokenTask: Task<Void, Never>?
+    private var audioPreviewPlayer: AVAudioPlayer?
+    private var pathMonitor: NWPathMonitor?
+    private var isNetworkReachable: Bool = true
+    private var edgeBackRecognizer: UIScreenEdgePanGestureRecognizer?
+
+    // Pending Sign in with Apple request state
+    private var pendingAppleAuthRequestId: String?
+    private var pendingAppleAuthNonce: String?
 
     public func attach(to webView: WKWebView) {
         self.webView = webView
@@ -30,9 +52,13 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
         controller.removeScriptMessageHandler(forName: "mishkahOS")
         controller.add(self, name: "mishkahOS")
 
+        UNUserNotificationCenter.current().delegate = self
+
         prepareCoreHaptics()
         indexSpotlightShortcuts()
         observePushToStartLiveActivityToken()
+        startNetworkReachabilityMonitor()
+        installEdgeBackGesture(on: webView)
 
         let laCtx = LAContext()
         let bioSupported = laCtx.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
@@ -41,16 +67,14 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
             dynamicIslandSupported = ActivityAuthorizationInfo().areActivitiesEnabled
         }
         let headingSupported = CLLocationManager.headingAvailable()
+        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "7.0.0"
+        let buildNumber = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "700") ?? 700
+        let initialInsetsJson = currentSafeAreaInsetsJson()
+        let initialTextScale = currentDynamicTypeScale()
 
         let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
-        let pendingSheet = (ud.string(forKey: "mishkah_pending_sheet") ?? "")
-            .replacingOccurrences(of: "\\", with: "")
-            .replacingOccurrences(of: "'", with: "")
-            .replacingOccurrences(of: "\"", with: "")
-        let pendingAction = (ud.string(forKey: "mishkah_pending_action") ?? "")
-            .replacingOccurrences(of: "\\", with: "")
-            .replacingOccurrences(of: "'", with: "")
-            .replacingOccurrences(of: "\"", with: "")
+        let pendingSheet = sanitizeJSString(ud.string(forKey: "mishkah_pending_sheet") ?? "")
+        let pendingAction = sanitizeJSString(ud.string(forKey: "mishkah_pending_action") ?? "")
         if !pendingSheet.isEmpty || !pendingAction.isEmpty {
             ud.removeObject(forKey: "mishkah_pending_sheet")
             ud.removeObject(forKey: "mishkah_pending_action")
@@ -61,6 +85,11 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
         let bootstrapJS = """
         window.__mishkahPendingIOSDeepLinkJson = '{"sheet":"\(pendingSheet)","action":"\(pendingAction)"}';
         window.__mishkahPendingIOSWidgetSyncJson = '\(initialWidgetSyncJson)';
+        window.__mishkahIOSSafeInsets = \(initialInsetsJson);
+        window.__mishkahIOSOnline = \(isNetworkReachable ? "true" : "false");
+        try {
+          document.documentElement.style.setProperty('--ios-text-scale', '\(String(format: "%.2f", initialTextScale))');
+        } catch (e) {}
         window.MishkahNativeOS = {
           getCapabilitiesJson: function() {
             return JSON.stringify({
@@ -71,18 +100,35 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
               supportsOngoingCountdown: true,
               supportsBiometrics: \(bioSupported ? "true" : "false"),
               supportsNativeCompass: \(headingSupported ? "true" : "false"),
+              supportsExactAlarms: true,
               supportsPinWidget: false,
               supportsPerAppLanguage: true,
               supportsScreenCaptureDetection: true,
               supportsQuickTile: true,
               supportsEdgeToEdge: true,
-              supportsPredictiveBack: false,
+              supportsPredictiveBack: true,
               supportsMaterialYouIcon: false,
-              isLargeScreenOrFoldable: \(UIDevice.current.userInterfaceIdiom == .pad ? "true" : "false")
+              supportsSignInWithApple: true,
+              isLargeScreenOrFoldable: \(UIDevice.current.userInterfaceIdiom == .pad ? "true" : "false"),
+              deviceModel: '\(sanitizeJSString(UIDevice.current.model))'
+            });
+          },
+          getAppVersionInfoJson: function() {
+            return JSON.stringify({
+              versionName: '\(sanitizeJSString(appVersion))',
+              versionCode: \(buildNumber),
+              packageName: '\(sanitizeJSString(Bundle.main.bundleIdentifier ?? "app.mishkah.spiritual"))',
+              platform: 'ios'
             });
           },
           getSafeAreaInsetsJson: function() {
             return JSON.stringify(window.__mishkahIOSSafeInsets || { top: 0, right: 0, bottom: 0, left: 0 });
+          },
+          isOnline: function() {
+            return window.__mishkahIOSOnline !== false;
+          },
+          canScheduleExactAlarms: function() {
+            return true;
           },
           triggerHaptic: function(pattern) {
             window.webkit.messageHandlers.mishkahOS.postMessage({ action: 'haptic', pattern: String(pattern || 'tick') });
@@ -92,6 +138,12 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
           },
           setKeepScreenOn: function(enabled) {
             window.webkit.messageHandlers.mishkahOS.postMessage({ action: 'wakeLock', enabled: !!enabled });
+          },
+          setAppLanguage: function(langTag) {
+            window.webkit.messageHandlers.mishkahOS.postMessage({ action: 'setAppLanguage', langTag: String(langTag || 'ar') });
+          },
+          setStatusBarLightIcons: function(lightIcons) {
+            window.webkit.messageHandlers.mishkahOS.postMessage({ action: 'setStatusBarLightIcons', lightIcons: !!lightIcons });
           },
           updateLivePrayerState: function(json) {
             window.webkit.messageHandlers.mishkahOS.postMessage({ action: 'updateLivePrayer', payload: json });
@@ -141,6 +193,50 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
               subtitle: subtitle
             });
           },
+          signInWithApple: function(requestId) {
+            window.webkit.messageHandlers.mishkahOS.postMessage({
+              action: 'signInWithApple',
+              requestId: String(requestId || '')
+            });
+          },
+          signInWithGoogle: function(requestId, webClientId, forceAccountPicker) {
+            window.webkit.messageHandlers.mishkahOS.postMessage({
+              action: 'signInWithGoogle',
+              requestId: String(requestId || ''),
+              webClientId: String(webClientId || ''),
+              forceAccountPicker: !!forceAccountPicker
+            });
+          },
+          signOutGoogleNative: function() {
+            window.webkit.messageHandlers.mishkahOS.postMessage({ action: 'signOutGoogleNative' });
+          },
+          exportJsonBackup: function(jsonContent, fileName) {
+            window.webkit.messageHandlers.mishkahOS.postMessage({
+              action: 'exportJsonBackup',
+              jsonContent: String(jsonContent || ''),
+              fileName: String(fileName || 'mishkah-backup.json')
+            });
+            return true;
+          },
+          shareImageBase64: function(base64Png, fileName, title, text) {
+            window.webkit.messageHandlers.mishkahOS.postMessage({
+              action: 'shareImageBase64',
+              base64Png: String(base64Png || ''),
+              fileName: String(fileName || 'mishkah-card.png'),
+              title: String(title || 'مِشكاة'),
+              text: String(text || '')
+            });
+            return true;
+          },
+          previewSystemRingtone: function(soundSpec) {
+            window.webkit.messageHandlers.mishkahOS.postMessage({
+              action: 'previewRingtone',
+              soundSpec: String(soundSpec || '')
+            });
+          },
+          stopSystemRingtone: function() {
+            window.webkit.messageHandlers.mishkahOS.postMessage({ action: 'stopRingtone' });
+          },
           consumePendingDeepLinkJson: function() {
             var val = window.__mishkahPendingIOSDeepLinkJson || '';
             window.__mishkahPendingIOSDeepLinkJson = '';
@@ -187,7 +283,130 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
             name: UIApplication.didBecomeActiveNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleOrientationOrMetricsChange),
+            name: UIDevice.orientationDidChangeNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleContentSizeCategoryChange),
+            name: UIContentSizeCategory.didChangeNotification,
+            object: nil
+        )
+
+        // Sync initial safe area & Dynamic Type once view hierarchy attaches
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            self?.syncSafeAreaInsetsToJS()
+            self?.syncDynamicTypeToJS()
+        }
     }
+
+    // MARK: - Safe Area Insets, Dynamic Type & Reachability
+
+    private func currentSafeAreaInsetsJson() -> String {
+        let insets = activeKeyWindow()?.safeAreaInsets ?? webView?.safeAreaInsets ?? .zero
+        return String(
+            format: "{\"top\":%.1f,\"right\":%.1f,\"bottom\":%.1f,\"left\":%.1f}",
+            insets.top,
+            insets.right,
+            insets.bottom,
+            insets.left
+        )
+    }
+
+    public func syncSafeAreaInsetsToJS() {
+        let json = currentSafeAreaInsetsJson()
+        let js = """
+        window.__mishkahIOSSafeInsets = \(json);
+        window.dispatchEvent(new CustomEvent('mishkah-ios-safe-insets', { detail: \(json) }));
+        """
+        webView?.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    private func currentDynamicTypeScale() -> Double {
+        let category = UIApplication.shared.preferredContentSizeCategory
+        switch category {
+        case .extraSmall: return 0.88
+        case .small: return 0.93
+        case .medium: return 0.97
+        case .large: return 1.00
+        case .extraLarge: return 1.06
+        case .extraExtraLarge: return 1.12
+        case .extraExtraExtraLarge: return 1.18
+        case .accessibilityMedium: return 1.22
+        case .accessibilityLarge, .accessibilityExtraLarge, .accessibilityExtraExtraLarge, .accessibilityExtraExtraExtraLarge:
+            return 1.28
+        default:
+            return 1.00
+        }
+    }
+
+    private func syncDynamicTypeToJS() {
+        let scale = currentDynamicTypeScale()
+        let formatted = String(format: "%.2f", scale)
+        let js = """
+        document.documentElement.style.setProperty('--ios-text-scale', '\(formatted)');
+        window.dispatchEvent(new CustomEvent('mishkah-ios-dynamic-type', { detail: { scale: \(formatted) } }));
+        """
+        webView?.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    private func startNetworkReachabilityMonitor() {
+        pathMonitor?.cancel()
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            let online = path.status == .satisfied
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.isNetworkReachable = online
+                let js = "window.__mishkahIOSOnline = \(online ? "true" : "false");"
+                self.webView?.evaluateJavaScript(js, completionHandler: nil)
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "app.mishkah.network.monitor"))
+        pathMonitor = monitor
+    }
+
+    // MARK: - Native Interactive Edge-Swipe Back Gesture
+
+    private func installEdgeBackGesture(on webView: WKWebView) {
+        if let existing = edgeBackRecognizer {
+            webView.removeGestureRecognizer(existing)
+        }
+        let gesture = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(handleEdgeBackPan(_:)))
+        let isRTL = UIApplication.shared.userInterfaceLayoutDirection == .rightToLeft
+        gesture.edges = isRTL ? .right : .left
+        gesture.delegate = self
+        webView.addGestureRecognizer(gesture)
+        edgeBackRecognizer = gesture
+    }
+
+    @objc private func handleEdgeBackPan(_ gesture: UIScreenEdgePanGestureRecognizer) {
+        guard gesture.state == .ended else { return }
+        let translation = gesture.translation(in: gesture.view)
+        let velocity = gesture.velocity(in: gesture.view)
+        let isRTL = gesture.edges == .right
+        let dx = isRTL ? -translation.x : translation.x
+        let vx = isRTL ? -velocity.x : velocity.x
+        if dx > 56 || vx > 420 {
+            playCrystalCoreHaptic(patternName: "tick")
+            webView?.evaluateJavaScript(
+                "window.dispatchEvent(new CustomEvent('mishkah-ios-edge-back'));",
+                completionHandler: nil
+            )
+        }
+    }
+
+    public func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        true
+    }
+
+    // MARK: - Widget Actions Sync & Live Activity Tokens
 
     private func consumeWidgetActionsSnapshotJson() -> String {
         let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
@@ -244,6 +463,8 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
         webView?.evaluateJavaScript(js, completionHandler: nil)
     }
 
+    // MARK: - CoreHaptics Crystal Engine
+
     private func prepareCoreHaptics() {
         guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
         hapticEngine = try? CHHapticEngine()
@@ -295,7 +516,8 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
         }
     }
 
-    /// Indexes key Surahs & Spiritual destinations in iOS System Spotlight Search
+    // MARK: - CoreSpotlight Indexing
+
     private func indexSpotlightShortcuts() {
         let entries: [(id: String, title: String, desc: String, keywords: [String])] = [
             ("mishkah://open?sheet=quran&surah=18", "سورة الكهف — مصحف مِشكاة", "قراءة واستماع وتدبر سورة الكهف بالتجويد الملون", ["الكهف", "قرآن", "الجمعة", "Kahf"]),
@@ -347,6 +569,8 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
         }
     }
 
+    // MARK: - Dynamic Home Screen Shortcuts
+
     private func applyDynamicHomeShortcuts(nextPrayer: String, lastSurah: String, surahNum: Int) {
         var items: [UIApplicationShortcutItem] = [
             UIApplicationShortcutItem(
@@ -379,6 +603,8 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
         UIApplication.shared.shortcutItems = items
     }
 
+    // MARK: - Lifecycle & Privacy Shield Observers
+
     @objc private func handleScreenshotTaken() {
         DispatchQueue.main.async { [weak self] in
             self?.webView?.evaluateJavaScript(
@@ -402,6 +628,8 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
     @objc private func handleAppDidBecomeActive() {
         privacyBlurOverlay?.removeFromSuperview()
         privacyBlurOverlay = nil
+        syncSafeAreaInsetsToJS()
+        syncDynamicTypeToJS()
 
         let syncJson = consumeWidgetActionsSnapshotJson()
         if !syncJson.isEmpty {
@@ -409,6 +637,18 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
             webView?.evaluateJavaScript(js, completionHandler: nil)
         }
     }
+
+    @objc private func handleOrientationOrMetricsChange() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            self?.syncSafeAreaInsetsToJS()
+        }
+    }
+
+    @objc private func handleContentSizeCategoryChange() {
+        syncDynamicTypeToJS()
+    }
+
+    // MARK: - WKScriptMessageHandler Dispatch
 
     public func userContentController(
         _ userContentController: WKUserContentController,
@@ -423,6 +663,22 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
             playCrystalCoreHaptic(patternName: pattern)
         case "wakeLock":
             UIApplication.shared.isIdleTimerDisabled = (body["enabled"] as? Bool) ?? false
+        case "setAppLanguage":
+            let langTag = body["langTag"] as? String ?? "ar"
+            let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
+            ud.set(langTag, forKey: "mishkah_app_locale")
+            UserDefaults.standard.set([langTag], forKey: "AppleLanguages")
+            WidgetCenter.shared.reloadAllTimelines()
+            if let webView {
+                installEdgeBackGesture(on: webView)
+            }
+        case "setStatusBarLightIcons":
+            let lightIcons = (body["lightIcons"] as? Bool) ?? true
+            NotificationCenter.default.post(
+                name: Notification.Name("MishkahStatusBarStyleChanged"),
+                object: nil,
+                userInfo: ["lightIcons": lightIcons]
+            )
         case "updateLivePrayer":
             if let json = body["payload"] as? String {
                 handleUpdateLivePrayer(json)
@@ -442,6 +698,41 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
             let requestId = body["requestId"] as? String ?? ""
             let subtitle = body["subtitle"] as? String ?? "فتح درع خصوصية مِشكاة"
             authenticateFaceOrTouchID(requestId: requestId, reason: subtitle)
+        case "signInWithApple":
+            let requestId = body["requestId"] as? String ?? ""
+            startSignInWithApple(requestId: requestId)
+        case "signInWithGoogle":
+            let requestId = body["requestId"] as? String ?? ""
+            let webClientId = body["webClientId"] as? String ?? ""
+            let forcePicker = (body["forceAccountPicker"] as? Bool) ?? false
+            NotificationCenter.default.post(
+                name: Notification.Name("MishkahIOSGoogleSignInRequested"),
+                object: nil,
+                userInfo: [
+                    "requestId": requestId,
+                    "webClientId": webClientId,
+                    "forceAccountPicker": forcePicker
+                ]
+            )
+        case "signOutGoogleNative":
+            NotificationCenter.default.post(
+                name: Notification.Name("MishkahIOSGoogleSignOutRequested"),
+                object: nil
+            )
+        case "exportJsonBackup":
+            let jsonContent = body["jsonContent"] as? String ?? ""
+            let fileName = body["fileName"] as? String ?? "mishkah-backup.json"
+            presentJsonBackupShareSheet(jsonContent: jsonContent, fileName: fileName)
+        case "shareImageBase64":
+            let base64Png = body["base64Png"] as? String ?? ""
+            let fileName = body["fileName"] as? String ?? "mishkah-card.png"
+            let text = body["text"] as? String ?? ""
+            presentBase64ImageShareSheet(base64Png: base64Png, fileName: fileName, text: text)
+        case "previewRingtone":
+            let soundSpec = body["soundSpec"] as? String ?? ""
+            previewBundledSound(soundSpec: soundSpec)
+        case "stopRingtone":
+            stopBundledSoundPreview()
         case "setScreenSecure":
             screenSecureEnabled = (body["enabled"] as? Bool) ?? false
         case "openSettings":
@@ -449,25 +740,27 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
                 UIApplication.shared.open(url)
             }
         case "scheduleTimeSensitivePrayer":
-            let prayerKey = dict["prayerKey"] as? String ?? "prayer"
-            let epochMs = (dict["triggerEpochMs"] as? NSNumber)?.doubleValue ?? 0
-            let title = dict["title"] as? String ?? "مِشكاة"
-            let body = dict["body"] as? String ?? ""
-            let soundRaw = dict["soundRaw"] as? String ?? ""
+            let prayerKey = body["prayerKey"] as? String ?? "prayer"
+            let epochMs = (body["triggerEpochMs"] as? NSNumber)?.doubleValue ?? 0
+            let title = body["title"] as? String ?? "مِشكاة"
+            let notifBody = body["body"] as? String ?? ""
+            let soundRaw = body["soundRaw"] as? String ?? ""
             scheduleTimeSensitivePrayerNotification(
                 prayerKey: prayerKey,
                 triggerEpochMs: epochMs,
                 title: title,
-                body: body,
+                body: notifBody,
                 soundRaw: soundRaw
             )
         case "cancelPrayerNotification":
-            let prayerKey = dict["prayerKey"] as? String ?? "prayer"
+            let prayerKey = body["prayerKey"] as? String ?? "prayer"
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["mishkah_prayer_\(prayerKey)"])
         default:
             break
         }
     }
+
+    // MARK: - Time-Sensitive Prayer Notifications & Interactive Action Delegate
 
     private func scheduleTimeSensitivePrayerNotification(
         prayerKey: String,
@@ -496,12 +789,21 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
         content.body = body
         content.categoryIdentifier = "MISHKAH_PRAYER_ACTIONS"
         content.threadIdentifier = "mishkah_prayers_thread"
+        content.userInfo = [
+            "prayerKey": prayerKey,
+            "soundRaw": soundRaw
+        ]
         if #available(iOS 15.0, *) {
             content.interruptionLevel = .timeSensitive
             content.relevanceScore = 1.0
         }
         if !soundRaw.isEmpty && !soundRaw.hasPrefix("content://") && soundRaw != "device_default" {
-            content.sound = UNNotificationSound(named: UNNotificationSoundName("\(soundRaw).caf"))
+            let cleanName = soundRaw.replacingOccurrences(of: ".caf", with: "")
+            if Bundle.main.url(forResource: cleanName, withExtension: "caf") != nil {
+                content.sound = UNNotificationSound(named: UNNotificationSoundName("\(cleanName).caf"))
+            } else {
+                content.sound = .default
+            }
         } else {
             content.sound = .default
         }
@@ -514,6 +816,57 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
         )
         center.add(request, withCompletionHandler: nil)
     }
+
+    nonisolated public func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .sound, .list]
+    }
+
+    nonisolated public func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        let actionId = response.actionIdentifier
+        let userInfo = response.notification.request.content.userInfo
+        let prayerKey = userInfo["prayerKey"] as? String ?? "prayer"
+        let soundRaw = userInfo["soundRaw"] as? String ?? ""
+        let originalTitle = response.notification.request.content.title
+        let originalBody = response.notification.request.content.body
+
+        await MainActor.run {
+            let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
+            switch actionId {
+            case "MARK_PRAYED":
+                ud.set(true, forKey: "mishkah_widget_logged_prayer")
+                WidgetCenter.shared.reloadAllTimelines()
+            case "MOSQUE_QUIET":
+                let untilMs = (Date().timeIntervalSince1970 + 30 * 60) * 1000
+                ud.set(untilMs, forKey: "mishkah_mosque_quiet_until_ms")
+                WidgetCenter.shared.reloadAllTimelines()
+            case "SNOOZE_5M":
+                let snoozeEpochMs = (Date().timeIntervalSince1970 + 5 * 60) * 1000
+                self.scheduleTimeSensitivePrayerNotification(
+                    prayerKey: "\(prayerKey)_snooze",
+                    triggerEpochMs: snoozeEpochMs,
+                    title: originalTitle,
+                    body: originalBody,
+                    soundRaw: soundRaw
+                )
+            default:
+                break
+            }
+
+            let syncJson = self.consumeWidgetActionsSnapshotJson()
+            if !syncJson.isEmpty {
+                let js = "window.__mishkahPendingIOSWidgetSyncJson = '\(syncJson)'; window.dispatchEvent(new CustomEvent('mishkah-ios-widget-sync'));"
+                self.webView?.evaluateJavaScript(js, completionHandler: nil)
+            }
+        }
+    }
+
+    // MARK: - Live Activity Updates
 
     private func handleUpdateLivePrayer(_ json: String) {
         guard let data = json.data(using: .utf8),
@@ -590,6 +943,182 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
         }
     }
 
+    // MARK: - Native Share & Backup Export Sheets
+
+    private func presentJsonBackupShareSheet(jsonContent: String, fileName: String) {
+        let safeName = fileName.hasSuffix(".json") ? fileName : "\(fileName).json"
+        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(safeName)
+        do {
+            try jsonContent.write(to: tempURL, atomically: true, encoding: .utf8)
+            presentActivitySheet(items: [tempURL])
+        } catch {
+            // Fallback to sharing raw text if temp write fails
+            presentActivitySheet(items: [jsonContent])
+        }
+    }
+
+    private func presentBase64ImageShareSheet(base64Png: String, fileName: String, text: String) {
+        let clean = base64Png.components(separatedBy: ",").last ?? base64Png
+        guard let data = Data(base64Encoded: clean, options: .ignoreUnknownCharacters) else { return }
+        var items: [Any] = []
+        if let image = UIImage(data: data) {
+            items.append(image)
+        } else {
+            let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
+            try? data.write(to: tempURL)
+            items.append(tempURL)
+        }
+        if !text.isEmpty {
+            items.append(text)
+        }
+        presentActivitySheet(items: items)
+    }
+
+    private func presentActivitySheet(items: [Any]) {
+        guard let presenter = topMostViewController() else { return }
+        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = presenter.view
+            popover.sourceRect = CGRect(
+                x: presenter.view.bounds.midX,
+                y: presenter.view.bounds.midY,
+                width: 1,
+                height: 1
+            )
+            popover.permittedArrowDirections = []
+        }
+        presenter.present(sheet, animated: true)
+    }
+
+    // MARK: - Native Audio Preview
+
+    private func previewBundledSound(soundSpec: String) {
+        stopBundledSoundPreview()
+        let baseName = soundSpec
+            .replacingOccurrences(of: ".caf", with: "")
+            .replacingOccurrences(of: ".mp3", with: "")
+            .replacingOccurrences(of: ".wav", with: "")
+        let extensions = ["caf", "mp3", "wav"]
+        for ext in extensions {
+            if let url = Bundle.main.url(forResource: baseName, withExtension: ext) {
+                do {
+                    try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+                    try AVAudioSession.sharedInstance().setActive(true)
+                    let player = try AVAudioPlayer(contentsOf: url)
+                    player.play()
+                    audioPreviewPlayer = player
+                    return
+                } catch {
+                    break
+                }
+            }
+        }
+        AudioServicesPlaySystemSound(1007)
+    }
+
+    private func stopBundledSoundPreview() {
+        audioPreviewPlayer?.stop()
+        audioPreviewPlayer = nil
+    }
+
+    // MARK: - Sign in with Apple (App Store Guideline 4.8 Compliance)
+
+    private func startSignInWithApple(requestId: String) {
+        let rawNonce = randomNonceString()
+        pendingAppleAuthRequestId = requestId
+        pendingAppleAuthNonce = rawNonce
+
+        let provider = ASAuthorizationAppleIDProvider()
+        let request = provider.createRequest()
+        request.requestedScopes = [.fullName, .email]
+        request.nonce = sha256Hex(rawNonce)
+
+        let controller = ASAuthorizationController(authorizationRequests: [request])
+        controller.delegate = self
+        controller.presentationContextProvider = self
+        controller.performRequests()
+    }
+
+    public func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        activeKeyWindow() ?? UIWindow()
+    }
+
+    public func authorizationController(
+        controller: ASAuthorizationController,
+        didCompleteWithAuthorization authorization: ASAuthorization
+    ) {
+        guard let requestId = pendingAppleAuthRequestId else { return }
+        let rawNonce = pendingAppleAuthNonce ?? ""
+        pendingAppleAuthRequestId = nil
+        pendingAppleAuthNonce = nil
+
+        guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+              let tokenData = credential.identityToken,
+              let idToken = String(data: tokenData, encoding: .utf8) else {
+            resolveAppleAuth(requestId: requestId, payload: ["ok": false, "error": "missing_identity_token"])
+            return
+        }
+
+        let formatter = PersonNameComponentsFormatter()
+        let displayName = credential.fullName.map { formatter.string(from: $0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+        resolveAppleAuth(
+            requestId: requestId,
+            payload: [
+                "ok": true,
+                "idToken": idToken,
+                "rawNonce": rawNonce,
+                "email": credential.email ?? "",
+                "displayName": displayName,
+                "user": credential.user
+            ]
+        )
+    }
+
+    public func authorizationController(
+        controller: ASAuthorizationController,
+        didCompleteWithError error: Error
+    ) {
+        guard let requestId = pendingAppleAuthRequestId else { return }
+        pendingAppleAuthRequestId = nil
+        pendingAppleAuthNonce = nil
+        resolveAppleAuth(requestId: requestId, payload: ["ok": false, "error": error.localizedDescription])
+    }
+
+    private func resolveAppleAuth(requestId: String, payload: [String: Any]) {
+        var full = payload
+        full["requestId"] = requestId
+        guard let data = try? JSONSerialization.data(withJSONObject: full),
+              let json = String(data: data, encoding: .utf8) else { return }
+        let js = "(function(p){window.__mishkahAppleAuthResult && window.__mishkahAppleAuthResult(p);})(\(json));"
+        webView?.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    private func randomNonceString(length: Int = 32) -> String {
+        let charset = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._")
+        var result = ""
+        result.reserveCapacity(length)
+        var remaining = length
+        while remaining > 0 {
+            var randoms = [UInt8](repeating: 0, count: 16)
+            let status = SecRandomCopyBytes(kSecRandomDefault, randoms.count, &randoms)
+            guard status == errSecSuccess else { break }
+            for byte in randoms where remaining > 0 {
+                if Int(byte) < charset.count {
+                    result.append(charset[Int(byte)])
+                    remaining -= 1
+                }
+            }
+        }
+        return result
+    }
+
+    private func sha256Hex(_ input: String) -> String {
+        let hashed = SHA256.hash(data: Data(input.utf8))
+        return hashed.compactMap { String(format: "%02x", $0) }.joined()
+    }
+
+    // MARK: - Biometrics (Face ID / Touch ID)
+
     private func authenticateFaceOrTouchID(requestId: String, reason: String) {
         let context = LAContext()
         var error: NSError?
@@ -614,5 +1143,30 @@ public final class MishkahIOSNativeBridge: NSObject, WKScriptMessageHandler, CLL
             let js = "(function(p){window.__mishkahBiometricResult && window.__mishkahBiometricResult(p[0],\(success ? "true" : "false"),p[1]);})(\(pairJson));"
             self?.webView?.evaluateJavaScript(js, completionHandler: nil)
         }
+    }
+
+    // MARK: - Helpers
+
+    private func sanitizeJSString(_ input: String) -> String {
+        input
+            .replacingOccurrences(of: "\\", with: "")
+            .replacingOccurrences(of: "'", with: "")
+            .replacingOccurrences(of: "\"", with: "")
+            .replacingOccurrences(of: "\n", with: " ")
+    }
+
+    private func activeKeyWindow() -> UIWindow? {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+            .first { $0.isKeyWindow }
+    }
+
+    private func topMostViewController() -> UIViewController? {
+        var vc = activeKeyWindow()?.rootViewController
+        while let presented = vc?.presentedViewController {
+            vc = presented
+        }
+        return vc
     }
 }

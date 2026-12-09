@@ -1704,9 +1704,9 @@ function MishkahWorkspace() {
     setInitialSurahId(null);
   }, []);
 
-  // Android native & browser back button closes open sheets (with parent back-stack) or Focus mode; minimizes app on PIN lock
+  // Android native, iOS interactive edge-swipe & browser back button closes open sheets (with parent back-stack) or Focus mode
   useEffect(() => {
-    return registerAndroidBackHandler(() => {
+    const handleBackAction = (): boolean => {
       if (appLocked) {
         void minimizeOrExitNativeApp();
         return true;
@@ -1725,7 +1725,19 @@ function MishkahWorkspace() {
         return true;
       }
       return false;
-    });
+    };
+
+    const unregisterAndroid = registerAndroidBackHandler(handleBackAction);
+    const onIOSEdgeBack = () => {
+      if (!appLocked) {
+        handleBackAction();
+      }
+    };
+    window.addEventListener('mishkah-ios-edge-back', onIOSEdgeBack);
+    return () => {
+      unregisterAndroid();
+      window.removeEventListener('mishkah-ios-edge-back', onIOSEdgeBack);
+    };
   }, [
     activeSheet,
     appLocked,

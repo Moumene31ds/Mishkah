@@ -20,11 +20,25 @@
     <key>NSPhotoLibraryUsageDescription</key>
     <string>لاختيار صورة خلفية بجودتها الحقيقية دون ضغط.</string>
 
-    <!-- Background Audio (Quran Recitation & Adhan Lock Screen / Dynamic Island Controls) -->
+    <!-- Background Audio (Quran Recitation & Adhan Lock Screen / Dynamic Island Controls) & Live Activity Push -->
     <key>UIBackgroundModes</key>
     <array>
         <string>audio</string>
+        <string>remote-notification</string>
     </array>
+
+    <!-- Per-App Languages & App Store Export Compliance -->
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>ar</string>
+        <string>en</string>
+        <string>fr</string>
+        <string>tr</string>
+        <string>id</string>
+        <string>ur</string>
+    </array>
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
 
     <!-- URL Scheme for Widgets, Control Center & Siri App Intents -->
     <key>CFBundleURLTypes</key>

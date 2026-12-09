@@ -51,6 +51,23 @@ public struct MishkahPrayerAttributes: ActivityAttributes {
 }
 
 @available(iOS 16.2, *)
+private struct MishkahLiveCapsuleGlass: ViewModifier {
+    let tint: Color
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            content.background(tint, in: Capsule())
+        }
+        #else
+        content.background(tint, in: Capsule())
+        #endif
+    }
+}
+
+@available(iOS 16.2, *)
 public struct MishkahPrayerLiveActivity: Widget {
     public init() {}
 
@@ -109,18 +126,20 @@ public struct MishkahPrayerLiveActivity: Widget {
                             .font(.caption2.bold())
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
-                            .background(Color.green.opacity(0.24), in: Capsule())
+                            .modifier(MishkahLiveCapsuleGlass(tint: Color.green.opacity(0.24)))
                         }
                         .buttonStyle(.plain)
+                        .widgetAccentable()
 
                         Button(intent: IncrementTasbihWidgetIntent()) {
                             Label("سبّح (\(context.state.tasbihCount))", systemImage: "sparkles")
                                 .font(.caption2.bold())
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 5)
-                                .background(Color.yellow.opacity(0.20), in: Capsule())
+                                .modifier(MishkahLiveCapsuleGlass(tint: Color.yellow.opacity(0.20)))
                         }
                         .buttonStyle(.plain)
+                        .widgetAccentable()
 
                         Spacer()
                     }

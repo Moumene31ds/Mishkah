@@ -63,7 +63,12 @@ struct MishkahPrayerProvider: TimelineProvider {
 
 struct MishkahPrayerWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let entry: MishkahPrayerEntry
+
+    private var isFullColor: Bool {
+        renderingMode == .fullColor
+    }
 
     var body: some View {
         switch family {
@@ -73,6 +78,7 @@ struct MishkahPrayerWidgetView: View {
             VStack(spacing: 1) {
                 Image(systemName: "moon.stars.fill")
                     .font(.caption2)
+                    .widgetAccentable()
                 Text(entry.snapshot.nextTime)
                     .font(.caption2.monospacedDigit().bold())
             }
@@ -80,21 +86,24 @@ struct MishkahPrayerWidgetView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.snapshot.nextName)
                     .font(.headline.bold())
+                    .widgetAccentable()
                 Text(entry.snapshot.nextTime)
                     .font(.caption.monospacedDigit())
                 Text(timerInterval: Date()...max(Date(), entry.snapshot.nextDate), countsDown: true)
                     .font(.caption2.monospacedDigit())
+                    .widgetAccentable()
             }
         default:
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text(entry.snapshot.city)
                         .font(.caption.bold())
-                        .foregroundStyle(Color(red: 0.99, green: 0.90, blue: 0.54))
+                        .foregroundStyle(isFullColor ? Color(red: 0.99, green: 0.90, blue: 0.54) : .primary)
+                        .widgetAccentable()
                     Spacer()
                     Text(entry.snapshot.hijri)
                         .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(isFullColor ? .white.opacity(0.75) : .secondary)
                         .lineLimit(1)
                 }
 
@@ -104,35 +113,41 @@ struct MishkahPrayerWidgetView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.snapshot.nextName)
                             .font(.title3.bold())
-                            .foregroundStyle(.white)
+                            .foregroundStyle(isFullColor ? .white : .primary)
                         Text(entry.snapshot.nextTime)
                             .font(.subheadline.monospacedDigit().bold())
-                            .foregroundStyle(Color(red: 0.99, green: 0.90, blue: 0.54))
+                            .foregroundStyle(isFullColor ? Color(red: 0.99, green: 0.90, blue: 0.54) : .primary)
+                            .widgetAccentable()
                     }
                     Spacer()
                     Text(timerInterval: Date()...max(Date(), entry.snapshot.nextDate), countsDown: true)
                         .font(.subheadline.monospacedDigit().bold())
-                        .foregroundStyle(Color(red: 0.43, green: 0.91, blue: 0.72))
+                        .foregroundStyle(isFullColor ? Color(red: 0.43, green: 0.91, blue: 0.72) : .primary)
+                        .widgetAccentable()
                         .multilineTextAlignment(.trailing)
                 }
 
                 if !entry.snapshot.strip.isEmpty {
                     Text(entry.snapshot.strip)
                         .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.75))
+                        .foregroundStyle(isFullColor ? .white.opacity(0.75) : .secondary)
                         .lineLimit(1)
                 }
             }
             .padding(14)
             .containerBackground(for: .widget) {
-                LinearGradient(
-                    colors: [
-                        Color(red: 0.06, green: 0.11, blue: 0.22),
-                        Color(red: 0.02, green: 0.03, blue: 0.06),
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+                if isFullColor {
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.06, green: 0.11, blue: 0.22),
+                            Color(red: 0.02, green: 0.03, blue: 0.06),
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                } else {
+                    Color.clear
+                }
             }
             .widgetURL(URL(string: "mishkah://open?sheet=none"))
         }
@@ -163,9 +178,37 @@ public struct MishkahPrayerHomeWidget: Widget {
 // MARK: - 2. iOS 17+ Interactive Home & Lock Screen Tasbih Bead Widget (No App Launch Needed!)
 
 @available(iOS 17.0, *)
+private struct MishkahGlassButtonSurface: ViewModifier {
+    let isFullColor: Bool
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 16))
+        } else {
+            content.background(
+                isFullColor ? Color.white.opacity(0.08) : Color.primary.opacity(0.08),
+                in: RoundedRectangle(cornerRadius: 16)
+            )
+        }
+        #else
+        content.background(
+            isFullColor ? Color.white.opacity(0.08) : Color.primary.opacity(0.08),
+            in: RoundedRectangle(cornerRadius: 16)
+        )
+        #endif
+    }
+}
+
+@available(iOS 17.0, *)
 struct MishkahTasbihWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var renderingMode
     let entry: MishkahPrayerEntry
+
+    private var isFullColor: Bool {
+        renderingMode == .fullColor
+    }
 
     var body: some View {
         switch family {
@@ -174,6 +217,7 @@ struct MishkahTasbihWidgetView: View {
                 VStack(spacing: 1) {
                     Image(systemName: "sparkles")
                         .font(.caption2)
+                        .widgetAccentable()
                     Text("\(entry.snapshot.tasbihCount)")
                         .font(.caption.monospacedDigit().bold())
                 }
@@ -184,12 +228,13 @@ struct MishkahTasbihWidgetView: View {
                 HStack {
                     Label("مسبحة مِشكاة", systemImage: "sparkles")
                         .font(.caption2.bold())
-                        .foregroundStyle(Color(red: 0.99, green: 0.90, blue: 0.54))
+                        .foregroundStyle(isFullColor ? Color(red: 0.99, green: 0.90, blue: 0.54) : .primary)
+                        .widgetAccentable()
                     Spacer()
                     Button(intent: ResetTasbihWidgetIntent()) {
                         Image(systemName: "arrow.counterclockwise")
                             .font(.caption2)
-                            .foregroundStyle(.white.opacity(0.6))
+                            .foregroundStyle(isFullColor ? .white.opacity(0.65) : .secondary)
                     }
                     .buttonStyle(.plain)
                 }
@@ -198,26 +243,31 @@ struct MishkahTasbihWidgetView: View {
                     VStack(spacing: 2) {
                         Text("\(entry.snapshot.tasbihCount)")
                             .font(.system(size: 32, weight: .black, design: .monospaced))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(isFullColor ? .white : .primary)
+                            .widgetAccentable()
                         Text("سبحان الله · المس للعد")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(Color(red: 0.43, green: 0.91, blue: 0.72))
+                            .foregroundStyle(isFullColor ? Color(red: 0.43, green: 0.91, blue: 0.72) : .secondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+                    .modifier(MishkahGlassButtonSurface(isFullColor: isFullColor))
                 }
                 .buttonStyle(.plain)
             }
             .padding(12)
             .containerBackground(for: .widget) {
-                LinearGradient(
-                    colors: [
-                        Color(red: 0.05, green: 0.12, blue: 0.18),
-                        Color(red: 0.02, green: 0.03, blue: 0.06),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
+                if isFullColor {
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.05, green: 0.12, blue: 0.18),
+                            Color(red: 0.02, green: 0.03, blue: 0.06),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                } else {
+                    Color.clear
+                }
             }
         }
     }
@@ -251,9 +301,11 @@ struct MishkahKhatmahWidgetView: View {
     var body: some View {
         Gauge(value: ratio) {
             Image(systemName: "book.closed.fill")
+                .widgetAccentable()
         } currentValueLabel: {
             Text("\(Int(ratio * 100))%")
                 .font(.caption2.monospacedDigit().bold())
+                .widgetAccentable()
         }
         .gaugeStyle(.accessoryCircular)
         .widgetURL(URL(string: "mishkah://open?sheet=quran"))
