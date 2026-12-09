@@ -537,16 +537,32 @@ ${anomalyLines}
 
   const handlePrintReport = () => {
     if (typeof window === 'undefined') return;
-    const w = window.open('', '_blank', 'width=860,height=900');
+    const w = window.open('', '_blank', 'width=860,height=900,noopener,noreferrer');
     if (!w) return;
+    try {
+      w.opener = null;
+    } catch {
+      // ignore read-only opener
+    }
     const escaped = executiveMarkdown
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+    w.document.open();
     w.document.write(
-      `<!doctype html><html dir="${locale === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>Mishkah Executive Report</title><style>body{font-family:system-ui,sans-serif;padding:32px;line-height:1.7;color:#0f172a;max-width:820px;margin:auto}pre{white-space:pre-wrap;font-family:inherit;font-size:14px;background:#f8fafc;padding:24px;border-radius:16px;border:1px solid #e2e8f0}</style></head><body><pre>${escaped}</pre><script>window.print();</script></body></html>`
+      `<!doctype html><html dir="${locale === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>Mishkah Executive Report</title><style>body{font-family:system-ui,sans-serif;padding:32px;line-height:1.7;color:#0f172a;max-width:820px;margin:auto}pre{white-space:pre-wrap;font-family:inherit;font-size:14px;background:#f8fafc;padding:24px;border-radius:16px;border:1px solid #e2e8f0}</style></head><body><pre>${escaped}</pre></body></html>`
     );
     w.document.close();
+    w.focus();
+    setTimeout(() => {
+      try {
+        w.print();
+      } catch {
+        // ignore print dialog cancel
+      }
+    }, 150);
   };
 
   const handleLaunchTemplate = async (tpl: BroadcastTemplate) => {

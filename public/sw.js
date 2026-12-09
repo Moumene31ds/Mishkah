@@ -1,5 +1,5 @@
-/* Mishkah Offline-First Service Worker v6.9.1 (6-Stream Parallel APK Downloader with Resume & Instant ~1.5MB OTA Web Bundle Engine) */
-const VERSION = 'mishkah-v6.9.1';
+/* Mishkah Offline-First Service Worker v7.0.0 (Sakinah Studio, Dua Vault, Tajweed Academy, Visual Card Studio, Muhasabah Journal & Cosmic Almanac) */
+const VERSION = 'mishkah-v7.0.0';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
 const RUNTIME_QURAN = `quran-api-${VERSION}`;

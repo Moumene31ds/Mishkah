@@ -77,7 +77,13 @@ const ScheduledPushItemSchema = z.object({
   body: z.string().min(1).max(320),
   category: z.string().max(40).optional(),
   prayerKey: z.string().max(24).optional(),
-  url: z.string().max(240).optional(),
+  url: z
+    .string()
+    .max(240)
+    .refine((v) => v.startsWith('/') && !v.startsWith('//'), {
+      message: 'Notification URL must be a relative path',
+    })
+    .optional(),
 });
 
 const PostRequestSchema = z.discriminatedUnion('action', [
@@ -111,6 +117,7 @@ const PostRequestSchema = z.discriminatedUnion('action', [
 interface ActiveSubscriptionTimers {
   timers: ReturnType<typeof setTimeout>[];
 }
+const MAX_SUBSCRIPTION_TIMERS = 500;
 const subscriptionTimers = new Map<string, ActiveSubscriptionTimers>();
 const rateBuckets = new Map<string, number[]>();
 
@@ -123,6 +130,13 @@ function checkRateLimit(ip: string): boolean {
   }
   bucket.push(now);
   rateBuckets.set(ip, bucket);
+  if (rateBuckets.size > 500) {
+    for (const [k, list] of rateBuckets.entries()) {
+      if (list.length === 0 || now - list[list.length - 1] > 60_000) {
+        rateBuckets.delete(k);
+      }
+    }
+  }
   return true;
 }
 
@@ -166,6 +180,10 @@ function armInProcessPushTimers(
   }
 
   if (timers.length > 0) {
+    if (subscriptionTimers.size >= MAX_SUBSCRIPTION_TIMERS) {
+      const oldestKey = subscriptionTimers.keys().next().value;
+      if (oldestKey) clearTimersForEndpoint(oldestKey);
+    }
     subscriptionTimers.set(subscription.endpoint, { timers });
   }
   return timers.length;

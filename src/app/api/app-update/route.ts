@@ -68,6 +68,7 @@ const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Headers': 'Content-Type, X-Mishkah-Version, X-Mishkah-Platform',
   'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
   Pragma: 'no-cache',
+  'X-Content-Type-Options': 'nosniff',
 };
 
 function buildFallbackManifest(): UpdateManifestFile {
@@ -142,7 +143,10 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const channelParam = (searchParams.get('channel') || 'stable').toLowerCase();
   const channel: UpdateChannel = channelParam === 'beta' ? 'beta' : 'stable';
-  const currentVersion = (searchParams.get('currentVersion') || '').trim();
+  const currentVersion = (searchParams.get('currentVersion') || '')
+    .trim()
+    .slice(0, 32)
+    .replace(/[^0-9a-zA-Z.-]/g, '');
   const currentCodeRaw = searchParams.get('currentVersionCode') || '';
   const currentVersionCode = Number.parseInt(currentCodeRaw, 10) || 0;
 

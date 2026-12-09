@@ -53,7 +53,16 @@ function base64UrlDecode(input: string): Buffer {
 
 function getClientKey(req: NextRequest): string {
   const fwd = req.headers.get('x-forwarded-for');
-  const ip = fwd ? fwd.split(',')[0].trim() : 'unknown';
+  const chain = fwd
+    ? fwd
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+  const ip =
+    (chain.length > 0 ? chain[chain.length - 1] : null) ||
+    req.headers.get('x-real-ip')?.trim() ||
+    'unknown';
   return ip || 'unknown';
 }
 

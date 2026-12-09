@@ -32,6 +32,7 @@ import {
   type QuranSearchHit,
 } from '@/lib/offlineStore';
 import { audioEngine } from '@/lib/audioEngine';
+import { isCapacitorNative } from '@/lib/nativeBridge';
 import { useI18n } from '@/lib/i18n';
 
 export type SpotlightActionTarget =
@@ -51,7 +52,10 @@ export type SpotlightActionTarget =
   | { kind: 'qibla' }
   | { kind: 'standby' }
   | { kind: 'updates' }
-  | { kind: 'soundscape'; scene: 'haramain' | 'rain' | 'fajr' | 'desert' };
+  | { kind: 'soundscape'; scene: 'haramain' | 'rain' | 'fajr' | 'desert' }
+  | { kind: 'sakinah'; tab?: 'mixer' | 'breathing' | 'khushu' }
+  | { kind: 'dua_academy'; tab?: 'duas' | 'wird' | 'tajweed' | 'quiz' }
+  | { kind: 'studio_cosmic'; tab?: 'studio' | 'journal' | 'cosmic' | 'wrapped' };
 
 interface SpotlightModalProps {
   open: boolean;
@@ -122,14 +126,18 @@ export const SpotlightModal = React.memo(function SpotlightModal({
         icon: <Brain className="w-4 h-4 text-emerald-300" />,
         target: { kind: 'hifz' },
       },
-      {
-        id: 'cmd-updates',
-        badge: L('جديد 6.3', 'Nouveau 6.3', 'New 6.3'),
-        title: L('مركز التحديث المباشر من داخل التطبيق', 'Centre de mises à jour en direct', 'In-App Live Update Center'),
-        subtitle: L('فحص التحديثات، تحميل وتثبيت APK بتحقق SHA-256، وقنوات Stable/Beta', 'Vérifier, télécharger (SHA-256) et appliquer les mises à jour', 'Check updates, download verified APK (SHA-256), & switch channels'),
-        icon: <Download className="w-4 h-4 text-amber-300" />,
-        target: { kind: 'updates' },
-      },
+      ...(isCapacitorNative()
+        ? [
+            {
+              id: 'cmd-updates',
+              badge: L('جديد 6.3', 'Nouveau 6.3', 'New 6.3'),
+              title: L('مركز التحديث المباشر من داخل التطبيق', 'Centre de mises à jour en direct', 'In-App Live Update Center'),
+              subtitle: L('فحص التحديثات، تحميل وتثبيت APK بتحقق SHA-256، وقنوات Stable/Beta', 'Vérifier, télécharger (SHA-256) et appliquer les mises à jour', 'Check updates, download verified APK (SHA-256), & switch channels'),
+              icon: <Download className="w-4 h-4 text-amber-300" />,
+              target: { kind: 'updates' as const },
+            },
+          ]
+        : []),
       {
         id: 'cmd-ruqyah',
         badge: L('تحصين وشفاء', 'Guérison', 'Healing'),
@@ -185,6 +193,46 @@ export const SpotlightModal = React.memo(function SpotlightModal({
         subtitle: L('محطات العهد المكي والمدني والدروس التربوية', 'Étapes mecquoises et médinoises', 'Meccan & Medinan milestones & lessons'),
         icon: <History className="w-4 h-4 text-sky-300" />,
         target: { kind: 'seerah' },
+      },
+      {
+        id: 'cmd-v7-sakinah',
+        badge: L('جديد v7.0', 'Nouveau v7.0', 'New v7.0'),
+        title: L('مختبر السكينة والخشوع الصوتي والتنفس الإيماني', 'Studio Sakinah, Sons & Respiration', 'Sakinah Soundscapes, Breathing & Khushu'),
+        subtitle: L('خلاط أصوات طبيعية بدون إنترنت + تنفس 4-7-8 + محراب الخشوع', 'Mixeur hors-ligne + respiration guidée', 'Offline multi-channel soundscape mixer + guided breathing'),
+        icon: <Waves className="w-4 h-4 text-emerald-300" />,
+        target: { kind: 'sakinah', tab: 'mixer' },
+      },
+      {
+        id: 'cmd-v7-duas',
+        badge: L('جديد v7.0', 'Nouveau v7.0', 'New v7.0'),
+        title: L('موسوعة الأدعية بالحالة النفسية + جدول الورد وتحدي 40 يوماً', 'Encyclopédie Duas & Wird 40 jours', 'Mood-to-Dua Vault & 40-Day Wird Planner'),
+        subtitle: L('اختر شعورك لتجد الدعاء المناسب + تحديات الثبات اليومية', 'Duas selon votre état + défis spirituels', 'Curated Duas by emotion + daily wird & 40-day challenges'),
+        icon: <BookHeart className="w-4 h-4 text-amber-300" />,
+        target: { kind: 'dua_academy', tab: 'duas' },
+      },
+      {
+        id: 'cmd-v7-tajweed',
+        badge: L('جديد v7.0', 'Nouveau v7.0', 'New v7.0'),
+        title: L('أكاديمية التجويد التفاعلية + اختبارات القرآن والسيرة', 'Académie Tajweed & Quiz Coran', 'Interactive Tajweed Academy & Islamic Quiz'),
+        subtitle: L('8 دروس تجويد ملوّنة + اختبارات بنظام النقاط والمستويات XP', 'Leçons Tajweed + Quiz avec XP et rangs', '8 visual Tajweed lessons + XP & streak quiz'),
+        icon: <Brain className="w-4 h-4 text-cyan-300" />,
+        target: { kind: 'dua_academy', tab: 'tajweed' },
+      },
+      {
+        id: 'cmd-v7-studio',
+        badge: L('جديد v7.0', 'Nouveau v7.0', 'New v7.0'),
+        title: L('استوديو تصميم بطاقات الآيات والأدعية (PNG عالي الدقة)', 'Studio de Cartes Coraniques PNG', 'Ayah & Dua Visual PNG Card Studio'),
+        subtitle: L('صمّم بطاقات ستوري 9:16 ومربعة بخلفيات زجاجية فاخرة', 'Formats Story 9:16, Carré 1:1 et thèmes', 'Create 9:16 Story & 1:1 luxury cards & export PNG'),
+        icon: <Sparkles className="w-4 h-4 text-violet-300" />,
+        target: { kind: 'studio_cosmic', tab: 'studio' },
+      },
+      {
+        id: 'cmd-v7-cosmic',
+        badge: L('جديد v7.0', 'Nouveau v7.0', 'New v7.0'),
+        title: L('دفتر المحاسبة وسجل الدعوات + المرصد الفلكي للقمر والحصاد الأسبوعي', 'Journal Muhasabah, Lune & Bilan', 'Muhasabah Journal, Lunar Almanac & Weekly Wrapped'),
+        subtitle: L('تتبّع دعواتك المستجابة، أطوار القمر الحية، وتقريرك الأسبوعي', 'Journal privé, phases lunaires & bilan', 'Private reflections, answered duas, moon phases & wrapped'),
+        icon: <Compass className="w-4 h-4 text-indigo-300" />,
+        target: { kind: 'studio_cosmic', tab: 'cosmic' },
       },
       {
         id: 'cmd-rain',

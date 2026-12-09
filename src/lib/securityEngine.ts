@@ -667,6 +667,17 @@ export async function copyWithClipboardAutoWipe(
 
 export async function executeEmergencyVaultWipe(): Promise<void> {
   await emergencyWipeSensitiveVault();
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem('mishkah_v7_muhasabah');
+      window.localStorage.removeItem('mishkah_v7_dua_diary');
+      window.localStorage.removeItem('mishkah_v7_wird_state');
+      window.localStorage.removeItem('mishkah_v7_challenges');
+      window.localStorage.removeItem('mishkah_v7_fav_duas');
+    } catch {
+      // ignore storage errors
+    }
+  }
 }
 
 export function computeSecurityPosture(

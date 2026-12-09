@@ -70,6 +70,7 @@ const SECURITY_HEADERS = [
       CONNECT_SOURCES,
       "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://*.google.com",
       "worker-src 'self' blob:",
+      "object-src 'none'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self' https://accounts.google.com",

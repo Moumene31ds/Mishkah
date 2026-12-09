@@ -1,0 +1,384 @@
+'use client';
+
+/**
+ * Mishkah v7.0 — Offline-First Persistence & Astronomical Cosmic Almanac Engine
+ */
+
+export interface WirdTaskItem {
+  id: string;
+  labelAr: string;
+  labelEn: string;
+  slot: 'fajr' | 'day' | 'evening' | 'night';
+}
+
+export interface WirdState {
+  tasks: WirdTaskItem[];
+  completionsByDate: Record<string, string[]>; // YYYY-MM-DD -> task IDs
+  streakDays: number;
+}
+
+export interface ChallengeProgressMap {
+  [challengeId: string]: {
+    startedAt: string;
+    checkedDates: string[];
+  };
+}
+
+export interface AcademyProfile {
+  xp: number;
+  bestStreak: number;
+  totalAnswered: number;
+  totalCorrect: number;
+  masteredLessons: string[];
+}
+
+export interface MuhasabahEntry {
+  id: string;
+  dateKey: string;
+  createdAt: number;
+  mood: 1 | 2 | 3 | 4 | 5;
+  khushu: 1 | 2 | 3 | 4 | 5;
+  blessings: string[];
+  reflection: string;
+}
+
+export interface PersonalDuaEntry {
+  id: string;
+  text: string;
+  category: string;
+  createdAt: number;
+  status: 'praying' | 'answered';
+  answeredAt?: number;
+  gratitudeNote?: string;
+}
+
+export interface CosmicAlmanacInfo {
+  lunarAgeDays: number;
+  illuminationPct: number;
+  phaseRatio: number; // 0..1 (0=New, 0.5=Full)
+  phaseNameAr: string;
+  phaseNameFr: string;
+  phaseNameEn: string;
+  isWaxing: boolean;
+  daysToFullMoon: number;
+  daysToNewMoon: number;
+  hijriDayEstimate: number;
+  isWhiteDay: boolean;
+  isSunnahFastingDay: boolean;
+  sunnahFastingLabelAr: string;
+  sunnahFastingLabelEn: string;
+  isFriday: boolean;
+}
+
+const KEYS = {
+  wird: 'mishkah_v7_wird_state',
+  challenges: 'mishkah_v7_challenges',
+  academy: 'mishkah_v7_academy',
+  journal: 'mishkah_v7_muhasabah',
+  duas: 'mishkah_v7_dua_diary',
+  favDuas: 'mishkah_v7_fav_duas',
+} as const;
+
+export const DEFAULT_WIRD_TASKS: WirdTaskItem[] = [
+  { id: 'w-fajr-adhkar', labelAr: 'أذكار الصباح بعد الفجر', labelEn: 'Morning Adhkar after Fajr', slot: 'fajr' },
+  { id: 'w-duha', labelAr: 'ركعتا صلاة الضحى', labelEn: '2 Rak’ahs of Duha', slot: 'day' },
+  { id: 'w-quran', labelAr: 'ورد القرآن اليومي (4 صفحات فأكثر)', labelEn: 'Daily Quran Wird (4+ pages)', slot: 'day' },
+  { id: 'w-salawat', labelAr: 'الصلاة على النبي ﷺ (100 مرة)', labelEn: 'Salawat upon the Prophet ﷺ (100×)', slot: 'day' },
+  { id: 'w-evening-adhkar', labelAr: 'أذكار المساء قبل المغرب', labelEn: 'Evening Adhkar', slot: 'evening' },
+  { id: 'w-mulk', labelAr: 'قراءة سورة الملك قبل النوم', labelEn: 'Recite Surah Al-Mulk before sleep', slot: 'night' },
+  { id: 'w-witr', labelAr: 'صلاة الوتر والاستغفار بالأسحار', labelEn: 'Witr prayer & Istighfar', slot: 'night' },
+];
+
+export function getTodayKey(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function readJson<T>(key: string, fallback: T): T {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson<T>(key: string, value: T): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore quota error
+  }
+}
+
+export function loadWirdState(): WirdState {
+  return readJson<WirdState>(KEYS.wird, {
+    tasks: DEFAULT_WIRD_TASKS,
+    completionsByDate: {},
+    streakDays: 0,
+  });
+}
+
+export function saveWirdState(state: WirdState): WirdState {
+  // Compute current streak
+  let streak = 0;
+  const cursor = new Date();
+  for (let i = 0; i < 60; i += 1) {
+    const k = getTodayKey(cursor);
+    const done = state.completionsByDate[k] || [];
+    if (done.length >= Math.max(1, Math.ceil(state.tasks.length * 0.5))) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    } else if (i === 0) {
+      cursor.setDate(cursor.getDate() - 1);
+    } else {
+      break;
+    }
+  }
+  const next = { ...state, streakDays: streak };
+  writeJson(KEYS.wird, next);
+  return next;
+}
+
+export function loadChallengeProgress(): ChallengeProgressMap {
+  return readJson<ChallengeProgressMap>(KEYS.challenges, {});
+}
+
+export function saveChallengeProgress(map: ChallengeProgressMap): void {
+  writeJson(KEYS.challenges, map);
+}
+
+export function loadAcademyProfile(): AcademyProfile {
+  return readJson<AcademyProfile>(KEYS.academy, {
+    xp: 0,
+    bestStreak: 0,
+    totalAnswered: 0,
+    totalCorrect: 0,
+    masteredLessons: [],
+  });
+}
+
+export function saveAcademyProfile(profile: AcademyProfile): void {
+  writeJson(KEYS.academy, profile);
+}
+
+export function getAcademyRank(xp: number): { ar: string; en: string; nextXp: number; level: number } {
+  if (xp >= 1200) return { ar: 'إمام مِشكاة', en: 'Mishkah Master', nextXp: 2000, level: 5 };
+  if (xp >= 700) return { ar: 'حافظ متقن', en: 'Accomplished Scholar', nextXp: 1200, level: 4 };
+  if (xp >= 350) return { ar: 'قارئ متميز', en: 'Distinguished Reader', nextXp: 700, level: 3 };
+  if (xp >= 120) return { ar: 'طالب علم مجتهد', en: 'Dedicated Seeker', nextXp: 350, level: 2 };
+  return { ar: 'مبتدئ في النور', en: 'Seeker of Light', nextXp: 120, level: 1 };
+}
+
+export function loadMuhasabahEntries(): MuhasabahEntry[] {
+  return readJson<MuhasabahEntry[]>(KEYS.journal, []);
+}
+
+export function saveMuhasabahEntries(entries: MuhasabahEntry[]): void {
+  writeJson(KEYS.journal, entries.slice(0, 180));
+}
+
+export function loadPersonalDuas(): PersonalDuaEntry[] {
+  return readJson<PersonalDuaEntry[]>(KEYS.duas, []);
+}
+
+export function savePersonalDuas(duas: PersonalDuaEntry[]): void {
+  writeJson(KEYS.duas, duas.slice(0, 200));
+}
+
+export function loadFavoriteDuaIds(): string[] {
+  return readJson<string[]>(KEYS.favDuas, []);
+}
+
+export function saveFavoriteDuaIds(ids: string[]): void {
+  writeJson(KEYS.favDuas, ids);
+}
+
+/**
+ * Astronomical Synodic Moon Phase & Spiritual Almanac Calculator
+ * Uses verified reference New Moon epoch (2000-01-06 18:14 UTC) & synodic month 29.53058867d.
+ */
+export function getCosmicAlmanac(now = new Date()): CosmicAlmanacInfo {
+  const SYNODIC_MONTH = 29.53058867;
+  const EPOCH_MS = Date.UTC(2000, 0, 6, 18, 14, 0);
+  const diffDays = (now.getTime() - EPOCH_MS) / 86400000;
+  const lunarAgeDays = ((diffDays % SYNODIC_MONTH) + SYNODIC_MONTH) % SYNODIC_MONTH;
+  const phaseRatio = lunarAgeDays / SYNODIC_MONTH;
+  const illuminationPct = Math.round(((1 - Math.cos(phaseRatio * 2 * Math.PI)) / 2) * 100);
+  const isWaxing = phaseRatio < 0.5;
+
+  let phaseNameAr = 'محاق (هلال جديد)';
+  let phaseNameFr = 'Nouvelle Lune';
+  let phaseNameEn = 'New Moon';
+
+  if (phaseRatio < 0.03 || phaseRatio >= 0.97) {
+    phaseNameAr = 'محاق — ولادة الهلال';
+    phaseNameFr = 'Nouvelle Lune';
+    phaseNameEn = 'New Moon';
+  } else if (phaseRatio < 0.22) {
+    phaseNameAr = 'هلال متزايد';
+    phaseNameFr = 'Premier Croissant';
+    phaseNameEn = 'Waxing Crescent';
+  } else if (phaseRatio < 0.28) {
+    phaseNameAr = 'تربيع أول';
+    phaseNameFr = 'Premier Quartier';
+    phaseNameEn = 'First Quarter';
+  } else if (phaseRatio < 0.47) {
+    phaseNameAr = 'أحدب متزايد';
+    phaseNameFr = 'Gibbeuse Croissante';
+    phaseNameEn = 'Waxing Gibbous';
+  } else if (phaseRatio < 0.53) {
+    phaseNameAr = 'بدر مكتمل ✨';
+    phaseNameFr = 'Pleine Lune';
+    phaseNameEn = 'Full Moon';
+  } else if (phaseRatio < 0.72) {
+    phaseNameAr = 'أحدب متناقص';
+    phaseNameFr = 'Gibbeuse Décroissante';
+    phaseNameEn = 'Waning Gibbous';
+  } else if (phaseRatio < 0.78) {
+    phaseNameAr = 'تربيع أخير';
+    phaseNameFr = 'Dernier Quartier';
+    phaseNameEn = 'Last Quarter';
+  } else {
+    phaseNameAr = 'هلال متناقص';
+    phaseNameFr = 'Dernier Croissant';
+    phaseNameEn = 'Waning Crescent';
+  }
+
+  const fullMoonAge = SYNODIC_MONTH / 2;
+  const daysToFullMoon =
+    lunarAgeDays <= fullMoonAge
+      ? Math.ceil(fullMoonAge - lunarAgeDays)
+      : Math.ceil(SYNODIC_MONTH - lunarAgeDays + fullMoonAge);
+  const daysToNewMoon = Math.max(1, Math.ceil(SYNODIC_MONTH - lunarAgeDays));
+  const hijriDayEstimate = Math.min(30, Math.max(1, Math.floor(lunarAgeDays) + 1));
+  const isWhiteDay = hijriDayEstimate >= 13 && hijriDayEstimate <= 15;
+
+  const dow = now.getDay(); // 0=Sun, 1=Mon, 4=Thu, 5=Fri
+  const isMonOrThu = dow === 1 || dow === 4;
+  const isSunnahFastingDay = isWhiteDay || isMonOrThu;
+  const sunnahFastingLabelAr = isWhiteDay
+    ? 'اليوم من الأيام البيض المباركة (١٣–١٥ هجري)'
+    : dow === 1
+      ? 'اليوم الاثنين — تُعرض فيه الأعمال ويُسنّ صيامه'
+      : dow === 4
+        ? 'اليوم الخميس — تُعرض فيه الأعمال ويُسنّ صيامه'
+        : 'أقرب صيام سنة: الاثنين أو الخميس أو الأيام البيض';
+  const sunnahFastingLabelEn = isWhiteDay
+    ? 'Today is one of the blessed White Days (13–15 Hijri)'
+    : dow === 1
+      ? 'Monday Sunnah Fasting — Deeds are presented'
+      : dow === 4
+        ? 'Thursday Sunnah Fasting — Deeds are presented'
+        : 'Upcoming Sunnah Fast: Monday, Thursday, or White Days';
+
+  return {
+    lunarAgeDays,
+    illuminationPct,
+    phaseRatio,
+    phaseNameAr,
+    phaseNameFr,
+    phaseNameEn,
+    isWaxing,
+    daysToFullMoon,
+    daysToNewMoon,
+    hijriDayEstimate,
+    isWhiteDay,
+    isSunnahFastingDay,
+    sunnahFastingLabelAr,
+    sunnahFastingLabelEn,
+    isFriday: dow === 5,
+  };
+}
+
+export interface WeeklyWrappedStats {
+  wirdCompletedCount: number;
+  wirdStreak: number;
+  journalCount: number;
+  avgKhushu: number;
+  answeredDuasCount: number;
+  totalDuasCount: number;
+  academyXp: number;
+  academyRankAr: string;
+  academyRankEn: string;
+  masteredTajweedCount: number;
+  activeChallengeDays: number;
+  personaAr: string;
+  personaEn: string;
+}
+
+export function computeWeeklyWrapped(): WeeklyWrappedStats {
+  const wird = loadWirdState();
+  const challenges = loadChallengeProgress();
+  const academy = loadAcademyProfile();
+  const journal = loadMuhasabahEntries();
+  const duas = loadPersonalDuas();
+
+  // Last 7 days keys
+  const last7Keys = new Set<string>();
+  const cur = new Date();
+  for (let i = 0; i < 7; i += 1) {
+    last7Keys.add(getTodayKey(cur));
+    cur.setDate(cur.getDate() - 1);
+  }
+
+  let wirdCompletedCount = 0;
+  last7Keys.forEach((k) => {
+    wirdCompletedCount += (wird.completionsByDate[k] || []).length;
+  });
+
+  const recentJournal = journal.filter((e) => last7Keys.has(e.dateKey));
+  const avgKhushu =
+    recentJournal.length > 0
+      ? Number(
+          (
+            recentJournal.reduce((sum, e) => sum + e.khushu, 0) /
+            recentJournal.length
+          ).toFixed(1)
+        )
+      : 4.5;
+
+  const answeredDuasCount = duas.filter((d) => d.status === 'answered').length;
+  const activeChallengeDays = Object.values(challenges).reduce(
+    (sum, c) => sum + c.checkedDates.length,
+    0
+  );
+  const rank = getAcademyRank(academy.xp);
+
+  let personaAr = 'صاحب الهمّة النورانية';
+  let personaEn = 'Seeker of Radiant Purpose';
+  if (wirdCompletedCount >= 28) {
+    personaAr = 'نجم الثبات والوِرد اليومي';
+    personaEn = 'Beacon of Daily Steadfastness';
+  } else if (academy.xp >= 350) {
+    personaAr = 'فارس العلم والتجويد';
+    personaEn = 'Champion of Sacred Knowledge';
+  } else if (recentJournal.length >= 3) {
+    personaAr = 'قلبٌ خاشع متدبّر';
+    personaEn = 'Reflective & Mindful Heart';
+  } else if (answeredDuasCount > 0) {
+    personaAr = 'مُلحّ في الدعاء ومُجاب الرجاء';
+    personaEn = 'Steadfast in Supplication';
+  }
+
+  return {
+    wirdCompletedCount,
+    wirdStreak: wird.streakDays,
+    journalCount: recentJournal.length,
+    avgKhushu,
+    answeredDuasCount,
+    totalDuasCount: duas.length,
+    academyXp: academy.xp,
+    academyRankAr: rank.ar,
+    academyRankEn: rank.en,
+    masteredTajweedCount: academy.masteredLessons.length,
+    activeChallengeDays,
+    personaAr,
+    personaEn,
+  };
+}

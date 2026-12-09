@@ -185,6 +185,12 @@ const loadLiveUpdateModal = () =>
   import('@/components/LiveUpdateModal').then((m) => m.LiveUpdateModal);
 const loadAdminCommandCenterModal = () =>
   import('@/components/AdminCommandCenterModal').then((m) => m.AdminCommandCenterModal);
+const loadSakinahSanctuaryModal = () =>
+  import('@/components/SakinahSanctuaryModal').then((m) => m.SakinahSanctuaryModal);
+const loadDuaWirdAcademyModal = () =>
+  import('@/components/DuaWirdAcademyModal').then((m) => m.DuaWirdAcademyModal);
+const loadStudioJournalCosmicModal = () =>
+  import('@/components/StudioJournalCosmicModal').then((m) => m.StudioJournalCosmicModal);
 
 const LiquidGlassCanvas = dynamic(loadLiquidGlassCanvas, { ssr: false });
 const SamsungEdgeLightingOverlay = dynamic(loadSamsungEdgeLightingOverlay, { ssr: false });
@@ -209,6 +215,9 @@ const SpotlightModal = dynamic(loadSpotlightModal, { ssr: false });
 const GoogleAccountModal = dynamic(loadGoogleAccountModal, { ssr: false });
 const LiveUpdateModal = dynamic(loadLiveUpdateModal, { ssr: false });
 const AdminCommandCenterModal = dynamic(loadAdminCommandCenterModal, { ssr: false });
+const SakinahSanctuaryModal = dynamic(loadSakinahSanctuaryModal, { ssr: false });
+const DuaWirdAcademyModal = dynamic(loadDuaWirdAcademyModal, { ssr: false });
+const StudioJournalCosmicModal = dynamic(loadStudioJournalCosmicModal, { ssr: false });
 import { MaintenanceGateOverlay } from '@/components/MaintenanceGateOverlay';
 import { GlobalBroadcastOverlay } from '@/components/GlobalBroadcastOverlay';
 import { getNativePlatform } from '@/lib/nativeBridge';
@@ -305,6 +314,9 @@ import {
 } from '@/lib/audioEngine';
 import type { SunnahManasikTab } from '@/components/SunnahAndManasikModal';
 import type { InsightsLegacyTab } from '@/components/InsightsAndLegacyModal';
+import type { SakinahTab } from '@/components/SakinahSanctuaryModal';
+import type { DuaWirdAcademyTab } from '@/components/DuaWirdAcademyModal';
+import type { StudioJournalCosmicTab } from '@/components/StudioJournalCosmicModal';
 import type { SpotlightActionTarget } from '@/components/SpotlightModal';
 import {
   buildSmartAlertTimeline,
@@ -351,7 +363,10 @@ type ActiveSheet =
   | 'spotlight'
   | 'google'
   | 'updates'
-  | 'admin';
+  | 'admin'
+  | 'sakinah_sanctuary'
+  | 'dua_wird_academy'
+  | 'studio_journal_cosmic';
 
 const PHASE_DAILY_REFLECTIONS: Record<
   PrayerPhase,
@@ -521,6 +536,11 @@ function MishkahWorkspace() {
   }, []);
   const [sunnahInitialTab, setSunnahInitialTab] = useState<SunnahManasikTab>('hadith');
   const [insightsInitialTab, setInsightsInitialTab] = useState<InsightsLegacyTab>('analytics');
+  const [sakinahInitialTab, setSakinahInitialTab] = useState<SakinahTab>('mixer');
+  const [duaAcademyInitialTab, setDuaAcademyInitialTab] = useState<DuaWirdAcademyTab>('duas');
+  const [studioCosmicInitialTab, setStudioCosmicInitialTab] = useState<StudioJournalCosmicTab>('studio');
+  const [studioSeedText, setStudioSeedText] = useState<string | undefined>(undefined);
+  const [studioSeedSource, setStudioSeedSource] = useState<string | undefined>(undefined);
   const parentSheetRef = useRef<ActiveSheet>('none');
   const [selectedJuzForMushaf, setSelectedJuzForMushaf] = useState<number | null>(null);
   const [initialSurahId, setInitialSurahId] = useState<number | null>(null);
@@ -1015,11 +1035,27 @@ function MishkahWorkspace() {
         setActiveSheet('standby');
         break;
       case 'updates':
-        setActiveSheet('updates');
+        if (isCapacitorNative()) {
+          setActiveSheet('updates');
+        } else if (typeof window !== 'undefined') {
+          window.location.reload();
+        }
         break;
       case 'soundscape':
         audioEngine.setAmbientScene(target.scene, true);
         void setSetting('ambientScene', target.scene);
+        break;
+      case 'sakinah':
+        setSakinahInitialTab(target.tab || 'mixer');
+        setActiveSheet('sakinah_sanctuary');
+        break;
+      case 'dua_academy':
+        setDuaAcademyInitialTab(target.tab || 'duas');
+        setActiveSheet('dua_wird_academy');
+        break;
+      case 'studio_cosmic':
+        setStudioCosmicInitialTab(target.tab || 'studio');
+        setActiveSheet('studio_journal_cosmic');
         break;
     }
   }, []);
@@ -3665,6 +3701,58 @@ function MishkahWorkspace() {
 
           <button
             type="button"
+            onClick={() => {
+              setSakinahInitialTab('mixer');
+              setActiveSheet('sakinah_sanctuary');
+            }}
+            onPointerEnter={() => void loadSakinahSanctuaryModal()}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-300/40 text-[11px] font-bold text-emerald-100 active:scale-95 transition touch-manipulation"
+          >
+            <Waves className="w-3.5 h-3.5 text-emerald-300" />
+            <span>{L('مختبر السكينة والخشوع', 'Studio Sakinah', 'Sakinah Studio')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDuaAcademyInitialTab('duas');
+              setActiveSheet('dua_wird_academy');
+            }}
+            onPointerEnter={() => void loadDuaWirdAcademyModal()}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-300/40 text-[11px] font-bold text-amber-100 active:scale-95 transition touch-manipulation"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            <span>{L('الأدعية والورد والتجويد', 'Duas, Wird & Tajweed', 'Duas, Wird & Academy')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setStudioCosmicInitialTab('studio');
+              setActiveSheet('studio_journal_cosmic');
+            }}
+            onPointerEnter={() => void loadStudioJournalCosmicModal()}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-violet-500/20 hover:bg-violet-500/30 border border-violet-300/40 text-[11px] font-bold text-violet-100 active:scale-95 transition touch-manipulation"
+          >
+            <MoonStar className="w-3.5 h-3.5 text-violet-300" />
+            <span>{L('البطاقات والمحاسبة والقمر', 'Cartes, Journal & Lune', 'Cards, Journal & Moon')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setStudioCosmicInitialTab('wrapped');
+              setActiveSheet('studio_journal_cosmic');
+            }}
+            onPointerEnter={() => void loadStudioJournalCosmicModal()}
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-300/40 text-[11px] font-bold text-cyan-100 active:scale-95 transition touch-manipulation"
+          >
+            <Crown className="w-3.5 h-3.5 text-cyan-300" />
+            <span>{L('حصادك الأسبوعي v7', 'Bilan v7', 'Weekly Wrapped')}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveSheet('spotlight')}
             onPointerEnter={() => void loadSpotlightModal()}
             className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-[11px] font-bold text-white/90 active:scale-95 transition touch-manipulation"
@@ -4657,25 +4745,27 @@ function MishkahWorkspace() {
                         <span className="truncate">{L('خزنة الأمان', 'Sécurité', 'Vault')}</span>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHeaderToolsOpen(false);
-                          setActiveSheet('updates');
-                        }}
-                        onPointerEnter={() => void loadLiveUpdateModal()}
-                        className={`relative flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-bold transition touch-manipulation ${
-                          hasLiveUpdateBadge
-                            ? 'bg-amber-500/25 border-amber-300/50 text-amber-50'
-                            : 'bg-white/8 hover:bg-white/18 border-white/15 text-white'
-                        }`}
-                      >
-                        <Download className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                        <span className="truncate">{L('التحديثات', 'Mises à jour', 'Updates')}</span>
-                        {hasLiveUpdateBadge && (
-                          <span className="w-2 h-2 rounded-full bg-amber-300 animate-pulse absolute top-1.5 end-1.5" />
-                        )}
-                      </button>
+                      {mounted && isCapacitorNative() && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHeaderToolsOpen(false);
+                            setActiveSheet('updates');
+                          }}
+                          onPointerEnter={() => void loadLiveUpdateModal()}
+                          className={`relative flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-bold transition touch-manipulation ${
+                            hasLiveUpdateBadge
+                              ? 'bg-amber-500/25 border-amber-300/50 text-amber-50'
+                              : 'bg-white/8 hover:bg-white/18 border-white/15 text-white'
+                          }`}
+                        >
+                          <Download className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                          <span className="truncate">{L('التحديثات', 'Mises à jour', 'Updates')}</span>
+                          {hasLiveUpdateBadge && (
+                            <span className="w-2 h-2 rounded-full bg-amber-300 animate-pulse absolute top-1.5 end-1.5" />
+                          )}
+                        </button>
+                      )}
 
                       {mounted && !isCapacitorNative() && (
                         <button
@@ -5187,6 +5277,40 @@ function MishkahWorkspace() {
         />
       )}
 
+      {(visitedSheets.has('sakinah_sanctuary') || activeSheet === 'sakinah_sanctuary') && (
+        <SakinahSanctuaryModal
+          open={activeSheet === 'sakinah_sanctuary'}
+          initialTab={sakinahInitialTab}
+          onClose={handleCloseSheet}
+        />
+      )}
+
+      {(visitedSheets.has('dua_wird_academy') || activeSheet === 'dua_wird_academy') && (
+        <DuaWirdAcademyModal
+          open={activeSheet === 'dua_wird_academy'}
+          initialTab={duaAcademyInitialTab}
+          onClose={handleCloseSheet}
+          onOpenCardStudioWithText={(text, source) => {
+            setStudioSeedText(text);
+            setStudioSeedSource(source);
+            setStudioCosmicInitialTab('studio');
+            setActiveSheet('studio_journal_cosmic');
+          }}
+        />
+      )}
+
+      {(visitedSheets.has('studio_journal_cosmic') || activeSheet === 'studio_journal_cosmic') && (
+        <StudioJournalCosmicModal
+          open={activeSheet === 'studio_journal_cosmic'}
+          initialTab={studioCosmicInitialTab}
+          initialStudioText={studioSeedText}
+          initialStudioSource={studioSeedSource}
+          privacyBlurSensitive={securityConfig.privacyBlurSensitive || isDecoySession}
+          isDecoySession={isDecoySession}
+          onClose={handleCloseSheet}
+        />
+      )}
+
       {activeSheet === 'spotlight' && (
         <SpotlightModal
           open
@@ -5324,9 +5448,10 @@ function MishkahWorkspace() {
         />
       )}
 
-      {(visitedSheets.has('updates') ||
-        activeSheet === 'updates' ||
-        liveUpdateState.isMandatory) && (
+      {isCapacitorNative() &&
+        (visitedSheets.has('updates') ||
+          activeSheet === 'updates' ||
+          liveUpdateState.isMandatory) && (
         <LiveUpdateModal
           open={activeSheet === 'updates' || liveUpdateState.isMandatory}
           onClose={handleCloseSheet}
@@ -5364,12 +5489,19 @@ function MishkahWorkspace() {
             const fresh = await fetchGlobalAdminConfig();
             setGlobalAdminConfig(fresh);
           }}
-          onOpenUpdatesSheet={() => setActiveSheet('updates')}
+          onOpenUpdatesSheet={() => {
+            if (isCapacitorNative()) {
+              setActiveSheet('updates');
+            } else if (typeof window !== 'undefined') {
+              window.location.reload();
+            }
+          }}
         />
       )}
 
-      {/* Floating Non-Intrusive Live Update Banner Pill */}
+      {/* Floating Non-Intrusive Live Update Banner Pill (Native Android APK only — Web updates automatically) */}
       {mounted &&
+        isCapacitorNative() &&
         hasLiveUpdateBadge &&
         (isAdminUser || globalAdminConfig.featureFlags.autoUpdatesEnabled) &&
         !liveUpdateState.isDismissedForSession &&
