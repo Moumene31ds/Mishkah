@@ -1,37 +1,43 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-15T19:22:16.359Z",
+  "generatedAt": "2026-12-15T20:58:00.000Z",
   "channels": {
     "stable": {
       "version": "7.3.0",
       "versionCode": 730,
       "channel": "stable",
-      "releasedAt": "2026-12-15T19:22:16.360Z",
+      "releasedAt": "2026-12-15T20:58:00.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.2.2 — واجهة التشغيل الأول التفاعلية",
-        "fr": "Mishkah v7.2.2 — Écran d’accueil interactif au premier lancement",
-        "en": "Mishkah v7.2.2 — Interactive First-Run Welcome & Setup"
+        "ar": "تحديث مِشكاة v7.3.0 — نسخة التلفزيونات الذكية ومحرك التعرّف الذكي على الشاشات",
+        "fr": "Mishkah v7.3.0 — Édition Smart TV & Moteur d’Intelligence Écran",
+        "en": "Mishkah v7.3.0 — Smart TV Edition & Adaptive Screen Intelligence Engine"
       },
       "summary": {
-        "ar": "إضافة واجهة ترحيبية وتعليمية فاخرة بتقنية الزجاج السائل تظهر مرة واحدة عند التشغيل الأول لاختيار اللغة، استكشاف المزايا، اختيار الوضع الداكن أو النهاري بمعاينة فورية، وربط حساب Google أو المتابعة كزائر.",
-        "fr": "Nouvel écran de bienvenue Liquid Glass affiché uniquement au premier lancement : choix de la langue, visite interactive, sélection du mode sombre/clair en direct et connexion Google ou mode invité.",
-        "en": "Added a cinematic Liquid Glass first-run onboarding experience shown once on initial launch: live language selection, interactive feature tour, instant Dark/Light mode preview, and Google account linking or Guest continuation."
+        "ar": "إطلاق نسخة مخصّصة وعصرية للتلفزيونات الذكية (Android TV / Google TV / Tizen / WebOS / Fire TV) بتحكم كامل عبر الريموت كنترول، سينما القرآن، لوحة المسجد والبيت، حماية OLED، مع نظام ذكاء تكيفي متعدد الإشارات يختار التصميم الأمثل لكل شاشة تلقائياً.",
+        "fr": "Lancement de l’édition Smart TV (Android TV, Google TV, Tizen, WebOS, Fire TV) avec navigation télécommande D-Pad, Cinéma Coran, Écran Mosquée, protection OLED et moteur d’intelligence écran adaptatif.",
+        "en": "Introducing the dedicated Smart TV Edition (Android TV, Google TV, Tizen, WebOS, Fire TV) with full D-Pad remote navigation, Quran Cinema, Masjid Board, OLED burn-in protection, and a 7-layer Screen Intelligence Engine that adapts the layout to every display."
       },
       "changelog": [
         {
           "type": "feat",
-          "ar": "واجهة تشغيل أول حصرية (FirstRunOnboardingOverlay) بتصميم الزجاج السائل مع جولة تعريفية وتعليمية تفاعلية ودعم السحب باللمس",
-          "fr": "Écran de premier lancement exclusif (FirstRunOnboardingOverlay) en verre liquide avec visite interactive et navigation tactile",
-          "en": "Exclusive first-run onboarding experience (FirstRunOnboardingOverlay) with Liquid Glass visuals, interactive app tour, quick guide, and touch swipe navigation"
+          "ar": "نسخة التلفزيونات الذكية العصرية (Mishkah Smart TV Edition) بتصميم 10-Foot الزجاج السائل وملاحة مكانية كاملة بالريموت كنترول (Spatial D-Pad)",
+          "fr": "Édition Smart TV 10-Foot en verre liquide avec navigation spatiale complète à la télécommande (D-Pad)",
+          "en": "Dedicated 10-Foot Liquid Glass Smart TV Edition with full 4-way Spatial D-Pad remote control navigation"
         },
         {
           "type": "feat",
-          "ar": "اختيار فوري للغة التطبيق (6 لغات)، معاينة حية للوضع الداكن والنهاري، وخيار ربط حساب Google أو المتابعة كزائر بخصوصية محلية تامة",
-          "fr": "Sélection instantanée parmi 6 langues, aperçu en direct des modes Sombre/Clair, et choix entre connexion Google ou mode Invité",
-          "en": "Instant 6-language switcher, live Dark/Light theme atmosphere preview, and seamless Google account linking or 100% local Guest entry"
+          "ar": "محرك التعرّف الذكي على الشاشات بـ 7 طبقات استشعار لتعيين التصميم المثالي تلقائياً (تلفزيون ذكي، سطح مكتب، جهاز لوحي، قابل للطي، أو هاتف)",
+          "fr": "Moteur d’intelligence écran à 7 couches détectant automatiquement le format optimal (Smart TV, Bureau, Tablette, Pliable, Mobile)",
+          "en": "7-layer Adaptive Screen Intelligence Engine automatically selecting the optimal layout for Smart TV, Desktop, Tablet, Foldable, and Mobile"
+        },
+        {
+          "type": "feat",
+          "ar": "سينما القرآن بالتجويد الملوّن والتفسير، لوحة المسجد والبيت بمؤقت الإقامة وشاشة الأذان، واحة السكينة والأذكار، وحماية OLED مع دعم Android TV الأصلي (Leanback)",
+          "fr": "Cinéma Coran avec Tajwid & Tafsir, Écran Mosquée avec Iqamah, Sakinah & Adhkar, protection OLED et support natif Android TV (Leanback)",
+          "en": "Quran Cinema with Tajweed & Tafsir, Masjid & Home Board with Iqamah timer, Sakinah & Adhkar theater, OLED Pixel Shift, and native Android TV Leanback support"
         }
       ],
       "android": {
@@ -58,35 +64,35 @@
       }
     },
     "beta": {
-      "version": "7.2.2",
-      "versionCode": 722,
+      "version": "7.3.0",
+      "versionCode": 730,
       "channel": "beta",
-      "releasedAt": "2026-12-15T17:35:29.031Z",
+      "releasedAt": "2026-12-15T20:58:00.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v7.2.2)",
-        "fr": "Canal Bêta Mishkah (v7.2.2)",
-        "en": "Mishkah Beta Channel (v7.2.2)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.3.0)",
+        "fr": "Canal Bêta Mishkah (v7.3.0)",
+        "en": "Mishkah Beta Channel (v7.3.0)"
       },
       "summary": {
-        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v7.2.2.",
-        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v7.2.2.",
-        "en": "You are on the latest available build in the Beta channel v7.2.2."
+        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v7.3.0 — نسخة التلفزيونات الذكية ومحرك التعرّف الذكي على الشاشات.",
+        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v7.3.0 — Édition Smart TV & Intelligence Écran.",
+        "en": "You are on the latest available build in the Beta channel v7.3.0 — Smart TV Edition & Screen Intelligence Engine."
       },
       "changelog": [
         {
           "type": "feat",
-          "ar": "واجهة التشغيل الأول التفاعلية لاختيار اللغة والوضع الداكن/النهاري وربط الحساب أو الدخول كزائر (v7.2.2)",
-          "fr": "Écran de premier lancement interactif : langue, mode sombre/clair et compte Google ou invité (v7.2.2)",
-          "en": "Interactive first-run onboarding: language, live dark/light theme preview, and Google/Guest account setup (v7.2.2)"
+          "ar": "نسخة التلفزيونات الذكية العصرية (10-Foot UI + ملاحة ريموت مكانية + سينما القرآن + لوحة المسجد + حماية OLED) ومحرك التعرّف الذكي على الشاشات (v7.3.0)",
+          "fr": "Édition Smart TV 10-Foot (télécommande D-Pad, Cinéma Coran, Écran Mosquée, protection OLED) et moteur d’intelligence écran (v7.3.0)",
+          "en": "Smart TV 10-Foot Edition (Spatial D-Pad, Quran Cinema, Masjid Board, OLED shift) and Adaptive Screen Intelligence Engine (v7.3.0)"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.2.2/Mishkah-v7.2.2.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.3.0/Mishkah-v7.3.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "7280791bd068346eeb8e9e3b903ecc377aa4303b3b301785382ab8412c1da10a",
-        "fileSizeBytes": 40576177,
+        "sha256": "a8c6df8f81258246ab8e5bff0f8b665fa9e518ce37fcc7737fe71e9528806422",
+        "fileSizeBytes": 40603949,
         "minSdk": 24
       },
       "ios": {
@@ -95,13 +101,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.2.2",
+        "swVersion": "mishkah-v7.3.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.2.2.zip",
-        "sha256": "018d7aaeccb1693ba8dbf3c87d67bb0c71e688dc672603f6e3033dae59611741",
-        "fileSizeBytes": 1797444,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.3.0.zip",
+        "sha256": "5fb4e4d200470f7273f6eeb691f9d779fcbfe6a03b4290db5e8654a3877b721e",
+        "fileSizeBytes": 1823731,
         "minNativeVersionCode": 710
       }
     }
