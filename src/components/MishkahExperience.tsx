@@ -74,6 +74,7 @@ import {
   useFoldableState,
   type FoldableModePreference,
 } from '@/lib/foldableEngine';
+import { useScreenIntelligence } from '@/lib/screenIntelligenceEngine';
 import type {
   CloudUserProfileDoc,
   MishkahGoogleUser,
@@ -222,6 +223,10 @@ const DuaWirdAcademyModal = dynamic(loadDuaWirdAcademyModal, { ssr: false });
 const StudioJournalCosmicModal = dynamic(loadStudioJournalCosmicModal, { ssr: false });
 const MaintenanceGateOverlay = dynamic(
   () => import('@/components/MaintenanceGateOverlay').then((m) => m.MaintenanceGateOverlay),
+  { ssr: false }
+);
+const MishkahTVShell = dynamic(
+  () => import('@/components/tv/MishkahTVShell').then((m) => m.MishkahTVShell),
   { ssr: false }
 );
 const GlobalBroadcastOverlay = dynamic(
@@ -589,6 +594,7 @@ function MishkahWorkspace() {
   );
   const [osConfig, setOsConfig] = useState<MishkahOSConfig>(DEFAULT_OS_CONFIG);
   const foldable = useFoldableState();
+  const screenIntel = useScreenIntelligence();
   const [googleUser, setGoogleUser] = useState<MishkahGoogleUser | null>(null);
   const [isAdminUser, setIsAdminUser] = useState<boolean>(false);
   const [globalAdminConfig, setGlobalAdminConfig] = useState<GlobalAdminConfig>(
@@ -4796,6 +4802,13 @@ function MishkahWorkspace() {
                   foldablePosture={foldable.activePosture}
                   foldablePreference={foldable.preference}
                   onCycleFoldableMode={handleCycleFoldableMode}
+                  screenProfileLabel={L(
+                    screenIntel.profileLabelAr,
+                    screenIntel.profileLabelFr,
+                    screenIntel.profileLabelEn
+                  )}
+                  isTvMode={screenIntel.isTvMode}
+                  onToggleTvMode={screenIntel.toggleTvMode}
                   highContrastGlass={securityConfig.highContrastGlass}
                   onToggleHighContrast={handleToggleHighContrast}
                   securityActive={
@@ -4831,7 +4844,9 @@ function MishkahWorkspace() {
             ? 'max-w-6xl'
             : foldable.isCoverCompact
               ? 'max-w-md'
-              : 'max-w-5xl'
+              : screenIntel.isDesktopWide
+                ? 'max-w-6xl'
+                : 'max-w-5xl'
         }`}
       >
 
@@ -5447,6 +5462,21 @@ function MishkahWorkspace() {
           onResetTasbih={handleResetTasbih}
           onOpenQuran={handleOpenQuran}
           onOpenQibla={handleOpenQibla}
+        />
+      )}
+
+      {mounted && screenIntel.isTvMode && (
+        <MishkahTVShell
+          schedule={schedule}
+          intelligence={screenIntel}
+          onChangeScreenPreference={screenIntel.setPreference}
+          onTriggerTestAdhan={() => {
+            const activeMuezzin =
+              MUEZZINS.find((m) => m.id === selectedMuezzinId) ?? MUEZZINS[0];
+            if (activeMuezzin) {
+              void audioEngine.playMuezzinPreview(activeMuezzin, false, false);
+            }
+          }}
         />
       )}
 

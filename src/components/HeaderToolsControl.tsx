@@ -15,6 +15,7 @@ import {
   SlidersHorizontal,
   Smartphone,
   Sun,
+  Tv,
   Zap,
 } from 'lucide-react';
 
@@ -30,6 +31,9 @@ export interface HeaderToolsControlProps {
   foldablePosture: 'standard' | 'dual-book' | 'flex-tabletop' | 'cover-compact';
   foldablePreference: string;
   onCycleFoldableMode: () => void;
+  screenProfileLabel?: string;
+  isTvMode?: boolean;
+  onToggleTvMode?: () => void;
   highContrastGlass: boolean;
   onToggleHighContrast: () => void;
   securityActive: boolean;
@@ -66,6 +70,9 @@ export const HeaderToolsControl = memo(function HeaderToolsControl({
   foldablePosture,
   foldablePreference,
   onCycleFoldableMode,
+  screenProfileLabel,
+  isTvMode = false,
+  onToggleTvMode,
   highContrastGlass,
   onToggleHighContrast,
   securityActive,
@@ -262,6 +269,29 @@ export const HeaderToolsControl = memo(function HeaderToolsControl({
                 {liteMode ? L('وضع موفر', 'Éco', 'Lite') : L('WebGL فائق', 'WebGL', 'WebGL')}
               </span>
             </button>
+
+            {onToggleTvMode && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onToggleTvMode();
+                }}
+                title={screenProfileLabel || L('نسخة التلفزيون الذكي', 'Mode Smart TV', 'Smart TV Edition')}
+                className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-bold transition-colors touch-manipulation ${
+                  isTvMode
+                    ? 'bg-emerald-400/25 border-emerald-300/55 text-emerald-50'
+                    : 'bg-white/8 hover:bg-white/18 border-white/15 text-white'
+                }`}
+              >
+                <Tv className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span className="truncate">
+                  {isTvMode
+                    ? L('وضع التلفزيون ✓', 'Smart TV ✓', 'Smart TV ✓')
+                    : L('نسخة التلفزيون', 'Smart TV', 'Smart TV')}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"

@@ -79,14 +79,21 @@ export async function detectDeviceGraphicsProfile(): Promise<DeviceGraphicsProfi
     gpuTier = 'medium';
   }
 
+  const isSmartTvUa =
+    typeof navigator !== 'undefined' &&
+    /GoogleTV|Android\s*TV|Tizen|Web0S|WebOS|BRAVIA|AFT[A-Z0-9]+|SMART-TV|SmartTV|VIDAA|AppleTV/i.test(
+      navigator.userAgent || ''
+    );
   const isMobileViewport =
     window.innerWidth < 768 || window.matchMedia?.('(pointer: coarse)').matches;
   const recommendedDpr: [number, number] =
-    gpuTier === 'high' && !reducedMotion
-      ? isMobileViewport
-        ? [1, 1.25]
-        : [1, 1.5]
-      : [1, 1];
+    isSmartTvUa
+      ? [1, 1]
+      : gpuTier === 'high' && !reducedMotion
+        ? isMobileViewport
+          ? [1, 1.25]
+          : [1, 1.5]
+        : [1, 1];
 
   return {
     webgl2Supported,

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Deep Celestial Liquid-Glass TV Banner Backdrop (320x180dp) -->
+    <item>
+        <shape android:shape="rectangle">
+            <size android:width="320dp" android:height="180dp" />
+            <gradient
+                android:type="linear"
+                android:angle="135"
+                android:startColor="#061626"
+                android:centerColor="#0B1E30"
+                android:endColor="#1B1626" />
+            <corners android:radius="14dp" />
+            <stroke android:width="2dp" android:color="#4DFBBF24" />
+        </shape>
+    </item>
+    <!-- Centered Mishkah App Emblem -->
+    <item
+        android:width="92dp"
+        android:height="92dp"
+        android:gravity="center"
+        android:drawable="@mipmap/ic_launcher_round" />
+</layer-list>

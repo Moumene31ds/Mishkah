@@ -5,6 +5,7 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.UiModeManager;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -43,6 +44,7 @@ import android.os.VibratorManager;
 import android.provider.Settings;
 import android.service.quicksettings.TileService;
 import android.util.Base64;
+import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -1061,6 +1063,50 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public String getFoldableMetricsJson() {
             return buildFoldableMetricsJson();
+        }
+
+        @JavascriptInterface
+        public String getScreenIntelligenceJson() {
+            JSONObject obj = new JSONObject();
+            try {
+                UiModeManager uiModeManager = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
+                boolean isAndroidTv = uiModeManager != null
+                    && uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+                PackageManager pm = getPackageManager();
+                boolean hasLeanback = pm != null && pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+                boolean hasTouchscreen = pm == null || pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
+
+                Configuration cfg = getResources().getConfiguration();
+                boolean isSamsungDeX = false;
+                try {
+                    Class<?> cfgClass = cfg.getClass();
+                    int dexEnabled = cfgClass.getField("SEM_DESKTOP_MODE_ENABLED").getInt(null);
+                    int dexState = cfgClass.getField("semDesktopModeEnabled").getInt(cfg);
+                    isSamsungDeX = (dexState == dexEnabled);
+                } catch (Throwable ignored) {
+                    // Non-Samsung or standard mode
+                }
+
+                DisplayMetrics dm = getResources().getDisplayMetrics();
+                double widthInches = dm.xdpi > 0 ? (dm.widthPixels / (double) dm.xdpi) : 0.0;
+                double heightInches = dm.ydpi > 0 ? (dm.heightPixels / (double) dm.ydpi) : 0.0;
+                double diagonalInches = Math.sqrt(widthInches * widthInches + heightInches * heightInches);
+
+                obj.put("isAndroidTv", isAndroidTv);
+                obj.put("hasLeanback", hasLeanback);
+                obj.put("hasTouchscreen", hasTouchscreen);
+                obj.put("isSamsungDeX", isSamsungDeX);
+                obj.put("diagonalInches", Math.round(diagonalInches * 10.0) / 10.0);
+                obj.put("densityDpi", dm.densityDpi);
+                obj.put("screenWidthDp", cfg.screenWidthDp);
+                obj.put("screenHeightDp", cfg.screenHeightDp);
+                obj.put("smallestScreenWidthDp", cfg.smallestScreenWidthDp);
+                obj.put("manufacturer", Build.MANUFACTURER != null ? Build.MANUFACTURER : "");
+                obj.put("model", Build.MODEL != null ? Build.MODEL : "");
+            } catch (Throwable ignored) {
+                // Safe fallback
+            }
+            return obj.toString();
         }
 
         @JavascriptInterface
