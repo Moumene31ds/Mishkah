@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { m } from 'framer-motion';
+import { useFocusTrap } from '@/lib/useFocusTrap';
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -255,11 +256,15 @@ export const LiveUpdateModal = React.memo(function LiveUpdateModal({
     }
   };
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(dialogRef, open, updateState.isMandatory ? undefined : onClose);
+
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-md"
+      ref={dialogRef}
+      className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 mishkah-modal-backdrop safe-modal-inset"
       role="dialog"
       aria-modal="true"
       aria-label={L('مركز التحديث المباشر', 'Centre de mises à jour', 'Live Update Center')}
@@ -269,17 +274,11 @@ export const LiveUpdateModal = React.memo(function LiveUpdateModal({
         }
       }}
     >
-      <motion.div
-        initial={{ opacity: 0, y: 26, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 20, scale: 0.97 }}
-        transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-        className="w-full sm:max-w-2xl max-h-[92dvh] flex flex-col"
-      >
+      <div className="w-full sm:max-w-2xl mobile-sheet-frame flex flex-col mishkah-sheet-enter">
         <LiquidGlassSurface
-          layerOrder={4}
+          layerOrder={3}
           radiusPx={32}
-          className="rounded-t-[2rem] sm:rounded-[2rem] border border-white/25 overflow-hidden flex flex-col max-h-[92dvh]"
+          className="rounded-t-[2rem] sm:rounded-[2rem] border border-white/25 overflow-hidden flex flex-col max-h-full"
         >
           {/* Header */}
           <div className="px-4 sm:px-6 pt-4 pb-3 border-b border-white/15 flex items-center justify-between gap-3 bg-gradient-to-l from-amber-500/12 via-sky-500/8 to-transparent">
@@ -503,7 +502,7 @@ export const LiveUpdateModal = React.memo(function LiveUpdateModal({
                       </div>
 
                       <div className="h-2.5 rounded-full bg-black/45 border border-white/15 overflow-hidden">
-                        <motion.div
+                        <m.div
                           className="h-full rounded-full bg-gradient-to-r from-sky-400 via-amber-300 to-emerald-400"
                           initial={{ width: 0 }}
                           animate={{ width: `${Math.max(4, updateState.download.percent)}%` }}
@@ -1053,7 +1052,7 @@ export const LiveUpdateModal = React.memo(function LiveUpdateModal({
             )}
           </div>
         </LiquidGlassSurface>
-      </motion.div>
+      </div>
     </div>
   );
 });

@@ -1,15 +1,17 @@
-/* Mishkah Offline-First Service Worker v7.1.0 (Resilient Media Cache & Smart Boot Preloader) */
-const VERSION = 'mishkah-v7.1.0';
+/* Mishkah Offline-First Service Worker v7.2.0 (Lean Shell Precache & Stale-While-Revalidate) */
+const VERSION = 'mishkah-v7.2.0';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
 const RUNTIME_QURAN = `quran-api-${VERSION}`;
 const RUNTIME_MEDIA = 'mishkah-static-media-v1';
 const OFFLINE_QURAN_AUDIO_CACHE = 'mishkah-offline-quran-audio-v1';
 
+const MAX_PRECACHE_ENTRIES = 60;
 const MAX_STATIC_CACHE_ENTRIES = 120;
 const MAX_QURAN_CACHE_ENTRIES = 160;
 const MAX_MEDIA_CACHE_ENTRIES = 140;
 
+// Lean Critical Shell (<400KB) — Quran JSON (3.9MB) & large Adhan MP3s (2.4MB+) are cached on demand at runtime!
 const CRITICAL_SHELL = [
   '/',
   '/manifest.webmanifest',
@@ -19,29 +21,8 @@ const CRITICAL_SHELL = [
   '/icons/mishkah-icon-192.png',
   '/icons/mishkah-icon-512.png',
   '/icons/mishkah-icon-maskable-512.png',
-  '/data/quran-uthmani.json',
-  '/data/tafsir-muyassar.json',
-  '/audio/adhan/makkah-ali-mulla.mp3',
-  '/audio/adhan/fajr-adhann.mp3',
   '/audio/adhan/takbir-short.mp3',
-  '/audio/tones/tone_crystal_makkah.wav',
   '/audio/tones/tone_noor_bell.wav',
-  '/audio/tones/tone_soft_dew.wav',
-];
-
-const OPTIONAL_ADHAN_ASSETS = [
-  '/audio/adhan/madinah-nabawi.mp3',
-  '/audio/adhan/abdulmajeed-alsuraihi.mp3',
-  '/audio/adhan/hamad-deghreri.mp3',
-  '/audio/adhan/mansoor-zahrani.mp3',
-  '/audio/adhan/suhaib-khatba.mp3',
-  '/audio/adhan/ahmad-nuyne.mp3',
-  '/audio/adhan/mishary-alafasy.mp3',
-  '/audio/adhan/nasser-alqatami.mp3',
-  '/audio/adhan/al-aqsa.mp3',
-  '/audio/adhan/abdulbasit.mp3',
-  '/audio/adhan/minshawi.mp3',
-  '/audio/adhan/mohammad-refaat.mp3',
 ];
 
 async function trimCache(cacheName, maxEntries) {
@@ -340,29 +321,41 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests: Network-First falling back to cached app shell
+  // Navigation requests: Network-First falling back to cached app shell (cache clean pathname only, bounded)
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            event.waitUntil(caches.open(PRECACHE_NAME).then((cache) => cache.put(request, copy)));
+            const cleanNavUrl = new URL(url.pathname, self.location.origin).toString();
+            event.waitUntil(
+              caches
+                .open(PRECACHE_NAME)
+                .then((cache) => cache.put(cleanNavUrl, copy))
+                .then(() => trimCache(PRECACHE_NAME, MAX_PRECACHE_ENTRIES))
+                .catch(() => {})
+            );
           }
           return res;
         })
         .catch(async () => {
           const cache = await caches.open(PRECACHE_NAME);
-          return (await cache.match(request)) || (await cache.match('/')) || Response.error();
+          const cleanNavUrl = new URL(url.pathname, self.location.origin).toString();
+          return (
+            (await cache.match(cleanNavUrl)) ||
+            (await cache.match('/')) ||
+            Response.error()
+          );
         })
     );
     return;
   }
 
   // Same-origin static bundles, JSON datasets & assets
+  // Only hashed /_next/static/* assets are immutable; /data/* uses Stale-While-Revalidate!
   if (url.origin === self.location.origin) {
-    const isImmutableAsset =
-      url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/data/');
+    const isImmutableAsset = url.pathname.startsWith('/_next/static/');
     event.respondWith(
       (async () => {
         const precache = await caches.open(PRECACHE_NAME);

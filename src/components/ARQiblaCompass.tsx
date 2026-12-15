@@ -633,36 +633,36 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
                   }}
                 />
 
-                {/* Hilal (Crescent Moon) Astronomical Marker */}
+                {/* Hilal (Crescent Moon) Astronomical Marker (compositor-friendly, zero backdrop-blur over live video) */}
                 <div
-                  className="absolute transition-all duration-150 pointer-events-none flex flex-col items-center"
+                  className="absolute will-change-transform pointer-events-none flex flex-col items-center"
                   style={{
                     left: `${50 + moonOffsetPct}%`,
                     top: `${32 + moonYOffsetPct}%`,
-                    transform: 'translate(-50%, -50%)',
+                    transform: 'translate3d(-50%, -50%, 0)',
                   }}
                 >
-                  <div className="w-12 h-12 rounded-full bg-indigo-500/20 backdrop-blur-md border border-indigo-200/40 flex items-center justify-center shadow-[0_0_24px_rgba(165,180,252,0.4)]">
+                  <div className="w-12 h-12 rounded-full bg-indigo-950/75 border border-indigo-200/45 flex items-center justify-center shadow-[0_0_24px_rgba(165,180,252,0.4)]">
                     <Moon className="w-5 h-5 text-amber-100" />
                   </div>
-                  <span className="mt-1 px-2 py-0.5 rounded-full bg-black/50 text-[10px] text-indigo-100 border border-white/15 whitespace-nowrap">
+                  <span className="mt-1 px-2 py-0.5 rounded-full bg-black/65 text-[10px] text-indigo-100 border border-white/15 whitespace-nowrap">
                     {t.whisper.crescent} ({schedule.moon.illuminationPct}%)
                   </span>
                 </div>
 
-                {/* 3D Kaaba / Qibla Target Indicator (single translate(-50%, -50%) without double -translate-y-1/2!) */}
+                {/* 3D Kaaba / Qibla Target Indicator (compositor-friendly, zero backdrop-blur over live video) */}
                 <div
-                  className="absolute top-1/2 transition-all duration-150 pointer-events-none flex flex-col items-center"
+                  className="absolute top-1/2 will-change-transform pointer-events-none flex flex-col items-center"
                   style={{
                     left: `${50 + qiblaOffsetPct}%`,
-                    transform: 'translate(-50%, -50%)',
+                    transform: 'translate3d(-50%, -50%, 0)',
                   }}
                 >
                   <div
-                    className={`w-20 h-20 rounded-3xl flex flex-col items-center justify-center border-2 backdrop-blur-xl transition-all duration-300 ${
+                    className={`w-20 h-20 rounded-3xl flex flex-col items-center justify-center border-2 transition-transform duration-200 ${
                       isAligned
-                        ? 'bg-emerald-500/30 border-emerald-300 shadow-[0_0_40px_rgba(52,211,153,0.6)] scale-110'
-                        : 'bg-amber-500/20 border-amber-300/60 shadow-[0_0_26px_rgba(251,191,36,0.35)]'
+                        ? 'bg-emerald-950/80 border-emerald-300 shadow-[0_0_40px_rgba(52,211,153,0.6)] scale-110'
+                        : 'bg-amber-950/75 border-amber-300/60 shadow-[0_0_26px_rgba(251,191,36,0.35)]'
                     }`}
                   >
                     <div className="w-7 h-7 rounded-md bg-slate-950 border border-amber-300 relative overflow-hidden">

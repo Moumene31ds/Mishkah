@@ -411,7 +411,7 @@ export const MajlisRoom = React.memo(function MajlisRoom({
 
   const handleToggleJuz = async (juzNum: number, forceState?: JuzState) => {
     if (!room) return;
-    const current = room.juzStatus[String(juzNum)]?.status || 'available';
+    const current = room.juzStatus?.[String(juzNum)]?.status || 'available';
     if (!forceState && current === 'completed' && confirmReopenJuz !== juzNum) {
       setConfirmReopenJuz(juzNum);
       setWarningMsg(
@@ -1103,7 +1103,7 @@ export const MajlisRoom = React.memo(function MajlisRoom({
                           <button
                             type="button"
                             onClick={() => void handleToggleJuz(juzNum)}
-                            className="w-full flex-1 p-2.5 text-start flex flex-col justify-between cursor-pointer rounded-2xl focus:outline-none"
+                            className="w-full flex-1 p-2.5 text-start flex flex-col justify-between cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80"
                           >
                             <div className="flex items-center justify-between w-full gap-1 pe-6">
                               <span className="font-mono text-xs font-extrabold">

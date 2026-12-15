@@ -262,13 +262,14 @@ export const DuaWirdAcademyModal = React.memo(function DuaWirdAcademyModal({
       dir={dir}
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center mishkah-modal-backdrop safe-modal-inset p-0 sm:p-4"
+      aria-label={L('موسوعة الأدعية والورد وأكاديمية التجويد', 'Duas, Wird & Académie Tajweed', 'Dua Vault, Smart Wird & Tajweed Academy')}
+      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center mishkah-modal-backdrop safe-modal-inset p-0 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <LiquidGlassSurface
-        layerOrder={4}
+        layerOrder={3}
         radiusPx={28}
         className="w-full max-w-3xl mobile-sheet-frame mishkah-sheet-enter flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] text-white"
       >
@@ -298,8 +299,8 @@ export const DuaWirdAcademyModal = React.memo(function DuaWirdAcademyModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"
-            aria-label="Close"
+            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"
+            aria-label={L('إغلاق', 'Fermer', 'Close')}
           >
             <X className="w-4 h-4" />
           </button>

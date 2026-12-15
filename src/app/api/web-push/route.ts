@@ -155,7 +155,18 @@ function armInProcessPushTimers(
         url: item.url || '/',
         locale,
       };
-      void sendWebPushNotification(subscription, msg).catch(() => {});
+      void sendWebPushNotification(subscription, msg)
+        .then((res) => {
+          if (res && (res.status === 404 || res.status === 410)) {
+            // Endpoint expired: cancel all remaining timers for this dead subscription
+            for (const pending of timerSet) {
+              clearTimeout(pending);
+            }
+            timerSet.clear();
+            subscriptionTimers.delete(timerKey);
+          }
+        })
+        .catch(() => {});
     }, delayMs);
     if (typeof timer.unref === 'function') {
       timer.unref();
@@ -211,10 +222,9 @@ export async function GET(req: NextRequest) {
       },
       { status: 200, headers: resHeaders }
     );
-  } catch (err) {
-    const code = err instanceof Error ? err.message : 'VAPID initialization failed';
+  } catch {
     return NextResponse.json(
-      { supported: false, error: code },
+      { supported: false, error: 'PUSH_SERVICE_UNAVAILABLE' },
       { status: 503, headers: resHeaders }
     );
   }

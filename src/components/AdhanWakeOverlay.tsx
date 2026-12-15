@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { BellOff, CheckCircle2, Clock, MoonStar, VolumeX, X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import type { FivePrayerKey } from '@/lib/offlineStore';
@@ -49,7 +49,7 @@ export const AdhanWakeOverlay = React.memo(function AdhanWakeOverlay({
   return (
     <AnimatePresence>
       {event && (
-        <motion.div
+        <m.div
           key={event.id}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -193,7 +193,7 @@ export const AdhanWakeOverlay = React.memo(function AdhanWakeOverlay({
               </span>
             </button>
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

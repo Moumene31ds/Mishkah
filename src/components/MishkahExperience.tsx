@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m } from 'framer-motion';
+import { LiveClockProvider } from '@/lib/liveClock';
 import {
   Activity,
   BatteryCharging,
@@ -218,26 +219,21 @@ const AdminCommandCenterModal = dynamic(loadAdminCommandCenterModal, { ssr: fals
 const SakinahSanctuaryModal = dynamic(loadSakinahSanctuaryModal, { ssr: false });
 const DuaWirdAcademyModal = dynamic(loadDuaWirdAcademyModal, { ssr: false });
 const StudioJournalCosmicModal = dynamic(loadStudioJournalCosmicModal, { ssr: false });
-import { MaintenanceGateOverlay } from '@/components/MaintenanceGateOverlay';
-import { GlobalBroadcastOverlay } from '@/components/GlobalBroadcastOverlay';
-import { BootPreloaderOverlay } from '@/components/BootPreloaderOverlay';
-import {
-  detectBootHardwareTier,
-  runSmartBootPreload,
-  scheduleBackgroundHydration,
-  type BootModuleTask,
-  type BootProgressSnapshot,
-} from '@/lib/bootPreloader';
+const MaintenanceGateOverlay = dynamic(
+  () => import('@/components/MaintenanceGateOverlay').then((m) => m.MaintenanceGateOverlay),
+  { ssr: false }
+);
+const GlobalBroadcastOverlay = dynamic(
+  () => import('@/components/GlobalBroadcastOverlay').then((m) => m.GlobalBroadcastOverlay),
+  { ssr: false }
+);
 import { getNativePlatform } from '@/lib/nativeBridge';
 import {
-  DEFAULT_GLOBAL_ADMIN_CONFIG,
-  evaluateMaintenanceState,
-  fetchGlobalAdminConfig,
-  isRootAdminEmail,
-  subscribeGlobalAdminConfig,
-  verifyAdminAccess,
+  DEFAULT_GLOBAL_ADMIN_CONFIG_LITE as DEFAULT_GLOBAL_ADMIN_CONFIG,
+  evaluateMaintenanceStateLite as evaluateMaintenanceState,
+  isRootAdminEmailLite as isRootAdminEmail,
   type GlobalAdminConfig,
-} from '@/lib/adminEngine';
+} from '@/lib/adminConfigLite';
 import { APP_VERSION } from '@/lib/appVersion';
 import { liveUpdateEngine, type LiveUpdateState } from '@/lib/liveUpdateEngine';
 import {
@@ -468,7 +464,7 @@ function getTomorrowLocalDateKey(baseDate: Date = new Date()): string {
 
 function MishkahWorkspace() {
   const { locale, dir, setLocale, t } = useI18n();
-  const isAr = locale === 'ar';
+  const isAr = locale === 'ar' || locale === 'ur';
   const isFr = locale === 'fr';
   const L = useCallback(
     (ar: string, fr: string, en: string) => (isAr ? ar : isFr ? fr : en),
@@ -487,15 +483,6 @@ function MishkahWorkspace() {
   } = useLiquidGlass();
 
   const [mounted, setMounted] = useState(false);
-  const [bootPhase, setBootPhase] = useState<'loading' | 'exiting' | 'done'>('loading');
-  const [bootSnapshot, setBootSnapshot] = useState<BootProgressSnapshot>(() => ({
-    progress: 0,
-    stage: 'init',
-    tier: 'balanced',
-    completedTasks: 0,
-    totalTasks: 1,
-    elapsedMs: 0,
-  }));
   const [now, setNow] = useState<Date>(() => new Date('2026-03-15T12:00:00Z'));
   const [khushuMinutes, setKhushuMinutes] = useState<number>(15);
   const [khushuRemainingSec, setKhushuRemainingSec] = useState(15 * 60);
@@ -628,9 +615,6 @@ function MishkahWorkspace() {
       setGoogleUser(cachedUser);
       setIsAdminUser(isRootAdminEmail(cachedUser.email));
     }
-    setBootSnapshot((prev) =>
-      prev.stage === 'init' ? { ...prev, tier: detectBootHardwareTier() } : prev
-    );
     try {
       if (window.localStorage.getItem('mishkah_pin_enabled_hint') === '1') {
         setAppLocked(true);
@@ -640,6 +624,7 @@ function MishkahWorkspace() {
         setThemeMode(saved);
         document.documentElement.setAttribute('data-theme', saved);
         document.documentElement.classList.toggle('mishkah-light', saved === 'light');
+        document.documentElement.style.colorScheme = saved;
       }
     } catch {
       // Ignore storage errors
@@ -653,6 +638,7 @@ function MishkahWorkspace() {
       window.localStorage.setItem('mishkah_theme_mode', next);
       document.documentElement.setAttribute('data-theme', next);
       document.documentElement.classList.toggle('mishkah-light', next === 'light');
+      document.documentElement.style.colorScheme = next;
     } catch {
       // Ignore storage errors
     }
@@ -985,10 +971,16 @@ function MishkahWorkspace() {
       activeSheet === 'ai'
         ? 'quran_hub'
         : activeSheet;
+    // Heavy/sensitive sheets unmount cleanly on close instead of staying in DOM
+    if (key === 'admin' || key === 'security') return;
     setVisitedSheets((prev) => {
-      if (prev.has(key)) return prev;
       const next = new Set(prev);
+      next.delete(key);
       next.add(key);
+      while (next.size > 2) {
+        const oldest = next.values().next().value;
+        if (oldest !== undefined) next.delete(oldest);
+      }
       return next;
     });
   }, [activeSheet]);
@@ -1100,93 +1092,35 @@ function MishkahWorkspace() {
     }
   }, []);
 
-  // Cooperative Idle Preloader: warms top primary sheets one-by-one ONLY during genuine browser idle slices
-  // (after initial hydration & WebGL settle, skipping on Save-Data networks so startup INP/TBT is 0ms!)
-  const bootSkipTimerRef = useRef<number | null>(null);
-  const bootDismissedRef = useRef(false);
-
-  const finishBootTransition = useCallback(() => {
-    if (bootDismissedRef.current) return;
-    bootDismissedRef.current = true;
-    setBootPhase('exiting');
-    if (bootSkipTimerRef.current !== null) {
-      window.clearTimeout(bootSkipTimerRef.current);
-    }
-    bootSkipTimerRef.current = window.setTimeout(() => {
-      setBootPhase('done');
-    }, 320);
-  }, []);
-
-  // Tier-1 Smart Boot Preloader (before entry) + Tier-2 Silent Background Hydration (after entry)
+  // Instant non-blocking boot: 0ms FCP/LCP block!
+  // Only warm up the primary Quran sheet gently on genuine idle after first paint (skipping Save-Data networks).
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const controller = new AbortController();
-    let cancelTier2: (() => void) | null = null;
-
-    const moduleTasks: BootModuleTask[] = [
-      { id: 'quran-sheet', priority: 'core', weight: 14, run: () => loadSmartQuranSheet() },
-      { id: 'worship', priority: 'core', weight: 12, run: () => loadWorshipCompanionModal() },
-      { id: 'qibla', priority: 'core', weight: 9, run: () => loadARQiblaCompass() },
-      { id: 'muezzin', priority: 'core', weight: 8, run: () => loadMuezzinModal() },
-      { id: 'majlis', priority: 'core', weight: 8, run: () => loadMajlisRoom() },
-      { id: 'spotlight', priority: 'core', weight: 7, run: () => loadSpotlightModal() },
-      { id: 'night-hijri', priority: 'enhanced', weight: 6, run: () => loadNightAndHijriModal() },
-      { id: 'sunnah', priority: 'enhanced', weight: 6, run: () => loadSunnahAndManasikModal() },
-      { id: 'location', priority: 'enhanced', weight: 5, run: () => loadLocationManagerModal() },
-      { id: 'sakinah', priority: 'enhanced', weight: 5, run: () => loadSakinahSanctuaryModal() },
-      { id: 'dua-wird', priority: 'enhanced', weight: 5, run: () => loadDuaWirdAcademyModal() },
-    ];
-
-    void runSmartBootPreload({
-      moduleTasks,
-      signal: controller.signal,
-      onProgress: (snap) => {
-        setBootSnapshot(snap);
-      },
-    }).then((tier) => {
-      if (controller.signal.aborted) return;
-      finishBootTransition();
-
-      const secondaryTasks: Array<() => Promise<unknown>> = [
-        ...(tier !== 'ultra'
-          ? [
-              () => loadNightAndHijriModal(),
-              () => loadSunnahAndManasikModal(),
-              () => loadLocationManagerModal(),
-              () => loadSakinahSanctuaryModal(),
-              () => loadDuaWirdAcademyModal(),
-            ]
-          : []),
-        () => loadSmartNotificationsModal(),
-        () => loadInsightsAndLegacyModal(),
-        () => loadStudioJournalCosmicModal(),
-        () => loadBackdropCustomizerModal(),
-        () => loadSecurityVaultModal(),
-        () => loadGoogleAccountModal(),
-      ];
-
-      cancelTier2 = scheduleBackgroundHydration(secondaryTasks, tier);
-    });
-
-    return () => {
-      controller.abort();
-      if (cancelTier2) cancelTier2();
-      if (bootSkipTimerRef.current !== null) {
-        window.clearTimeout(bootSkipTimerRef.current);
-      }
-    };
-  }, [finishBootTransition]);
-
-  // Adaptive astronomical ticker: 1s ONLY when Home Lens or StandBy clock is visible; 15s while browsing sheets (ZERO background re-render jank!)
-  const needsLiveSecondTicker = activeSheet === 'none' || activeSheet === 'standby';
-  useEffect(() => {
     setMounted(true);
     setNow(new Date());
-    const intervalMs = needsLiveSecondTicker ? 1000 : 15_000;
+
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (conn?.saveData) return;
+
+    const timer = window.setTimeout(() => {
+      const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+      if (ric) {
+        ric(() => {
+          void loadSmartQuranSheet();
+        }, { timeout: 4000 });
+      }
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Coarse 15-second astronomical ticker for MishkahWorkspace.
+  // 1-second live countdowns are isolated in LiveClockProvider (FluidHorizonLens & IOSDynamicIslandBar),
+  // eliminating 93%+ of root workspace re-renders!
+  useEffect(() => {
     let timer: number | null = null;
     const startTicker = () => {
       if (timer !== null) return;
-      timer = window.setInterval(() => setNow(new Date()), intervalMs);
+      timer = window.setInterval(() => setNow(new Date()), 15_000);
     };
     const stopTicker = () => {
       if (timer !== null) {
@@ -1208,7 +1142,7 @@ function MishkahWorkspace() {
       stopTicker();
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [needsLiveSecondTicker]);
+  }, []);
 
   // Reset daily Tasbih badge & today's 5-Prayer log when local midnight passes while the app remains open
   const todayLocalKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
@@ -1786,6 +1720,40 @@ function MishkahWorkspace() {
     setInitialAthkarCategory(null);
     setSelectedJuzForMushaf(null);
     setInitialSurahId(null);
+  }, []);
+
+  const handleOpenCardStudioWithText = useCallback((text: string, source: string) => {
+    setStudioSeedText(text);
+    setStudioSeedSource(source);
+    setStudioCosmicInitialTab('studio');
+    setActiveSheet('studio_journal_cosmic');
+  }, []);
+
+  const handleOpenAdminCenter = useCallback(() => setActiveSheet('admin'), []);
+
+  const handleAdminConfigUpdated = useCallback((cfg: GlobalAdminConfig) => {
+    setGlobalAdminConfig(cfg);
+    setBroadcastSessionKey((k) => k + 1);
+  }, []);
+
+  const handleOpenSheetById = useCallback((sheetId: string) => {
+    setActiveSheet(sheetId as ActiveSheet);
+  }, []);
+
+  const handleAcceptOfflineBypass = useCallback(() => setOfflineBypassAccepted(true), []);
+
+  const handleRefreshAdminStatus = useCallback(async () => {
+    const mod = await import('@/lib/adminEngine');
+    const fresh = await mod.fetchGlobalAdminConfig();
+    setGlobalAdminConfig(fresh);
+  }, []);
+
+  const handleOpenUpdatesFromGate = useCallback(() => {
+    if (isCapacitorNative()) {
+      setActiveSheet('updates');
+    } else if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
   }, []);
 
   // Android native, iOS interactive edge-swipe & browser back button closes open sheets (with parent back-stack) or Focus mode
@@ -3485,29 +3453,45 @@ function MishkahWorkspace() {
     return () => window.clearTimeout(tId);
   }, [mounted, googleUser]);
 
-  // Zero-Trust Admin Verification & Real-Time Global Remote Config Sync
+  // Real-Time Global Remote Config Sync (dynamically imports adminEngine/Firebase AFTER hydration!)
   useEffect(() => {
     if (!mounted) return;
     let cancelled = false;
-    void fetchGlobalAdminConfig().then((cfg) => {
-      if (!cancelled) setGlobalAdminConfig(cfg);
-    });
-    const unsubConfig = subscribeGlobalAdminConfig((cfg) => {
-      if (!cancelled) setGlobalAdminConfig(cfg);
-    });
+    let unsubConfig: (() => void) | null = null;
+    const timer = window.setTimeout(() => {
+      void import('@/lib/adminEngine').then((mod) => {
+        if (cancelled) return;
+        void mod.fetchGlobalAdminConfig().then((cfg) => {
+          if (!cancelled) setGlobalAdminConfig(cfg);
+        });
+        unsubConfig = mod.subscribeGlobalAdminConfig((cfg) => {
+          if (!cancelled) setGlobalAdminConfig(cfg);
+        });
+      });
+    }, 1200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (unsubConfig) unsubConfig();
+    };
+  }, [mounted]);
+
+  // Zero-Trust Admin Verification (decoupled from global config subscription)
+  useEffect(() => {
+    if (!mounted) return;
     if (!googleUser || googleUser.isAnonymous) {
       setIsAdminUser(false);
-      return () => {
-        cancelled = true;
-        unsubConfig();
-      };
+      return;
     }
-    void verifyAdminAccess(googleUser).then((status) => {
-      if (!cancelled) setIsAdminUser(status.isAdmin);
+    let cancelled = false;
+    void import('@/lib/adminEngine').then((mod) => {
+      if (cancelled) return;
+      void mod.verifyAdminAccess(googleUser).then((status) => {
+        if (!cancelled) setIsAdminUser(status.isAdmin);
+      });
     });
     return () => {
       cancelled = true;
-      unsubConfig();
     };
   }, [mounted, googleUser]);
 
@@ -4031,7 +4015,7 @@ function MishkahWorkspace() {
       {/* Live Foreground Smart Alert Banner («نبض مِشكاة») */}
       <AnimatePresence>
         {liveAlertBanner && (
-          <motion.div
+          <m.div
             key="live-alert-banner"
             initial={{ opacity: 0, y: -32, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -4171,14 +4155,14 @@ function MishkahWorkspace() {
                 )}
               </div>
             </LiquidGlassSurface>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
       {/* Action Confirmation Toast */}
       <AnimatePresence>
         {actionToast && (
-          <motion.div
+          <m.div
             key="action-toast"
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -4188,14 +4172,14 @@ function MishkahWorkspace() {
             <div className="pointer-events-auto px-4 py-2 rounded-full bg-emerald-950/90 border border-emerald-300/45 text-xs font-bold text-emerald-100 shadow-xl backdrop-blur-xl text-center">
               {actionToast}
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
       {/* Sacred Adhan Sanctuary Overlay (Muezzin + Repeat Behind Muezzin + Post-Adhan Dua + Prayed Log) */}
       <AnimatePresence>
         {showSanctuary && activeSheet === 'none' && (
-          <motion.div
+          <m.div
             key="adhan-sanctuary"
             initial={{ opacity: 0, y: 24, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -4296,7 +4280,7 @@ function MishkahWorkspace() {
                 </button>
               </div>
             </LiquidGlassSurface>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 
@@ -4774,7 +4758,7 @@ function MishkahWorkspace() {
               {/* Expandable Clean Quick Glass Studio Drawer */}
               <AnimatePresence initial={false}>
                 {headerToolsOpen && (
-                  <motion.div
+                  <m.div
                     key="header-tools-drawer"
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
@@ -4975,7 +4959,7 @@ function MishkahWorkspace() {
                         </button>
                       )}
                     </div>
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
             </LiquidGlassSurface>
@@ -5482,12 +5466,7 @@ function MishkahWorkspace() {
           open={activeSheet === 'dua_wird_academy'}
           initialTab={duaAcademyInitialTab}
           onClose={handleCloseSheet}
-          onOpenCardStudioWithText={(text, source) => {
-            setStudioSeedText(text);
-            setStudioSeedSource(source);
-            setStudioCosmicInitialTab('studio');
-            setActiveSheet('studio_journal_cosmic');
-          }}
+          onOpenCardStudioWithText={handleOpenCardStudioWithText}
         />
       )}
 
@@ -5625,19 +5604,16 @@ function MishkahWorkspace() {
           onVaultRestored={handleVaultBackupRestored}
           lastSyncedAtMs={lastCloudSyncMs}
           isAdminUser={isAdminUser}
-          onOpenAdminCenter={() => setActiveSheet('admin')}
+          onOpenAdminCenter={handleOpenAdminCenter}
         />
       )}
 
-      {(visitedSheets.has('admin') || activeSheet === 'admin') && (
+      {activeSheet === 'admin' && (
         <AdminCommandCenterModal
-          open={activeSheet === 'admin'}
+          open
           onClose={handleCloseSheet}
           googleUser={googleUser}
-          onConfigUpdated={(cfg) => {
-            setGlobalAdminConfig(cfg);
-            setBroadcastSessionKey((k) => k + 1);
-          }}
+          onConfigUpdated={handleAdminConfigUpdated}
         />
       )}
 
@@ -5655,8 +5631,8 @@ function MishkahWorkspace() {
         </>
       )}
 
-      {/* Global Admin Broadcast Overlay (4 styles, 5 severities, targeting, CTA & scheduling) */}
-      {mounted && (
+      {/* Global Admin Broadcast Overlay (lazy-loaded ONLY when broadcastEnabled is true!) */}
+      {mounted && globalAdminConfig.broadcastEnabled && (
         <GlobalBroadcastOverlay
           config={globalAdminConfig}
           isAdminUser={isAdminUser}
@@ -5664,13 +5640,16 @@ function MishkahWorkspace() {
           isAnonymous={Boolean(googleUser?.isAnonymous)}
           platform={getNativePlatform()}
           isPinScreenVisible={isPinScreenVisible}
-          onOpenSheet={(sheetId) => setActiveSheet(sheetId as ActiveSheet)}
+          onOpenSheet={handleOpenSheetById}
           sessionResetKey={broadcastSessionKey}
         />
       )}
 
-      {/* Advanced Maintenance Policy & Minimum Version Gate */}
-      {mounted && (
+      {/* Advanced Maintenance Policy & Minimum Version Gate (lazy-loaded ONLY when active/configured!) */}
+      {mounted &&
+        (globalAdminConfig.maintenanceMode ||
+          Boolean(globalAdminConfig.maintenanceScheduledStartAt) ||
+          globalAdminConfig.minVersionEnforceMode !== 'off') && (
         <MaintenanceGateOverlay
           config={globalAdminConfig}
           isAdminUser={isAdminUser}
@@ -5678,18 +5657,9 @@ function MishkahWorkspace() {
           isAnonymous={Boolean(googleUser?.isAnonymous)}
           platform={getNativePlatform()}
           offlineBypassAccepted={offlineBypassAccepted}
-          onAcceptOfflineBypass={() => setOfflineBypassAccepted(true)}
-          onRefreshStatus={async () => {
-            const fresh = await fetchGlobalAdminConfig();
-            setGlobalAdminConfig(fresh);
-          }}
-          onOpenUpdatesSheet={() => {
-            if (isCapacitorNative()) {
-              setActiveSheet('updates');
-            } else if (typeof window !== 'undefined') {
-              window.location.reload();
-            }
-          }}
+          onAcceptOfflineBypass={handleAcceptOfflineBypass}
+          onRefreshStatus={handleRefreshAdminStatus}
+          onOpenUpdatesSheet={handleOpenUpdatesFromGate}
         />
       )}
 
@@ -5703,7 +5673,7 @@ function MishkahWorkspace() {
         activeSheet !== 'updates' &&
         !isPinScreenVisible && (
           <div className="fixed bottom-[86px] sm:bottom-24 inset-x-0 z-[74] flex justify-center px-3 pointer-events-none">
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: 18, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 14, scale: 0.96 }}
@@ -5760,7 +5730,7 @@ function MishkahWorkspace() {
                   <X className="w-3 h-3" />
                 </button>
               </div>
-            </motion.div>
+            </m.div>
           </div>
         )}
 
@@ -5880,9 +5850,9 @@ function MishkahWorkspace() {
               setShowIOSInstallBanner(false);
             }}
             aria-label={L('إغلاق', 'Fermer', 'Dismiss')}
-            className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0 opacity-80 hover:opacity-100 transition"
+            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0 opacity-85 hover:opacity-100 transition"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
       )}
@@ -5915,26 +5885,22 @@ function MishkahWorkspace() {
           onPreloadWorship={loadWorshipCompanionModal}
         />
       )}
-
-      {bootPhase !== 'done' && (
-        <BootPreloaderOverlay
-          snapshot={bootSnapshot}
-          exiting={bootPhase === 'exiting'}
-          locale={locale}
-          dir={dir}
-          onSkip={finishBootTransition}
-        />
-      )}
     </>
   );
 }
 
 export function MishkahExperience() {
   return (
-    <I18nProvider>
-      <LiquidGlassProvider>
-        <MishkahWorkspace />
-      </LiquidGlassProvider>
-    </I18nProvider>
+    <MotionConfig reducedMotion="user">
+      <LazyMotion features={domAnimation}>
+        <I18nProvider>
+          <LiquidGlassProvider>
+            <LiveClockProvider>
+              <MishkahWorkspace />
+            </LiveClockProvider>
+          </LiquidGlassProvider>
+        </I18nProvider>
+      </LazyMotion>
+    </MotionConfig>
   );
 }

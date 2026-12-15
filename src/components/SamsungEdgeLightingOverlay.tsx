@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { BellRing, MoonStar } from 'lucide-react';
 import type { SamsungEdgeColorMode, SamsungEdgeStyle } from '@/lib/notifications';
 
@@ -74,7 +74,7 @@ export const SamsungEdgeLightingOverlay = React.memo(function SamsungEdgeLightin
   return (
     <AnimatePresence>
       {activeEvent && (
-        <motion.div
+        <m.div
           key={activeEvent.id}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -116,7 +116,7 @@ export const SamsungEdgeLightingOverlay = React.memo(function SamsungEdgeLightin
 
           {/* Samsung One UI Brief Edge Pop-Up Pill */}
           {showBriefPill && (
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: -22, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -16, scale: 0.94 }}
@@ -142,9 +142,9 @@ export const SamsungEdgeLightingOverlay = React.memo(function SamsungEdgeLightin
                   )}
                 </div>
               </div>
-            </motion.div>
+            </m.div>
           )}
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

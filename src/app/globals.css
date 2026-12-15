@@ -7,6 +7,24 @@
     --font-amiri: "Amiri";
     --font-mono: "JetBrains Mono";
 
+    /* Semantic Surface & Theme Tokens (Dark Default) */
+    --mishkah-bg: #05070e;
+    --mishkah-fg: #f8fafc;
+    --mishkah-fg-muted: rgba(248, 250, 252, 0.72);
+    --mishkah-surface-modal: rgba(7, 11, 24, 0.96);
+    --mishkah-surface-modal-tinted: rgba(4, 7, 17, 0.98);
+    --mishkah-surface-card: rgba(7, 12, 26, 0.56);
+    --mishkah-surface-card-tinted: rgba(2, 6, 23, 0.78);
+    --mishkah-surface-webgl: rgba(5, 9, 20, 0.38);
+    --mishkah-surface-webgl-tinted: rgba(2, 6, 23, 0.64);
+    --mishkah-border: rgba(255, 255, 255, 0.20);
+    --mishkah-border-strong: rgba(255, 255, 255, 0.28);
+    --mishkah-backdrop: rgba(3, 6, 15, 0.84);
+    --mishkah-range-track: rgba(255, 255, 255, 0.18);
+    --mishkah-scrollbar-thumb: rgba(255, 255, 255, 0.20);
+    --mishkah-scrollbar-thumb-hover: rgba(255, 255, 255, 0.35);
+    --mishkah-focus-ring: #fbbf24;
+
     /* Unified Hardware Safe-Area Insets (iOS Notch/Dynamic Island + Capacitor 8 SystemBars CSS vars) */
     --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
     --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
@@ -16,14 +34,36 @@
     --ios-text-scale: 1;
   }
 
+  /* Semantic Light Mode Tokens */
+  [data-theme="light"],
+  .mishkah-light {
+    color-scheme: light;
+    --mishkah-bg: #eef2f7;
+    --mishkah-fg: #0f172a;
+    --mishkah-fg-muted: rgba(15, 23, 42, 0.72);
+    --mishkah-surface-modal: rgba(255, 255, 255, 0.96);
+    --mishkah-surface-modal-tinted: rgba(248, 250, 252, 0.98);
+    --mishkah-surface-card: rgba(255, 255, 255, 0.78);
+    --mishkah-surface-card-tinted: rgba(248, 250, 252, 0.88);
+    --mishkah-surface-webgl: rgba(255, 255, 255, 0.68);
+    --mishkah-surface-webgl-tinted: rgba(248, 250, 252, 0.82);
+    --mishkah-border: rgba(15, 23, 42, 0.14);
+    --mishkah-border-strong: rgba(15, 23, 42, 0.24);
+    --mishkah-backdrop: rgba(15, 23, 42, 0.44);
+    --mishkah-range-track: rgba(15, 23, 42, 0.16);
+    --mishkah-scrollbar-thumb: rgba(15, 23, 42, 0.22);
+    --mishkah-scrollbar-thumb-hover: rgba(15, 23, 42, 0.38);
+    --mishkah-focus-ring: #059669;
+  }
+
   html,
   body {
     width: 100%;
     min-height: 100%;
     margin: 0;
     padding: 0;
-    background-color: #05070e;
-    color: #f8fafc;
+    background-color: var(--mishkah-bg);
+    color: var(--mishkah-fg);
     font-family: var(--font-cairo), system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
@@ -48,6 +88,12 @@
     touch-action: manipulation;
   }
 
+  /* Accessible keyboard focus ring across all interactive elements */
+  :is(button, a, input, select, textarea, [role="button"], [tabindex]):focus-visible {
+    outline: 2px solid var(--mishkah-focus-ring);
+    outline-offset: 2px;
+  }
+
   /* Keep Quran verses, Tafsir & AI prose cleanly selectable on iOS Safari */
   .font-quran,
   p,
@@ -66,39 +112,164 @@
   }
 }
 
-.safe-area-shell {
-  padding-top: max(0.5rem, var(--safe-top));
-  padding-bottom: max(0.5rem, var(--safe-bottom));
-  padding-left: var(--safe-left);
-  padding-right: var(--safe-right);
-}
+/* ============================================================================
+   Component Helpers inside @layer components (Tailwind v4 Cascade Safe!)
+   Utilities like px-4, sm:px-5, p-4, sm:p-6 in @layer utilities now win cleanly.
+   ============================================================================ */
+@layer components {
+  .safe-area-shell {
+    padding-top: max(0.5rem, var(--safe-top));
+    padding-bottom: max(0.5rem, var(--safe-bottom));
+    padding-left: max(0.75rem, var(--safe-left));
+    padding-right: max(0.75rem, var(--safe-right));
+  }
 
-.safe-modal-inset {
-  padding-top: max(0.5rem, var(--safe-top));
-  padding-bottom: max(0.5rem, var(--safe-bottom));
-  padding-left: max(0.5rem, var(--safe-left));
-  padding-right: max(0.5rem, var(--safe-right));
-}
+  .safe-modal-inset {
+    padding-top: max(0.5rem, var(--safe-top));
+    padding-bottom: max(0.5rem, var(--safe-bottom));
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
+  }
 
-/* Native Bottom-Sheet Frame on Phones -> Centered Floating Glass Card on Tablet/Desktop */
-.mobile-sheet-frame {
-  max-height: calc(100dvh - var(--safe-top) - var(--dock-clearance, 0px) - 0.5rem);
-  contain: layout style;
-}
-
-@media (max-width: 639px) {
+  /* Native Bottom-Sheet Frame on Phones -> Centered Floating Glass Card on Tablet/Desktop */
   .mobile-sheet-frame {
-    max-width: calc(100vw - var(--safe-left) - var(--safe-right));
+    max-height: calc(100dvh - var(--safe-top) - var(--dock-clearance, 0px) - 0.5rem);
+    contain: layout style;
+  }
+
+  @media (max-width: 639px) {
+    .mobile-sheet-frame {
+      max-width: calc(100vw - var(--safe-left) - var(--safe-right));
+    }
+  }
+
+  @media (min-width: 640px) {
+    .mobile-sheet-frame {
+      max-height: min(92dvh, calc(100dvh - var(--safe-top) - var(--safe-bottom) - var(--dock-clearance, 0px) - 1.5rem));
+    }
+  }
+
+  .mishkah-modal-backdrop {
+    background-color: var(--mishkah-backdrop);
+    padding-bottom: var(--dock-clearance, 0px);
+  }
+
+  .mobile-sheet-scroll {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-left: max(1rem, var(--safe-left));
+    padding-right: max(1rem, var(--safe-right));
+    transform: translateZ(0);
+  }
+
+  .mobile-sheet-bottom-pad {
+    padding-bottom: max(1.25rem, calc(var(--safe-bottom) + var(--dock-clearance, 0px) * 0.35 + 0.85rem));
+  }
+
+  .mobile-modal-scroll-pad {
+    padding-bottom: max(1.5rem, calc(var(--safe-bottom) + var(--dock-clearance, 0px) * 0.45 + 1rem));
+  }
+
+  .mobile-top-fixed {
+    top: calc(var(--safe-top) + 0.65rem);
+  }
+
+  .mobile-bottom-fixed {
+    bottom: calc(var(--safe-bottom) + 0.75rem);
+  }
+
+  /* Semantic Surface Classes for LiquidGlassSurface */
+  .mishkah-surface-modal {
+    background-color: var(--mishkah-surface-modal);
+    border-color: var(--mishkah-border);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 20px 50px rgba(0, 0, 0, 0.45);
+  }
+
+  .mishkah-surface-modal-tinted {
+    background-color: var(--mishkah-surface-modal-tinted);
+    border-color: var(--mishkah-border-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 20px 50px rgba(0, 0, 0, 0.55);
+  }
+
+  .mishkah-surface-card {
+    background-color: var(--mishkah-surface-card);
+    border-color: var(--mishkah-border);
+    box-shadow: 0 16px 42px rgba(0, 0, 0, 0.32);
+  }
+
+  .mishkah-surface-card-tinted {
+    background-color: var(--mishkah-surface-card-tinted);
+    border-color: var(--mishkah-border-strong);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+  }
+
+  .mishkah-surface-webgl {
+    background-color: var(--mishkah-surface-webgl);
+    border-color: var(--mishkah-border);
+    box-shadow: 0 16px 42px rgba(0, 0, 0, 0.30);
+  }
+
+  .mishkah-surface-webgl-tinted {
+    background-color: var(--mishkah-surface-webgl-tinted);
+    border-color: var(--mishkah-border-strong);
+    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.38);
+  }
+
+  /* Windowed verse rendering helper */
+  .mishkah-verse-auto {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 120px;
   }
 }
 
-@media (min-width: 640px) {
-  .mobile-sheet-frame {
-    max-height: min(92dvh, calc(100dvh - var(--safe-top) - var(--safe-bottom) - var(--dock-clearance, 0px) - 1.5rem));
-  }
+/* ============================================================================
+   Light Mode Adaptive Scopes for Modals & Glass Surfaces
+   Ensures all legacy white-on-dark modal text/borders stay crisp in Light Mode
+   ============================================================================ */
+[data-theme="light"] .mishkah-surface-modal,
+.mishkah-light .mishkah-surface-modal,
+[data-theme="light"] .mishkah-surface-modal-tinted,
+.mishkah-light .mishkah-surface-modal-tinted,
+[data-theme="light"] .mishkah-surface-card,
+.mishkah-light .mishkah-surface-card,
+[data-theme="light"] .mishkah-surface-card-tinted,
+.mishkah-light .mishkah-surface-card-tinted,
+[data-theme="light"] .mishkah-surface-webgl,
+.mishkah-light .mishkah-surface-webgl,
+[data-theme="light"] .mishkah-surface-webgl-tinted,
+.mishkah-light .mishkah-surface-webgl-tinted {
+  color: #0f172a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 16px 40px rgba(15, 23, 42, 0.12);
 }
 
-/* Ultra-Fast Zero-Lag GPU Sheet Entrance (Compositor-only transform + opacity, 110ms) */
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted) :is(.text-white, .text-slate-50, .text-slate-100),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted) :is(.text-white, .text-slate-50, .text-slate-100) {
+  color: #0f172a;
+}
+
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted) :is(.text-white\/90, .text-white\/85, .text-white\/80, .text-slate-200),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted) :is(.text-white\/90, .text-white\/85, .text-white\/80, .text-slate-200) {
+  color: #1e293b;
+}
+
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted) :is(.text-white\/75, .text-white\/70, .text-white\/65, .text-white\/60, .text-slate-300, .text-slate-400),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted) :is(.text-white\/75, .text-white\/70, .text-white\/65, .text-white\/60, .text-slate-300, .text-slate-400) {
+  color: #475569;
+}
+
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted) :is(.bg-white\/5, .bg-white\/\[0\.04\], .bg-white\/\[0\.05\], .bg-white\/\[0\.06\], .bg-white\/10, .bg-slate-900\/80, .bg-slate-950\/80),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted) :is(.bg-white\/5, .bg-white\/\[0\.04\], .bg-white\/\[0\.05\], .bg-white\/\[0\.06\], .bg-white\/10, .bg-slate-900\/80, .bg-slate-950\/80) {
+  background-color: rgba(15, 23, 42, 0.055);
+}
+
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted) :is(.border-white\/10, .border-white\/15, .border-white\/20, .border-white\/25),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted) :is(.border-white\/10, .border-white\/15, .border-white\/20, .border-white\/25) {
+  border-color: rgba(15, 23, 42, 0.14);
+}
+
+/* Ultra-Fast Zero-Lag GPU Sheet Entrance (Compositor-only transform + opacity, 105ms) */
 @keyframes mishkah-sheet-in {
   from {
     opacity: 0;
@@ -120,41 +291,13 @@
   content-visibility: hidden;
 }
 
-.mishkah-modal-backdrop {
-  background-color: rgba(3, 6, 15, 0.84);
-  padding-bottom: var(--dock-clearance, 0px);
-}
-
-.mobile-sheet-scroll {
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  padding-left: var(--safe-left);
-  padding-right: var(--safe-right);
-  transform: translateZ(0);
-}
-
-.mobile-sheet-bottom-pad {
-  padding-bottom: max(1.25rem, calc(var(--safe-bottom) + var(--dock-clearance, 0px) * 0.35 + 0.85rem));
-}
-
-.mobile-modal-scroll-pad {
-  padding-bottom: max(1.5rem, calc(var(--safe-bottom) + var(--dock-clearance, 0px) * 0.45 + 1rem));
-}
-
-.mobile-top-fixed {
-  top: calc(var(--safe-top) + 0.65rem);
-}
-
-.mobile-bottom-fixed {
-  bottom: calc(var(--safe-bottom) + 0.75rem);
-}
-
 .font-quran {
   font-family: var(--font-amiri), "Amiri", Georgia, serif;
 }
 
+/* Include Cairo fallback before ui-monospace so Eastern Arabic digits render in Cairo */
 .font-mono {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  font-family: var(--font-mono), var(--font-cairo), ui-monospace, SFMono-Regular, monospace;
 }
 
 /* Hide scrollbars cleanly for horizontal pill tab strips on mobile */
@@ -174,8 +317,7 @@ input[type="range"] {
   appearance: none;
   height: 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  outline: none;
+  background: var(--mishkah-range-track);
   cursor: pointer;
 }
 
@@ -207,6 +349,15 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 
+[data-theme="light"] .mishkah-range::-webkit-slider-thumb,
+[data-theme="light"] input[type="range"]::-webkit-slider-thumb,
+.mishkah-light .mishkah-range::-webkit-slider-thumb,
+.mishkah-light input[type="range"]::-webkit-slider-thumb {
+  background: #059669;
+  border-color: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
+}
+
 /* Subtle refined scrollbars inside glass sheets */
 ::-webkit-scrollbar {
   width: 5px;
@@ -218,12 +369,12 @@ input[type="range"]::-moz-range-thumb {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--mishkah-scrollbar-thumb);
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.32);
+  background: var(--mishkah-scrollbar-thumb-hover);
 }
 
 /* ============================================================================
@@ -277,6 +428,10 @@ input[type="range"]::-moz-range-thumb {
 
 .mishkah-orb-caustic-spin {
   animation: mishkah-orb-caustic-spin 22s linear infinite;
+}
+
+.mishkah-orb-paused {
+  animation-play-state: paused !important;
 }
 
 .mishkah-liquid-lens {
@@ -347,37 +502,22 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* ============================================================================
-   Samsung One UI Edge Lighting+ & Foldable Dual-Screen Edition
+   Samsung One UI Edge Lighting+ (Compositor-Only GPU Transform + Opacity)
    ============================================================================ */
-@keyframes mishkah-edge-sweep {
-  0% {
-    background-position: 0% 50%;
-    opacity: 0.45;
-  }
-  50% {
-    background-position: 100% 50%;
-    opacity: 1;
-  }
-  100% {
-    background-position: 0% 50%;
-    opacity: 0.45;
-  }
-}
-
 @keyframes mishkah-edge-pulse {
   0%, 100% {
-    transform: scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
     opacity: 0.55;
   }
   50% {
-    transform: scale(0.996);
+    transform: translate3d(0, 0, 0) scale(0.996);
     opacity: 1;
   }
 }
 
 .mishkah-edge-lighting-ring {
-  background-size: 240% 240%;
-  animation: mishkah-edge-sweep 2.2s ease-in-out infinite, mishkah-edge-pulse 1.6s ease-in-out infinite;
+  will-change: transform, opacity;
+  animation: mishkah-edge-pulse 1.8s ease-in-out infinite;
 }
 
 /* Android 15/16 Foldables & Dual-Screen Hinge-Aware Safe Layout */
@@ -535,18 +675,12 @@ input[type="range"]::-moz-range-thumb {
   border-color: rgba(255, 255, 255, 0.34);
 }
 
-/* Light Mode: Bright iOS Frosted Glass */
-[data-theme="light"],
-.mishkah-light {
-  color-scheme: light;
-}
-
 [data-theme="light"] .mishkah-liquid-dock,
 .mishkah-light .mishkah-liquid-dock {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.78);
   -webkit-backdrop-filter: blur(30px) saturate(210%);
   backdrop-filter: blur(30px) saturate(210%);
-  border: 0.5px solid rgba(255, 255, 255, 0.65);
+  border: 0.5px solid rgba(15, 23, 42, 0.14);
   box-shadow:
     0 16px 36px rgba(15, 23, 42, 0.14),
     inset 0 1px 0.5px rgba(255, 255, 255, 0.92),
@@ -612,7 +746,7 @@ input[type="range"]::-moz-range-thumb {
   font-weight: 700;
 }
 
-/* Light Mode Tab Colors: Dark Slate (#1E293B) + Emerald/Gold Active Accent */
+/* Light Mode Tab Colors: Dark Slate (#1E293B) + Emerald Active Accent */
 [data-theme="light"] .mishkah-dock-tab,
 .mishkah-light .mishkah-dock-tab {
   color: #1E293B;
@@ -657,8 +791,8 @@ input[type="range"]::-moz-range-thumb {
 
 [data-theme="light"] .mishkah-ios-install-toast,
 .mishkah-light .mishkah-ios-install-toast {
-  background: rgba(255, 255, 255, 0.78);
-  border: 0.5px solid rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.84);
+  border: 0.5px solid rgba(15, 23, 42, 0.14);
   box-shadow:
     0 14px 32px rgba(15, 23, 42, 0.14),
     inset 0 1px 0.5px rgba(255, 255, 255, 0.92);
@@ -676,7 +810,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* ============================================================================
-   iOS 18 / iOS 26 HIG Completeness: Dynamic Type, Sheet Grabber, Specular Rim,
+   iOS 18 / iOS 26 HIG Completeness: Dynamic Type, Sheet Rim,
    Landscape Dynamic Island Safe Areas & Reduced Transparency Accessibility
    ============================================================================ */
 .ios-device {
@@ -684,7 +818,7 @@ input[type="range"]::-moz-range-thumb {
   -webkit-text-size-adjust: 100%;
 }
 
-/* Native iOS-style top drag grabber pill on bottom sheets */
+/* Native iOS-style top rim on bottom sheets (custom handle rendered inside card — no duplicate ::before) */
 .ios-device .mobile-sheet-frame {
   position: relative;
   border-top: 0.5px solid rgba(255, 255, 255, 0.28);
@@ -693,8 +827,9 @@ input[type="range"]::-moz-range-thumb {
     0 -14px 44px rgba(0, 0, 0, 0.48);
 }
 
+/* Opt-in grabber only when explicitly requested via data-auto-handle="true" */
 @media (max-width: 639px) {
-  .ios-device .mobile-sheet-frame:not([data-custom-handle="true"])::before {
+  .ios-device .mobile-sheet-frame[data-auto-handle="true"]::before {
     content: '';
     display: block;
     width: 36px;
@@ -706,8 +841,8 @@ input[type="range"]::-moz-range-thumb {
     pointer-events: none;
   }
 
-  [data-theme="light"].ios-device .mobile-sheet-frame::before,
-  .mishkah-light.ios-device .mobile-sheet-frame::before {
+  [data-theme="light"].ios-device .mobile-sheet-frame[data-auto-handle="true"]::before,
+  .mishkah-light.ios-device .mobile-sheet-frame[data-auto-handle="true"]::before {
     background: rgba(15, 23, 42, 0.24);
   }
 }

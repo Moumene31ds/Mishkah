@@ -192,7 +192,14 @@ export function renderTajweedWord(
         );
 
   if (tajweedWordNodeCache.size >= MAX_TAJWEED_WORD_CACHE) {
-    tajweedWordNodeCache.clear();
+    // Smooth FIFO eviction of oldest 25% instead of full .clear() cliff
+    const evictCount = Math.floor(MAX_TAJWEED_WORD_CACHE * 0.25);
+    let removed = 0;
+    for (const k of tajweedWordNodeCache.keys()) {
+      tajweedWordNodeCache.delete(k);
+      removed += 1;
+      if (removed >= evictCount) break;
+    }
   }
   tajweedWordNodeCache.set(cacheKey, rendered);
   return rendered;

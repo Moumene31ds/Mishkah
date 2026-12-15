@@ -547,23 +547,21 @@ export const HifzStudioView = React.memo(function HifzStudioView({
                       const key = `${v.verseKey}:${tk.index}`;
                       const isRevealed = !tk.hidden || Boolean(revealedMap[key]);
                       if (isRevealed) {
-                        return (
-                          <span
-                            key={key}
-                            onClick={() => {
-                              if (tk.hidden) {
+                        if (tk.hidden) {
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => {
                                 setRevealedMap((prev) => ({ ...prev, [key]: false }));
-                              }
-                            }}
-                            className={
-                              tk.hidden
-                                ? 'px-1.5 rounded-lg bg-emerald-500/20 border border-emerald-300/35 text-emerald-100 cursor-pointer transition'
-                                : ''
-                            }
-                          >
-                            {tk.token}
-                          </span>
-                        );
+                              }}
+                              className="px-1.5 rounded-lg bg-emerald-500/20 border border-emerald-300/35 text-emerald-100 cursor-pointer transition"
+                            >
+                              {tk.token}
+                            </button>
+                          );
+                        }
+                        return <span key={key}>{tk.token}</span>;
                       }
                       return (
                         <button

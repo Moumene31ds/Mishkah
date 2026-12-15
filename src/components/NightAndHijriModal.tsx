@@ -411,7 +411,7 @@ export const NightAndHijriModal = React.memo(function NightAndHijriModal({
       hidden={!open}
       aria-hidden={!open}
       aria-label={t.nightModal.title}
-      className={`${open ? 'flex' : 'hidden'} fixed inset-0 z-50 items-end sm:items-center justify-center sm:p-4 mishkah-modal-backdrop`}
+      className={`${open ? 'flex' : 'hidden'} fixed inset-0 z-40 items-end sm:items-center justify-center sm:p-4 mishkah-modal-backdrop`}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

@@ -542,10 +542,22 @@ class SakinahAudioEngine {
     this.notify();
   }
 
+  private pendingStopNodes: ChannelNodes[] = [];
+
   public play() {
     if (this.stopDeferredTimer) {
       clearTimeout(this.stopDeferredTimer);
       this.stopDeferredTimer = null;
+      // Immediately tear down pending nodes so rapid stop()->play() never leaks zombie audio graphs!
+      const stale = this.pendingStopNodes;
+      this.pendingStopNodes = [];
+      stale.forEach((node) => {
+        try {
+          node.stop();
+        } catch {
+          // ignore
+        }
+      });
     }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('mishkah-stop-ambient'));
@@ -583,10 +595,26 @@ class SakinahAudioEngine {
     }
     if (this.stopDeferredTimer) {
       clearTimeout(this.stopDeferredTimer);
+      this.pendingStopNodes.forEach((node) => {
+        try {
+          node.stop();
+        } catch {
+          // ignore
+        }
+      });
     }
+    this.pendingStopNodes = nodesToStop;
     this.stopDeferredTimer = setTimeout(() => {
       this.stopDeferredTimer = null;
-      nodesToStop.forEach((node) => node.stop());
+      const toClear = this.pendingStopNodes;
+      this.pendingStopNodes = [];
+      toClear.forEach((node) => {
+        try {
+          node.stop();
+        } catch {
+          // ignore
+        }
+      });
       if (!this.playing && this.ctx && this.ctx.state === 'running') {
         void this.ctx.suspend().catch(() => {});
       }

@@ -243,13 +243,13 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
       role="dialog"
       aria-modal="true"
       aria-label={L('مختبر السكينة والخشوع', 'Studio Sakinah & Khushu', 'Sakinah & Khushu Sanctuary')}
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center mishkah-modal-backdrop safe-modal-inset p-0 sm:p-4"
+      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center mishkah-modal-backdrop safe-modal-inset p-0 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <LiquidGlassSurface
-        layerOrder={4}
+        layerOrder={3}
         radiusPx={28}
         className="w-full max-w-2xl mobile-sheet-frame mishkah-sheet-enter flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] text-white"
       >

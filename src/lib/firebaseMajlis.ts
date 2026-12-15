@@ -552,24 +552,29 @@ export class MajlisService {
           }
         );
 
+        // Throttled presence heartbeat (180s, skipped while tab is hidden) to prevent O(N^2) Firestore read storms!
         const heartbeatId = window.setInterval(() => {
-          if (fellBackLocal) return;
+          if (fellBackLocal || (typeof document !== 'undefined' && document.hidden)) return;
           const activeUid = clients.auth.currentUser?.uid || this.currentUid;
           if (!activeUid) return;
           this.currentUid = activeUid;
           const partRef = doc(clients.db, 'majlis_rooms', roomId, 'participants', activeUid);
           void updateDoc(partRef, { isOnline: true, lastSeen: Date.now() }).catch(() => {});
-        }, 45_000);
+        }, 180_000);
 
         this.unsubs.push(unsubRoom, unsubParts, () => clearInterval(heartbeatId));
         return () => this.disposeListeners();
       }
     }
 
+    let lastLocalDigest = '';
     const pushLocal = () => {
       const store = readLocalStore();
       const entry = store.rooms[roomId];
       if (entry) {
+        const digest = JSON.stringify(entry);
+        if (digest === lastLocalDigest) return;
+        lastLocalDigest = digest;
         onUpdate(entry.room, Object.values(entry.participants));
       }
     };

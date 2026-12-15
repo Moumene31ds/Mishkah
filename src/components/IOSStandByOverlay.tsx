@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import {
   BookOpen,
   Compass,
@@ -139,7 +139,7 @@ export const IOSStandByOverlay = React.memo(function IOSStandByOverlay({
   return (
     <AnimatePresence>
       {open && (
-      <motion.div
+      <m.div
         key="ios-standby-overlay"
         role="dialog"
         aria-modal="true"
@@ -398,7 +398,7 @@ export const IOSStandByOverlay = React.memo(function IOSStandByOverlay({
             )}
           </span>
         </div>
-      </motion.div>
+      </m.div>
       )}
     </AnimatePresence>
   );

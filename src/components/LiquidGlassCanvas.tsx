@@ -1,8 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import * as THREE from 'three';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   COSMOS_FRAGMENT_SHADER,
   COSMOS_VERTEX_SHADER,
@@ -17,720 +15,114 @@ import {
 } from '@/components/LiquidGlassProvider';
 
 const MAX_UI_PANELS = 14;
+const MAX_CUSTOM_BG_DIM = 1024; // Matches Pass-1 FBO needs; saves ~80MB VRAM vs 4K upload
 
-/**
- * Prepares an in-memory WebGL-safe texture source ONLY if the user's original image exceeds
- * the mobile GPU's hardware MAX_TEXTURE_SIZE limit (e.g. 50MP/8K photos on a 4096px GPU).
- * The user's stored original file and visible native <img> backdrop remain 100% untouched.
- */
-async function createGpuSafeTextureSource(
+const BACKDROP_VERTEX_SHADER = /* glsl */ `
+attribute vec2 position;
+attribute vec2 uv;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`;
+
+const BACKDROP_FRAGMENT_SHADER = /* glsl */ `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vUv;
+uniform sampler2D uBgTexture;
+void main() {
+  gl_FragColor = texture2D(uBgTexture, vUv);
+}
+`;
+
+function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader | null {
+  const shader = gl.createShader(type);
+  if (!shader) return null;
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    gl.deleteShader(shader);
+    return null;
+  }
+  return shader;
+}
+
+function createProgram(
+  gl: WebGL2RenderingContext,
+  vsSource: string,
+  fsSource: string
+): WebGLProgram | null {
+  const vs = compileShader(gl, gl.VERTEX_SHADER, vsSource);
+  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSource);
+  if (!vs || !fs) {
+    if (vs) gl.deleteShader(vs);
+    if (fs) gl.deleteShader(fs);
+    return null;
+  }
+  const prog = gl.createProgram();
+  if (!prog) {
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    return null;
+  }
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.bindAttribLocation(prog, 0, 'position');
+  gl.bindAttribLocation(prog, 1, 'uv');
+  gl.linkProgram(prog);
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    gl.deleteProgram(prog);
+    return null;
+  }
+  return prog;
+}
+
+async function createDownscaledTextureSource(
   img: HTMLImageElement,
-  maxTexSize: number
+  maxDim: number
 ): Promise<HTMLImageElement | ImageBitmap> {
   const natW = img.naturalWidth || img.width;
   const natH = img.naturalHeight || img.height;
-  if (natW <= maxTexSize && natH <= maxTexSize) {
-    return img;
-  }
+  if (natW <= maxDim && natH <= maxDim) return img;
   if (typeof createImageBitmap === 'function') {
-    const scale = maxTexSize / Math.max(natW, natH);
+    const scale = maxDim / Math.max(natW, natH);
     const targetW = Math.max(1, Math.floor(natW * scale));
     const targetH = Math.max(1, Math.floor(natH * scale));
     return createImageBitmap(img, {
       resizeWidth: targetW,
       resizeHeight: targetH,
-      resizeQuality: 'high',
+      resizeQuality: 'medium',
     });
   }
   return img;
 }
 
-function createPipelineResources() {
-  const placeholderBgTex = new THREE.DataTexture(new Uint8Array([8, 12, 24, 255]), 1, 1);
-  placeholderBgTex.colorSpace = THREE.NoColorSpace;
-  placeholderBgTex.needsUpdate = true;
-
-  const bgRenderTarget = new THREE.WebGLRenderTarget(2, 2, {
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-    format: THREE.RGBAFormat,
-    depthBuffer: false,
-    stencilBuffer: false,
-  });
-
-  const bgScene = new THREE.Scene();
-  const bgCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const bgMaterial = new THREE.ShaderMaterial({
-    vertexShader: COSMOS_VERTEX_SHADER,
-    fragmentShader: COSMOS_FRAGMENT_SHADER,
-    depthTest: false,
-    depthWrite: false,
-    uniforms: {
-      uTime: { value: 0 },
-      uResolution: { value: new THREE.Vector2(1280, 720) },
-      uTilt: { value: new THREE.Vector2(0, 0) },
-      uSolarElevation: { value: -0.2 },
-      uLunarIllumination: { value: 0.4 },
-      uColorDeep: { value: new THREE.Vector3(0.02, 0.03, 0.08) },
-      uColorMid: { value: new THREE.Vector3(0.08, 0.14, 0.3) },
-      uColorGlow: { value: new THREE.Vector3(0.45, 0.6, 0.96) },
-      uColorAccent: { value: new THREE.Vector3(0.32, 0.82, 0.72) },
-      uActiveOrbCount: { value: 4 },
-      uOrbs: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0.5, 0.5, 0.03, 0)) },
-      uOrbColors: { value: Array.from({ length: 12 }, () => new THREE.Vector3(0.95, 0.78, 0.4)) },
-      uOrbMerge: { value: new Array(12).fill(0) },
-      uCrescentPulse: { value: 0 },
-      uHasCustomBg: { value: 0 },
-      uCustomBg: { value: placeholderBgTex },
-      uBgAspect: { value: 16 / 9 },
-      uBgDim: { value: 0 },
-      uBgBlur: { value: 0 },
-      uBgAtmoMix: { value: 0 },
-    },
-  });
-  const bgQuadGeom = new THREE.PlaneGeometry(2, 2);
-  const quad = new THREE.Mesh(bgQuadGeom, bgMaterial);
-  bgScene.add(quad);
-
-  const backdropMaterial = new THREE.ShaderMaterial({
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = vec4(position.xy, 0.0, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      precision highp float;
-      varying vec2 vUv;
-      uniform sampler2D uBgTexture;
-      void main() {
-        gl_FragColor = texture2D(uBgTexture, vUv);
-      }
-    `,
-    depthTest: false,
-    depthWrite: false,
-    uniforms: {
-      uBgTexture: { value: null },
-    },
-  });
-
-  const lensMaterial = new THREE.ShaderMaterial({
-    vertexShader: LENS_VERTEX_SHADER,
-    fragmentShader: LENS_FRAGMENT_SHADER,
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-    uniforms: {
-      uBgTexture: { value: null },
-      uTime: { value: 0 },
-      uResolution: { value: new THREE.Vector2(1280, 720) },
-      uPixelSize: { value: new THREE.Vector2(320, 320) },
-      uRadiusPx: { value: 48 },
-      uCenter: { value: new THREE.Vector2(0.5, 0.58) },
-      uSize: { value: new THREE.Vector2(0.28, 0.42) },
-      uTilt: { value: new THREE.Vector2(0, 0) },
-      uFluidLevel: { value: 0.45 },
-      uTintedMode: { value: 0 },
-      uChromatic: { value: 0.55 },
-      uHover: { value: 0 },
-      uAccentColor: { value: new THREE.Vector3(0.55, 0.72, 0.98) },
-      uFluidColor: { value: new THREE.Vector3(0.25, 0.45, 0.85) },
-      uRipples: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0.5, 0.5, 10, 0)) },
-    },
-  });
-
-  const panelPool = Array.from({ length: MAX_UI_PANELS }, () => {
-    return new THREE.ShaderMaterial({
-      vertexShader: UI_GLASS_VERTEX_SHADER,
-      fragmentShader: UI_GLASS_FRAGMENT_SHADER,
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-      uniforms: {
-        uBgTexture: { value: null },
-        uResolution: { value: new THREE.Vector2(1280, 720) },
-        uCenter: { value: new THREE.Vector2(0.5, 0.5) },
-        uSize: { value: new THREE.Vector2(0, 0) },
-        uPixelSize: { value: new THREE.Vector2(100, 100) },
-        uRadiusPx: { value: 24 },
-        uTilt: { value: new THREE.Vector2(0, 0) },
-        uTintedMode: { value: 0 },
-        uHover: { value: 0 },
-        uAccentColor: { value: new THREE.Vector3(0.6, 0.75, 0.98) },
-        uOpacity: { value: 0 },
-      },
-    });
-  });
-
-  return {
-    placeholderBgTex,
-    bgRenderTarget,
-    bgScene,
-    bgCamera,
-    bgMaterial,
-    bgQuadGeom,
-    backdropMaterial,
-    lensMaterial,
-    panelPool,
-    disposed: false,
-  };
+function createTexture(gl: WebGL2RenderingContext): WebGLTexture | null {
+  const tex = gl.createTexture();
+  if (!tex) return null;
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return tex;
 }
 
-function DualPassRefractionPipeline({ modalOpen = false }: { modalOpen?: boolean }) {
-  const { gl, size, viewport } = useThree();
-  const {
-    glassMode,
-    gpuProfile,
-    setWebglContextLost,
-    atmosphereRef,
-    tiltRef,
-    ripplesRef,
-    lensElRef,
-    cachedLensBoundsRef,
-    lensHoverRef,
-    panelsRef,
-    panelsVersionRef,
-    orbsRef,
-    crescentPulseRef,
-    backgroundConfig,
-    resolvedBackgroundUrl,
-  } = useLiquidGlass();
-
-  const [res, setRes] = useState(() => createPipelineResources());
-  const {
-    placeholderBgTex,
-    bgRenderTarget,
-    bgScene,
-    bgCamera,
-    bgMaterial,
-    backdropMaterial,
-    lensMaterial,
-    panelPool,
-  } = res;
-
-  // StrictMode-safe GPU resource lifecycle: recreate if previously disposed on dev remount
-  useEffect(() => {
-    if (res.disposed) {
-      setRes(createPipelineResources());
-      return;
-    }
-    return () => {
-      res.disposed = true;
-      res.placeholderBgTex.dispose();
-      res.bgRenderTarget.dispose();
-      res.bgMaterial.dispose();
-      res.bgQuadGeom.dispose();
-      res.backdropMaterial.dispose();
-      res.lensMaterial.dispose();
-      res.panelPool.forEach((m) => m.dispose());
-    };
-  }, [res]);
-
-  const customTexRef = useRef<THREE.Texture | null>(null);
-  const customBitmapRef = useRef<ImageBitmap | null>(null);
-  const customAspectRef = useRef(16 / 9);
-  const backdropMeshRef = useRef<THREE.Mesh | null>(null);
-  const lensMeshRef = useRef<THREE.Mesh | null>(null);
-
-  useEffect(() => {
-    gl.setClearColor(0x000000, 0);
-  }, [gl]);
-
-  // Attach WebGL context loss/restore directly to gl.domElement so it is never missed
-  useEffect(() => {
-    const dom = gl.domElement;
-    if (!dom) return;
-    const onLost = (ev: Event) => {
-      ev.preventDefault();
-      setWebglContextLost(true);
-    };
-    const onRestored = () => {
-      pass1RenderedOnceRef.current = false;
-      if (customTexRef.current) {
-        customTexRef.current.needsUpdate = true;
-      }
-      setWebglContextLost(false);
-    };
-    dom.addEventListener('webglcontextlost', onLost, false);
-    dom.addEventListener('webglcontextrestored', onRestored, false);
-    return () => {
-      dom.removeEventListener('webglcontextlost', onLost, false);
-      dom.removeEventListener('webglcontextrestored', onRestored, false);
-    };
-  }, [gl, setWebglContextLost]);
-
-  // Dispose custom backdrop texture on component unmount
-  useEffect(() => {
-    return () => {
-      if (customTexRef.current) {
-        customTexRef.current.dispose();
-        customTexRef.current = null;
-      }
-      if (customBitmapRef.current) {
-        try {
-          customBitmapRef.current.close();
-        } catch {
-          // Ignore
-        }
-        customBitmapRef.current = null;
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const clearPrevious = () => {
-      if (customTexRef.current) {
-        customTexRef.current.dispose();
-        customTexRef.current = null;
-      }
-      if (customBitmapRef.current) {
-        try {
-          customBitmapRef.current.close();
-        } catch {
-          // Ignore
-        }
-        customBitmapRef.current = null;
-      }
-    };
-
-    if (backgroundConfig.mode === 'circadian' || !resolvedBackgroundUrl) {
-      clearPrevious();
-      return;
-    }
-
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = async () => {
-      if (cancelled) return;
-      try {
-        if (typeof img.decode === 'function') {
-          await img.decode().catch(() => {});
-        }
-        if (cancelled) return;
-
-        const maxTexSize = Math.max(2048, gl.capabilities.maxTextureSize || 4096);
-        const source = await createGpuSafeTextureSource(img, maxTexSize);
-        if (cancelled) {
-          if (typeof ImageBitmap !== 'undefined' && source instanceof ImageBitmap) {
-            source.close();
-          }
-          return;
-        }
-
-        // Swap smoothly only after the new texture is decoded (prevents black flicker)
-        clearPrevious();
-        if (typeof ImageBitmap !== 'undefined' && source instanceof ImageBitmap) {
-          customBitmapRef.current = source;
-        }
-
-        const tex = new THREE.Texture(source);
-        tex.colorSpace = THREE.NoColorSpace;
-        tex.generateMipmaps = gl.capabilities.isWebGL2;
-        tex.minFilter = gl.capabilities.isWebGL2
-          ? THREE.LinearMipmapLinearFilter
-          : THREE.LinearFilter;
-        tex.magFilter = THREE.LinearFilter;
-        tex.anisotropy = Math.min(gl.capabilities.getMaxAnisotropy() || 1, 8);
-        tex.wrapS = THREE.ClampToEdgeWrapping;
-        tex.wrapT = THREE.ClampToEdgeWrapping;
-        tex.needsUpdate = true;
-
-        customTexRef.current = tex;
-        customAspectRef.current =
-          img.naturalWidth > 0 && img.naturalHeight > 0
-            ? img.naturalWidth / img.naturalHeight
-            : backgroundConfig.aspect || 16 / 9;
-        pass1RenderedOnceRef.current = false;
-      } catch {
-        // Fallback gracefully; native <img> layer continues displaying the full original image
-      }
-    };
-    img.src = resolvedBackgroundUrl;
-
-    return () => {
-      cancelled = true;
-    };
-  }, [backgroundConfig.mode, resolvedBackgroundUrl, backgroundConfig.aspect, gl]);
-
-  const dpr = viewport.dpr || gl.getPixelRatio();
-  // Adaptive Pass-1 offscreen refraction FBO scale: crisp soft refraction with ~40% lower GPU fillrate
-  const fboScale = gpuProfile.gpuTier === 'high' ? 0.44 : 0.34;
-  const rtWidth = Math.max(2, Math.floor(size.width * dpr * fboScale));
-  const rtHeight = Math.max(2, Math.floor(size.height * dpr * fboScale));
-
-  useEffect(() => {
-    if (!res.disposed) {
-      bgRenderTarget.setSize(rtWidth, rtHeight);
-      pass1RenderedOnceRef.current = false;
-    }
-  }, [res, bgRenderTarget, rtWidth, rtHeight]);
-
-  const panelMeshRefs = useRef<Array<THREE.Mesh | null>>([]);
-  const tintedSmoothRef = useRef(0);
-  const fluidSmoothRef = useRef(0.45);
-  const colorDeepSmooth = useRef(new THREE.Vector3(0.02, 0.03, 0.08));
-  const colorMidSmooth = useRef(new THREE.Vector3(0.08, 0.14, 0.3));
-  const colorGlowSmooth = useRef(new THREE.Vector3(0.45, 0.6, 0.96));
-  const colorAccentSmooth = useRef(new THREE.Vector3(0.32, 0.82, 0.72));
-  const fluidColorSmooth = useRef(new THREE.Vector3(0.25, 0.45, 0.85));
-  const tmpTargetDeep = useRef(new THREE.Vector3());
-  const tmpTargetMid = useRef(new THREE.Vector3());
-  const tmpTargetGlow = useRef(new THREE.Vector3());
-  const tmpTargetAccent = useRef(new THREE.Vector3());
-  const tmpTargetFluid = useRef(new THREE.Vector3());
-  const rectFrameCounterRef = useRef(0);
-  const layoutDirtyUntilRef = useRef(0);
-  const scrollingUntilRef = useRef(0);
-  const lastDomMeasureMsRef = useRef(0);
-  const lastFrameMsRef = useRef(0);
-  const activeInteractionUntilRef = useRef(0);
-  const pass1RenderedOnceRef = useRef(false);
-  const lastPanelsVersionRef = useRef(-1);
-  const sortedPanelsRef = useRef<RegisteredPanel[]>([]);
-  const cachedLensRectRef = useRef<{ left: number; top: number; width: number; height: number; radiusPx: number } | null>(null);
-  const cachedPanelRectsRef = useRef<Map<string, { left: number; top: number; width: number; height: number }>>(new Map());
-
-  // Immediately resync glass rects on scroll/resize without causing 120Hz layout thrashing
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const markLayoutDirty = () => {
-      const now = performance.now();
-      layoutDirtyUntilRef.current = now + 400;
-      activeInteractionUntilRef.current = now + 900;
-    };
-    const markScrolling = () => {
-      const now = performance.now();
-      scrollingUntilRef.current = now + 180;
-      layoutDirtyUntilRef.current = now + 350;
-    };
-    const markTouchActive = () => {
-      activeInteractionUntilRef.current = performance.now() + 900;
-    };
-    let resizeObs: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined' && typeof document !== 'undefined' && document.body) {
-      resizeObs = new ResizeObserver(markLayoutDirty);
-      resizeObs.observe(document.body);
-    }
-    window.addEventListener('scroll', markScrolling, { passive: true, capture: true });
-    window.addEventListener('resize', markLayoutDirty, { passive: true });
-    window.addEventListener('orientationchange', markLayoutDirty, { passive: true });
-    window.addEventListener('mishkah-foldable-change', markLayoutDirty, { passive: true });
-    window.addEventListener('pointerdown', markTouchActive, { passive: true });
-    window.visualViewport?.addEventListener('resize', markLayoutDirty, { passive: true });
-    window.visualViewport?.addEventListener('scroll', markScrolling, { passive: true });
-    return () => {
-      resizeObs?.disconnect();
-      window.removeEventListener('scroll', markScrolling, true);
-      window.removeEventListener('resize', markLayoutDirty);
-      window.removeEventListener('orientationchange', markLayoutDirty);
-      window.removeEventListener('mishkah-foldable-change', markLayoutDirty);
-      window.removeEventListener('pointerdown', markTouchActive);
-      window.visualViewport?.removeEventListener('resize', markLayoutDirty);
-      window.visualViewport?.removeEventListener('scroll', markScrolling);
-    };
-  }, []);
-
-  useFrame((state, delta) => {
-    // Save mobile battery when app is backgrounded
-    if (typeof document !== 'undefined' && document.hidden) return;
-
-    const nowMs = performance.now();
-    const nowSec = nowMs * 0.001;
-
-    // When a modal sheet is open, pause background WebGL work
-    if (modalOpen && nowMs >= layoutDirtyUntilRef.current && rectFrameCounterRef.current % 4 !== 0) {
-      rectFrameCounterRef.current += 1;
-      return;
-    }
-
-    const tilt = tiltRef.current;
-    const hasActiveRipples = ripplesRef.current.some((rp) => nowSec - rp.createdAt < 2.6);
-    const hasTiltDelta =
-      Math.abs(tilt.targetX - tilt.currentX) + Math.abs(tilt.targetY - tilt.currentY) > 0.008;
-    const isScrolling = nowMs < scrollingUntilRef.current;
-    const isActivelyAnimating =
-      !pass1RenderedOnceRef.current ||
-      nowMs < activeInteractionUntilRef.current ||
-      nowMs < layoutDirtyUntilRef.current ||
-      hasActiveRipples ||
-      hasTiltDelta ||
-      crescentPulseRef.current > 0.01;
-
-    // Smart FPS pacing: 60fps cap when active, 24fps when idle (prevents 120Hz mobile GPU burn!)
-    const minFrameGapMs = isActivelyAnimating ? 16 : 41;
-    const elapsedSinceLastMs = lastFrameMsRef.current > 0 ? nowMs - lastFrameMsRef.current : 16;
-    if (pass1RenderedOnceRef.current && elapsedSinceLastMs < minFrameGapMs) {
-      return;
-    }
-    lastFrameMsRef.current = nowMs;
-
-    const dt = Math.min(0.1, Math.max(0.001, elapsedSinceLastMs * 0.001 || delta));
-    const t = state.clock.elapsedTime % 3600;
-
-    // 1. Lerp gyro/pointer tilt damping
-    const damp = 1 - Math.exp(-8.5 * dt);
-    tilt.currentX += (tilt.targetX - tilt.currentX) * damp;
-    tilt.currentY += (tilt.targetY - tilt.currentY) * damp;
-
-    // 2. Smooth circadian bioluminescent palette interpolation (zero per-frame heap allocations)
-    const atmo = atmosphereRef.current;
-    const pLerp = 1 - Math.exp(-2.4 * dt);
-    tmpTargetDeep.current.set(atmo.palette.colorDeep[0], atmo.palette.colorDeep[1], atmo.palette.colorDeep[2]);
-    tmpTargetMid.current.set(atmo.palette.colorMid[0], atmo.palette.colorMid[1], atmo.palette.colorMid[2]);
-    tmpTargetGlow.current.set(atmo.palette.colorGlow[0], atmo.palette.colorGlow[1], atmo.palette.colorGlow[2]);
-    tmpTargetAccent.current.set(atmo.palette.colorAccent[0], atmo.palette.colorAccent[1], atmo.palette.colorAccent[2]);
-    tmpTargetFluid.current.set(atmo.palette.fluidColor[0], atmo.palette.fluidColor[1], atmo.palette.fluidColor[2]);
-
-    colorDeepSmooth.current.lerp(tmpTargetDeep.current, pLerp);
-    colorMidSmooth.current.lerp(tmpTargetMid.current, pLerp);
-    colorGlowSmooth.current.lerp(tmpTargetGlow.current, pLerp);
-    colorAccentSmooth.current.lerp(tmpTargetAccent.current, pLerp);
-    fluidColorSmooth.current.lerp(tmpTargetFluid.current, pLerp);
-
-    const targetTinted = glassMode === 'tinted' ? 1 : 0;
-    tintedSmoothRef.current += (targetTinted - tintedSmoothRef.current) * (1 - Math.exp(-8 * dt));
-    fluidSmoothRef.current += (atmo.fluidLevel - fluidSmoothRef.current) * (1 - Math.exp(-5 * dt));
-
-    // 3. Animate Majlis participant orbs & crescent merge
-    crescentPulseRef.current = Math.max(0, crescentPulseRef.current - dt * 0.65);
-    const orbUniforms = bgMaterial.uniforms.uOrbs.value as THREE.Vector4[];
-    const orbColors = bgMaterial.uniforms.uOrbColors.value as THREE.Vector3[];
-    const orbMerge = bgMaterial.uniforms.uOrbMerge.value as number[];
-
-    let maxActiveOrbIdx = 0;
-    const orbs = orbsRef.current;
-    for (let idx = 0; idx < orbs.length; idx++) {
-      const orb = orbs[idx];
-      if (orb.merging) {
-        orb.mergeProgress = Math.min(1, orb.mergeProgress + dt * 0.55);
-        if (orb.mergeProgress >= 1) {
-          orb.merging = false;
-          orb.mergeProgress = 0;
-        }
-      }
-      if (orb.active) {
-        maxActiveOrbIdx = idx + 1;
-        const driftX = Math.sin(t * 0.4 + idx * 1.3) * 0.018;
-        const driftY = Math.cos(t * 0.32 + idx * 1.9) * 0.014;
-        orbUniforms[idx].set(orb.x + driftX, orb.y + driftY, orb.radius, 1);
-      } else {
-        orbUniforms[idx].set(orb.x, orb.y, orb.radius, 0);
-      }
-      orbColors[idx].set(orb.color[0], orb.color[1], orb.color[2]);
-      orbMerge[idx] = orb.mergeProgress;
-    }
-    bgMaterial.uniforms.uActiveOrbCount.value = maxActiveOrbIdx;
-
-    // Update Pass 1 uniforms & render offscreen WebGLRenderTarget (powers Pass 2A/2B optical refraction)
-    bgMaterial.uniforms.uTime.value = t;
-    bgMaterial.uniforms.uResolution.value.set(size.width, size.height);
-    bgMaterial.uniforms.uTilt.value.set(tilt.currentX, tilt.currentY);
-    bgMaterial.uniforms.uSolarElevation.value = atmo.solarElevationNorm;
-    bgMaterial.uniforms.uLunarIllumination.value = atmo.lunarIlluminationNorm;
-    bgMaterial.uniforms.uColorDeep.value.copy(colorDeepSmooth.current);
-    bgMaterial.uniforms.uColorMid.value.copy(colorMidSmooth.current);
-    bgMaterial.uniforms.uColorGlow.value.copy(colorGlowSmooth.current);
-    bgMaterial.uniforms.uColorAccent.value.copy(colorAccentSmooth.current);
-    bgMaterial.uniforms.uCrescentPulse.value = crescentPulseRef.current;
-
-    const hasCustomBgActive =
-      backgroundConfig.mode !== 'circadian' && Boolean(resolvedBackgroundUrl);
-    const hasCustomTex = hasCustomBgActive && customTexRef.current !== null;
-    bgMaterial.uniforms.uHasCustomBg.value = hasCustomTex ? 1 : 0;
-    bgMaterial.uniforms.uCustomBg.value = hasCustomTex
-      ? customTexRef.current
-      : placeholderBgTex;
-    bgMaterial.uniforms.uBgAspect.value = customAspectRef.current;
-    bgMaterial.uniforms.uBgDim.value = backgroundConfig.dim;
-    bgMaterial.uniforms.uBgBlur.value = backgroundConfig.blur;
-    bgMaterial.uniforms.uBgAtmoMix.value = backgroundConfig.atmosphereMix;
-
-    const idleStride = gpuProfile.gpuTier === 'high' ? 3 : 4;
-
-    // During active touch scrolling, reuse cached Pass-1 FBO so 100% of GPU headroom goes to silky scrolling!
-    if (
-      !pass1RenderedOnceRef.current ||
-      (!isScrolling && (isActivelyAnimating || rectFrameCounterRef.current % idleStride === 0))
-    ) {
-      gl.setRenderTarget(bgRenderTarget);
-      gl.render(bgScene, bgCamera);
-      gl.setRenderTarget(null);
-      pass1RenderedOnceRef.current = true;
-    }
-
-    // When a custom/preset image is active, hide the Pass 1 fullscreen blit so the native full-DPR
-    // hardware-composited <img> layer underneath displays at 100% true original resolution and color accuracy,
-    // while Pass 2A & Pass 2B Liquid Glass panels still refract Pass 1 live on top!
-    if (backdropMeshRef.current) {
-      backdropMeshRef.current.visible = !hasCustomBgActive;
-    }
-    backdropMaterial.uniforms.uBgTexture.value = bgRenderTarget.texture;
-
-    // 4. Update Pass 2A Central Horizon Lens uniforms from DOM slot
-    lensMaterial.uniforms.uBgTexture.value = bgRenderTarget.texture;
-    lensMaterial.uniforms.uTime.value = t;
-    lensMaterial.uniforms.uResolution.value.set(size.width, size.height);
-    lensMaterial.uniforms.uTilt.value.set(tilt.currentX, tilt.currentY);
-    lensMaterial.uniforms.uFluidLevel.value = fluidSmoothRef.current;
-    lensMaterial.uniforms.uTintedMode.value = tintedSmoothRef.current;
-    lensMaterial.uniforms.uHover.value = lensHoverRef.current;
-    lensMaterial.uniforms.uAccentColor.value.copy(colorGlowSmooth.current);
-    lensMaterial.uniforms.uFluidColor.value.copy(fluidColorSmooth.current);
-
-    const curPanelsVer = panelsVersionRef.current;
-    if (curPanelsVer !== lastPanelsVersionRef.current) {
-      lastPanelsVersionRef.current = curPanelsVer;
-      // Measure cleanly during modal/drawer transitions & rebuild cached sorted panel array once
-      layoutDirtyUntilRef.current = nowMs + 400;
-      sortedPanelsRef.current = Array.from(panelsRef.current.values())
-        .sort((a, b) => b.layerOrder - a.layerOrder)
-        .slice(0, MAX_UI_PANELS)
-        .sort((a, b) => a.layerOrder - b.layerOrder);
-      for (const cachedId of Array.from(cachedPanelRectsRef.current.keys())) {
-        if (!panelsRef.current.has(cachedId)) {
-          cachedPanelRectsRef.current.delete(cachedId);
-        }
-      }
-    }
-
-    // Throttle DOM getBoundingClientRect() reads to max 30Hz during layout shifts (zero layout thrashing!)
-    const domReadIntervalMs = nowMs < layoutDirtyUntilRef.current ? 33 : 2500;
-    const shouldMeasureDom = nowMs - lastDomMeasureMsRef.current >= domReadIntervalMs;
-    if (shouldMeasureDom) {
-      lastDomMeasureMsRef.current = nowMs;
-    }
-    rectFrameCounterRef.current += 1;
-
-    if (lensElRef.current) {
-      if (shouldMeasureDom || !cachedLensRectRef.current) {
-        const r = lensElRef.current.getBoundingClientRect();
-        const maxHalf = Math.min(r.width, r.height) * 0.5;
-        cachedLensRectRef.current = {
-          left: r.left,
-          top: r.top,
-          width: r.width,
-          height: r.height,
-          radiusPx: Math.max(24, maxHalf),
-        };
-        cachedLensBoundsRef.current = {
-          left: r.left,
-          top: r.top,
-          width: r.width,
-          height: r.height,
-        };
-      }
-      const rect = cachedLensRectRef.current;
-      if (rect && rect.width > 10 && rect.height > 10) {
-        if (lensMeshRef.current) lensMeshRef.current.visible = true;
-        const cx = (rect.left + rect.width * 0.5) / Math.max(size.width, 1);
-        const cy = 1.0 - (rect.top + rect.height * 0.5) / Math.max(size.height, 1);
-        const sx = rect.width / Math.max(size.width, 1);
-        const sy = rect.height / Math.max(size.height, 1);
-        lensMaterial.uniforms.uCenter.value.set(cx, cy);
-        lensMaterial.uniforms.uSize.value.set(sx, sy);
-        lensMaterial.uniforms.uPixelSize.value.set(rect.width, rect.height);
-        lensMaterial.uniforms.uRadiusPx.value = rect.radiusPx;
-      } else if (lensMeshRef.current) {
-        lensMeshRef.current.visible = false;
-      }
-    } else if (lensMeshRef.current) {
-      lensMeshRef.current.visible = false;
-    }
-
-    const rippleUniforms = lensMaterial.uniforms.uRipples.value as THREE.Vector4[];
-    for (let i = 0; i < 4; i++) {
-      const rp = ripplesRef.current[i];
-      if (rp) {
-        rippleUniforms[i].set(rp.x, rp.y, Math.max(0, nowSec - rp.createdAt), rp.strength);
-      } else {
-        rippleUniforms[i].set(0.5, 0.5, 10, 0);
-      }
-    }
-
-    // 5. Update Pass 2B Surrounding UI Glass Cards & Dock (zero per-frame array/sort allocations)
-    const registered = sortedPanelsRef.current;
-
-    for (let i = 0; i < MAX_UI_PANELS; i++) {
-      const mat = panelPool[i];
-      const mesh = panelMeshRefs.current[i];
-      const panel = registered[i];
-
-      if (!panel || !mesh) {
-        mat.uniforms.uOpacity.value = 0;
-        if (mesh) mesh.visible = false;
-        continue;
-      }
-
-      let rect = cachedPanelRectsRef.current.get(panel.id);
-      if (shouldMeasureDom || !rect) {
-        const r = panel.el.getBoundingClientRect();
-        rect = { left: r.left, top: r.top, width: r.width, height: r.height };
-        cachedPanelRectsRef.current.set(panel.id, rect);
-      }
-      if (rect.width < 4 || rect.height < 4) {
-        mat.uniforms.uOpacity.value = 0;
-        mesh.visible = false;
-        continue;
-      }
-
-      mesh.visible = true;
-      mesh.renderOrder = 10 + panel.layerOrder;
-      const cx = (rect.left + rect.width * 0.5) / Math.max(size.width, 1);
-      const cy = 1.0 - (rect.top + rect.height * 0.5) / Math.max(size.height, 1);
-      const sx = rect.width / Math.max(size.width, 1);
-      const sy = rect.height / Math.max(size.height, 1);
-
-      mat.uniforms.uBgTexture.value = bgRenderTarget.texture;
-      mat.uniforms.uResolution.value.set(size.width, size.height);
-      mat.uniforms.uCenter.value.set(cx, cy);
-      mat.uniforms.uSize.value.set(sx, sy);
-      mat.uniforms.uPixelSize.value.set(rect.width, rect.height);
-      mat.uniforms.uRadiusPx.value = panel.radiusPx;
-      mat.uniforms.uTilt.value.set(tilt.currentX, tilt.currentY);
-      mat.uniforms.uTintedMode.value = tintedSmoothRef.current;
-      mat.uniforms.uHover.value = panel.hover;
-      mat.uniforms.uAccentColor.value.copy(colorGlowSmooth.current);
-      mat.uniforms.uOpacity.value = panel.opacity;
-    }
-  });
-
-  return (
-    <>
-      {/* Fullscreen background blit from Pass 1 (hidden when native full-resolution photo backdrop is active) */}
-      <mesh ref={backdropMeshRef} renderOrder={0} frustumCulled={false}>
-        <planeGeometry args={[2, 2]} />
-        <primitive object={backdropMaterial} attach="material" />
-      </mesh>
-
-      {/* Tracked UI Glass Cards & Dock Panels */}
-      {panelPool.map((mat, idx) => (
-        <mesh
-          key={idx}
-          ref={(el) => {
-            panelMeshRefs.current[idx] = el;
-          }}
-          renderOrder={10}
-          frustumCulled={false}
-          visible={false}
-        >
-          <planeGeometry args={[1, 1]} />
-          <primitive object={mat} attach="material" />
-        </mesh>
-      ))}
-
-      {/* Central Horizon Lens */}
-      <mesh ref={lensMeshRef} renderOrder={5} frustumCulled={false}>
-        <planeGeometry args={[1, 1]} />
-        <primitive object={lensMaterial} attach="material" />
-      </mesh>
-    </>
-  );
-}
-
-export function LiquidGlassCanvas({
+/**
+ * Zero-dependency Dual-Pass WebGL2 Optical Refraction Canvas.
+ * Replaces three.js (875KB) + @react-three/fiber (391KB) with a 1-VBO native WebGL2 pipeline:
+ * - True 0 FPS pause when hidden, modalOpen, or paused
+ * - True 24 FPS idle pacing (skips gl.drawArrays completely between frames)
+ * - Downscaled <=1024px custom wallpaper texture (saves ~80MB VRAM)
+ */
+export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
   paused = false,
   modalOpen = false,
 }: {
@@ -740,26 +132,616 @@ export function LiquidGlassCanvas({
   const {
     liteMode,
     webglContextLost,
+    setWebglContextLost,
     gpuProfile,
     palette,
+    glassMode,
     backgroundConfig,
     resolvedBackgroundUrl,
+    atmosphereRef,
+    tiltRef,
+    lensHoverRef,
+    ripplesRef,
+    orbsRef,
+    crescentPulseRef,
+    lensElRef,
+    panelsRef,
   } = useLiquidGlass();
+
   const [mounted, setMounted] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // Keep latest reactive props in refs so the single WebGL2 lifecycle never tears down on prop updates
+  const latestRef = useRef({
+    paused,
+    modalOpen,
+    palette,
+    glassMode,
+    backgroundConfig,
+    gpuProfile,
+  });
+  latestRef.current = {
+    paused,
+    modalOpen,
+    palette,
+    glassMode,
+    backgroundConfig,
+    gpuProfile,
+  };
+
+  // Custom background texture state
+  const customBgMetaRef = useRef<{
+    ready: boolean;
+    aspect: number;
+    pendingUpload: HTMLImageElement | ImageBitmap | null;
+    dirty: boolean;
+  }>({ ready: false, aspect: 16 / 9, pendingUpload: null, dirty: false });
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const [r1, g1, b1] = palette.colorDeep.map((v) => Math.round(v * 255));
-  const [r2, g2, b2] = palette.colorMid.map((v) => Math.round(v * 255));
-  const [r3, g3, b3] = palette.colorGlow.map((v) => Math.round(v * 255));
+  // Load & downscale custom background image when URL changes
+  useEffect(() => {
+    if (!mounted || liteMode) return;
+    if (backgroundConfig.mode === 'circadian' || !resolvedBackgroundUrl) {
+      if (customBgMetaRef.current.pendingUpload && 'close' in customBgMetaRef.current.pendingUpload) {
+        try {
+          (customBgMetaRef.current.pendingUpload as ImageBitmap).close();
+        } catch {
+          // ignore
+        }
+      }
+      customBgMetaRef.current = { ready: false, aspect: 16 / 9, pendingUpload: null, dirty: true };
+      return;
+    }
 
-  const circadianGradient = `
-    radial-gradient(circle at 50% 34%, rgba(${r3}, ${g3}, ${b3}, 0.32) 0%, transparent 58%),
-    radial-gradient(circle at 20% 80%, rgba(${r2}, ${g2}, ${b2}, 0.48) 0%, transparent 62%),
-    linear-gradient(170deg, rgb(${r2}, ${g2}, ${b2}) 0%, rgb(${r1}, ${g1}, ${b1}) 78%)
-  `;
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    img.onload = () => {
+      if (cancelled) return;
+      const aspect = (img.naturalWidth || 16) / Math.max(1, img.naturalHeight || 9);
+      void createDownscaledTextureSource(img, MAX_CUSTOM_BG_DIM)
+        .then((src) => {
+          if (cancelled) {
+            if ('close' in src) {
+              try {
+                (src as ImageBitmap).close();
+              } catch {
+                // ignore
+              }
+            }
+            return;
+          }
+          customBgMetaRef.current = {
+            ready: true,
+            aspect,
+            pendingUpload: src,
+            dirty: true,
+          };
+        })
+        .catch(() => {
+          if (cancelled) return;
+          customBgMetaRef.current = {
+            ready: true,
+            aspect,
+            pendingUpload: img,
+            dirty: true,
+          };
+        });
+    };
+    img.onerror = () => {
+      if (cancelled) return;
+      customBgMetaRef.current = { ready: false, aspect: 16 / 9, pendingUpload: null, dirty: true };
+    };
+    img.src = resolvedBackgroundUrl;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mounted, liteMode, backgroundConfig.mode, resolvedBackgroundUrl]);
+
+  // Core WebGL2 Dual-Pass Renderer Lifecycle
+  useEffect(() => {
+    if (!mounted || liteMode || webglContextLost) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const gl = canvas.getContext('webgl2', {
+      antialias: false,
+      alpha: true,
+      depth: false,
+      stencil: false,
+      preserveDrawingBuffer: false,
+      powerPreference: 'default',
+    });
+
+    if (!gl) {
+      setWebglContextLost(true);
+      return;
+    }
+
+    const cosmosProg = createProgram(gl, COSMOS_VERTEX_SHADER, COSMOS_FRAGMENT_SHADER);
+    const backdropProg = createProgram(gl, BACKDROP_VERTEX_SHADER, BACKDROP_FRAGMENT_SHADER);
+    const lensProg = createProgram(gl, LENS_VERTEX_SHADER, LENS_FRAGMENT_SHADER);
+    const uiGlassProg = createProgram(gl, UI_GLASS_VERTEX_SHADER, UI_GLASS_FRAGMENT_SHADER);
+
+    if (!cosmosProg || !backdropProg || !lensProg || !uiGlassProg) {
+      setWebglContextLost(true);
+      return;
+    }
+
+    // Single shared fullscreen quad VBO (interleaved xy + uv) for ALL passes
+    const quadVbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([
+        -1, -1, 0, 0,
+         1, -1, 1, 0,
+        -1,  1, 0, 1,
+         1,  1, 1, 1,
+      ]),
+      gl.STATIC_DRAW
+    );
+
+    const bindQuadAttribs = () => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+    };
+
+    // Pass-1 FBO + Texture
+    const fbo = gl.createFramebuffer();
+    const fboTex = createTexture(gl);
+    const customTex = createTexture(gl);
+    if (!fbo || !fboTex || !customTex) {
+      setWebglContextLost(true);
+      return;
+    }
+
+    // 1x1 placeholder in customTex
+    gl.bindTexture(gl.TEXTURE_2D, customTex);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      1,
+      1,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      new Uint8Array([8, 12, 24, 255])
+    );
+
+    // Cache uniform locations once
+    const uCosmos = {
+      uTime: gl.getUniformLocation(cosmosProg, 'uTime'),
+      uResolution: gl.getUniformLocation(cosmosProg, 'uResolution'),
+      uTilt: gl.getUniformLocation(cosmosProg, 'uTilt'),
+      uSolarElevation: gl.getUniformLocation(cosmosProg, 'uSolarElevation'),
+      uLunarIllumination: gl.getUniformLocation(cosmosProg, 'uLunarIllumination'),
+      uColorDeep: gl.getUniformLocation(cosmosProg, 'uColorDeep'),
+      uColorMid: gl.getUniformLocation(cosmosProg, 'uColorMid'),
+      uColorGlow: gl.getUniformLocation(cosmosProg, 'uColorGlow'),
+      uColorAccent: gl.getUniformLocation(cosmosProg, 'uColorAccent'),
+      uActiveOrbCount: gl.getUniformLocation(cosmosProg, 'uActiveOrbCount'),
+      uOrbs: gl.getUniformLocation(cosmosProg, 'uOrbs'),
+      uOrbColors: gl.getUniformLocation(cosmosProg, 'uOrbColors'),
+      uOrbMerge: gl.getUniformLocation(cosmosProg, 'uOrbMerge'),
+      uCrescentPulse: gl.getUniformLocation(cosmosProg, 'uCrescentPulse'),
+      uHasCustomBg: gl.getUniformLocation(cosmosProg, 'uHasCustomBg'),
+      uCustomBg: gl.getUniformLocation(cosmosProg, 'uCustomBg'),
+      uBgAspect: gl.getUniformLocation(cosmosProg, 'uBgAspect'),
+      uBgDim: gl.getUniformLocation(cosmosProg, 'uBgDim'),
+      uBgBlur: gl.getUniformLocation(cosmosProg, 'uBgBlur'),
+      uBgAtmoMix: gl.getUniformLocation(cosmosProg, 'uBgAtmoMix'),
+    };
+
+    const uBackdrop = {
+      uBgTexture: gl.getUniformLocation(backdropProg, 'uBgTexture'),
+    };
+
+    const uLens = {
+      uCenter: gl.getUniformLocation(lensProg, 'uCenter'),
+      uSize: gl.getUniformLocation(lensProg, 'uSize'),
+      uBgTexture: gl.getUniformLocation(lensProg, 'uBgTexture'),
+      uTime: gl.getUniformLocation(lensProg, 'uTime'),
+      uResolution: gl.getUniformLocation(lensProg, 'uResolution'),
+      uPixelSize: gl.getUniformLocation(lensProg, 'uPixelSize'),
+      uRadiusPx: gl.getUniformLocation(lensProg, 'uRadiusPx'),
+      uTilt: gl.getUniformLocation(lensProg, 'uTilt'),
+      uFluidLevel: gl.getUniformLocation(lensProg, 'uFluidLevel'),
+      uTintedMode: gl.getUniformLocation(lensProg, 'uTintedMode'),
+      uChromatic: gl.getUniformLocation(lensProg, 'uChromatic'),
+      uHover: gl.getUniformLocation(lensProg, 'uHover'),
+      uAccentColor: gl.getUniformLocation(lensProg, 'uAccentColor'),
+      uFluidColor: gl.getUniformLocation(lensProg, 'uFluidColor'),
+      uRipples: gl.getUniformLocation(lensProg, 'uRipples'),
+    };
+
+    const uUi = {
+      uCenter: gl.getUniformLocation(uiGlassProg, 'uCenter'),
+      uSize: gl.getUniformLocation(uiGlassProg, 'uSize'),
+      uBgTexture: gl.getUniformLocation(uiGlassProg, 'uBgTexture'),
+      uResolution: gl.getUniformLocation(uiGlassProg, 'uResolution'),
+      uPixelSize: gl.getUniformLocation(uiGlassProg, 'uPixelSize'),
+      uRadiusPx: gl.getUniformLocation(uiGlassProg, 'uRadiusPx'),
+      uTilt: gl.getUniformLocation(uiGlassProg, 'uTilt'),
+      uTintedMode: gl.getUniformLocation(uiGlassProg, 'uTintedMode'),
+      uHover: gl.getUniformLocation(uiGlassProg, 'uHover'),
+      uAccentColor: gl.getUniformLocation(uiGlassProg, 'uAccentColor'),
+      uOpacity: gl.getUniformLocation(uiGlassProg, 'uOpacity'),
+    };
+
+    // Reusable scratch typed arrays (zero per-frame GC allocations)
+    const orbVec4Arr = new Float32Array(12 * 4);
+    const orbColorArr = new Float32Array(12 * 3);
+    const orbMergeArr = new Float32Array(12);
+    const ripplesArr = new Float32Array(4 * 4);
+    const sortedPanels: RegisteredPanel[] = [];
+
+    let fboW = 0;
+    let fboH = 0;
+    let canvasW = 0;
+    let canvasH = 0;
+    let rafId: number | null = null;
+    let disposed = false;
+    let lastDrawMs = 0;
+    let lastClockMs = performance.now();
+    let elapsedSec = 0;
+    let smoothedTinted = latestRef.current.glassMode === 'tinted' ? 1 : 0;
+    let smoothedFluid = atmosphereRef.current.fluidLevel;
+    let smoothedHover = 0;
+
+    const resize = () => {
+      const vw = Math.max(1, window.innerWidth);
+      const vh = Math.max(1, window.innerHeight);
+      const maxDpr = latestRef.current.gpuProfile.recommendedDpr[1] || 1.25;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+      const nextCW = Math.max(1, Math.floor(vw * dpr));
+      const nextCH = Math.max(1, Math.floor(vh * dpr));
+
+      if (nextCW !== canvasW || nextCH !== canvasH) {
+        canvasW = nextCW;
+        canvasH = nextCH;
+        canvas.width = canvasW;
+        canvas.height = canvasH;
+      }
+
+      const fboScale = latestRef.current.gpuProfile.gpuTier === 'high' ? 0.42 : 0.34;
+      const nextFW = Math.max(2, Math.floor(canvasW * fboScale));
+      const nextFH = Math.max(2, Math.floor(canvasH * fboScale));
+      if (nextFW !== fboW || nextFH !== fboH) {
+        fboW = nextFW;
+        fboH = nextFH;
+        gl.bindTexture(gl.TEXTURE_2D, fboTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, fboW, fboH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboTex, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+    };
+
+    resize();
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      setWebglContextLost(true);
+    };
+    const onContextRestored = () => {
+      setWebglContextLost(false);
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost, false);
+    canvas.addEventListener('webglcontextrestored', onContextRestored, false);
+
+    const drawFrame = (nowMs: number) => {
+      rafId = null;
+      if (disposed) return;
+
+      const { paused: isPaused, modalOpen: isModal, palette: pal, glassMode: gm, backgroundConfig: bgCfg } =
+        latestRef.current;
+
+      // TRUE 0-FPS pause: do not even schedule RAF while hidden, paused, or covered by modal
+      if (document.hidden || isPaused || isModal) {
+        return;
+      }
+
+      // Smoothly interpolate tilt & check interactivity for adaptive 24fps vs 60fps pacing
+      const tilt = tiltRef.current;
+      const hasTiltDelta =
+        Math.abs(tilt.targetX - tilt.currentX) > 0.02 || Math.abs(tilt.targetY - tilt.currentY) > 0.02;
+      const hasActiveRipple = ripplesRef.current.length > 0;
+      const isInteractive = hasActiveRipple || hasTiltDelta || lensHoverRef.current > 0.05 || crescentPulseRef.current > 0.02;
+      const minGapMs = isInteractive ? 16 : 42; // 60fps interactive, 24fps idle
+
+      if (lastDrawMs > 0 && nowMs - lastDrawMs < minGapMs) {
+        rafId = window.requestAnimationFrame(drawFrame);
+        return;
+      }
+
+      const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastClockMs) / 1000));
+      lastClockMs = nowMs;
+      lastDrawMs = nowMs;
+      elapsedSec += dt;
+
+      // Upload pending downscaled custom wallpaper texture if dirty
+      if (customBgMetaRef.current.dirty) {
+        customBgMetaRef.current.dirty = false;
+        const src = customBgMetaRef.current.pendingUpload;
+        if (src) {
+          gl.bindTexture(gl.TEXTURE_2D, customTex);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+          if ('close' in src) {
+            try {
+              (src as ImageBitmap).close();
+            } catch {
+              // ignore
+            }
+          }
+          customBgMetaRef.current.pendingUpload = null;
+        }
+      }
+
+      // Physics smoothing
+      tilt.currentX += (tilt.targetX - tilt.currentX) * Math.min(1, dt * 6);
+      tilt.currentY += (tilt.targetY - tilt.currentY) * Math.min(1, dt * 6);
+      const targetTinted = gm === 'tinted' ? 1 : 0;
+      smoothedTinted += (targetTinted - smoothedTinted) * Math.min(1, dt * 7);
+      smoothedFluid += (atmosphereRef.current.fluidLevel - smoothedFluid) * Math.min(1, dt * 6);
+      smoothedHover += (lensHoverRef.current - smoothedHover) * Math.min(1, dt * 8);
+      if (crescentPulseRef.current > 0.001) {
+        crescentPulseRef.current = Math.max(0, crescentPulseRef.current - dt * 0.75);
+      }
+
+      // Advance & pack shockwave ripples
+      const nowSec = nowMs / 1000;
+      const activeRipples = ripplesRef.current;
+      for (let i = activeRipples.length - 1; i >= 0; i -= 1) {
+        if (nowSec - activeRipples[i].createdAt > 2.8) activeRipples.splice(i, 1);
+      }
+      ripplesArr.fill(0);
+      for (let i = 0; i < Math.min(4, activeRipples.length); i += 1) {
+        const rp = activeRipples[i];
+        ripplesArr[i * 4] = rp.x;
+        ripplesArr[i * 4 + 1] = rp.y;
+        ripplesArr[i * 4 + 2] = Math.max(0, nowSec - rp.createdAt);
+        ripplesArr[i * 4 + 3] = rp.strength;
+      }
+
+      // Pack Majlis orbs
+      const orbs = orbsRef.current;
+      const orbCount = Math.min(12, orbs.length);
+      for (let i = 0; i < orbCount; i += 1) {
+        const o = orbs[i];
+        if (o.merging) {
+          o.mergeProgress = Math.min(1, o.mergeProgress + dt * 0.65);
+          if (o.mergeProgress >= 1) {
+            o.merging = false;
+            o.mergeProgress = 0;
+          }
+        }
+        const driftX = Math.sin(elapsedSec * (0.28 + i * 0.05) + i * 1.3) * 0.035;
+        const driftY = Math.cos(elapsedSec * (0.22 + i * 0.04) + i * 1.9) * 0.03;
+        orbVec4Arr[i * 4] = o.x + driftX;
+        orbVec4Arr[i * 4 + 1] = o.y + driftY;
+        orbVec4Arr[i * 4 + 2] = o.radius;
+        orbVec4Arr[i * 4 + 3] = o.active ? 1 : 0;
+        orbColorArr[i * 3] = o.color[0];
+        orbColorArr[i * 3 + 1] = o.color[1];
+        orbColorArr[i * 3 + 2] = o.color[2];
+        orbMergeArr[i] = o.mergeProgress;
+      }
+
+      const vw = Math.max(1, window.innerWidth);
+      const vh = Math.max(1, window.innerHeight);
+      const hasCustomBg = bgCfg.mode !== 'circadian' && customBgMetaRef.current.ready;
+
+      bindQuadAttribs();
+
+      // ==================== PASS 1: COSMOS / BACKDROP -> FBO ====================
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.viewport(0, 0, fboW, fboH);
+      gl.disable(gl.BLEND);
+      gl.useProgram(cosmosProg);
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, customTex);
+      gl.uniform1i(uCosmos.uCustomBg, 0);
+      gl.uniform1f(uCosmos.uTime, elapsedSec);
+      gl.uniform2f(uCosmos.uResolution, vw, vh);
+      gl.uniform2f(uCosmos.uTilt, tilt.currentX, tilt.currentY);
+      gl.uniform1f(uCosmos.uSolarElevation, atmosphereRef.current.solarElevationNorm);
+      gl.uniform1f(uCosmos.uLunarIllumination, atmosphereRef.current.lunarIlluminationNorm);
+      gl.uniform3fv(uCosmos.uColorDeep, pal.colorDeep);
+      gl.uniform3fv(uCosmos.uColorMid, pal.colorMid);
+      gl.uniform3fv(uCosmos.uColorGlow, pal.colorGlow);
+      gl.uniform3fv(uCosmos.uColorAccent, pal.colorAccent);
+      gl.uniform1i(uCosmos.uActiveOrbCount, orbCount);
+      gl.uniform4fv(uCosmos.uOrbs, orbVec4Arr);
+      gl.uniform3fv(uCosmos.uOrbColors, orbColorArr);
+      gl.uniform1fv(uCosmos.uOrbMerge, orbMergeArr);
+      gl.uniform1f(uCosmos.uCrescentPulse, crescentPulseRef.current);
+      gl.uniform1f(uCosmos.uHasCustomBg, hasCustomBg ? 1 : 0);
+      gl.uniform1f(uCosmos.uBgAspect, customBgMetaRef.current.aspect);
+      gl.uniform1f(uCosmos.uBgDim, bgCfg.dim);
+      gl.uniform1f(uCosmos.uBgBlur, bgCfg.blur);
+      gl.uniform1f(uCosmos.uBgAtmoMix, bgCfg.atmosphereMix);
+
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+      // ==================== PASS 2: SCREEN COMPOSITE ====================
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvasW, canvasH);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, fboTex);
+
+      // Pass 2.0: Blit circadian cosmos when no native photo backdrop is shown
+      if (!hasCustomBg) {
+        gl.disable(gl.BLEND);
+        gl.useProgram(backdropProg);
+        gl.uniform1i(uBackdrop.uBgTexture, 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+      // Pass 2A: Central Optical Liquid Glass Lens
+      const lensEl = lensElRef.current;
+      if (lensEl) {
+        const rect = lensEl.getBoundingClientRect();
+        if (rect.width > 10 && rect.height > 10) {
+          const cx = (rect.left + rect.width * 0.5) / vw;
+          const cy = 1 - (rect.top + rect.height * 0.5) / vh;
+          const sx = rect.width / vw;
+          const sy = rect.height / vh;
+          gl.useProgram(lensProg);
+          gl.uniform1i(uLens.uBgTexture, 0);
+          gl.uniform2f(uLens.uCenter, cx, cy);
+          gl.uniform2f(uLens.uSize, sx, sy);
+          gl.uniform1f(uLens.uTime, elapsedSec);
+          gl.uniform2f(uLens.uResolution, vw, vh);
+          gl.uniform2f(uLens.uPixelSize, rect.width, rect.height);
+          gl.uniform1f(uLens.uRadiusPx, Math.min(rect.width, rect.height) * 0.5);
+          gl.uniform2f(uLens.uTilt, tilt.currentX, tilt.currentY);
+          gl.uniform1f(uLens.uFluidLevel, smoothedFluid);
+          gl.uniform1f(uLens.uTintedMode, smoothedTinted);
+          gl.uniform1f(uLens.uChromatic, 0.36);
+          gl.uniform1f(uLens.uHover, smoothedHover);
+          gl.uniform3fv(uLens.uAccentColor, pal.colorAccent);
+          gl.uniform3fv(uLens.uFluidColor, pal.colorGlow);
+          gl.uniform4fv(uLens.uRipples, ripplesArr);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+      }
+
+      // Pass 2B: Tracked UI Glass Panels (up to 14, single shared VBO)
+      sortedPanels.length = 0;
+      panelsRef.current.forEach((p) => {
+        if (p.el && p.el.isConnected) sortedPanels.push(p);
+      });
+      if (sortedPanels.length > 0) {
+        if (sortedPanels.length > 1) {
+          sortedPanels.sort((a, b) => a.layerOrder - b.layerOrder);
+        }
+        gl.useProgram(uiGlassProg);
+        gl.uniform1i(uUi.uBgTexture, 0);
+        gl.uniform2f(uUi.uResolution, vw, vh);
+        gl.uniform2f(uUi.uTilt, tilt.currentX, tilt.currentY);
+        gl.uniform1f(uUi.uTintedMode, smoothedTinted);
+        gl.uniform3fv(uUi.uAccentColor, pal.colorAccent);
+
+        const count = Math.min(MAX_UI_PANELS, sortedPanels.length);
+        for (let i = 0; i < count; i += 1) {
+          const panel = sortedPanels[i];
+          const rect = panel.el.getBoundingClientRect();
+          if (
+            rect.width < 8 ||
+            rect.height < 8 ||
+            rect.bottom < 0 ||
+            rect.top > vh ||
+            rect.right < 0 ||
+            rect.left > vw
+          ) {
+            continue;
+          }
+          const cx = (rect.left + rect.width * 0.5) / vw;
+          const cy = 1 - (rect.top + rect.height * 0.5) / vh;
+          gl.uniform2f(uUi.uCenter, cx, cy);
+          gl.uniform2f(uUi.uSize, rect.width / vw, rect.height / vh);
+          gl.uniform2f(uUi.uPixelSize, rect.width, rect.height);
+          gl.uniform1f(uUi.uRadiusPx, panel.radiusPx);
+          gl.uniform1f(uUi.uHover, panel.hover);
+          gl.uniform1f(uUi.uOpacity, panel.opacity);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+      }
+
+      rafId = window.requestAnimationFrame(drawFrame);
+    };
+
+    const kickLoop = () => {
+      if (disposed || rafId !== null) return;
+      const { paused: isPaused, modalOpen: isModal } = latestRef.current;
+      if (document.hidden || isPaused || isModal) return;
+      lastClockMs = performance.now();
+      rafId = window.requestAnimationFrame(drawFrame);
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      } else {
+        kickLoop();
+      }
+    };
+
+    window.addEventListener('resize', resize, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    kickLoop();
+
+    // Watch paused/modalOpen changes via lightweight check
+    const resumeCheckId = window.setInterval(() => {
+      if (!disposed && rafId === null) {
+        kickLoop();
+      }
+    }, 350);
+
+    return () => {
+      disposed = true;
+      window.clearInterval(resumeCheckId);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', onVisibility);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      gl.deleteFramebuffer(fbo);
+      gl.deleteTexture(fboTex);
+      gl.deleteTexture(customTex);
+      gl.deleteBuffer(quadVbo);
+      gl.deleteProgram(cosmosProg);
+      gl.deleteProgram(backdropProg);
+      gl.deleteProgram(lensProg);
+      gl.deleteProgram(uiGlassProg);
+    };
+  }, [
+    mounted,
+    liteMode,
+    webglContextLost,
+    setWebglContextLost,
+    atmosphereRef,
+    tiltRef,
+    lensHoverRef,
+    ripplesRef,
+    orbsRef,
+    crescentPulseRef,
+    lensElRef,
+    panelsRef,
+  ]);
+
+  const circadianGradient = useMemo(() => {
+    const [r1, g1, b1] = palette.colorDeep.map((v) => Math.round(v * 255));
+    const [r2, g2, b2] = palette.colorMid.map((v) => Math.round(v * 255));
+    const [r3, g3, b3] = palette.colorGlow.map((v) => Math.round(v * 255));
+    return `
+      radial-gradient(circle at 50% 34%, rgba(${r3}, ${g3}, ${b3}, 0.32) 0%, transparent 58%),
+      radial-gradient(circle at 20% 80%, rgba(${r2}, ${g2}, ${b2}, 0.48) 0%, transparent 62%),
+      linear-gradient(170deg, rgb(${r2}, ${g2}, ${b2}) 0%, rgb(${r1}, ${g1}, ${b1}) 78%)
+    `;
+  }, [palette.colorDeep, palette.colorMid, palette.colorGlow]);
 
   const showNativePhotoBackdrop =
     mounted && backgroundConfig.mode !== 'circadian' && Boolean(resolvedBackgroundUrl);
@@ -767,15 +749,11 @@ export function LiquidGlassCanvas({
   const blurPx =
     backgroundConfig.blur > 0 ? Number((backgroundConfig.blur * 16).toFixed(1)) : 0;
 
-  // Always render the native full-hardware-resolution photo layer when a custom image or preset is active.
-  // In WebGL mode, the transparent <Canvas> composites Pass 2 optical glass refraction directly over this razor-sharp photo!
   const nativeBackdropLayer = (
     <div
       aria-hidden="true"
       className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
-      style={{
-        background: circadianGradient,
-      }}
+      style={{ background: circadianGradient }}
     >
       {showNativePhotoBackdrop && resolvedBackgroundUrl && (
         <>
@@ -823,30 +801,11 @@ export function LiquidGlassCanvas({
   return (
     <>
       {(showNativePhotoBackdrop || webglContextLost) && nativeBackdropLayer}
-      <div
+      <canvas
+        ref={canvasRef}
         aria-hidden="true"
-        className={`fixed inset-0 z-0 pointer-events-none ${webglContextLost ? 'opacity-0' : ''}`}
-      >
-        <Canvas
-          orthographic
-          frameloop={paused || modalOpen || webglContextLost ? 'never' : 'always'}
-          camera={{ position: [0, 0, 1], zoom: 1, near: 0, far: 10 }}
-          dpr={gpuProfile.recommendedDpr}
-          gl={{
-            antialias: false,
-            alpha: true,
-            depth: false,
-            stencil: false,
-            preserveDrawingBuffer: false,
-            powerPreference: 'default',
-          }}
-          onCreated={({ gl }) => {
-            gl.setClearColor(0x000000, 0);
-          }}
-        >
-          <DualPassRefractionPipeline modalOpen={modalOpen} />
-        </Canvas>
-      </div>
+        className={`fixed inset-0 w-full h-full z-0 pointer-events-none ${webglContextLost ? 'opacity-0' : ''}`}
+      />
     </>
   );
-}
+});

@@ -99,9 +99,6 @@ export function BootPreloaderOverlay({
   return (
     <div
       dir={dir}
-      role="status"
-      aria-live="polite"
-      aria-label={stageText}
       className={`fixed inset-0 z-[140] safe-area-shell overflow-y-auto flex flex-col items-center justify-center px-6 transition-opacity duration-300 ease-out ${
         exiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
@@ -114,7 +111,7 @@ export function BootPreloaderOverlay({
         {/* Mishkah Emblem */}
         <div className="relative mb-6 flex items-center justify-center">
           <div
-            className="absolute inset-0 rounded-3xl blur-2xl opacity-45 animate-pulse"
+            className="absolute inset-0 rounded-3xl opacity-45"
             style={{
               background:
                 'radial-gradient(circle, rgba(251,191,36,0.45) 0%, rgba(56,189,248,0.18) 65%, transparent 100%)',
@@ -133,16 +130,16 @@ export function BootPreloaderOverlay({
         <p className="text-xl font-bold tracking-tight text-white mb-1">
           {isUr ? 'مشکاۃ' : isFr || isEn ? 'Mishkah' : 'مِشكاة'}
         </p>
-        <p className="text-xs text-white/60 mb-6 min-h-[18px] transition-all">
+        <p role="status" aria-live="polite" className="text-xs text-white/75 mb-6 min-h-[18px]">
           {stageText}
         </p>
 
-        {/* Smooth GPU-accelerated Progress Bar */}
+        {/* Smooth GPU-accelerated Progress Bar (compositor scaleX) */}
         <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden ring-1 ring-white/10">
           <div
-            className="h-full rounded-full transition-[width] duration-200 ease-out"
+            className="h-full w-full rounded-full origin-left transition-transform duration-200 ease-out will-change-transform"
             style={{
-              width: `${pct}%`,
+              transform: `scaleX(${pct / 100})`,
               background:
                 'linear-gradient(90deg, rgba(245,158,11,0.95) 0%, rgba(251,191,36,1) 60%, rgba(56,189,248,0.95) 100%)',
             }}
@@ -150,7 +147,7 @@ export function BootPreloaderOverlay({
         </div>
 
         {/* Percentage & Tier indicator */}
-        <div className="w-full flex items-center justify-between mt-2.5 text-[11px] font-mono text-white/45">
+        <div className="w-full flex items-center justify-between mt-2.5 text-[11px] font-mono text-white/70">
           <span>
             {snapshot.tier === 'ultra'
               ? isFr

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 import {
   BookMarked,
   BookOpen,
@@ -398,25 +398,30 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     }
   }, [isVisible]);
 
-  // Subscribe to audio state — skip 85ms progress ticks when Mushaf sheet/tab is hidden to avoid background re-renders!
+  // Subscribe to audio state — throttle high-frequency progress updates so 3,063-line MushafReaderView
+  // does not re-render 12 times/sec across 286–564 verses!
   useEffect(() => {
     const unsub = audioEngine.subscribe(() => {
       const next = audioEngine.getState();
-      if (!isVisibleRef.current) {
-        setAudioState((prev) => {
-          if (
-            prev.isQuranPlaying === next.isQuranPlaying &&
-            prev.activeQuranVerseKey === next.activeQuranVerseKey &&
-            prev.sleepTimerMode === next.sleepTimerMode &&
-            prev.quranStatusNote === next.quranStatusNote
-          ) {
-            return prev;
-          }
-          return next;
-        });
-        return;
-      }
-      setAudioState(next);
+      setAudioState((prev) => {
+        const coreChanged =
+          prev.isQuranPlaying !== next.isQuranPlaying ||
+          prev.activeQuranVerseKey !== next.activeQuranVerseKey ||
+          prev.sleepTimerMode !== next.sleepTimerMode ||
+          prev.quranStatusNote !== next.quranStatusNote ||
+          prev.quranPlaybackRate !== next.quranPlaybackRate ||
+          prev.activeSurahLabel !== next.activeSurahLabel;
+        if (!isVisibleRef.current) {
+          return coreChanged ? next : prev;
+        }
+        // Only propagate progress changes at 5% steps (~20 updates per ayah instead of 12/sec)
+        const prevBucket = Math.floor((prev.quranProgress || 0) * 20);
+        const nextBucket = Math.floor((next.quranProgress || 0) * 20);
+        if (!coreChanged && prevBucket === nextBucket) {
+          return prev;
+        }
+        return next;
+      });
     });
     return () => {
       unsub();
@@ -732,7 +737,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     };
   }, [navMode, fullSearchQuery]);
 
-  // Auto-scroll highlighted/playing Ayah smoothly into reader viewport (including after cross-Surah load!)
+  // Auto-scroll highlighted/playing Ayah smoothly into reader viewport (does not depend on visibleVerseLimit so it never fights user scroll!)
   useEffect(() => {
     const key = audioState.activeQuranVerseKey || highlightVerseKey;
     if (!key || !readerScrollRef.current || verses.length === 0) return;
@@ -740,7 +745,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     if (targetEl instanceof HTMLElement) {
       targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, [audioState.activeQuranVerseKey, highlightVerseKey, verses, visibleVerseLimit]);
+  }, [audioState.activeQuranVerseKey, highlightVerseKey, verses]);
 
   const currentSurah = useMemo(
     () => ALL_SURAHS_META.find((s) => s.id === selectedSurahId) || ALL_SURAHS_META[0],
@@ -2176,7 +2181,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
         {/* Tap-to-Tadabbur Floating Liquid Glass Card */}
         <AnimatePresence>
           {(tadabburLoading || activeTadabbur) && (
-            <motion.div
+            <m.div
               initial={{ opacity: 0, y: -10, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.97 }}
@@ -2318,7 +2323,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
                   </div>
                 )
               )}
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
 

@@ -7,12 +7,14 @@ import { audioEngine, type TasbihSoundMode } from '@/lib/audioEngine';
 import { setSetting } from '@/lib/offlineStore';
 import {
   formatClockAr,
+  formatCountdown,
   formatLocalizedHijriDate,
   getLocalizedPhaseLabel,
   getLocalizedPrayerName,
   type PrayerScheduleSnapshot,
 } from '@/lib/prayerEngine';
 import { formatLocalizedNumber, useI18n } from '@/lib/i18n';
+import { useLiveSecond } from '@/lib/liveClock';
 
 const TASBIH_PHRASES = [
   { id: 'subhan', label: 'سبحان الله', target: 33 },
@@ -284,10 +286,24 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
     }
   };
 
+  const liveNowMs = useLiveSecond();
   const showingFasting = schedule.ramadanFasting.active && showFastingTimer;
-  const countdownText = showingFasting
-    ? schedule.ramadanFasting.formattedCountdown
-    : schedule.nextPrayer.formattedCountdown;
+  const countdownText = useMemo(() => {
+    if (showingFasting) {
+      return schedule.ramadanFasting.formattedCountdown;
+    }
+    const targetDate = schedule.nextPrayer.time;
+    if (targetDate instanceof Date && Number.isFinite(targetDate.getTime())) {
+      return formatCountdown(Math.max(0, targetDate.getTime() - liveNowMs));
+    }
+    return schedule.nextPrayer.formattedCountdown;
+  }, [
+    showingFasting,
+    schedule.ramadanFasting.formattedCountdown,
+    schedule.nextPrayer.time,
+    schedule.nextPrayer.formattedCountdown,
+    liveNowMs,
+  ]);
 
   const progressRatio = Math.max(0, Math.min(1, schedule.nextPrayer.progressRatio || 0));
   const progressPct = Math.round(progressRatio * 100);
@@ -336,9 +352,11 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
           aria-hidden="true"
           className="absolute inset-0 rounded-full overflow-hidden pointer-events-none z-0"
         >
-          {/* Rotating Ultra-Fine Prismatic Caustic Sheen */}
+          {/* Rotating Ultra-Fine Prismatic Caustic Sheen (paused in Lite/CSS mode to save GPU/battery) */}
           <div
-            className="mishkah-orb-caustic-spin will-change-transform absolute -inset-2 rounded-full opacity-75"
+            className={`mishkah-orb-caustic-spin will-change-transform absolute -inset-2 rounded-full opacity-75 ${
+              useCssGlass ? 'mishkah-orb-paused' : ''
+            }`}
             style={{
               background:
                 'conic-gradient(from 35deg, rgba(255,255,255,0.16) 0deg, transparent 58deg, rgba(125,211,252,0.10) 135deg, transparent 210deg, rgba(253,230,138,0.12) 290deg, rgba(255,255,255,0.16) 360deg)',

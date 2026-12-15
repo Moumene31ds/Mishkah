@@ -74,7 +74,13 @@ function syncAndroidPerAppLocale(next: AppLocale) {
 }
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<AppLocale>('ar');
+  const [locale, setLocaleState] = useState<AppLocale>(() => {
+    if (typeof document !== 'undefined') {
+      const htmlLang = document.documentElement.lang;
+      if (isSupportedLocale(htmlLang)) return htmlLang;
+    }
+    return 'ar';
+  });
   const userSelectedRef = useRef(false);
 
   const applyDomLocale = useCallback((next: AppLocale) => {
@@ -103,7 +109,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       }
     }
     if (!userSelectedRef.current) {
-      setLocaleState(initial);
+      setLocaleState((prev) => (prev === initial ? prev : initial));
       applyDomLocale(initial);
       syncAndroidPerAppLocale(initial);
     }
@@ -111,7 +117,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     void getSetting<AppLocale | null>('appLocale', null).then((saved) => {
       if (cancelled || userSelectedRef.current) return;
       if (isSupportedLocale(saved)) {
-        setLocaleState(saved);
+        setLocaleState((prev) => (prev === saved ? prev : saved));
         applyDomLocale(saved);
         if (saved !== initial) {
           syncAndroidPerAppLocale(saved);
@@ -122,7 +128,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
           // Ignore storage error
         }
       } else if (!hasExplicitStored) {
-        setLocaleState(initial);
+        setLocaleState((prev) => (prev === initial ? prev : initial));
         applyDomLocale(initial);
       }
     });

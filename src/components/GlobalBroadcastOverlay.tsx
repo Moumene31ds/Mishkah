@@ -99,7 +99,7 @@ function renderBroadcastIcon(icon: BroadcastIconType, className: string) {
   }
 }
 
-export function GlobalBroadcastOverlay({
+export const GlobalBroadcastOverlay = React.memo(function GlobalBroadcastOverlay({
   config,
   isAdminUser,
   isAuthenticated,
@@ -111,7 +111,7 @@ export function GlobalBroadcastOverlay({
   sessionResetKey = 0,
 }: GlobalBroadcastOverlayProps) {
   const { locale } = useI18n();
-  const isAr = locale === 'ar';
+  const isAr = locale === 'ar' || locale === 'ur';
   const isFr = locale === 'fr';
   const L = (ar: string, fr: string, en: string) => (isAr ? ar : isFr ? fr : en);
 
@@ -353,7 +353,12 @@ export function GlobalBroadcastOverlay({
 
   if (styleMode === 'modal_card') {
     return (
-      <div className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title || L('إشعار عام', 'Annonce', 'Broadcast')}
+        className="fixed inset-0 z-[80] bg-black/72 flex items-center justify-center p-4 safe-area-shell"
+      >
         {cardContent}
       </div>
     );
@@ -369,7 +374,7 @@ export function GlobalBroadcastOverlay({
 
   if (styleMode === 'top_ticker') {
     return (
-      <div className="fixed top-2 inset-x-0 z-[80] flex justify-center sm:px-3 pointer-events-none">
+      <div className="fixed mobile-top-fixed inset-x-0 z-[80] flex justify-center sm:px-3 pointer-events-none">
         {cardContent}
       </div>
     );
@@ -377,8 +382,11 @@ export function GlobalBroadcastOverlay({
 
   // Default: floating_banner
   return (
-    <div className="fixed top-16 inset-x-0 z-[80] flex justify-center px-3 pointer-events-none">
+    <div
+      style={{ top: 'calc(var(--safe-top) + 3.5rem)' }}
+      className="fixed inset-x-0 z-[80] flex justify-center px-3 pointer-events-none"
+    >
       {cardContent}
     </div>
   );
-}
+});

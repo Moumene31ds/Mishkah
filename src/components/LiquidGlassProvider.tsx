@@ -197,7 +197,7 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
   const [gpuProfile, setGpuProfile] = useState<DeviceGraphicsProfile>({
     webgl2Supported: true,
     gpuTier: 'high',
-    recommendedDpr: [1, 2],
+    recommendedDpr: [1, 1.5],
     shouldForceLiteMode: false,
     batteryLevel: null,
     batteryCharging: null,
@@ -370,23 +370,29 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
     return () => window.removeEventListener('pointermove', onPointerMove);
   }, []);
 
-  // DeviceOrientation gyroscope tracking (re-binds after iOS requestGyroPermission resolves)
+  // DeviceOrientation gyroscope tracking — disabled when liteMode is active or tab is hidden!
   useEffect(() => {
-    if (typeof window === 'undefined' || !gyroSupported) return;
+    if (typeof window === 'undefined' || !gyroSupported || liteMode) return;
     const onOrientation = (ev: DeviceOrientationEvent) => {
-      if (ev.gamma === null || ev.beta === null) return;
+      if (document.hidden || ev.gamma === null || ev.beta === null) return;
       if (!gyroGrantedRef.current) {
         gyroGrantedRef.current = true;
         setGyroGranted(true);
       }
       const gx = Math.max(-1, Math.min(1, ev.gamma / 35));
       const gy = Math.max(-1, Math.min(1, (ev.beta - 45) / 35));
-      tiltRef.current.targetX = gx;
-      tiltRef.current.targetY = gy;
+      // Ignore tiny sensor jitter (<0.02) so idle WebGL pacing stays active
+      if (
+        Math.abs(gx - tiltRef.current.targetX) > 0.02 ||
+        Math.abs(gy - tiltRef.current.targetY) > 0.02
+      ) {
+        tiltRef.current.targetX = gx;
+        tiltRef.current.targetY = gy;
+      }
     };
     window.addEventListener('deviceorientation', onOrientation, { passive: true });
     return () => window.removeEventListener('deviceorientation', onOrientation);
-  }, [gyroSupported, gyroGranted]);
+  }, [gyroSupported, gyroGranted, liteMode]);
 
   const requestGyroPermission = useCallback(async () => {
     if (typeof window === 'undefined') return false;

@@ -738,7 +738,7 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`${open ? 'flex' : 'hidden'} fixed inset-0 z-50 items-end sm:items-center justify-center sm:p-5 mishkah-modal-backdrop`}
+      className={`${open ? 'flex' : 'hidden'} fixed inset-0 z-40 items-end sm:items-center justify-center sm:p-5 mishkah-modal-backdrop`}
     >
       <div className="w-full sm:max-w-2xl mobile-sheet-frame flex flex-col mishkah-sheet-enter">
         <LiquidGlassSurface

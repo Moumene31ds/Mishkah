@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 import {
   Activity,
   Award,
@@ -280,8 +280,10 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     }, 3200);
   }, []);
 
+  const lastAdminActivityRef = useRef<number>(Date.now());
+
   const resetSessionTimer = useCallback(() => {
-    setSessionSecLeft(SESSION_TIMEOUT_SEC);
+    lastAdminActivityRef.current = Date.now();
   }, []);
 
   const refreshAuditAndChain = useCallback(async () => {
@@ -413,21 +415,25 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     }
   }, [open, access, stepUpUnlocked, googleUser, loadAllDashboardData]);
 
-  // Live Auto-Refresh Pulse timer (30s / 60s)
+  // Live Auto-Refresh Pulse timer (30s / 60s) — skips when tab is hidden!
   useEffect(() => {
     if (!open || !access?.isAdmin || !stepUpUnlocked || autoRefreshSec === 0) return;
     const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       void loadAllDashboardData(access);
     }, autoRefreshSec * 1000);
     return () => window.clearInterval(id);
   }, [open, access, stepUpUnlocked, autoRefreshSec, loadAllDashboardData]);
 
-  // Countdown auto-lock timer (decrement safely without side-effects in state updater)
+  // Coarse 15s auto-lock check (avoids 1-second full-tree re-renders across 4,238 lines!)
   useEffect(() => {
     if (!open || !access?.isAdmin || !stepUpUnlocked) return;
+    lastAdminActivityRef.current = Date.now();
     const timer = window.setInterval(() => {
-      setSessionSecLeft((prev) => (prev <= 1 ? 0 : prev - 1));
-    }, 1000);
+      const elapsedSec = Math.floor((Date.now() - lastAdminActivityRef.current) / 1000);
+      const remaining = Math.max(0, SESSION_TIMEOUT_SEC - elapsedSec);
+      setSessionSecLeft((prev) => (prev === remaining ? prev : remaining));
+    }, 15_000);
     return () => window.clearInterval(timer);
   }, [open, access?.isAdmin, stepUpUnlocked]);
 
@@ -1472,7 +1478,10 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
 
   return (
     <div
-      className="fixed inset-0 z-[105] flex items-center justify-center p-0 sm:p-4 bg-slate-950/88 backdrop-blur-2xl"
+      role="dialog"
+      aria-modal="true"
+      aria-label={L('مركز قيادة الإدارة', 'Centre de commande Admin', 'Admin Command Center')}
+      className="fixed inset-0 z-[105] flex items-center justify-center p-0 sm:p-4 bg-slate-950/92"
       dir={isAr ? 'rtl' : 'ltr'}
       onClick={() => {
         resetSessionTimer();
@@ -1484,7 +1493,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
       onScrollCapture={resetSessionTimer}
       onKeyDown={resetSessionTimer}
     >
-      <motion.div
+      <m.div
         initial={{ opacity: 0, scale: 0.97, y: 14 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.97, y: 14 }}
@@ -1621,7 +1630,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
           {/* Floating Feedback Toast */}
           <AnimatePresence>
             {quickToast && (
-              <motion.div
+              <m.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
@@ -1636,7 +1645,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                 >
                   {quickToast.text}
                 </div>
-              </motion.div>
+              </m.div>
             )}
           </AnimatePresence>
 
@@ -1906,7 +1915,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                 <AnimatePresence mode="wait">
                   {/* ==================== TAB 1: OVERVIEW ==================== */}
                   {tab === 'overview' && (
-                    <motion.div
+                    <m.div
                       key="overview"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -2250,12 +2259,12 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                           )}
                         </div>
                       </div>
-                    </motion.div>
+                    </m.div>
                   )}
 
                   {/* ==================== TAB 2: USERS & MAJLIS ==================== */}
                   {tab === 'users' && (
-                    <motion.div
+                    <m.div
                       key="users"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -2485,12 +2494,12 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                           </div>
                         )}
                       </div>
-                    </motion.div>
+                    </m.div>
                   )}
 
                   {/* ==================== TAB 2: DEEP ANALYTICS & LEADERBOARDS ==================== */}
                   {tab === 'analytics' && (
-                    <motion.div
+                    <m.div
                       key="analytics"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -2660,12 +2669,12 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                           );
                         })()}
                       </div>
-                    </motion.div>
+                    </m.div>
                   )}
 
                   {/* ==================== TAB 1A: FULL SITE CONTROL & TEMPLATES STUDIO ==================== */}
                   {tab === 'site' && (
-                    <motion.div
+                    <m.div
                       key="site"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -2683,12 +2692,12 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                         onQuickApplyConfig={handleQuickToggleConfig}
                         onJumpToConfigStudio={() => setTab('config')}
                       />
-                    </motion.div>
+                    </m.div>
                   )}
 
                   {/* ==================== TAB 1B: INTELLIGENCE, SIMULATOR & EXECUTIVE REPORT ==================== */}
                   {tab === 'intelligence' && (
-                    <motion.div
+                    <m.div
                       key="intelligence"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -2711,12 +2720,12 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                         onDeleteMajlisRoom={handleDeleteMajlisRoom}
                         onJumpToTab={(targetTab) => setTab(targetTab)}
                       />
-                    </motion.div>
+                    </m.div>
                   )}
 
                   {/* ==================== TAB 3: REMOTE CONFIG & BROADCASTS ==================== */}
                   {tab === 'config' && (
-                    <motion.div
+                    <m.div
                       key="config"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -2738,12 +2747,12 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                         onRestoreSnapshot={handleRestoreSnapshot}
                         onDeleteSnapshot={handleDeleteSnapshot}
                       />
-                    </motion.div>
+                    </m.div>
                   )}
 
                   {/* ==================== TAB 3B: OPERATIONS HUB & SHARED NOTES ==================== */}
                   {tab === 'ops' && (
-                    <motion.div
+                    <m.div
                       key="ops"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -2959,12 +2968,12 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                             ))
                         )}
                       </div>
-                    </motion.div>
+                    </m.div>
                   )}
 
                   {/* ==================== TAB 4: RBAC & ADMIN ROLES ==================== */}
                   {tab === 'rbac' && (
-                    <motion.div
+                    <m.div
                       key="rbac"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -3208,12 +3217,12 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                           </div>
                         </>
                       )}
-                    </motion.div>
+                    </m.div>
                   )}
 
                   {/* ==================== TAB 5: SECURITY & AUDIT ==================== */}
                   {tab === 'security' && (
-                    <motion.div
+                    <m.div
                       key="security"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -3504,12 +3513,12 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                           </div>
                         )}
                       </div>
-                    </motion.div>
+                    </m.div>
                   )}
 
                   {/* ==================== TAB 6: SYSTEM & API DIAGNOSTICS ==================== */}
                   {tab === 'system' && (
-                    <motion.div
+                    <m.div
                       key="system"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -3771,7 +3780,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                           </div>
                         )}
                       </div>
-                    </motion.div>
+                    </m.div>
                   )}
                 </AnimatePresence>
               </main>
@@ -3816,7 +3825,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
               className="fixed inset-0 z-[135] flex items-start justify-center pt-16 sm:pt-24 px-4 bg-black/75 backdrop-blur-md"
               onClick={() => setCmdOpen(false)}
             >
-              <motion.div
+              <m.div
                 initial={{ opacity: 0, scale: 0.96, y: -8 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.96, y: -8 }}
@@ -3868,7 +3877,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                     })
                   )}
                 </div>
-              </motion.div>
+              </m.div>
             </div>
           )}
         </AnimatePresence>
@@ -4232,7 +4241,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
             </div>
           </div>
         )}
-      </motion.div>
+      </m.div>
     </div>
   );
 });

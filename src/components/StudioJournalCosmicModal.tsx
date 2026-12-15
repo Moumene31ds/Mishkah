@@ -141,8 +141,25 @@ export const StudioJournalCosmicModal = React.memo(function StudioJournalCosmicM
 
   const cosmic = useMemo(() => getCosmicAlmanac(new Date()), []);
   const wrapped = useMemo(
-    () => computeWeeklyWrapped(),
-    // Recompute when modal opens or journal/duas change
+    () =>
+      open
+        ? computeWeeklyWrapped()
+        : ({
+            wirdCompletedCount: 0,
+            wirdStreak: 0,
+            activeChallengeDays: 0,
+            academyXp: 0,
+            academyRankAr: '',
+            academyRankEn: '',
+            masteredTajweedCount: 0,
+            journalCount: 0,
+            avgKhushu: 0,
+            totalDuasCount: 0,
+            answeredDuasCount: 0,
+            personaAr: '',
+            personaEn: '',
+          } satisfies ReturnType<typeof computeWeeklyWrapped>),
+    // Recompute only when modal is open or journal/duas change
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [open, entries.length, personalDuas.length]
   );
@@ -331,13 +348,14 @@ export const StudioJournalCosmicModal = React.memo(function StudioJournalCosmicM
       dir={dir}
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center mishkah-modal-backdrop safe-modal-inset p-0 sm:p-4"
+      aria-label={L('استوديو البطاقات والمحاسبة والكون', 'Studio Cartes, Journal & Cosmos', 'Card Studio, Journal & Cosmos')}
+      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center mishkah-modal-backdrop safe-modal-inset p-0 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <LiquidGlassSurface
-        layerOrder={4}
+        layerOrder={3}
         radiusPx={28}
         className="w-full max-w-3xl mobile-sheet-frame mishkah-sheet-enter flex flex-col overflow-hidden rounded-t-[28px] sm:rounded-[28px] text-white"
       >

@@ -30,29 +30,13 @@ export async function detectDeviceGraphicsProfile(): Promise<DeviceGraphicsProfi
     };
   }
 
-  let webgl2Supported = false;
-  let rendererName = 'unknown';
-  let maxTextureSize = 2048;
+  // Avoid creating a throwaway WebGL2 context on startup (prevents context churn & GPU stalls).
+  // Feature-detect WebGL2RenderingContext synchronously and rely on LiquidGlassCanvas fallback if creation fails.
+  const webgl2Supported = typeof WebGL2RenderingContext !== 'undefined';
+  const rendererName = webgl2Supported ? 'WebGL2' : 'none';
+  const maxTextureSize = 4096;
 
-  try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2', {
-      powerPreference: 'default',
-      failIfMajorPerformanceCaveat: true,
-    });
-    if (gl) {
-      webgl2Supported = true;
-      maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
-      const ext = gl.getExtension('WEBGL_debug_renderer_info');
-      if (ext) {
-        rendererName = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || 'WebGL2');
-      }
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-    }
-  } catch {
-    webgl2Supported = false;
-  }
-
+  // Non-blocking battery check (150ms fast cap instead of 1000ms startup stall)
   let batteryLevel: number | null = null;
   let batteryCharging: boolean | null = null;
   try {
@@ -63,7 +47,7 @@ export async function detectDeviceGraphicsProfile(): Promise<DeviceGraphicsProfi
       const bat = await Promise.race<BatteryManagerLike | null>([
         nav.getBattery(),
         new Promise<null>((resolve) => {
-          globalThis.setTimeout(() => resolve(null), 1000);
+          globalThis.setTimeout(() => resolve(null), 150);
         }),
       ]);
       if (bat) {

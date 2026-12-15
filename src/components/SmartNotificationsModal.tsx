@@ -353,7 +353,7 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`${open ? 'flex' : 'hidden'} fixed inset-0 z-50 items-end sm:items-center justify-center sm:p-5 mishkah-modal-backdrop`}
+      className={`${open ? 'flex' : 'hidden'} fixed inset-0 z-40 items-end sm:items-center justify-center sm:p-5 mishkah-modal-backdrop`}
     >
       <div className="w-full sm:max-w-3xl mobile-sheet-frame flex flex-col mishkah-sheet-enter">
         <LiquidGlassSurface
@@ -412,7 +412,7 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-full text-xs font-bold border active:scale-95 transition touch-manipulation ${
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-full text-xs font-bold border active:scale-95 transition touch-manipulation ${
                     tab === item.id
                       ? 'bg-emerald-400/25 border-emerald-300/45 text-emerald-100'
                       : 'bg-white/5 border-white/15 text-white/75 hover:bg-white/15'

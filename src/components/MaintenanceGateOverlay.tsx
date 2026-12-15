@@ -116,7 +116,7 @@ function splitCountdown(ms: number) {
   return { days, hours, minutes, seconds };
 }
 
-export function MaintenanceGateOverlay({
+export const MaintenanceGateOverlay = React.memo(function MaintenanceGateOverlay({
   config,
   isAdminUser,
   userEmail,
@@ -130,7 +130,7 @@ export function MaintenanceGateOverlay({
   previewForceHardLock = false,
 }: MaintenanceGateOverlayProps) {
   const { locale } = useI18n();
-  const isAr = locale === 'ar';
+  const isAr = locale === 'ar' || locale === 'ur';
   const isFr = locale === 'fr';
   const L = (ar: string, fr: string, en: string) => (isAr ? ar : isFr ? fr : en);
 
@@ -213,10 +213,13 @@ export function MaintenanceGateOverlay({
 
     return (
       <div
+        role={previewMode ? undefined : 'alertdialog'}
+        aria-modal={previewMode ? undefined : 'true'}
+        aria-label={title}
         className={
           previewMode
             ? 'relative rounded-3xl overflow-hidden bg-slate-950/95 border border-white/15 p-5 text-center'
-            : 'fixed inset-0 z-[115] bg-slate-950/95 backdrop-blur-3xl flex items-center justify-center p-4 sm:p-6 text-center overflow-y-auto'
+            : 'fixed inset-0 z-[115] bg-slate-950/95 backdrop-blur-2xl flex items-center justify-center p-4 sm:p-6 safe-area-shell text-center overflow-y-auto'
         }
       >
         <div
@@ -261,7 +264,7 @@ export function MaintenanceGateOverlay({
                     <div className={`text-lg font-black font-mono ${theme.accentText}`}>
                       {String(unit.val).padStart(2, '0')}
                     </div>
-                    <div className="text-[9px] text-white/50 font-bold">{unit.label}</div>
+                    <div className="text-[10px] text-white/70 font-bold">{unit.label}</div>
                   </div>
                 ))}
               </div>
@@ -305,7 +308,7 @@ export function MaintenanceGateOverlay({
                         {isAr ? item.labelAr : isFr ? item.labelFr || item.labelEn : item.labelEn}
                       </span>
                     </span>
-                    <span className="text-[10px] font-semibold text-white/50 shrink-0">
+                    <span className="text-[10px] font-semibold text-white/70 shrink-0">
                       {item.status === 'done'
                         ? L('مكتمل', 'Fait', 'Done')
                         : item.status === 'in_progress'
@@ -363,7 +366,12 @@ export function MaintenanceGateOverlay({
   // 2. Hard Minimum Version Block (z-[115] so LiveUpdateModal z-[120] opens cleanly above it)
   if (!previewMode && state.isVersionBlocked) {
     return (
-      <div className="fixed inset-0 z-[115] bg-slate-950/95 backdrop-blur-3xl flex items-center justify-center p-6 text-center">
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={L('تحديث إجباري مطلوب', 'Mise à jour obligatoire', 'Required App Update')}
+        className="fixed inset-0 z-[115] bg-slate-950/95 backdrop-blur-2xl flex items-center justify-center p-6 safe-area-shell overflow-y-auto text-center"
+      >
         <div className="max-w-md w-full rounded-3xl bg-slate-900/95 border border-rose-400/40 p-6 space-y-4 shadow-2xl">
           <div className="w-14 h-14 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center mx-auto">
             <ShieldAlert className="w-7 h-7 text-rose-300" />
@@ -411,7 +419,7 @@ export function MaintenanceGateOverlay({
   if (!previewMode && (state.isPreWarning || state.isReadOnlyBanner || (state.isVersionSoftNudge && !softNudgeDismissed))) {
     const preCountdown = state.msUntilStart !== null ? splitCountdown(state.msUntilStart) : null;
     return (
-      <div className="fixed top-3 inset-x-0 z-[73] flex justify-center px-3 pointer-events-none">
+      <div className="fixed mobile-top-fixed inset-x-0 z-[73] flex justify-center px-3 pointer-events-none">
         <div className="pointer-events-auto max-w-xl w-full rounded-2xl bg-amber-950/92 backdrop-blur-2xl border border-amber-300/45 px-3.5 py-2 flex items-center justify-between gap-3 shadow-xl text-amber-50">
           <div className="flex items-center gap-2.5 min-w-0">
             <Clock className="w-4 h-4 text-amber-300 shrink-0" />
@@ -466,7 +474,7 @@ export function MaintenanceGateOverlay({
               <button
                 type="button"
                 onClick={() => setSoftNudgeDismissed(true)}
-                className="p-1 rounded-full hover:bg-white/10 shrink-0"
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full hover:bg-white/10 shrink-0"
                 aria-label={L('إغلاق', 'Fermer', 'Dismiss')}
               >
                 <X className="w-3.5 h-3.5" />
@@ -479,4 +487,4 @@ export function MaintenanceGateOverlay({
   }
 
   return null;
-}
+});

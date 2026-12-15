@@ -152,7 +152,21 @@ class MishkahOfflineDB extends Dexie {
 export const db = typeof window !== 'undefined' ? new MishkahOfflineDB() : null;
 
 const SEED_STAMP_KEY = 'mishkah_seed_stamp_v642';
+const MAX_SETTINGS_MEMORY_CACHE = 64;
 const settingsMemoryCache = new Map<string, unknown>();
+
+function setSettingsMemoryCacheBounded(key: string, value: unknown): void {
+  if (settingsMemoryCache.has(key)) {
+    settingsMemoryCache.delete(key);
+  }
+  settingsMemoryCache.set(key, value);
+  while (settingsMemoryCache.size > MAX_SETTINGS_MEMORY_CACHE) {
+    const oldest = settingsMemoryCache.values();
+    const firstKey = settingsMemoryCache.keys().next().value;
+    if (firstKey === undefined || !oldest) break;
+    settingsMemoryCache.delete(firstKey);
+  }
+}
 let bootstrapPromise: Promise<void> | null = null;
 
 export async function bootstrapOfflineStore(): Promise<void> {
@@ -221,7 +235,7 @@ export async function getSetting<T>(key: string, fallback: T): Promise<T> {
   try {
     const row = await db.settings.get(key);
     if (row) {
-      settingsMemoryCache.set(key, row.value);
+      setSettingsMemoryCacheBounded(key, row.value);
       return row.value as T;
     }
     return fallback;
@@ -333,6 +347,8 @@ export async function emergencyWipeSensitiveVault(): Promise<void> {
       window.localStorage.removeItem('mishkah_custom_gemini_key');
       window.localStorage.removeItem('mishkah_pin_enabled_hint');
       window.localStorage.removeItem('mishkah_decoy_session_hint');
+      window.localStorage.removeItem('mishkah_local_majlis_rooms_v1');
+      window.localStorage.removeItem('mishkah_local_uid_v1');
     } catch {
       // Ignore storage access failures
     }
@@ -1876,8 +1892,19 @@ export async function getHabitLearningProfile(): Promise<HabitLearningProfile> {
   };
 }
 
-export async function recordSpiritualActivityHour(hour = new Date().getHours()): Promise<void> {
-  const safeH = Math.max(0, Math.min(23, Math.floor(hour)));
+// Batched habit activity recorder: coalesces rapid Tasbih/Athkar taps (33-100x) into a single IDB write!
+const pendingActivityHourIncrements = new Map<number, number>();
+let pendingActivityFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function flushSpiritualActivityHours(): Promise<void> {
+  if (pendingActivityFlushTimer !== null) {
+    clearTimeout(pendingActivityFlushTimer);
+    pendingActivityFlushTimer = null;
+  }
+  if (pendingActivityHourIncrements.size === 0) return;
+  const snapshot = Array.from(pendingActivityHourIncrements.entries());
+  pendingActivityHourIncrements.clear();
+
   await updateSettingAtomic<HabitLearningProfile>(
     'habitProfile',
     DEFAULT_HABIT_PROFILE,
@@ -1886,7 +1913,9 @@ export async function recordSpiritualActivityHour(hour = new Date().getHours()):
         Array.isArray(saved?.activeHourWeights) && saved.activeHourWeights.length === 24
           ? [...saved.activeHourWeights]
           : new Array(24).fill(0);
-      weights[safeH] = Math.min(200, (weights[safeH] || 0) + 1);
+      for (const [h, inc] of snapshot) {
+        weights[h] = Math.min(200, (weights[h] || 0) + inc);
+      }
       return {
         ...DEFAULT_HABIT_PROFILE,
         ...(saved || {}),
@@ -1895,6 +1924,22 @@ export async function recordSpiritualActivityHour(hour = new Date().getHours()):
       };
     }
   );
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => {
+    void flushSpiritualActivityHours();
+  });
+}
+
+export async function recordSpiritualActivityHour(hour = new Date().getHours()): Promise<void> {
+  const safeH = Math.max(0, Math.min(23, Math.floor(hour)));
+  pendingActivityHourIncrements.set(safeH, (pendingActivityHourIncrements.get(safeH) || 0) + 1);
+  if (pendingActivityFlushTimer === null) {
+    pendingActivityFlushTimer = setTimeout(() => {
+      void flushSpiritualActivityHours();
+    }, 2500);
+  }
 }
 
 export function inferGoldenSpiritualHour(profile: HabitLearningProfile): number {
@@ -1949,9 +1994,10 @@ export interface MishkahBackupPayload {
 export async function exportMishkahBackup(): Promise<string> {
   if (!db) return '{}';
   await bootstrapOfflineStore();
+  // Exclude multi-MB wallpaper blobs at the IndexedDB query level to prevent mobile OOM spikes!
   const [settings, khatmahPlan, savedTadabbur, customAdhkar, worshipLogs, athkarProgress] =
     await Promise.all([
-      db.settings.toArray(),
+      db.settings.where('key').notEqual(CUSTOM_BG_BLOB_KEY).toArray(),
       db.khatmahPlan.get('active'),
       db.savedTadabbur.toArray(),
       db.customAdhkar.toArray(),

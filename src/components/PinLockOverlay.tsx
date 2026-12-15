@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { m } from 'framer-motion';
 import { Delete, Fingerprint, Lock, ShieldCheck } from 'lucide-react';
+import { useFocusTrap } from '@/lib/useFocusTrap';
 import {
   appendSecurityAuditEvent,
   computePinLockoutDurationMs,
@@ -27,7 +28,7 @@ interface PinLockOverlayProps {
 
 const KEYPAD_DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
 
-export function PinLockOverlay({
+export const PinLockOverlay = memo(function PinLockOverlay({
   config,
   osConfig,
   onUnlocked,
@@ -36,12 +37,14 @@ export function PinLockOverlay({
   onResetForgottenPin,
 }: PinLockOverlayProps) {
   const { locale } = useI18n();
-  const isAr = locale === 'ar';
+  const isAr = locale === 'ar' || locale === 'ur';
   const isFr = locale === 'fr';
   const L = useCallback(
     (ar: string, fr: string, en: string) => (isAr ? ar : isFr ? fr : en),
     [isAr, isFr]
   );
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(dialogRef, true);
 
   const [pin, setPin] = useState('');
   const [checking, setChecking] = useState(false);
@@ -249,12 +252,13 @@ export function PinLockOverlay({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label={L('قفل الأمان والخصوصية', 'Verrouillage de sécurité', 'Privacy PIN Lock')}
       className="fixed inset-0 z-[130] overflow-y-auto flex items-start sm:items-center justify-center p-4 bg-slate-950/95 backdrop-blur-md safe-area-shell"
     >
-      <motion.div
+      <m.div
         initial={{ opacity: 0, scale: 0.94, y: 18 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         className="my-auto w-full max-w-xs rounded-[32px] bg-white/[0.06] border border-white/15 p-5 sm:p-6 text-center space-y-4 sm:space-y-5 shadow-2xl"
@@ -367,7 +371,7 @@ export function PinLockOverlay({
                   type="button"
                   disabled={isLockedOut}
                   onClick={() => setConfirmResetVault(true)}
-                  className="text-[11px] text-white/50 hover:text-white/80 disabled:opacity-35 underline underline-offset-4 transition"
+                  className="text-xs text-white/75 hover:text-white disabled:opacity-35 underline underline-offset-4 transition py-1"
                 >
                   {L('نسيت رمز القفل؟', 'Code PIN oublié ?', 'Forgot PIN?')}
                 </button>
@@ -405,7 +409,7 @@ export function PinLockOverlay({
             </div>
           )}
         </div>
-      </motion.div>
+      </m.div>
     </div>
   );
-}
+});

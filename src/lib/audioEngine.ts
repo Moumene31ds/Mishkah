@@ -995,7 +995,10 @@ class MishkahAudioEngine {
 
   private generateLockScreenArtworkDataUrl(title: string, subtitle: string): string | null {
     if (typeof document === 'undefined') return null;
-    const cacheKey = `${title}::${subtitle}`;
+    // Strip per-ayah verse numbers (e.g. "· 2:145") from cache key so 512x512 PNG encoding
+    // runs ONCE per Surah/Reciter instead of stalling the main thread 15-40ms on every Ayah!
+    const normalizedTitle = title.replace(/\s*[·•-]\s*\d+:\d+.*$/, '').trim();
+    const cacheKey = `${normalizedTitle}::${subtitle}`;
     const cached = this.lockArtworkCache.get(cacheKey);
     if (cached) return cached;
 

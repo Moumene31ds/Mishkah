@@ -4,6 +4,8 @@
 // Pass 2B: Tracked UI Glass Cards & Dock (SDF Rounded-Bevel Optical Refraction over Pass 1 RenderTarget)
 
 export const COSMOS_VERTEX_SHADER = /* glsl */ `
+attribute vec2 position;
+attribute vec2 uv;
 varying vec2 vUv;
 
 void main() {
@@ -218,6 +220,8 @@ void main() {
 `;
 
 export const LENS_VERTEX_SHADER = /* glsl */ `
+attribute vec2 position;
+attribute vec2 uv;
 varying vec2 vUv;
 varying vec2 vScreenUv;
 
@@ -235,7 +239,11 @@ void main() {
 `;
 
 export const LENS_FRAGMENT_SHADER = /* glsl */ `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
+#else
+precision mediump float;
+#endif
 
 varying vec2 vUv;
 varying vec2 vScreenUv;
@@ -262,6 +270,18 @@ float sdSquircleBox(vec2 p, vec2 b, float r) {
   return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
 }
 
+// Analytical SDF gradient (1x eval instead of 5x finite-difference calls per pixel)
+vec2 sdSquircleGrad(vec2 p, vec2 b, float r) {
+  vec2 s = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+  vec2 q = abs(p) - b + r;
+  vec2 mq = max(q, 0.0);
+  float mqLen = length(mq);
+  vec2 g = (mqLen > 1e-4)
+    ? (mq / mqLen)
+    : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+  return s * g;
+}
+
 void main() {
   vec2 safePx = max(uPixelSize, vec2(120.0));
   vec2 localPx = (vUv - 0.5) * safePx;
@@ -279,15 +299,13 @@ void main() {
   // Soft outer optical drop aura + razor-sharp anti-aliased edge clip
   float outerGlow = exp(-max(pxDist, 0.0) * 0.095) * (0.24 + isOrb * 0.10);
   float alpha = smoothstep(1.35, -1.35, pxDist);
-  if (alpha < 0.002 && outerGlow < 0.004) discard;
+  if (alpha < 0.002 && outerGlow < 0.004) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
 
-  // Compute true bevel gradient along the outer curved crystal lip (NaN-safe)
-  float eps = 1.6;
-  float gx = sdSquircleBox(localPx + vec2(eps, 0.0), halfBox, r) - sdSquircleBox(localPx - vec2(eps, 0.0), halfBox, r);
-  float gy = sdSquircleBox(localPx + vec2(0.0, eps), halfBox, r) - sdSquircleBox(localPx - vec2(0.0, eps), halfBox, r);
-  vec2 bg = vec2(gx, gy);
-  float bgLen = length(bg);
-  vec2 bevelGrad = bgLen > 1e-4 ? bg / bgLen : vec2(0.0, 1.0);
+  // Analytical bevel gradient along the outer curved crystal lip
+  vec2 bevelGrad = sdSquircleGrad(localPx, halfBox, r);
 
   float bevelWidth = mix(30.0, 38.0, isOrb);
   float bevelFactor = smoothstep(-bevelWidth, -0.5, pxDist);
@@ -414,6 +432,8 @@ void main() {
 `;
 
 export const UI_GLASS_VERTEX_SHADER = /* glsl */ `
+attribute vec2 position;
+attribute vec2 uv;
 varying vec2 vLocalUv;
 varying vec2 vScreenUv;
 
@@ -454,6 +474,17 @@ float sdRoundBox(vec2 p, vec2 b, float r) {
   return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
 }
 
+vec2 sdRoundBoxGrad(vec2 p, vec2 b, float r) {
+  vec2 s = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+  vec2 q = abs(p) - b + r;
+  vec2 mq = max(q, 0.0);
+  float mqLen = length(mq);
+  vec2 g = (mqLen > 1e-4)
+    ? (mq / mqLen)
+    : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+  return s * g;
+}
+
 void main() {
   vec2 localPx = (vLocalUv - 0.5) * uPixelSize;
   vec2 halfBox = uPixelSize * 0.5 - vec2(1.0);
@@ -461,15 +492,13 @@ void main() {
   float d = sdRoundBox(localPx, halfBox, r);
 
   float alpha = smoothstep(0.9, -0.9, d) * uOpacity;
-  if (alpha < 0.004) discard;
+  if (alpha < 0.004) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
 
-  // Approximate SDF gradient for bevel edge normal (outer 18px curved edge, NaN-safe)
-  float eps = 1.5;
-  float gx = sdRoundBox(localPx + vec2(eps, 0.0), halfBox, r) - sdRoundBox(localPx - vec2(eps, 0.0), halfBox, r);
-  float gy = sdRoundBox(localPx + vec2(0.0, eps), halfBox, r) - sdRoundBox(localPx - vec2(0.0, eps), halfBox, r);
-  vec2 g = vec2(gx, gy);
-  float gLen = length(g);
-  vec2 grad = gLen > 1e-4 ? g / gLen : vec2(0.0, 1.0);
+  // Analytical SDF gradient for bevel edge normal (1x eval instead of 5x)
+  vec2 grad = sdRoundBoxGrad(localPx, halfBox, r);
 
   float bevelWidth = 18.0;
   float bevel = smoothstep(-bevelWidth, -0.5, d);

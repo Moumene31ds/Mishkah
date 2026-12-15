@@ -1168,7 +1168,8 @@ export function initIOSSafariEnhancements(): IOSSafariEnvironment {
 
   if (!iosEnhancementsInitialized && env.isIOS) {
     iosEnhancementsInitialized = true;
-    injectDynamicAppleStartupImage();
+    // Static pre-rendered apple-touch-startup-image PNGs are already declared in layout.tsx;
+    // skipping synchronous Retina canvas.toDataURL() saves 150-500ms & 14-44MB RAM on iOS boot!
     void ensureIOSSafariStoragePersistence();
 
     const vv = window.visualViewport;

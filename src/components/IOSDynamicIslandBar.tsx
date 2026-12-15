@@ -23,6 +23,8 @@ import {
 } from 'lucide-react';
 import { audioEngine, type QuranSleepTimerMode } from '@/lib/audioEngine';
 import { triggerNativeHapticTap, triggerNativeMilestoneHaptic } from '@/lib/nativeBridge';
+import { useLiveSecond } from '@/lib/liveClock';
+import { formatCountdown } from '@/lib/prayerEngine';
 import {
   formatLocalizedHijriDate,
   formatClockAr,
@@ -110,8 +112,9 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
     };
   }, []);
 
+  const liveNowMs = useLiveSecond();
   const L = (ar: string, fr: string, en: string) =>
-    locale === 'fr' ? fr : locale === 'en' ? en : ar;
+    locale === 'ar' || locale === 'ur' ? ar : locale === 'fr' ? fr : en;
 
   const validPrayerKey = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(
     schedule.nextPrayer.key
@@ -255,7 +258,7 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
           }
           swipeStartYRef.current = null;
         }}
-        className={`ios-dynamic-island relative w-full transition-all duration-200 ease-out bg-black border overflow-hidden shadow-[0_14px_40px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.22)] ${
+        className={`ios-dynamic-island relative w-full transition-[transform,opacity,border-color] duration-200 ease-out bg-black border overflow-hidden shadow-[0_14px_40px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.22)] ${
           expanded
             ? 'max-w-[432px] rounded-[32px] border-amber-300/35'
             : 'max-w-[392px] rounded-[999px] border-white/[0.18]'
@@ -266,7 +269,7 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
           type="button"
           onClick={toggleExpanded}
           aria-expanded={expanded}
-          className="w-full px-3.5 py-2 min-h-[38px] flex items-center justify-between gap-2 text-start active:scale-[0.99] transition-transform touch-manipulation"
+          className="w-full px-3.5 py-2 min-h-[44px] flex items-center justify-between gap-2 text-start active:scale-[0.99] transition-transform touch-manipulation"
         >
           {/* Leading Slot: Crescent / Live Indicator + Active Context */}
           <div className="flex items-center gap-2 min-w-0">
@@ -323,17 +326,23 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
                 className="inline-flex items-end gap-[2px] h-3.5 px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-300/40"
               >
                 <span className="w-[2px] h-2 bg-emerald-300 rounded-full animate-pulse" />
-                <span className="w-[2px] h-3 bg-amber-300 rounded-full animate-pulse delay-75" />
-                <span className="w-[2px] h-1.5 bg-emerald-300 rounded-full animate-pulse delay-150" />
-                <span className="w-[2px] h-2.5 bg-amber-200 rounded-full animate-pulse delay-100" />
+                <span className="w-[2px] h-3 bg-amber-300 rounded-full animate-pulse [animation-delay:75ms]" />
+                <span className="w-[2px] h-1.5 bg-emerald-300 rounded-full animate-pulse [animation-delay:150ms]" />
+                <span className="w-[2px] h-2.5 bg-amber-200 rounded-full animate-pulse [animation-delay:100ms]" />
               </span>
             ) : (
               <div className="inline-flex items-center gap-1.5" dir="ltr">
                 <span className="font-mono text-[11px] font-extrabold text-emerald-300 tabular-nums tracking-tight">
                   -{mounted
-                    ? fastingActive
-                      ? schedule.ramadanFasting.formattedCountdown
-                      : schedule.nextPrayer.formattedCountdown
+                    ? (() => {
+                        if (fastingActive) {
+                          return schedule.ramadanFasting.formattedCountdown;
+                        }
+                        const target = schedule.nextPrayer.time;
+                        return target instanceof Date && Number.isFinite(target.getTime())
+                          ? formatCountdown(Math.max(0, target.getTime() - liveNowMs))
+                          : schedule.nextPrayer.formattedCountdown;
+                      })()
                     : '--:--:--'}
                 </span>
                 <svg className="w-4.5 h-4.5 -rotate-90 shrink-0" viewBox="0 0 20 20" aria-hidden="true">
@@ -399,7 +408,7 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
                     onDismissLiveAlert();
                   }}
                   aria-label={L('إغلاق', 'Fermer', 'Dismiss')}
-                  className="p-1 rounded-full bg-white/10 hover:bg-white/20 text-white/75 shrink-0"
+                  className="min-w-[36px] min-h-[36px] p-2 rounded-full bg-white/10 hover:bg-white/20 text-white/75 shrink-0 flex items-center justify-center"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -491,7 +500,7 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
                         const next = cur === 1 ? 1.25 : cur === 1.25 ? 0.75 : 1;
                         audioEngine.setQuranPlaybackRate(next);
                       }}
-                      className="px-1.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-mono text-amber-200 inline-flex items-center gap-0.5"
+                      className="min-h-[32px] px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-mono text-amber-200 inline-flex items-center gap-0.5"
                     >
                       <Gauge className="w-2.5 h-2.5" />
                       <span>{liveAudio.quranPlaybackRate || 1}×</span>
@@ -511,7 +520,7 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
                                 : 'off';
                         audioEngine.setSleepTimer(next);
                       }}
-                      className="px-1.5 py-0.5 rounded-full bg-violet-500/25 border border-violet-300/35 text-[10px] text-violet-100"
+                      className="min-h-[32px] px-2.5 py-1 rounded-full bg-violet-500/25 border border-violet-300/35 text-[10px] text-violet-100"
                     >
                       🌙{' '}
                       {liveAudio.sleepTimerMode === 'off'
@@ -538,9 +547,9 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
                         audioEngine.skipPrevQuranAyah();
                       }}
                       aria-label={L('الآية السابقة', 'Précédent', 'Previous Ayah')}
-                      className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white"
+                      className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white"
                     >
-                      <SkipBack className="w-3 h-3" />
+                      <SkipBack className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
@@ -549,9 +558,9 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
                         audioEngine.stopQuranAyah();
                       }}
                       aria-label={L('إيقاف', 'Stop', 'Stop')}
-                      className="p-1.5 rounded-full bg-rose-500/30 hover:bg-rose-500/45 text-rose-100"
+                      className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full bg-rose-500/30 hover:bg-rose-500/45 text-rose-100"
                     >
-                      <Square className="w-3 h-3" />
+                      <Square className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
@@ -560,9 +569,9 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
                         audioEngine.skipNextQuranAyah();
                       }}
                       aria-label={L('الآية التالية', 'Suivant', 'Next Ayah')}
-                      className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white"
+                      className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white"
                     >
-                      <SkipForward className="w-3 h-3" />
+                      <SkipForward className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -649,8 +658,8 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
               </button>
             </div>
 
-            {/* 5. 5-Column Hardware Quick Actions Strip */}
-            <div className="grid grid-cols-5 gap-1.5">
+            {/* 5. Adaptive Hardware Quick Actions Strip (4 or 5 columns) */}
+            <div className={`grid ${onOpenStandBy ? 'grid-cols-5' : 'grid-cols-4'} gap-1.5`}>
               <button
                 type="button"
                 onClick={() => {

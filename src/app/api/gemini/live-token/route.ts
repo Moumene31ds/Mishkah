@@ -52,7 +52,8 @@ async function lookupCanonicalAyah(verseKey: string): Promise<string> {
           }
         }
       } catch {
-        // Fallback gracefully if dataset unavailable in minimal environment
+        // Reset cached promise on transient read failure so future requests can retry cleanly
+        quranLookupPromise = null;
       }
       return map;
     })();
