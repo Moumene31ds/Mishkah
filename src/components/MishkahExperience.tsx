@@ -65,6 +65,7 @@ import {
 } from '@/components/LiquidGlassProvider';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { FluidHorizonLens } from '@/components/FluidHorizonLens';
+import { HeaderToolsControl } from '@/components/HeaderToolsControl';
 import { ModernBottomDock, type DockTabId } from '@/components/ModernBottomDock';
 import type { EdgeLightingEventPayload } from '@/components/SamsungEdgeLightingOverlay';
 import type { AdhanWakeEvent } from '@/components/AdhanWakeOverlay';
@@ -606,7 +607,6 @@ function MishkahWorkspace() {
   const [windowPrivacyVeil, setWindowPrivacyVeil] = useState(false);
   const [clipboardClearSec, setClipboardClearSec] = useState(0);
   const [dailyAyahCollapsed, setDailyAyahCollapsed] = useState(true);
-  const [headerToolsOpen, setHeaderToolsOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark');
 
   useEffect(() => {
@@ -730,6 +730,24 @@ function MishkahWorkspace() {
   const persistSecurityConfig = useCallback((next: MishkahSecurityConfig) => {
     setSecurityConfig(next);
     void saveSecurityConfig(next);
+  }, []);
+
+  const handleToggleHighContrast = useCallback(() => {
+    setSecurityConfig((prev) => {
+      const next = { ...prev, highContrastGlass: !prev.highContrastGlass };
+      void saveSecurityConfig(next);
+      return next;
+    });
+  }, []);
+
+  const handleOpenBackdropSheet = useCallback(() => setActiveSheet('backdrop'), []);
+  const handleOpenNightSheet = useCallback(() => setActiveSheet('night'), []);
+  const handleOpenSecuritySheet = useCallback(() => setActiveSheet('security'), []);
+  const handleOpenUpdatesSheet = useCallback(() => setActiveSheet('updates'), []);
+  const handlePreloadUpdates = useCallback(() => void loadLiveUpdateModal(), []);
+  const handleOpenIosStudioSheet = useCallback(() => {
+    setIosStudioInitialTab(detectIOSSafariEnvironment().isStandalone ? 'alerts' : 'install');
+    setActiveSheet('ios');
   }, []);
 
   const persistOSConfig = useCallback((next: MishkahOSConfig) => {
@@ -4630,10 +4648,7 @@ function MishkahWorkspace() {
               <div className="grid grid-cols-3 sm:flex sm:flex-wrap sm:items-center sm:justify-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    setHeaderToolsOpen(false);
-                    setActiveSheet('spotlight');
-                  }}
+                  onClick={() => setActiveSheet('spotlight')}
                   onPointerEnter={() => void loadSpotlightModal()}
                   aria-label={L('الباحث الشامل الفوري (Ctrl+K)', 'Recherche Globale (Ctrl+K)', 'Global Spotlight (Ctrl+K)')}
                   className="inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 min-h-[34px] rounded-full text-[11px] font-bold border bg-white/10 hover:bg-white/20 active:scale-95 border-white/20 text-white transition touch-manipulation"
@@ -4644,10 +4659,7 @@ function MishkahWorkspace() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setHeaderToolsOpen(false);
-                    setActiveSheet('ai');
-                  }}
+                  onClick={() => setActiveSheet('ai')}
                   onPointerEnter={() => void loadSmartQuranSheet()}
                   aria-label={L('رفيق مِشكاة الذكي (Gemini AI)', 'Assistant IA Gemini', 'Mishkah Gemini AI')}
                   className="inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 min-h-[34px] rounded-full text-[11px] font-extrabold border bg-gradient-to-r from-teal-500/25 to-amber-500/25 hover:from-teal-500/35 hover:to-amber-500/35 active:scale-95 border-amber-300/40 text-amber-50 transition touch-manipulation"
@@ -4658,10 +4670,7 @@ function MishkahWorkspace() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setHeaderToolsOpen(false);
-                    setActiveSheet('alerts');
-                  }}
+                  onClick={() => setActiveSheet('alerts')}
                   aria-label={L('استوديو التنبيهات الذكية', 'Alertes intelligentes', 'Smart Alerts')}
                   className={`relative inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 min-h-[34px] rounded-full text-[11px] font-bold border active:scale-95 transition touch-manipulation ${
                     mosqueQuietActive
@@ -4687,10 +4696,7 @@ function MishkahWorkspace() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setHeaderToolsOpen(false);
-                    handleOpenMuezzin();
-                  }}
+                  onClick={handleOpenMuezzin}
                   onPointerEnter={() => void loadMuezzinModal()}
                   aria-label={t.dock.muezzin}
                   className={`relative inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 min-h-[34px] rounded-full text-[11px] font-bold border active:scale-95 transition touch-manipulation ${
@@ -4726,242 +4732,41 @@ function MishkahWorkspace() {
                   <span className="truncate">{L('سكينة', 'Son', 'Ambient')}</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setHeaderToolsOpen((v) => !v)}
-                  aria-expanded={headerToolsOpen}
-                  aria-label={L('أدوات العرض والأمان والإعدادات السريعة', 'Outils rapides & Affichage', 'Display, Foldable & Security Tools')}
-                  className={`relative inline-flex items-center justify-center gap-1 px-2 sm:px-3 py-1.5 min-h-[34px] rounded-full text-[11px] font-bold border active:scale-95 transition touch-manipulation ${
-                    headerToolsOpen ||
-                    foldable.activePosture !== 'standard' ||
-                    securityConfig.highContrastGlass ||
-                    glassMode === 'tinted'
-                      ? 'bg-sky-500/25 border-sky-300/50 text-sky-50'
-                      : 'bg-white/10 hover:bg-white/20 border-white/20 text-white'
-                  }`}
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5 text-sky-200 shrink-0" />
-                  <span className="truncate">{L('أدوات', 'Outils', 'Tools')}</span>
-                  <ChevronDown
-                    className={`w-3 h-3 shrink-0 transition-transform duration-200 ${
-                      headerToolsOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                  {hasLiveUpdateBadge && !headerToolsOpen ? (
-                    <span className="w-2 h-2 rounded-full bg-amber-400 ring-2 ring-slate-950/70 animate-pulse absolute top-1 end-1.5" />
-                  ) : securityConfig.pinEnabled && !headerToolsOpen ? (
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 absolute top-1 end-1.5" />
-                  ) : null}
-                </button>
+                <HeaderToolsControl
+                  activeSheetKey={activeSheet}
+                  themeMode={themeMode}
+                  onToggleThemeMode={handleToggleThemeMode}
+                  glassMode={glassMode}
+                  onToggleGlassMode={toggleGlassMode}
+                  liteMode={liteMode}
+                  onToggleLiteMode={toggleLiteMode}
+                  gpuTitle={`GPU: ${gpuProfile.gpuTier} | ${gpuProfile.rendererName}`}
+                  foldablePosture={foldable.activePosture}
+                  foldablePreference={foldable.preference}
+                  onCycleFoldableMode={handleCycleFoldableMode}
+                  highContrastGlass={securityConfig.highContrastGlass}
+                  onToggleHighContrast={handleToggleHighContrast}
+                  securityActive={
+                    securityConfig.pinEnabled ||
+                    securityConfig.androidFlagSecure ||
+                    securityConfig.privacyBlurSensitive
+                  }
+                  pinEnabled={securityConfig.pinEnabled}
+                  hasLiveUpdateBadge={hasLiveUpdateBadge}
+                  isNativeCapacitor={isCapacitorNative()}
+                  mounted={mounted}
+                  backdropLabel={t.header.backdropLabel}
+                  focusLabel={t.header.focusLabel}
+                  onOpenBackdrop={handleOpenBackdropSheet}
+                  onOpenNight={handleOpenNightSheet}
+                  onToggleFocusMode={toggleFocusMode}
+                  onOpenSecurity={handleOpenSecuritySheet}
+                  onOpenUpdates={handleOpenUpdatesSheet}
+                  onPreloadUpdates={handlePreloadUpdates}
+                  onOpenIosStudio={handleOpenIosStudioSheet}
+                  L={L}
+                />
               </div>
-
-              {/* Expandable Clean Quick Glass Studio Drawer */}
-              <AnimatePresence initial={false}>
-                {headerToolsOpen && (
-                  <m.div
-                    key="header-tools-drawer"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="overflow-hidden"
-                  >
-                    <div className="pt-2 border-t border-white/15 grid grid-cols-3 sm:grid-cols-5 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHeaderToolsOpen(false);
-                          setActiveSheet('backdrop');
-                        }}
-                        className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/8 hover:bg-white/18 border border-white/15 text-[11px] font-bold text-white transition touch-manipulation"
-                      >
-                        <ImagePlus className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                        <span className="truncate">{t.header.backdropLabel}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHeaderToolsOpen(false);
-                          setActiveSheet('night');
-                        }}
-                        className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/8 hover:bg-white/18 border border-white/15 text-[11px] font-bold text-white transition touch-manipulation"
-                      >
-                        <Moon className="w-3.5 h-3.5 text-amber-200 shrink-0" />
-                        <span className="truncate">{L('الفلك', 'Nuit', 'Night')}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHeaderToolsOpen(false);
-                          toggleFocusMode();
-                        }}
-                        className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/8 hover:bg-white/18 border border-white/15 text-[11px] font-bold text-white transition touch-manipulation"
-                      >
-                        <Maximize2 className="w-3.5 h-3.5 text-indigo-200 shrink-0" />
-                        <span className="truncate">{t.header.focusLabel}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleToggleThemeMode}
-                        aria-pressed={themeMode === 'light'}
-                        className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-bold transition touch-manipulation ${
-                          themeMode === 'light'
-                            ? 'bg-amber-400/25 border-amber-300/50 text-amber-50'
-                            : 'bg-white/8 hover:bg-white/18 border-white/15 text-white'
-                        }`}
-                      >
-                        {themeMode === 'light' ? (
-                          <Sun className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                        ) : (
-                          <Moon className="w-3.5 h-3.5 text-sky-200 shrink-0" />
-                        )}
-                        <span className="truncate">
-                          {themeMode === 'light'
-                            ? L('الوضع الفاتح', 'Clair', 'Light')
-                            : L('الوضع الداكن', 'Sombre', 'Dark')}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={toggleGlassMode}
-                        className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-bold transition touch-manipulation ${
-                          glassMode === 'tinted'
-                            ? 'bg-amber-400/25 border-amber-300/45 text-amber-50'
-                            : 'bg-white/8 hover:bg-white/18 border-white/15 text-white'
-                        }`}
-                      >
-                        <Eye className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">
-                          {glassMode === 'clear'
-                            ? L('زجاج شفاف', 'Clair', 'Clear Glass')
-                            : L('زجاج معتم', 'Teinté', 'Tinted')}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={toggleLiteMode}
-                        title={`GPU: ${gpuProfile.gpuTier} | ${gpuProfile.rendererName}`}
-                        className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-bold transition touch-manipulation ${
-                          liteMode
-                            ? 'bg-amber-500/25 border-amber-300/45 text-amber-100'
-                            : 'bg-white/8 hover:bg-white/18 border-white/15 text-white'
-                        }`}
-                      >
-                        {liteMode ? (
-                          <BatteryCharging className="w-3.5 h-3.5 shrink-0" />
-                        ) : (
-                          <Zap className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                        )}
-                        <span className="truncate">
-                          {liteMode ? L('وضع موفر', 'Éco', 'Lite') : L('WebGL فائق', 'WebGL', 'WebGL')}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleCycleFoldableMode}
-                        className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-bold transition touch-manipulation ${
-                          foldable.activePosture !== 'standard' || foldable.preference !== 'auto'
-                            ? 'bg-sky-400/25 border-sky-300/45 text-sky-100'
-                            : 'bg-white/8 hover:bg-white/18 border-white/15 text-white'
-                        }`}
-                      >
-                        <Columns2 className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">
-                          {foldable.activePosture === 'dual-book'
-                            ? L('طي: كتاب', 'Livre', 'Fold: Book')
-                            : foldable.activePosture === 'flex-tabletop'
-                              ? 'Flex 90°'
-                              : foldable.activePosture === 'cover-compact'
-                                ? L('شاشة الغلاف', 'Cover', 'Cover')
-                                : L('القابل للطي', 'Pliable', 'Foldable')}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          persistSecurityConfig({
-                            ...securityConfig,
-                            highContrastGlass: !securityConfig.highContrastGlass,
-                          })
-                        }
-                        aria-pressed={securityConfig.highContrastGlass}
-                        className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-bold transition touch-manipulation ${
-                          securityConfig.highContrastGlass
-                            ? 'bg-amber-400/25 border-amber-300/45 text-amber-100'
-                            : 'bg-white/8 hover:bg-white/18 border-white/15 text-white'
-                        }`}
-                      >
-                        <Contrast className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{L('تباين عالٍ', 'Contraste', 'Contrast')}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHeaderToolsOpen(false);
-                          setActiveSheet('security');
-                        }}
-                        className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-bold transition touch-manipulation ${
-                          securityConfig.pinEnabled ||
-                          securityConfig.androidFlagSecure ||
-                          securityConfig.privacyBlurSensitive
-                            ? 'bg-emerald-500/25 border-emerald-300/45 text-emerald-50'
-                            : 'bg-white/8 hover:bg-white/18 border-white/15 text-white'
-                        }`}
-                      >
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                        <span className="truncate">{L('خزنة الأمان', 'Sécurité', 'Vault')}</span>
-                      </button>
-
-                      {mounted && isCapacitorNative() && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHeaderToolsOpen(false);
-                            setActiveSheet('updates');
-                          }}
-                          onPointerEnter={() => void loadLiveUpdateModal()}
-                          className={`relative flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-bold transition touch-manipulation ${
-                            hasLiveUpdateBadge
-                              ? 'bg-amber-500/25 border-amber-300/50 text-amber-50'
-                              : 'bg-white/8 hover:bg-white/18 border-white/15 text-white'
-                          }`}
-                        >
-                          <Download className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                          <span className="truncate">{L('التحديثات', 'Mises à jour', 'Updates')}</span>
-                          {hasLiveUpdateBadge && (
-                            <span className="w-2 h-2 rounded-full bg-amber-300 animate-pulse absolute top-1.5 end-1.5" />
-                          )}
-                        </button>
-                      )}
-
-                      {mounted && !isCapacitorNative() && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHeaderToolsOpen(false);
-                            setIosStudioInitialTab(
-                              detectIOSSafariEnvironment().isStandalone ? 'alerts' : 'install'
-                            );
-                            setActiveSheet('ios');
-                          }}
-                          className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/8 hover:bg-white/18 border border-white/15 text-[11px] font-bold text-amber-100 transition touch-manipulation"
-                        >
-                          <Smartphone className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                          <span className="truncate">iOS Studio</span>
-                        </button>
-                      )}
-                    </div>
-                  </m.div>
-                )}
-              </AnimatePresence>
             </LiquidGlassSurface>
           </header>
         )}

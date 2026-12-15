@@ -1,50 +1,44 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-15T14:28:53.961Z",
+  "generatedAt": "2026-12-15T16:30:00.000Z",
   "channels": {
     "stable": {
-      "version": "7.2.0",
-      "versionCode": 720,
+      "version": "7.2.1",
+      "versionCode": 721,
       "channel": "stable",
-      "releasedAt": "2026-12-15T14:28:52.773Z",
+      "releasedAt": "2026-12-15T16:30:00.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.2.0 — القفزة التصميمية والأدائية الشاملة",
-        "fr": "Mishkah v7.2.0 — Refonte Design, WebGL2 & Performances",
-        "en": "Mishkah v7.2.0 — Comprehensive Design, WebGL2 & Performance Overhaul"
+        "ar": "تحديث مِشكاة v7.2.1 — إصلاح الوضع الفاتح وتسريع قائمة الأدوات",
+        "fr": "Mishkah v7.2.1 — Correctif Mode Clair & Outils sans latence",
+        "en": "Mishkah v7.2.1 — Light Mode Readability & Zero-Lag Tools Menu"
       },
       "summary": {
-        "ar": "إصلاح جذري شامل لأكثر من 65 خطأً تصميمياً وأدائياً: محرك WebGL2 خالص (-1.26MB)، إقلاع فوري بدون انتظار، وضع نهاري متكامل، إصلاح Tailwind v4 والوصولية، وتسريع المصحف والصوت وFirestore.",
-        "fr": "Refonte majeure corrigeant plus de 65 anomalies UI & performances : moteur WebGL2 natif (-1,26 Mo), démarrage instantané, mode clair complet, Tailwind v4, accessibilité, Mushaf et audio optimisés.",
-        "en": "Massive overhaul fixing 65+ design & performance issues: pure WebGL2 engine (-1.26MB), instant non-blocking boot, full semantic Light Mode, Tailwind v4 cascade fix, accessibility, Mushaf & audio optimizations."
+        "ar": "إصلاح كامل لظهور النصوص والألوان وحقول الإدخال في الوضع الفاتح على جميع أسطح WebGL2 والزجاج، وعزل قائمة الأدوات بتحريك GPU فوري بدون أي تقطّع أو إعادة تصيير.",
+        "fr": "Correction complète de la lisibilité des textes et champs en Mode Clair sur toutes les surfaces WebGL2/verre, et refonte du menu Outils en popover GPU instantané sans latence.",
+        "en": "Full Light Mode text, accent & input contrast fix across all WebGL2 & glass surfaces, plus an isolated compositor-only floating Tools menu eliminating click lag and layout reflow."
       },
       "changelog": [
         {
-          "type": "perf",
-          "ar": "إعادة كتابة محرك الزجاج السائل بـ WebGL2 خالص (-1.26MB)، ترحيل Firebase للتحميل الكسول، دخول فوري بدون شاشة انتظار، وعزل عدّاد الثواني لتقليص عمل المعالج بأكثر من 93%",
-          "fr": "Moteur Liquid Glass WebGL2 natif (-1,26 Mo), Firebase en chargement différé, démarrage instantané et isolation de l'horloge (-93% CPU)",
-          "en": "Pure WebGL2 Liquid Glass engine (-1.26MB), lazy-loaded Firebase, instant 0ms boot, and isolated 1s clock reducing root re-renders by 93%+"
-        },
-        {
-          "type": "ui",
-          "ar": "إصلاح تعارض Tailwind v4 Cascade Layers في جميع النوافذ، تفعيل الوضع النهاري الكامل، توحيد طبقات z-index واللمس (44px)، وحصر التركيز للوصولية",
-          "fr": "Correction des couches Tailwind v4, mode clair sémantique complet, harmonisation z-index/tactile (44px) et focus-trap d'accessibilité",
-          "en": "Fixed Tailwind v4 cascade layer padding overrides, full semantic Light Mode, unified z-index & 44px touch targets, and dialog focus trapping"
-        },
-        {
           "type": "fix",
-          "ar": "تسريع تلاوة المصحف ولوحة الإدارة، تخفيف Service Worker من 6.7MB إلى <400KB، إصلاح تسرب الصوت في السكينة، وخفض قراءات Firestore في مجالس الختمة بنسبة 90%+",
-          "fr": "Mushaf et console Admin fluidifiés, Service Worker allégé (<400 Ko), correctifs audio Sakinah et réduction de 90%+ des lectures Firestore",
-          "en": "Smoothed Mushaf recitation & Admin console, lean <400KB Service Worker precache, fixed Sakinah audio leaks, and cut Majlis Firestore reads by 90%+"
+          "ar": "إصلاح اختفاء النصوص في الوضع الفاتح عبر تغطية أسطح mishkah-surface-webgl والألوان الفاتحة (amber/emerald/sky/rose) وحقول الإدخال والتباين العالي",
+          "fr": "Correction des textes invisibles en Mode Clair sur les surfaces WebGL2, couleurs pastel, champs de saisie et contraste élevé",
+          "en": "Fixed invisible Light Mode text across WebGL2 surfaces, pastel accent classes, form inputs, and High Contrast mode"
+        },
+        {
+          "type": "perf",
+          "ar": "إزالة اللاق عند الضغط على زر «أدوات» بعزله في مكون HeaderToolsControl مستقل وتحويله إلى قائمة عائمة بتحريك GPU خالص بدون إعادة تخطيط الصفحة",
+          "fr": "Suppression de la latence du bouton Outils via un composant isolé HeaderToolsControl en popover GPU sans reflow",
+          "en": "Eliminated Tools button click lag via an isolated memoized HeaderToolsControl floating popover with compositor-only GPU animation and zero layout reflow"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.2.0/Mishkah-v7.2.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.2.1/Mishkah-v7.2.1.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "7cba0fc8ccd54aa7c6e33be4fc2ca435cd0434d24711a3459095df42202da133",
-        "fileSizeBytes": 40549313,
+        "sha256": "10ec3c3f3f19f3544460fd95da529df55cce2d79579ad687f32f408680d5c38b",
+        "fileSizeBytes": 40551133,
         "minSdk": 24
       },
       "ios": {
@@ -53,46 +47,46 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.2.0",
+        "swVersion": "mishkah-v7.2.1",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.2.0.zip",
-        "sha256": "5fe489e62f094094e00f835523104968301b4ac992263eee0b23e443741386fe",
-        "fileSizeBytes": 1770511,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.2.1.zip",
+        "sha256": "f8a10c21ff8a79f242b30f175d039ad5768e0a52c46393748342b5848b4a166d",
+        "fileSizeBytes": 1772297,
         "minNativeVersionCode": 710
       }
     },
     "beta": {
-      "version": "7.2.0",
-      "versionCode": 720,
+      "version": "7.2.1",
+      "versionCode": 721,
       "channel": "beta",
-      "releasedAt": "2026-12-15T14:28:53.961Z",
+      "releasedAt": "2026-12-15T16:30:00.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v7.2.0)",
-        "fr": "Canal Bêta Mishkah (v7.2.0)",
-        "en": "Mishkah Beta Channel (v7.2.0)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.2.1)",
+        "fr": "Canal Bêta Mishkah (v7.2.1)",
+        "en": "Mishkah Beta Channel (v7.2.1)"
       },
       "summary": {
-        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v7.2.0.",
-        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v7.2.0.",
-        "en": "You are on the latest available build in the Beta channel v7.2.0."
+        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v7.2.1.",
+        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v7.2.1.",
+        "en": "You are on the latest available build in the Beta channel v7.2.1."
       },
       "changelog": [
         {
-          "type": "perf",
-          "ar": "حزمة الإصلاحات التصميمية والأدائية الشاملة v7.2.0 (WebGL2 خالص، وضع نهاري كامل، إقلاع فوري)",
-          "fr": "Refonte design & performances v7.2.0 (WebGL2 natif, mode clair complet, démarrage instantané)",
-          "en": "Full v7.2.0 design & performance overhaul (pure WebGL2, semantic Light Mode, instant boot)"
+          "type": "fix",
+          "ar": "إصلاح ظهور النصوص في الوضع الفاتح وإزالة اللاق عند الضغط على زر الأدوات (v7.2.1)",
+          "fr": "Correctif visibilité Mode Clair et menu Outils sans latence (v7.2.1)",
+          "en": "Light Mode text readability fix and zero-lag floating Tools menu (v7.2.1)"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.2.0/Mishkah-v7.2.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.2.1/Mishkah-v7.2.1.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "7cba0fc8ccd54aa7c6e33be4fc2ca435cd0434d24711a3459095df42202da133",
-        "fileSizeBytes": 40549313,
+        "sha256": "10ec3c3f3f19f3544460fd95da529df55cce2d79579ad687f32f408680d5c38b",
+        "fileSizeBytes": 40551133,
         "minSdk": 24
       },
       "ios": {
@@ -101,13 +95,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.2.0",
+        "swVersion": "mishkah-v7.2.1",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.2.0.zip",
-        "sha256": "5fe489e62f094094e00f835523104968301b4ac992263eee0b23e443741386fe",
-        "fileSizeBytes": 1770511,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.2.1.zip",
+        "sha256": "f8a10c21ff8a79f242b30f175d039ad5768e0a52c46393748342b5848b4a166d",
+        "fileSizeBytes": 1772297,
         "minNativeVersionCode": 710
       }
     }

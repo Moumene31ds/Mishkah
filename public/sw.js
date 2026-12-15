@@ -1,5 +1,5 @@
-/* Mishkah Offline-First Service Worker v7.2.0 (Lean Shell Precache & Stale-While-Revalidate) */
-const VERSION = 'mishkah-v7.2.0';
+/* Mishkah Offline-First Service Worker v7.2.1 (Lean Shell Precache & Stale-While-Revalidate) */
+const VERSION = 'mishkah-v7.2.1';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
 const RUNTIME_QURAN = `quran-api-${VERSION}`;
