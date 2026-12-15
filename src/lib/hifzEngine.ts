@@ -224,9 +224,37 @@ export const CURATED_MUTASHABIHAT: readonly MutashabihPairItem[] = [
   },
 ];
 
+// Exact canonical Madinah Mushaf 30-Juz starting boundaries: [surahId, ayahNumber]
+const JUZ_START_REFS: ReadonlyArray<readonly [number, number]> = [
+  [1, 1], [2, 142], [2, 253], [3, 93], [4, 24],
+  [4, 148], [5, 82], [6, 111], [7, 88], [8, 41],
+  [9, 93], [11, 6], [12, 53], [15, 1], [17, 1],
+  [18, 75], [21, 1], [23, 1], [25, 21], [27, 56],
+  [29, 46], [33, 31], [36, 28], [39, 32], [41, 47],
+  [46, 1], [51, 31], [58, 1], [67, 1], [78, 1],
+];
+
+export function getJuzIndexForAyah(surahId: number, ayahNumber: number): number {
+  let juzIdx = 0;
+  for (let i = 0; i < JUZ_START_REFS.length; i += 1) {
+    const [s, a] = JUZ_START_REFS[i];
+    if (surahId > s || (surahId === s && ayahNumber >= a)) {
+      juzIdx = i;
+    } else {
+      break;
+    }
+  }
+  return juzIdx;
+}
+
 function addDaysToDateKey(baseDateKey: string, days: number): string {
-  const [y, m, d] = baseDateKey.split('-').map(Number);
-  const dt = new Date(y, (m || 1) - 1, (d || 1) + days, 12, 0, 0);
+  const safeDays = Number.isFinite(days) ? Math.round(days) : 1;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(baseDateKey || '').trim());
+  const now = new Date();
+  const y = match ? Number(match[1]) : now.getFullYear();
+  const m = match ? Number(match[2]) : now.getMonth() + 1;
+  const d = match ? Number(match[3]) : now.getDate();
+  const dt = new Date(y, m - 1, d + safeDays, 12, 0, 0);
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
     dt.getDate()
   ).padStart(2, '0')}`;
@@ -239,7 +267,7 @@ export function createHifzCard(
   todayDateKey: string
 ): HifzCardRecord {
   const safeStart = Math.max(1, Math.min(ayahStart, ayahEnd));
-  const safeEnd = Math.max(safeStart, ayahEnd);
+  const safeEnd = Math.max(safeStart, Math.max(ayahStart, ayahEnd));
   return {
     id: `hifz-${surahId}:${safeStart}-${safeEnd}`,
     surahId,
@@ -264,11 +292,15 @@ export function gradeHifzCardSM2(
   grade: HifzGrade,
   todayDateKey: string
 ): HifzCardRecord {
-  let { easinessFactor, intervalDays, repetitions } = card;
+  let easinessFactor = Number.isFinite(card.easinessFactor) ? card.easinessFactor : 2.5;
+  let intervalDays = Number.isFinite(card.intervalDays) ? Math.max(0, card.intervalDays) : 0;
+  let repetitions = Number.isFinite(card.repetitions) ? Math.max(0, Math.floor(card.repetitions)) : 0;
 
   if (grade < 3) {
     repetitions = 0;
     intervalDays = 1;
+    // Bounded lapse EF penalty (-0.2 max) avoids SM-2 "ease hell" on a single forgotten ayah
+    easinessFactor = Math.max(1.3, Number((easinessFactor - 0.2).toFixed(2)));
   } else {
     if (repetitions === 0) {
       intervalDays = grade === 5 ? 3 : 1;
@@ -279,11 +311,9 @@ export function gradeHifzCardSM2(
       intervalDays = Math.min(180, Math.max(2, Math.round(intervalDays * multiplier)));
     }
     repetitions += 1;
+    const deltaEf = 0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02);
+    easinessFactor = Math.max(1.3, Math.min(3.0, Number((easinessFactor + deltaEf).toFixed(2))));
   }
-
-  // Standard SM-2 EF adjustment clamped to [1.3, 3.0]
-  const deltaEf = 0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02);
-  easinessFactor = Math.max(1.3, Math.min(3.0, Number((easinessFactor + deltaEf).toFixed(2))));
 
   const masteryLevel: HifzMasteryLevel =
     repetitions === 0
@@ -302,7 +332,7 @@ export function gradeHifzCardSM2(
     nextReviewDateKey: addDaysToDateKey(todayDateKey, intervalDays),
     lastReviewedAt: Date.now(),
     lastGrade: grade,
-    totalReviews: (card.totalReviews || 0) + 1,
+    totalReviews: (Number.isFinite(card.totalReviews) ? card.totalReviews : 0) + 1,
     masteryLevel,
   };
 }
@@ -323,20 +353,23 @@ export function computeHifzStats(
     };
   }
 
-  // Unique memorized ayahs per Surah
+  // Unique memorized ayahs per Surah (only cards reviewed & retained, not unreviewed 'new' or lapsed cards)
   const surahAyahSets = new Map<number, Set<number>>();
   let dueTodayCount = 0;
   let matureCardsCount = 0;
   let efSum = 0;
 
   for (const card of cards) {
-    if (card.nextReviewDateKey <= todayDateKey) {
+    if (!card.nextReviewDateKey || card.nextReviewDateKey <= todayDateKey) {
       dueTodayCount += 1;
     }
     if (card.masteryLevel === 'mature') {
       matureCardsCount += 1;
     }
-    efSum += card.easinessFactor;
+    efSum += Number.isFinite(card.easinessFactor) ? card.easinessFactor : 2.5;
+
+    const isRetained = card.repetitions >= 1 || (card.totalReviews > 0 && card.lastGrade >= 3);
+    if (!isRetained) continue;
 
     let set = surahAyahSets.get(card.surahId);
     if (!set) {
@@ -344,8 +377,10 @@ export function computeHifzStats(
       surahAyahSets.set(card.surahId, set);
     }
     const meta = ALL_SURAHS_META[card.surahId - 1];
-    const maxAyah = meta ? meta.versesCount : card.ayahEnd;
-    for (let a = card.ayahStart; a <= Math.min(maxAyah, card.ayahEnd); a++) {
+    const maxAyah = meta ? meta.versesCount : Math.min(286, Math.max(1, card.ayahEnd));
+    const safeStart = Math.max(1, Math.min(maxAyah, card.ayahStart));
+    const safeEnd = Math.max(safeStart, Math.min(maxAyah, card.ayahEnd));
+    for (let a = safeStart; a <= safeEnd; a++) {
       set.add(a);
     }
   }
@@ -355,11 +390,15 @@ export function computeHifzStats(
   const juzDone = new Array<number>(30).fill(0);
 
   for (const meta of ALL_SURAHS_META) {
-    const jIdx = Math.max(0, Math.min(29, (meta.juzStart || 1) - 1));
-    juzTotals[jIdx] += meta.versesCount;
-    const memorizedInSurah = surahAyahSets.get(meta.id)?.size || 0;
-    memorizedAyahsCount += memorizedInSurah;
-    juzDone[jIdx] += memorizedInSurah;
+    const memorizedSet = surahAyahSets.get(meta.id);
+    for (let a = 1; a <= meta.versesCount; a += 1) {
+      const jIdx = getJuzIndexForAyah(meta.id, a);
+      juzTotals[jIdx] += 1;
+      if (memorizedSet?.has(a)) {
+        memorizedAyahsCount += 1;
+        juzDone[jIdx] += 1;
+      }
+    }
   }
 
   for (let j = 0; j < 30; j++) {
@@ -550,12 +589,13 @@ export function scanSurahMutashabihatOffline(
 
   for (const other of allQuranVerses) {
     if (other.surahId === surahId) continue;
-    const normText = normalizeArabicForSearch(other.textUthmani);
+    const paddedNormText = ` ${normalizeArabicForSearch(other.textUthmani)} `;
 
     for (const [normPhrase, src] of phraseToSource) {
-      if (normText.includes(normPhrase)) {
+      if (paddedNormText.includes(` ${normPhrase} `)) {
         let entry = matchesMap.get(normPhrase);
         if (!entry) {
+          if (matchesMap.size >= maxResults * 2) continue;
           entry = {
             sourceVerseKey: src.verse.verseKey,
             sourceAyahNumber: src.verse.ayahNumber,
@@ -575,7 +615,6 @@ export function scanSurahMutashabihatOffline(
         }
       }
     }
-    if (matchesMap.size >= maxResults * 2) break;
   }
 
   return Array.from(matchesMap.values())

@@ -20,15 +20,24 @@ interface SamsungEdgeLightingOverlayProps {
   showBriefPill?: boolean;
 }
 
+function resolvePrimaryColor(colorMode: SamsungEdgeColorMode, accentHex: string): string {
+  if (colorMode === 'gold') return '#fbbf24';
+  if (colorMode === 'emerald') return '#34d399';
+  if (colorMode === 'cyan') return '#38bdf8';
+  return /^#[0-9a-fA-F]{6}$/.test(accentHex) ? accentHex : '#fbbf24';
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return `rgba(251, 191, 36, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 function resolveEdgeGradient(colorMode: SamsungEdgeColorMode, styleMode: SamsungEdgeStyle, accentHex: string): string {
-  const primary =
-    colorMode === 'gold'
-      ? '#fbbf24'
-      : colorMode === 'emerald'
-        ? '#34d399'
-        : colorMode === 'cyan'
-          ? '#38bdf8'
-          : accentHex || '#fbbf24';
+  const primary = resolvePrimaryColor(colorMode, accentHex);
 
   switch (styleMode) {
     case 'prism':
@@ -52,10 +61,14 @@ export const SamsungEdgeLightingOverlay = React.memo(function SamsungEdgeLightin
   circadianAccentHex,
   showBriefPill = true,
 }: SamsungEdgeLightingOverlayProps) {
+  const resolvedHex = resolvePrimaryColor(
+    colorMode,
+    activeEvent?.accentHex || circadianAccentHex
+  );
   const edgeGradient = resolveEdgeGradient(
     colorMode,
     styleMode,
-    activeEvent?.accentHex || circadianAccentHex
+    resolvedHex
   );
 
   return (
@@ -75,11 +88,12 @@ export const SamsungEdgeLightingOverlay = React.memo(function SamsungEdgeLightin
             className="mishkah-edge-lighting-ring absolute inset-0 rounded-[28px] sm:rounded-[36px] p-[3px] sm:p-[4px]"
             style={{
               backgroundImage: edgeGradient,
+              mask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
               WebkitMask:
                 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
               WebkitMaskComposite: 'xor',
               maskComposite: 'exclude',
-              boxShadow: `inset 0 0 28px ${activeEvent.accentHex || circadianAccentHex}aa`,
+              boxShadow: `inset 0 0 28px ${hexToRgba(resolvedHex, 0.67)}`,
             }}
           />
 
@@ -87,7 +101,7 @@ export const SamsungEdgeLightingOverlay = React.memo(function SamsungEdgeLightin
           <div
             className="absolute inset-0 rounded-[28px] sm:rounded-[36px]"
             style={{
-              boxShadow: `inset 0 0 42px ${activeEvent.accentHex || circadianAccentHex}48`,
+              boxShadow: `inset 0 0 42px ${hexToRgba(resolvedHex, 0.28)}`,
             }}
           />
 

@@ -150,9 +150,9 @@ export const InsightsAndLegacyModal = React.memo(function InsightsAndLegacyModal
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  const [monthlyGoalDraft, setMonthlyGoalDraft] = useState<string>('');
   const hasOpenedRef = useRef(open);
   if (open) hasOpenedRef.current = true;
-  if (!open && !hasOpenedRef.current) return null;
 
   // Compute 84-day heatmap & Istiqamah analytics
   const analyticsData = useMemo(() => {
@@ -166,6 +166,7 @@ export const InsightsAndLegacyModal = React.memo(function InsightsAndLegacyModal
     let jamaahCount = 0;
     let totalTasbih = 0;
     let activeDays = 0;
+    let loggedPrayerDaysIn84 = 0;
     const perPrayerCompleted: Record<FivePrayerKey, number> = {
       fajr: 0,
       dhuhr: 0,
@@ -178,15 +179,18 @@ export const InsightsAndLegacyModal = React.memo(function InsightsAndLegacyModal
       let score = 0;
       const pRow = pMap.get(dk);
       if (pRow) {
+        let dayHasPrayer = false;
         for (const pk of FIVE_PRAYERS) {
           const st = pRow.prayers[pk];
           if (st !== 'none') {
+            dayHasPrayer = true;
             totalPrayedCount += 1;
             perPrayerCompleted[pk] += 1;
             score += st === 'jamaah' ? 2 : 1.5;
             if (st === 'jamaah') jamaahCount += 1;
           }
         }
+        if (dayHasPrayer) loggedPrayerDaysIn84 += 1;
       }
       const wRow = wMap.get(dk);
       if (wRow) {
@@ -270,7 +274,7 @@ export const InsightsAndLegacyModal = React.memo(function InsightsAndLegacyModal
       totalTasbih,
       activeDays,
       perPrayerCompleted,
-      loggedPrayerDays: Math.max(1, prayerLogs.length),
+      loggedPrayerDays: Math.max(1, loggedPrayerDaysIn84),
       goldenHour,
       badges,
     };
@@ -289,6 +293,8 @@ export const InsightsAndLegacyModal = React.memo(function InsightsAndLegacyModal
         .reduce((acc, e) => acc + (e.amount || 0), 0),
     [sadaqah.entries, currentMonthPrefix]
   );
+
+  if (!open && !hasOpenedRef.current) return null;
 
   const shouldBlurMoney = isDecoySession || (privacyBlurSensitive && !revealSensitive);
 
@@ -510,7 +516,7 @@ export const InsightsAndLegacyModal = React.memo(function InsightsAndLegacyModal
                           <div className="flex-1 h-2.5 rounded-full bg-black/40 overflow-hidden">
                             <div
                               className="h-full bg-gradient-to-r from-emerald-400 to-amber-300 rounded-full transition-all duration-300"
-                              style={{ width: `${Math.max(4, pct)}%` }}
+                              style={{ width: `${pct === 0 ? 0 : Math.max(4, pct)}%` }}
                             />
                           </div>
                           <span dir="ltr" className="w-10 text-end font-mono text-amber-200">

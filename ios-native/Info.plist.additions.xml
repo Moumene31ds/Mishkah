@@ -19,6 +19,8 @@
     <string>لتشغيل معلم التجويد الذكي بالذكاء الاصطناعي.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>لاختيار صورة خلفية بجودتها الحقيقية دون ضغط.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>لحفظ بطاقات الآيات والأدعية المصممة في ألبوم الصور.</string>
 
     <!-- Background Audio (Quran Recitation & Adhan Lock Screen / Dynamic Island Controls) & Live Activity Push -->
     <key>UIBackgroundModes</key>

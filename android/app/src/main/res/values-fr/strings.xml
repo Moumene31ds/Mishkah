@@ -8,7 +8,10 @@
     <string name="shortcut_majlis_long">Cercle de Khatmah</string>
     <string name="shortcut_worship_short">Adoration</string>
     <string name="shortcut_worship_long">Tasbih, Sunnah &amp; Zakat</string>
+    <string name="widget_prayer_label">Mishkah • Tableau des Prières (4×2)</string>
     <string name="widget_prayer_desc">Horaires de prière en direct, compte à rebours et date hégirienne</string>
+    <string name="widget_compact_label">Mishkah • Capsule Horizon (2×1)</string>
+    <string name="widget_compact_desc">Widget compact 2×1 affichant la prochaine prière, le compte à rebours et la barre d’horizon</string>
     <string name="qs_tile_label">Mishkah</string>
     <string name="live_channel_name">Compte à rebours de prière en direct</string>
     <string name="live_channel_desc">Notification en direct Android 16 pour la prochaine prière</string>

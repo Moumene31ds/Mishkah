@@ -37,12 +37,19 @@ const ALLOWED_PUSH_HOST_SUFFIXES = [
   '.notify.windows.com',
 ];
 
+const MAX_WEB_PUSH_PLAINTEXT_BYTES = 4079; // paddedPlaintext (+1B delimiter) + 16B GCM tag <= 4096B record size
+const PUSH_FETCH_TIMEOUT_MS = 10_000;
+
 let cachedVapid: StoredVapidKeyPair | null = null;
 
 export function isAllowedPushEndpoint(endpointRaw: string): boolean {
   try {
     const parsed = new URL(endpointRaw);
     if (parsed.protocol !== 'https:') return false;
+    // Reject non-standard ports and embedded URL credentials
+    if (parsed.port !== '' || parsed.username !== '' || parsed.password !== '') {
+      return false;
+    }
     const host = parsed.hostname.toLowerCase();
     return ALLOWED_PUSH_HOST_SUFFIXES.some(
       (suffix) =>
@@ -53,6 +60,20 @@ export function isAllowedPushEndpoint(endpointRaw: string): boolean {
   }
 }
 
+function padTo32Bytes(buf: Buffer): Buffer {
+  if (buf.length === 32) return buf;
+  if (buf.length > 32) return buf.subarray(buf.length - 32);
+  return Buffer.concat([Buffer.alloc(32 - buf.length), buf]);
+}
+
+function resolveValidatedVapidSubject(): string {
+  const raw = (process.env.VAPID_SUBJECT || 'mailto:alerts@mishkah.app').trim();
+  if (raw.startsWith('mailto:') || raw.startsWith('https://')) {
+    return raw;
+  }
+  return 'mailto:alerts@mishkah.app';
+}
+
 function generateFreshVapidKeyPair(subject: string): StoredVapidKeyPair {
   const { privateKey } = crypto.generateKeyPairSync('ec', {
     namedCurve: 'prime256v1',
@@ -61,8 +82,8 @@ function generateFreshVapidKeyPair(subject: string): StoredVapidKeyPair {
   if (!jwk.x || !jwk.y || !jwk.d) {
     throw new Error('Failed to export ECDSA P-256 JWK components');
   }
-  const xBuf = Buffer.from(jwk.x, 'base64url');
-  const yBuf = Buffer.from(jwk.y, 'base64url');
+  const xBuf = padTo32Bytes(Buffer.from(jwk.x, 'base64url'));
+  const yBuf = padTo32Bytes(Buffer.from(jwk.y, 'base64url'));
   const uncompressedPub = Buffer.concat([Buffer.from([0x04]), xBuf, yBuf]);
   return {
     publicKey: uncompressedPub.toString('base64url'),
@@ -101,14 +122,22 @@ function importVapidFromEnv(
   }
 }
 
+export function isServerlessRuntime(): boolean {
+  return Boolean(
+    process.env.VERCEL === '1' ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME ||
+      process.env.NETLIFY === 'true'
+  );
+}
+
 /**
- * Loads VAPID keys from environment variables (`NEXT_PUBLIC_VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY`),
- * falling back to a persistent local `.vapid-keys.json` file (or in-memory keypair on read-only serverless FS).
+ * Loads VAPID keys from environment variables (`NEXT_PUBLIC_VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY`).
+ * In production serverless environments, refuses ephemeral key drift if env vars are missing.
  */
 export function getOrCreateVapidKeys(): StoredVapidKeyPair {
   if (cachedVapid) return cachedVapid;
 
-  const subject = (process.env.VAPID_SUBJECT || 'mailto:alerts@mishkah.app').trim();
+  const subject = resolveValidatedVapidSubject();
   const envPub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || process.env.VAPID_PUBLIC_KEY;
   const envPriv = process.env.VAPID_PRIVATE_KEY;
 
@@ -120,6 +149,10 @@ export function getOrCreateVapidKeys(): StoredVapidKeyPair {
     }
   }
 
+  if (process.env.NODE_ENV === 'production' && isServerlessRuntime()) {
+    throw new Error('VAPID_ENV_KEYS_REQUIRED_IN_PRODUCTION');
+  }
+
   const localKeyPath = path.join(process.cwd(), '.vapid-keys.json');
   try {
     if (fs.existsSync(localKeyPath)) {
@@ -128,7 +161,9 @@ export function getOrCreateVapidKeys(): StoredVapidKeyPair {
         cachedVapid = {
           publicKey: parsed.publicKey,
           privateJwk: parsed.privateJwk,
-          subject: parsed.subject || subject,
+          subject: parsed.subject && (parsed.subject.startsWith('mailto:') || parsed.subject.startsWith('https://'))
+            ? parsed.subject
+            : subject,
         };
         return cachedVapid;
       }
@@ -142,7 +177,7 @@ export function getOrCreateVapidKeys(): StoredVapidKeyPair {
   try {
     fs.writeFileSync(localKeyPath, JSON.stringify(fresh, null, 2), { mode: 0o600 });
   } catch {
-    // Read-only filesystem in serverless — keep cached in memory
+    // Keep in memory in local read-only environments
   }
   return fresh;
 }
@@ -170,9 +205,20 @@ function createVapidJwt(audienceOrigin: string, vapid: StoredVapidKeyPair): stri
   return `${signingInput}.${sig.toString('base64url')}`;
 }
 
+export function validatePushSubscriptionKeys(p256dh: string, auth: string): boolean {
+  try {
+    const uaPublic = Buffer.from(p256dh, 'base64url');
+    const authSecret = Buffer.from(auth, 'base64url');
+    if (uaPublic.length !== 65 || uaPublic[0] !== 0x04) return false;
+    if (authSecret.length < 16) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Encrypts UTF-8 JSON payload per RFC 8291 (`aes128gcm` Web Push Encryption).
- * Verified compatible with Apple Push Notification Service (`web.push.apple.com` on iOS 16.4–26) & FCM.
  */
 export function encryptWebPushPayload(
   plaintextUtf8: string,
@@ -183,18 +229,27 @@ export function encryptWebPushPayload(
   const authSecret = Buffer.from(clientAuthB64Url, 'base64url');
 
   if (uaPublic.length !== 65 || uaPublic[0] !== 0x04) {
-    throw new Error('Invalid subscription p256dh public key');
+    throw new Error('INVALID_SUBSCRIPTION_KEYS');
   }
   if (authSecret.length < 16) {
-    throw new Error('Invalid subscription auth secret');
+    throw new Error('INVALID_SUBSCRIPTION_KEYS');
+  }
+
+  const plaintextBuf = Buffer.from(plaintextUtf8, 'utf8');
+  if (plaintextBuf.length > MAX_WEB_PUSH_PLAINTEXT_BYTES) {
+    throw new Error('PAYLOAD_EXCEEDS_RECORD_SIZE');
   }
 
   const ecdh = crypto.createECDH('prime256v1');
   const asPublic = ecdh.generateKeys(); // 65-byte uncompressed ephemeral server public key
-  const ecdhSecret = ecdh.computeSecret(uaPublic);
+  let ecdhSecret: Buffer;
+  try {
+    ecdhSecret = ecdh.computeSecret(uaPublic);
+  } catch {
+    throw new Error('INVALID_SUBSCRIPTION_KEYS');
+  }
   const salt = crypto.randomBytes(16);
 
-  // RFC 8291 Section 3.3: IKM = HKDF-SHA256(salt=auth_secret, ikm=ecdh_secret, info="WebPush: info\0" || ua_public || as_public, L=32)
   const keyInfo = Buffer.concat([
     Buffer.from('WebPush: info\0', 'ascii'),
     uaPublic,
@@ -202,17 +257,12 @@ export function encryptWebPushPayload(
   ]);
   const ikm = Buffer.from(crypto.hkdfSync('sha256', ecdhSecret, authSecret, keyInfo, 32));
 
-  // RFC 8291 Section 3.4 / RFC 8188: CEK (16B) & Nonce (12B)
   const cekInfo = Buffer.from('Content-Encoding: aes128gcm\0', 'ascii');
   const nonceInfo = Buffer.from('Content-Encoding: nonce\0', 'ascii');
   const cek = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, cekInfo, 16));
   const nonce = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, nonceInfo, 12));
 
-  // Final record delimiter 0x02 + AES-128-GCM
-  const paddedPlaintext = Buffer.concat([
-    Buffer.from(plaintextUtf8, 'utf8'),
-    Buffer.from([0x02]),
-  ]);
+  const paddedPlaintext = Buffer.concat([plaintextBuf, Buffer.from([0x02])]);
   const cipher = crypto.createCipheriv('aes-128-gcm', cek, nonce);
   const ciphertext = Buffer.concat([
     cipher.update(paddedPlaintext),
@@ -220,7 +270,6 @@ export function encryptWebPushPayload(
     cipher.getAuthTag(),
   ]);
 
-  // RFC 8188 binary header: salt (16B) || rs (uint32BE = 4096) || idlen (uint8 = 65) || keyid (asPublic, 65B)
   const header = Buffer.alloc(16 + 4 + 1 + asPublic.length);
   salt.copy(header, 0);
   header.writeUInt32BE(4096, 16);
@@ -238,40 +287,62 @@ export async function sendWebPushNotification(
     return { ok: false, status: 400, error: 'Unsupported or untrusted push endpoint' };
   }
 
-  const vapid = getOrCreateVapidKeys();
-  const endpointUrl = new URL(subscription.endpoint);
-  const jwt = createVapidJwt(endpointUrl.origin, vapid);
-  const encryptedBody = encryptWebPushPayload(
-    JSON.stringify(message),
-    subscription.keys.p256dh,
-    subscription.keys.auth
-  );
-
-  const res = await fetch(subscription.endpoint, {
-    method: 'POST',
-    headers: {
-      Authorization: `vapid t=${jwt}, k=${vapid.publicKey}`,
-      'Content-Type': 'application/octet-stream',
-      'Content-Encoding': 'aes128gcm',
-      'Content-Length': String(encryptedBody.length),
-      TTL: '86400',
-      Urgency: 'high',
-    },
-    body: new Uint8Array(encryptedBody),
-  });
-
-  if (res.status === 404 || res.status === 410) {
-    return { ok: false, status: res.status, expired: true, error: 'Push subscription expired' };
+  let vapid: StoredVapidKeyPair;
+  let jwt: string;
+  let encryptedBody: Buffer;
+  try {
+    vapid = getOrCreateVapidKeys();
+    const endpointUrl = new URL(subscription.endpoint);
+    jwt = createVapidJwt(endpointUrl.origin, vapid);
+    encryptedBody = encryptWebPushPayload(
+      JSON.stringify(message),
+      subscription.keys.p256dh,
+      subscription.keys.auth
+    );
+  } catch (err) {
+    const code = err instanceof Error ? err.message : 'CRYPTO_ERROR';
+    if (code === 'INVALID_SUBSCRIPTION_KEYS' || code === 'PAYLOAD_EXCEEDS_RECORD_SIZE') {
+      return { ok: false, status: 400, error: code };
+    }
+    return { ok: false, status: 503, error: code };
   }
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
+  try {
+    const res = await fetch(subscription.endpoint, {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(PUSH_FETCH_TIMEOUT_MS),
+      headers: {
+        Authorization: `vapid t=${jwt}, k=${vapid.publicKey}`,
+        'Content-Type': 'application/octet-stream',
+        'Content-Encoding': 'aes128gcm',
+        'Content-Length': String(encryptedBody.length),
+        TTL: '86400',
+        Urgency: 'high',
+      },
+      body: new Uint8Array(encryptedBody),
+    });
+
+    if (res.status === 404 || res.status === 410) {
+      return { ok: false, status: res.status, expired: true, error: 'Push subscription expired' };
+    }
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      return {
+        ok: false,
+        status: res.status,
+        error: text.slice(0, 200) || `Push gateway returned HTTP ${res.status}`,
+      };
+    }
+
+    return { ok: true, status: res.status };
+  } catch (err) {
+    const isTimeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
     return {
       ok: false,
-      status: res.status,
-      error: text.slice(0, 200) || `Push gateway returned HTTP ${res.status}`,
+      status: isTimeout ? 504 : 502,
+      error: isTimeout ? 'Push gateway timed out' : 'Push gateway delivery failed',
     };
   }
-
-  return { ok: true, status: res.status };
 }

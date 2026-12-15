@@ -13,7 +13,11 @@ void main() {
 `;
 
 export const COSMOS_FRAGMENT_SHADER = /* glsl */ `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 
 varying vec2 vUv;
 
@@ -118,8 +122,10 @@ void main() {
 
     // Solar / Lunar atmospheric halo centered behind the Horizon Lens
     float distHalo = length(p - haloCenter);
-    coreGlow = exp(-distHalo * 3.4) * (0.48 + 0.12 * sin(uTime * 1.2) + uCrescentPulse * 0.45);
-    outerAura = exp(-distHalo * 1.35) * 0.24;
+    float nightFactor = smoothstep(0.25, -0.35, uSolarElevation);
+    float lunarBoost = mix(1.0, 0.85 + 0.30 * clamp(uLunarIllumination, 0.0, 1.0), nightFactor);
+    coreGlow = exp(-distHalo * 3.4) * (0.48 + 0.12 * sin(uTime * 1.2) + uCrescentPulse * 0.45) * lunarBoost;
+    outerAura = exp(-distHalo * 1.35) * 0.24 * lunarBoost;
     col += uColorGlow * coreGlow + uColorAccent * outerAura;
 
     // Delicate starfield during twilight / night / tahajjud
@@ -156,7 +162,7 @@ void main() {
 
     vec3 imgCol;
     if (blurRad > 0.0005) {
-      vec2 aspOff = vec2(blurRad / max(screenAsp, 0.5), blurRad);
+      vec2 aspOff = vec2(blurRad / max(screenAsp, 0.5), blurRad) * coverScale;
       imgCol = texture2D(uCustomBg, clamp(baseUv, 0.001, 0.999)).rgb * 0.24;
       imgCol += texture2D(uCustomBg, clamp(baseUv + aspOff * vec2(1.0, 0.0), 0.001, 0.999)).rgb * 0.11;
       imgCol += texture2D(uCustomBg, clamp(baseUv + aspOff * vec2(-1.0, 0.0), 0.001, 0.999)).rgb * 0.11;
@@ -275,11 +281,13 @@ void main() {
   float alpha = smoothstep(1.35, -1.35, pxDist);
   if (alpha < 0.002 && outerGlow < 0.004) discard;
 
-  // Compute true bevel gradient along the outer curved crystal lip
+  // Compute true bevel gradient along the outer curved crystal lip (NaN-safe)
   float eps = 1.6;
   float gx = sdSquircleBox(localPx + vec2(eps, 0.0), halfBox, r) - sdSquircleBox(localPx - vec2(eps, 0.0), halfBox, r);
   float gy = sdSquircleBox(localPx + vec2(0.0, eps), halfBox, r) - sdSquircleBox(localPx - vec2(0.0, eps), halfBox, r);
-  vec2 bevelGrad = normalize(vec2(gx, gy) + vec2(1e-5));
+  vec2 bg = vec2(gx, gy);
+  float bgLen = length(bg);
+  vec2 bevelGrad = bgLen > 1e-4 ? bg / bgLen : vec2(0.0, 1.0);
 
   float bevelWidth = mix(30.0, 38.0, isOrb);
   float bevelFactor = smoothstep(-bevelWidth, -0.5, pxDist);
@@ -422,7 +430,11 @@ void main() {
 `;
 
 export const UI_GLASS_FRAGMENT_SHADER = /* glsl */ `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 
 varying vec2 vLocalUv;
 varying vec2 vScreenUv;
@@ -451,11 +463,13 @@ void main() {
   float alpha = smoothstep(0.9, -0.9, d) * uOpacity;
   if (alpha < 0.004) discard;
 
-  // Approximate SDF gradient for bevel edge normal (outer 18px curved edge)
+  // Approximate SDF gradient for bevel edge normal (outer 18px curved edge, NaN-safe)
   float eps = 1.5;
   float gx = sdRoundBox(localPx + vec2(eps, 0.0), halfBox, r) - sdRoundBox(localPx - vec2(eps, 0.0), halfBox, r);
   float gy = sdRoundBox(localPx + vec2(0.0, eps), halfBox, r) - sdRoundBox(localPx - vec2(0.0, eps), halfBox, r);
-  vec2 grad = normalize(vec2(gx, gy) + vec2(1e-5));
+  vec2 g = vec2(gx, gy);
+  float gLen = length(g);
+  vec2 grad = gLen > 1e-4 ? g / gLen : vec2(0.0, 1.0);
 
   float bevelWidth = 18.0;
   float bevel = smoothstep(-bevelWidth, -0.5, d);

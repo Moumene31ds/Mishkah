@@ -91,8 +91,6 @@ export const viewport: Viewport = {
   colorScheme: 'dark light',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: 'cover',
   interactiveWidget: 'resizes-content',
 };
@@ -105,12 +103,9 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" data-theme="dark" suppressHydrationWarning>
       <head>
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="مشكاة" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var l=localStorage.getItem('mishkah_app_locale');if(l==='fr'||l==='en'||l==='tr'||l==='id'){document.documentElement.lang=l;document.documentElement.dir='ltr';}else if(l==='ur'||l==='ar'){document.documentElement.lang=l;document.documentElement.dir='rtl';}var th=localStorage.getItem('mishkah_theme_mode');if(th==='light'){document.documentElement.setAttribute('data-theme','light');document.documentElement.classList.add('mishkah-light');}}catch(e){}`,
+            __html: `try{var l=localStorage.getItem('mishkah_app_locale');if(l==='fr'||l==='en'||l==='tr'||l==='id'){document.documentElement.lang=l;document.documentElement.dir='ltr';}else if(l==='ur'||l==='ar'){document.documentElement.lang=l;document.documentElement.dir='rtl';}var th=localStorage.getItem('mishkah_theme_mode');if(th==='light'){document.documentElement.setAttribute('data-theme','light');document.documentElement.classList.add('mishkah-light');document.documentElement.style.colorScheme='light';}}catch(e){}`,
           }}
         />
       </head>

@@ -251,6 +251,7 @@ export const GoogleAccountModal = React.memo(function GoogleAccountModal({
     try {
       const res = await uploadEncryptedVaultToCloud(vaultPassphrase);
       if (res.ok) {
+        setVaultPassphrase('');
         const refreshed = await fetchCloudUserProfile();
         setCloudProfile(refreshed.profile);
         setStatusMsg(
@@ -279,11 +280,24 @@ export const GoogleAccountModal = React.memo(function GoogleAccountModal({
       );
       return;
     }
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(
+        L(
+          'استعادة الخزنة السحابية ستستبدل بياناتك المحلية الحالية. هل تريد المتابعة؟',
+          'La restauration du coffre cloud remplacera vos données locales actuelles. Continuer ?',
+          'Restoring your cloud vault will overwrite local data on this device. Continue?'
+        )
+      )
+    ) {
+      return;
+    }
     setVaultBusy(true);
     setErrorMsg(null);
     try {
       const res = await restoreEncryptedVaultFromCloud(vaultPassphrase);
       if (res.ok) {
+        setVaultPassphrase('');
         onVaultRestored?.();
         setStatusMsg(
           L(
@@ -308,38 +322,44 @@ export const GoogleAccountModal = React.memo(function GoogleAccountModal({
 
   const handleSignOut = async () => {
     setBusy(true);
-    await signOutGooglePro();
-    onUserChanged(null);
-    setStatusMsg(
-      L(
-        'تم تسجيل الخروج مع بقاء جميع بياناتك المحلية محفوظة على جهازك.',
-        'Déconnecté — vos données locales restent intactes.',
-        'Signed out cleanly. All local worship data remains safe on device.'
-      )
-    );
-    setBusy(false);
+    try {
+      await signOutGooglePro();
+      onUserChanged(null);
+      setStatusMsg(
+        L(
+          'تم تسجيل الخروج مع بقاء جميع بياناتك المحلية محفوظة على جهازك.',
+          'Déconnecté — vos données locales restent intactes.',
+          'Signed out cleanly. All local worship data remains safe on device.'
+        )
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleDeleteCloud = async () => {
     setBusy(true);
     setErrorMsg(null);
-    const res = await deleteCloudProfileAndSignOut(locale);
-    if (res.ok) {
-      onUserChanged(null);
-      setCloudProfile(null);
-      setDevices([]);
-      setConfirmDelete(false);
-      setStatusMsg(
-        L(
-          'تم مسح الملف السحابي وفك الارتباط بنجاح.',
-          'Profil cloud supprimé et compte déconnecté.',
-          'Cloud profile erased and account unlinked cleanly.'
-        )
-      );
-    } else {
-      setErrorMsg(res.error || L('تعذر حذف السحابة.', 'Suppression échouée.', 'Could not delete cloud account.'));
+    try {
+      const res = await deleteCloudProfileAndSignOut(locale);
+      if (res.ok) {
+        onUserChanged(null);
+        setCloudProfile(null);
+        setDevices([]);
+        setConfirmDelete(false);
+        setStatusMsg(
+          L(
+            'تم مسح الملف السحابي وفك الارتباط بنجاح.',
+            'Profil cloud supprimé et compte déconnecté.',
+            'Cloud profile erased and account unlinked cleanly.'
+          )
+        );
+      } else {
+        setErrorMsg(res.error || L('تعذر حذف السحابة.', 'Suppression échouée.', 'Could not delete cloud account.'));
+      }
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
 
   const renderDeviceIcon = (platform: SyncedDeviceRecord['platform']) => {
@@ -502,35 +522,6 @@ export const GoogleAccountModal = React.memo(function GoogleAccountModal({
                   </div>
                 </div>
 
-                {/* Exclusive Sovereign Admin Command Center Card (Visible ONLY to verified Admins) */}
-                {isAdminUser && onOpenAdminCenter && (
-                  <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-emerald-500/15 to-cyan-500/10 border border-amber-300/45 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_28px_rgba(251,191,36,0.16)]">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/50 flex items-center justify-center shrink-0">
-                        <Crown className="w-5 h-5 text-amber-300" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-black text-amber-100">
-                          {L('مركز القيادة الأعلى (Admin Command Center)', 'Centre de Commandement Admin', 'Sovereign Admin Command Center')}
-                        </p>
-                        <p className="text-[11px] text-white/70 truncate">
-                          {L('صلاحيات المشرف الأعلى مفعّلة وموثقة تشفيرياً', 'Privilèges Super Admin vérifiés', 'Zero-Trust Super Admin privileges active')}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onOpenAdminCenter();
-                      }}
-                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 font-black text-xs hover:brightness-110 transition shrink-0"
-                    >
-                      {L('فتح اللوحة', 'Ouvrir', 'Open Center')}
-                    </button>
-                  </div>
-                )}
-
                 {/* Native Android / Firebase Diagnostic & Client ID Config */}
                 <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/15 space-y-2 text-xs">
                   <button
@@ -607,6 +598,35 @@ export const GoogleAccountModal = React.memo(function GoogleAccountModal({
               </div>
             ) : (
               <div className="space-y-4">
+                {/* Exclusive Sovereign Admin Command Center Card (Visible ONLY to verified signed-in Admins) */}
+                {isAdminUser && onOpenAdminCenter && (
+                  <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-emerald-500/15 to-cyan-500/10 border border-amber-300/45 flex flex-wrap items-center justify-between gap-3 shadow-[0_8px_28px_rgba(251,191,36,0.16)]">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/50 flex items-center justify-center shrink-0">
+                        <Crown className="w-5 h-5 text-amber-300" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-amber-100">
+                          {L('مركز القيادة الأعلى (Admin Command Center)', 'Centre de Commandement Admin', 'Sovereign Admin Command Center')}
+                        </p>
+                        <p className="text-[11px] text-white/70 truncate">
+                          {L('صلاحيات المشرف الأعلى مفعّلة وموثقة تشفيرياً', 'Privilèges Super Admin vérifiés', 'Zero-Trust Super Admin privileges active')}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenAdminCenter();
+                      }}
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 font-black text-xs hover:brightness-110 transition shrink-0"
+                    >
+                      {L('فتح اللوحة', 'Ouvrir', 'Open Center')}
+                    </button>
+                  </div>
+                )}
+
                 {/* Connected Google User Card */}
                 <div className="p-4 rounded-3xl bg-gradient-to-br from-emerald-950/55 via-slate-900/75 to-sky-950/45 border border-emerald-300/35 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">

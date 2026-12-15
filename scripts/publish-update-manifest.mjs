@@ -18,7 +18,7 @@ if (fs.existsSync(gradlePath)) {
 }
 if (!versionCode) {
   const parts = version.split('.').map((p) => Number.parseInt(p, 10) || 0);
-  versionCode = (parts[0] || 0) * 100 + (parts[1] || 0) * 10 + (parts[2] || 0);
+  versionCode = (parts[0] || 0) * 10000 + (parts[1] || 0) * 100 + (parts[2] || 0);
 }
 
 const apkFilename = `Mishkah-v${version}.apk`;
@@ -57,6 +57,10 @@ const channelArg = process.argv.find((a) => a.startsWith('--channel='));
 const mandatoryArg = process.argv.includes('--mandatory');
 
 const targetChannel = channelArg ? channelArg.split('=')[1] : 'stable';
+if (targetChannel !== 'stable' && targetChannel !== 'beta') {
+  console.error(`[Mishkah Release] Invalid channel "${targetChannel}". Must be "stable" or "beta".`);
+  process.exit(1);
+}
 const customApkUrl = apkUrlArg ? apkUrlArg.slice('--apk-url='.length) : '';
 const customOtaUrl = otaUrlArg ? otaUrlArg.slice('--ota-url='.length) : '';
 const minNativeVersionCode = minNativeArg
@@ -80,6 +84,7 @@ const manifest = fs.existsSync(manifestPath)
 manifest.generatedAt = new Date().toISOString();
 const prev = manifest.channels?.[targetChannel] || manifest.channels?.stable || {};
 
+const isSameVersion = prev.version === version;
 manifest.channels[targetChannel] = {
   ...prev,
   version,
@@ -90,14 +95,15 @@ manifest.channels[targetChannel] = {
   android: {
     ...(prev.android || {}),
     apkUrl: customApkUrl || `https://github.com/Moumene31ds/Mishkah/releases/download/v${version}/${apkFilename}`,
-    sha256: sha256 || prev.android?.sha256 || '',
-    fileSizeBytes: fileSizeBytes || prev.android?.fileSizeBytes || 0,
+    // Never pair a new version's APK URL with a stale SHA-256 from an older version!
+    sha256: sha256 || (isSameVersion ? prev.android?.sha256 || '' : ''),
+    fileSizeBytes: fileSizeBytes || (isSameVersion ? prev.android?.fileSizeBytes || 0 : 0),
     minSdk: prev.android?.minSdk || 24,
   },
   ota: {
     bundleUrl: customOtaUrl || `https://mishkah-six.vercel.app/ota/${otaFilename}`,
-    sha256: otaSha256 || prev.ota?.sha256 || '',
-    fileSizeBytes: otaSizeBytes || prev.ota?.fileSizeBytes || 0,
+    sha256: otaSha256 || (isSameVersion ? prev.ota?.sha256 || '' : ''),
+    fileSizeBytes: otaSizeBytes || (isSameVersion ? prev.ota?.fileSizeBytes || 0 : 0),
     minNativeVersionCode,
   },
   web: {

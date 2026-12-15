@@ -17,6 +17,10 @@ export interface AsmaShareCardInput {
   hijriDateAr?: string;
 }
 
+function isRtlLocale(locale: 'ar' | 'fr' | 'en' | 'tr' | 'id' | 'ur'): boolean {
+  return locale === 'ar' || locale === 'ur';
+}
+
 function detectScriptDirection(text: string): CanvasDirection {
   return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(text) ? 'rtl' : 'ltr';
 }
@@ -26,20 +30,26 @@ function wrapArabicLines(
   text: string,
   maxWidth: number
 ): string[] {
-  const words = text.trim().split(/\s+/);
+  const safeText = String(text || '').trim();
+  if (!safeText) return [];
+  const paragraphs = safeText.split(/\r?\n/);
   const lines: string[] = [];
-  let current = '';
 
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      current = candidate;
-    } else {
-      if (current) lines.push(current);
-      current = word;
+  for (const para of paragraphs) {
+    const words = para.trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) continue;
+    let current = '';
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        current = word;
+      }
     }
+    if (current) lines.push(current);
   }
-  if (current) lines.push(current);
   return lines;
 }
 
@@ -68,9 +78,16 @@ async function prepareBaseCard(accentHex = '#e6b980'): Promise<{
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
 }> {
-  if (typeof document !== 'undefined' && 'fonts' in document) {
+  if (typeof document === 'undefined') {
+    throw new Error('2D Canvas unavailable in SSR');
+  }
+  if ('fonts' in document) {
     try {
-      await document.fonts.ready;
+      await Promise.allSettled([
+        document.fonts.load('700 48px "Amiri"'),
+        document.fonts.load('700 28px "Cairo"'),
+        document.fonts.ready,
+      ]);
     } catch {
       // Proceed cleanly
     }
@@ -173,7 +190,7 @@ function drawFooter(
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.direction = locale === 'ar' ? 'rtl' : 'ltr';
+  ctx.direction = isRtlLocale(locale) ? 'rtl' : 'ltr';
   ctx.fillStyle = 'rgba(230, 185, 128, 0.92)';
   ctx.font = '700 28px "Cairo", sans-serif';
   const footerText =
@@ -181,14 +198,20 @@ function drawFooter(
       ? 'Mishkah  •  Verre Liquide pour la Sérénité'
       : locale === 'en'
         ? 'Mishkah  •  Liquid Glass Spiritual Companion'
-        : 'مِـشـكـاة  •  الزجاج السائل للسكينة الرقمية';
-  ctx.fillText(footerText, 540, 1184);
+        : locale === 'tr'
+          ? 'Mishkah  •  Dijital Huzur ve İbadet Rehberi'
+          : locale === 'id'
+            ? 'Mishkah  •  Pendamping Ketenangan Spiritual'
+            : locale === 'ur'
+              ? 'مشکاۃ  •  روحانی سکون کا ڈیجیٹل رفیق'
+              : 'مِـشـكـاة  •  الزجاج السائل للسكينة الرقمية';
+  ctx.fillText(footerText, 540, 1184, 840);
 
   if (hijriDateAr) {
     ctx.direction = detectScriptDirection(hijriDateAr);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
     ctx.font = '500 22px "Cairo", sans-serif';
-    ctx.fillText(hijriDateAr, 540, 1222);
+    ctx.fillText(hijriDateAr, 540, 1222, 840);
   }
   ctx.restore();
 }
@@ -201,7 +224,7 @@ export async function generateAyahShareCard(
 
   ctx.save();
   ctx.textAlign = 'center';
-  ctx.direction = locale === 'ar' ? 'rtl' : 'ltr';
+  ctx.direction = isRtlLocale(locale) ? 'rtl' : 'ltr';
 
   // Surah + Ayah Pill (dynamic width so non-Arabic surah names never clip pill border)
   const headerLabel =
@@ -209,7 +232,13 @@ export async function generateAyahShareCard(
       ? `Sourate ${input.surahNameAr}  —  Verset ${input.ayahNumber}`
       : locale === 'en'
         ? `Surah ${input.surahNameAr}  —  Ayah ${input.ayahNumber}`
-        : `سورة ${input.surahNameAr}  —  الآية ${input.ayahNumber}`;
+        : locale === 'tr'
+          ? `${input.surahNameAr} Suresi  —  Ayet ${input.ayahNumber}`
+          : locale === 'id'
+            ? `Surah ${input.surahNameAr}  —  Ayat ${input.ayahNumber}`
+            : locale === 'ur'
+              ? `سورۃ ${input.surahNameAr}  —  آیت ${input.ayahNumber}`
+              : `سورة ${input.surahNameAr}  —  الآية ${input.ayahNumber}`;
   ctx.font = '700 26px "Cairo", sans-serif';
   const pillW = Math.min(820, Math.max(480, ctx.measureText(headerLabel).width + 88));
   drawRoundedRectPath(ctx, 540 - pillW / 2, 268, pillW, 56, 28);
@@ -220,7 +249,7 @@ export async function generateAyahShareCard(
   ctx.stroke();
 
   ctx.fillStyle = '#fde68a';
-  ctx.fillText(headerLabel, 540, 305);
+  ctx.fillText(headerLabel, 540, 305, pillW - 44);
 
   // Adaptive Uthmani Ayah Font Size (shrinks gracefully for long verses like Ayat al-Kursi)
   ctx.direction = 'rtl';
@@ -289,7 +318,7 @@ export async function generateAsmaShareCard(
 
   ctx.save();
   ctx.textAlign = 'center';
-  ctx.direction = locale === 'ar' ? 'rtl' : 'ltr';
+  ctx.direction = isRtlLocale(locale) ? 'rtl' : 'ltr';
 
   ctx.font = '700 24px "Cairo", sans-serif';
   const badgeTitle =
@@ -297,7 +326,13 @@ export async function generateAsmaShareCard(
       ? `Noms Sublimes d’Allah  •  #${input.index}`
       : locale === 'en'
         ? `Beautiful Names of Allah  •  #${input.index}`
-        : `أسماء الله الحسنى  •  #${input.index}`;
+        : locale === 'tr'
+          ? `Esma-ül Hüsna  •  #${input.index}`
+          : locale === 'id'
+            ? `Asmaul Husna  •  #${input.index}`
+            : locale === 'ur'
+              ? `اسماء الحسنیٰ  •  #${input.index}`
+              : `أسماء الله الحسنى  •  #${input.index}`;
   const badgeW = Math.min(720, Math.max(440, ctx.measureText(badgeTitle).width + 80));
   drawRoundedRectPath(ctx, 540 - badgeW / 2, 272, badgeW, 52, 26);
   ctx.fillStyle = 'rgba(96, 213, 181, 0.16)';
@@ -307,7 +342,7 @@ export async function generateAsmaShareCard(
   ctx.stroke();
 
   ctx.fillStyle = '#a7f3d0';
-  ctx.fillText(badgeTitle, 540, 307);
+  ctx.fillText(badgeTitle, 540, 307, badgeW - 36);
 
   // Illuminated Sacred Name (auto-scale multi-word names such as ذو الجلال والإكرام)
   ctx.direction = detectScriptDirection(input.nameAr);
@@ -376,7 +411,7 @@ export async function generateHadithShareCard(
 
   ctx.save();
   ctx.textAlign = 'center';
-  ctx.direction = locale === 'ar' ? 'rtl' : 'ltr';
+  ctx.direction = isRtlLocale(locale) ? 'rtl' : 'ltr';
 
   ctx.font = '700 24px "Cairo", sans-serif';
   const badgeTitle =
@@ -384,7 +419,13 @@ export async function generateHadithShareCard(
       ? `Sagesse Prophétique  •  #${input.number}`
       : locale === 'en'
         ? `Prophetic Wisdom  •  #${input.number}`
-        : `مشكاة السنة النبوية  •  #${input.number}`;
+        : locale === 'tr'
+          ? `Nebevi Hikmet  •  #${input.number}`
+          : locale === 'id'
+            ? `Hikmah Nabawiyah  •  #${input.number}`
+            : locale === 'ur'
+              ? `نبوی حکمت  •  #${input.number}`
+              : `مشكاة السنة النبوية  •  #${input.number}`;
   const badgeW = Math.min(760, Math.max(460, ctx.measureText(badgeTitle).width + 90));
   drawRoundedRectPath(ctx, 540 - badgeW / 2, 260, badgeW, 54, 27);
   ctx.fillStyle = 'rgba(230, 185, 128, 0.16)';
@@ -394,7 +435,7 @@ export async function generateHadithShareCard(
   ctx.stroke();
 
   ctx.fillStyle = '#fde68a';
-  ctx.fillText(badgeTitle, 540, 296);
+  ctx.fillText(badgeTitle, 540, 296, badgeW - 36);
 
   // Title
   ctx.direction = detectScriptDirection(input.title);

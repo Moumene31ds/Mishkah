@@ -138,10 +138,20 @@ export function MaintenanceGateOverlay({
   const [refreshing, setRefreshing] = useState(false);
   const [softNudgeDismissed, setSoftNudgeDismissed] = useState(false);
 
+  const needsLiveTicker = Boolean(
+    previewMode ||
+      previewForceHardLock ||
+      config.maintenanceMode ||
+      config.maintenanceScheduledStartAt ||
+      config.maintenanceEstimatedEndAt
+  );
+
   useEffect(() => {
+    if (!needsLiveTicker) return;
+    setNow(Date.now());
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [needsLiveTicker]);
 
   const state = evaluateMaintenanceState(config, {
     isAdmin: previewMode ? false : isAdminUser,
@@ -350,10 +360,10 @@ export function MaintenanceGateOverlay({
     );
   }
 
-  // 2. Hard Minimum Version Block
+  // 2. Hard Minimum Version Block (z-[115] so LiveUpdateModal z-[120] opens cleanly above it)
   if (!previewMode && state.isVersionBlocked) {
     return (
-      <div className="fixed inset-0 z-[116] bg-slate-950/95 backdrop-blur-3xl flex items-center justify-center p-6 text-center">
+      <div className="fixed inset-0 z-[115] bg-slate-950/95 backdrop-blur-3xl flex items-center justify-center p-6 text-center">
         <div className="max-w-md w-full rounded-3xl bg-slate-900/95 border border-rose-400/40 p-6 space-y-4 shadow-2xl">
           <div className="w-14 h-14 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center mx-auto">
             <ShieldAlert className="w-7 h-7 text-rose-300" />
@@ -410,6 +420,7 @@ export function MaintenanceGateOverlay({
                 <span className="font-bold">
                   {L('صيانة مجدولة تبدأ خلال ', 'Maintenance prévue dans ', 'Scheduled maintenance in ')}
                   <span className="font-mono text-amber-200" dir="ltr">
+                    {preCountdown.days > 0 ? `${preCountdown.days}d ` : ''}
                     {String(preCountdown.hours).padStart(2, '0')}:
                     {String(preCountdown.minutes).padStart(2, '0')}:
                     {String(preCountdown.seconds).padStart(2, '0')}

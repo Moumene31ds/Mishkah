@@ -99,8 +99,10 @@ class MishkahAudioEngine {
   private droneMixNodes: Array<{ gain: GainNode; weight: number }> = [];
   private savedBreezeLevel = 0.72;
   private savedDroneLevel = 0.55;
+  private activeBreezeScale = 0.34;
   private ambientScene: AmbientSceneId = 'haramain';
   private ambientDropTimer: number | null = null;
+  private ambientSwitchTimer: number | null = null;
 
   private isAmbientRunning = false;
   private isAdhanPlaying = false;
@@ -185,6 +187,17 @@ class MishkahAudioEngine {
     }
     if (this.mobileUnlockBound) return;
     this.mobileUnlockBound = true;
+    window.addEventListener('mishkah-stop-ambient', () => {
+      if (this.isAmbientRunning) this.stopAmbient();
+    });
+    const removeUnlockListeners = () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('touchstart', unlock, true);
+      }
+      window.removeEventListener('touchend', unlock, true);
+      window.removeEventListener('click', unlock, true);
+      window.removeEventListener('keydown', unlock, true);
+    };
     const unlock = () => {
       if (!this.isQuranPlaying && !this.isAdhanPlaying && !this.isAmbientRunning) {
         this.setIOSAudioSessionType('ambient');
@@ -194,7 +207,9 @@ class MishkahAudioEngine {
       if (!ctx) return;
       const stateStr = ctx.state as string;
       if (stateStr === 'suspended' || stateStr === 'interrupted') {
-        void ctx.resume().catch(() => {});
+        void ctx.resume().then(() => {
+          if (ctx.state === 'running') removeUnlockListeners();
+        }).catch(() => {});
       }
       // Play a 1-sample silent buffer on first gesture to guarantee iOS Safari WebKit audio unlock
       try {
@@ -202,14 +217,23 @@ class MishkahAudioEngine {
         const src = ctx.createBufferSource();
         src.buffer = silentBuf;
         src.connect(ctx.destination);
+        src.onended = () => {
+          try {
+            src.disconnect();
+          } catch {
+            // Ignore
+          }
+        };
         src.start(0);
       } catch {
         // Ignore if already unlocked or restricted
       }
+      if (ctx.state === 'running') {
+        removeUnlockListeners();
+      }
     };
     if (typeof document !== 'undefined') {
       document.addEventListener('touchstart', unlock, {
-        once: true,
         capture: true,
         passive: true,
       });
@@ -318,6 +342,7 @@ class MishkahAudioEngine {
       this.sleepTimerRemainingSec = null;
       // Restore normal volume if we cancelled during fade-out
       if (this.quranElement) this.quranElement.volume = this.adhanVolume;
+      if (this.adhanElement) this.adhanElement.volume = this.adhanVolume;
       this.emit();
       return;
     }
@@ -368,6 +393,9 @@ class MishkahAudioEngine {
     this.adhanVolume = clamped;
     if (this.adhanElement) {
       this.adhanElement.volume = clamped;
+    }
+    if (this.synthAdhanGain && this.ctx) {
+      this.synthAdhanGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.05);
     }
     if (this.quranElement) {
       this.quranElement.volume = clamped;
@@ -814,7 +842,7 @@ class MishkahAudioEngine {
     }
 
     const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(1, ctx.currentTime);
+    masterGain.gain.setValueAtTime(this.adhanVolume, ctx.currentTime);
     masterGain.connect(ctx.destination);
     this.synthAdhanGain = masterGain;
     this.synthAdhanOscs = [];
@@ -1002,36 +1030,38 @@ class MishkahAudioEngine {
       ctx.lineWidth = 1.5;
       ctx.strokeRect(38, 38, 436, 436);
 
-      // Golden Crescent Moon Emblem
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(256, 148, 44, 0, Math.PI * 2);
-      ctx.fillStyle = '#FDE68A';
-      ctx.fill();
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.beginPath();
-      ctx.arc(273, 136, 38, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      // Re-fill subtle background behind crescent cutout so no transparent hole appears
-      ctx.globalCompositeOperation = 'destination-over';
-      ctx.fillStyle = '#070d1c';
-      ctx.fillRect(190, 90, 140, 120);
-      ctx.globalCompositeOperation = 'source-over';
+      // Golden Crescent Moon Emblem (rendered on an offscreen canvas so destination-out never punches a hole through the gradient)
+      const crescentCanvas = document.createElement('canvas');
+      crescentCanvas.width = 120;
+      crescentCanvas.height = 120;
+      const cctx = crescentCanvas.getContext('2d');
+      if (cctx) {
+        cctx.beginPath();
+        cctx.arc(60, 60, 44, 0, Math.PI * 2);
+        cctx.fillStyle = '#FDE68A';
+        cctx.fill();
+        cctx.globalCompositeOperation = 'destination-out';
+        cctx.beginPath();
+        cctx.arc(77, 48, 38, 0, Math.PI * 2);
+        cctx.fill();
+        ctx.drawImage(crescentCanvas, 256 - 60, 148 - 60);
+      }
 
       // Title (Surah + Ayah or Prayer Name)
+      ctx.direction = /[\u0600-\u06FF]/.test(title) ? 'rtl' : 'ltr';
       ctx.fillStyle = '#FFFFFF';
       ctx.textAlign = 'center';
       ctx.font = '700 34px "Amiri", "Cairo", system-ui, -apple-system, sans-serif';
       ctx.fillText(title.slice(0, 32), 256, 276, 420);
 
       // Subtitle (Reciter or Muezzin)
+      ctx.direction = /[\u0600-\u06FF]/.test(subtitle) ? 'rtl' : 'ltr';
       ctx.fillStyle = 'rgba(253, 230, 138, 0.92)';
       ctx.font = '600 22px "Cairo", system-ui, -apple-system, sans-serif';
       ctx.fillText(subtitle.slice(0, 38), 256, 330, 410);
 
       // Brand Footer
+      ctx.direction = 'rtl';
       ctx.fillStyle = 'rgba(167, 243, 208, 0.78)';
       ctx.font = '600 18px system-ui, -apple-system, sans-serif';
       ctx.fillText('مِشكاة · Mishkah Spiritual', 256, 442);
@@ -1086,12 +1116,24 @@ class MishkahAudioEngine {
         if (opts?.element) {
           void opts.element.play().catch(() => {});
           navigator.mediaSession.playbackState = 'playing';
+          if (opts.element === this.quranElement) {
+            this.isQuranPlaying = true;
+          } else if (opts.element === this.adhanElement) {
+            this.isAdhanPlaying = true;
+          }
+          this.emit();
         }
       });
       navigator.mediaSession.setActionHandler('pause', () => {
         if (opts?.element && !opts.element.paused) {
           opts.element.pause();
           navigator.mediaSession.playbackState = 'paused';
+          if (opts.element === this.quranElement) {
+            this.isQuranPlaying = false;
+          } else if (opts.element === this.adhanElement) {
+            this.isAdhanPlaying = false;
+          }
+          this.emit();
         } else {
           opts?.onStop?.();
         }
@@ -1472,7 +1514,8 @@ class MishkahAudioEngine {
           this.activeQuranVerseKey = nextItem.verseKey;
           this.activeReciterId = nextItem.reciter.id;
 
-          const nextLoops = (params.getRepeatCount?.() ?? params.repeatCount ?? 1) - 1;
+          const rawRepeat = params.getRepeatCount?.() ?? params.repeatCount ?? 1;
+          const nextLoops = rawRepeat >= 99 ? Number.POSITIVE_INFINITY : Math.max(0, rawRepeat - 1);
           this.attachQuranDeckPlayback(nextDeck, nextItem, params, myToken, nextLoops);
           this.emit();
           params.onItemStarted?.(nextItem);
@@ -1535,14 +1578,16 @@ class MishkahAudioEngine {
    */
   async playQuranAyah(params: PlayQuranAyahParams): Promise<boolean> {
     this.stopAdhan();
-    this.stopQuranAyah(false);
+    const remoteUrl = this.buildQuranAyahUrl(params.reciter, params.globalAyahNumber);
+    // Preserve standby preloaded deck if it already matches the requested Ayah
+    const preserveStandby = this.preloadedDeckUrl === remoteUrl;
+    this.stopQuranAyah(false, preserveStandby);
     this.setIOSAudioSessionType('playback');
     const myToken = ++this.quranRequestToken;
 
     const locale = params.locale || 'ar';
     if (typeof window === 'undefined') return false;
 
-    const remoteUrl = this.buildQuranAyahUrl(params.reciter, params.globalAyahNumber);
     const playableUrl = await this.resolvePlayableQuranUrl(remoteUrl);
     if (myToken !== this.quranRequestToken) return false;
     if (!playableUrl) {
@@ -1599,8 +1644,9 @@ class MishkahAudioEngine {
     }
 
     const totalRepeats = params.getRepeatCount?.() ?? params.repeatCount ?? 1;
+    const initialLoops = totalRepeats >= 99 ? Number.POSITIVE_INFINITY : Math.max(0, totalRepeats - 1);
     this.quranElement = activeDeck;
-    this.attachQuranDeckPlayback(activeDeck, params, params, myToken, totalRepeats - 1);
+    this.attachQuranDeckPlayback(activeDeck, params, params, myToken, initialLoops);
 
     // Preload upcoming N+1 and N+2 immediately in parallel with initial play() when online
     if (params.resolveUpcoming && (typeof navigator === 'undefined' || navigator.onLine)) {
@@ -1634,10 +1680,12 @@ class MishkahAudioEngine {
     }
   }
 
-  stopQuranAyah(notify = true) {
+  stopQuranAyah(notify = true, preserveStandby = false) {
     this.quranRequestToken += 1;
     this.activeQuranParams = null;
-    this.preloadedDeckUrl = null;
+    if (!preserveStandby) {
+      this.preloadedDeckUrl = null;
+    }
     this.stopQuranProgressTicker();
     if (this.quranElement) {
       this.quranElement.ontimeupdate = null;
@@ -1648,7 +1696,9 @@ class MishkahAudioEngine {
       this.quranElement = null;
     }
     if (this.quranDecks) {
-      for (const deck of this.quranDecks) {
+      const standbyIdx = (1 - this.activeQuranDeckIdx) as 0 | 1;
+      this.quranDecks.forEach((deck, idx) => {
+        if (preserveStandby && idx === standbyIdx) return;
         deck.ontimeupdate = null;
         deck.onended = null;
         deck.onerror = null;
@@ -1656,7 +1706,7 @@ class MishkahAudioEngine {
           deck.pause();
           deck.src = '';
         }
-      }
+      });
     }
     this.clearQuranLookahead();
     this.revokeAllTempBlobUrls();
@@ -1684,6 +1734,10 @@ class MishkahAudioEngine {
     if (!nextState) {
       this.stopAmbient();
       return false;
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('mishkah-stop-sakinah'));
     }
 
     const ctx = this.ensureContext();
@@ -1762,6 +1816,7 @@ class MishkahAudioEngine {
     };
 
     const cfg = sceneConfigs[this.ambientScene] || sceneConfigs.haramain;
+    this.activeBreezeScale = cfg.breezeScale;
 
     const noiseSource = ctx.createBufferSource();
     noiseSource.buffer = noiseBuffer;
@@ -1841,6 +1896,14 @@ class MishkahAudioEngine {
         dropGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
         dropOsc.connect(dropGain);
         dropGain.connect(masterGain);
+        dropOsc.onended = () => {
+          try {
+            dropOsc.disconnect();
+            dropGain.disconnect();
+          } catch {
+            // Ignore
+          }
+        };
         dropOsc.start(t);
         dropOsc.stop(t + 0.42);
       }, intervalMs);
@@ -1860,11 +1923,16 @@ class MishkahAudioEngine {
     const valid: AmbientSceneId = ['haramain', 'rain', 'fajr', 'desert'].includes(scene)
       ? scene
       : 'haramain';
+    if (this.ambientSwitchTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.ambientSwitchTimer);
+      this.ambientSwitchTimer = null;
+    }
     const wasRunning = this.isAmbientRunning;
     this.ambientScene = valid;
     if (wasRunning) {
       this.stopAmbient();
-      window.setTimeout(() => {
+      this.ambientSwitchTimer = window.setTimeout(() => {
+        this.ambientSwitchTimer = null;
         if (!this.isAmbientRunning) {
           this.toggleSpatialSoundscape(true);
         }
@@ -1881,13 +1949,17 @@ class MishkahAudioEngine {
   }
 
   setAmbientMix(mix: { breeze?: number; drone?: number }) {
-    if (typeof mix.breeze === 'number') {
+    if (typeof mix.breeze === 'number' && Number.isFinite(mix.breeze)) {
       this.savedBreezeLevel = Math.max(0, Math.min(1, mix.breeze));
       if (this.breezeMixGain && this.ctx) {
-        this.breezeMixGain.gain.setTargetAtTime(0.34 * this.savedBreezeLevel, this.ctx.currentTime, 0.08);
+        this.breezeMixGain.gain.setTargetAtTime(
+          this.activeBreezeScale * this.savedBreezeLevel,
+          this.ctx.currentTime,
+          0.08
+        );
       }
     }
-    if (typeof mix.drone === 'number') {
+    if (typeof mix.drone === 'number' && Number.isFinite(mix.drone)) {
       this.savedDroneLevel = Math.max(0, Math.min(1, mix.drone));
       if (this.ctx) {
         for (const item of this.droneMixNodes) {
@@ -1930,6 +2002,10 @@ class MishkahAudioEngine {
   }
 
   private stopAmbient() {
+    if (this.ambientSwitchTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.ambientSwitchTimer);
+      this.ambientSwitchTimer = null;
+    }
     if (this.ambientDropTimer !== null && typeof window !== 'undefined') {
       window.clearInterval(this.ambientDropTimer);
       this.ambientDropTimer = null;

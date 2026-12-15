@@ -18,7 +18,9 @@ import android.os.Bundle;
 import android.service.notification.StatusBarNotification;
 import androidx.core.app.NotificationCompat;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import org.json.JSONObject;
 
@@ -72,7 +74,9 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
             Intent.ACTION_BOOT_COMPLETED.equals(action) ||
             Intent.ACTION_MY_PACKAGE_REPLACED.equals(action) ||
             Intent.ACTION_TIME_CHANGED.equals(action) ||
-            Intent.ACTION_TIMEZONE_CHANGED.equals(action)
+            Intent.ACTION_TIMEZONE_CHANGED.equals(action) ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED.equals(action))
         ) {
             rearmPersistedAlarms(context);
             MishkahPrayerWidgetProvider.refreshAllWidgets(context);
@@ -165,6 +169,18 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
         }
     }
 
+    private static boolean isAdhanNotificationChannel(StatusBarNotification sbn) {
+        if (sbn == null || sbn.getId() == LIVE_NOTIFICATION_ID) return false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification notif = sbn.getNotification();
+            String channelId = notif != null ? notif.getChannelId() : null;
+            return channelId != null
+                && (channelId.startsWith("mishkah_adhan_") || channelId.startsWith("mishkah_exact_"));
+        }
+        int id = sbn.getId();
+        return id >= ADHAN_NOTIFICATION_BASE && id <= ADHAN_NOTIFICATION_BASE + 90;
+    }
+
     private static boolean hasRecentPluginAdhanNotification(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false;
         try {
@@ -174,9 +190,7 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
             if (active == null) return false;
             long now = System.currentTimeMillis();
             for (StatusBarNotification sbn : active) {
-                if (sbn == null) continue;
-                int id = sbn.getId();
-                if (id == LIVE_NOTIFICATION_ID) continue;
+                if (!isAdhanNotificationChannel(sbn)) continue;
                 if (Math.abs(now - sbn.getPostTime()) <= 65_000L) {
                     return true;
                 }
@@ -198,7 +212,7 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
                 StatusBarNotification[] active = nm.getActiveNotifications();
                 if (active != null) {
                     for (StatusBarNotification sbn : active) {
-                        if (sbn != null && sbn.getId() != LIVE_NOTIFICATION_ID) {
+                        if (isAdhanNotificationChannel(sbn)) {
                             nm.cancel(sbn.getId());
                         }
                     }
@@ -221,6 +235,17 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
             try {
                 NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
                 if (nm != null && nm.isNotificationPolicyAccessGranted()) {
+                    SharedPreferences dndPrefs = context.getSharedPreferences(
+                        MainActivity.DND_PREFS_NAME,
+                        Context.MODE_PRIVATE
+                    );
+                    if (!dndPrefs.getBoolean(MainActivity.KEY_DND_ACTIVE, false)) {
+                        int currentFilter = nm.getCurrentInterruptionFilter();
+                        dndPrefs.edit()
+                            .putInt(MainActivity.KEY_PREVIOUS_DND_FILTER, currentFilter)
+                            .putBoolean(MainActivity.KEY_DND_ACTIVE, true)
+                            .apply();
+                    }
                     nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY);
                 }
             } catch (Throwable ignored) {
@@ -232,6 +257,7 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
         if (am != null) {
             Intent restoreIntent = new Intent(context, MishkahAlarmReceiver.class);
             restoreIntent.setAction(ACTION_RESTORE_DND);
+            MainActivity.markInternalTrustedIntent(context, restoreIntent);
             PendingIntent pi = PendingIntent.getBroadcast(
                 context,
                 DND_RESTORE_REQ_CODE,
@@ -240,12 +266,22 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
             );
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
-                    am.set(AlarmManager.RTC_WAKEUP, untilMs, pi);
-                } else {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, untilMs, pi);
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, untilMs, pi);
+                } else {
+                    am.setExact(AlarmManager.RTC_WAKEUP, untilMs, pi);
                 }
             } catch (Throwable ignored) {
-                am.set(AlarmManager.RTC_WAKEUP, untilMs, pi);
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, untilMs, pi);
+                    } else {
+                        am.set(AlarmManager.RTC_WAKEUP, untilMs, pi);
+                    }
+                } catch (Throwable ignored2) {
+                    // Safe fallback
+                }
             }
         }
     }
@@ -256,11 +292,20 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
             Context.MODE_PRIVATE
         );
         prefs.edit().putLong("mosqueQuietUntilMs", 0L).apply();
+        SharedPreferences dndPrefs = context.getSharedPreferences(
+            MainActivity.DND_PREFS_NAME,
+            Context.MODE_PRIVATE
+        );
+        int previousFilter = dndPrefs.getInt(
+            MainActivity.KEY_PREVIOUS_DND_FILTER,
+            NotificationManager.INTERRUPTION_FILTER_ALL
+        );
+        dndPrefs.edit().putBoolean(MainActivity.KEY_DND_ACTIVE, false).apply();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             try {
                 NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
                 if (nm != null && nm.isNotificationPolicyAccessGranted()) {
-                    nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL);
+                    nm.setInterruptionFilter(previousFilter);
                 }
             } catch (Throwable ignored) {
                 // Safe fallback
@@ -317,9 +362,11 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
-                am.set(AlarmManager.RTC_WAKEUP, triggerMs, pi);
-            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pi);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pi);
+            } else {
+                am.setExact(AlarmManager.RTC_WAKEUP, triggerMs, pi);
             }
         } catch (Throwable ignored) {
             // Safe fallback
@@ -377,9 +424,38 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
                 : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
             baseChannelId = "mishkah_exact_guard_" + cleanSound;
         }
-        String channelId = useAlarmStream ? (baseChannelId + "_alarm") : baseChannelId;
+        String vibKey = (vibrationPattern != null && !vibrationPattern.isEmpty())
+            ? vibrationPattern.replaceAll("[^a-zA-Z0-9_]", "")
+            : "adhan_cadence";
+        String channelId = (useAlarmStream ? (baseChannelId + "_alarm") : baseChannelId)
+            + "_v" + Math.abs(vibKey.hashCode() % 10000);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                List<NotificationChannel> allChannels = nm.getNotificationChannels();
+                if (allChannels != null) {
+                    List<String> staleExactIds = new ArrayList<>();
+                    for (NotificationChannel existing : allChannels) {
+                        if (existing != null && existing.getId() != null
+                            && existing.getId().startsWith("mishkah_exact_")) {
+                            staleExactIds.add(existing.getId());
+                        }
+                    }
+                    if (staleExactIds.size() > 20) {
+                        int excess = staleExactIds.size() - 18;
+                        for (String staleId : staleExactIds) {
+                            if (excess <= 0) break;
+                            if (!channelId.equals(staleId)) {
+                                nm.deleteNotificationChannel(staleId);
+                                excess--;
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+                // Safe fallback if OEM blocks channel enumeration
+            }
+
             NotificationChannel ch = new NotificationChannel(
                 channelId,
                 isFr ? "Adhan Exact Mishkah" : isEn ? "Mishkah Exact Adhan" : "أذان مِشكاة الدقيق",
@@ -410,33 +486,38 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
             ? rawBody
             : (isFr ? "Venez à la prière, venez à la félicité." : isEn ? "Hasten to prayer, hasten to peace." : "حيّ على الصلاة • حيّ على الفلاح");
 
+        int notifId = ADHAN_NOTIFICATION_BASE + (getPrayerCode(prayerKey) - ALARM_REQUEST_BASE);
+        int actionReqBase = notifId * 10;
+
         PendingIntent openPi = MishkahPrayerWidgetProvider.buildDeepLinkPendingIntent(
             context,
-            8901,
+            actionReqBase + 1,
             "mishkah://open?action=prayer_entered&prayer=" + prayerKey
         );
         PendingIntent prayedPi = MishkahPrayerWidgetProvider.buildDeepLinkPendingIntent(
             context,
-            8902,
+            actionReqBase + 2,
             "mishkah://open?action=mark_prayed&prayer=" + prayerKey
         );
         PendingIntent athkarPi = MishkahPrayerWidgetProvider.buildDeepLinkPendingIntent(
             context,
-            8903,
-            "mishkah://open?action=open_athkar&athkar=after_prayer"
+            actionReqBase + 3,
+            "mishkah://open?action=open_athkar&athkar=afterPrayer"
         );
 
         Intent quietIntent = new Intent(context, MishkahAlarmReceiver.class);
         quietIntent.setAction(ACTION_QUICK_MOSQUE_DND);
+        MainActivity.markInternalTrustedIntent(context, quietIntent);
         PendingIntent quietPi = PendingIntent.getBroadcast(
             context,
-            8904,
+            actionReqBase + 4,
             quietIntent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
         Intent snoozeIntent = new Intent(context, MishkahAlarmReceiver.class);
         snoozeIntent.setAction(ACTION_SNOOZE_PRAYER_ALARM);
+        MainActivity.markInternalTrustedIntent(context, snoozeIntent);
         snoozeIntent.putExtra("prayerKey", prayerKey);
         snoozeIntent.putExtra("title", title);
         snoozeIntent.putExtra("body", body);
@@ -447,7 +528,7 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
         snoozeIntent.putExtra("snoozeMinutes", safeSnooze);
         PendingIntent snoozePi = PendingIntent.getBroadcast(
             context,
-            8905,
+            actionReqBase + 5,
             snoozeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
@@ -475,7 +556,9 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
             .addAction(0, quietLbl, quietPi);
 
         if (fullScreenWake) {
-            builder.setFullScreenIntent(openPi, true);
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || nm.canUseFullScreenIntent()) {
+                builder.setFullScreenIntent(openPi, true);
+            }
         }
 
         if (enableVib && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
@@ -495,7 +578,6 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
             builder.setSound(soundUri);
         }
 
-        int notifId = ADHAN_NOTIFICATION_BASE + (getPrayerCode(prayerKey) - ALARM_REQUEST_BASE);
         try {
             nm.notify(notifId, builder.build());
         } catch (SecurityException ignored) {
@@ -631,13 +713,11 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
         try {
             AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
             if (am == null) return false;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
-                return false;
-            }
 
             int reqCode = getPrayerCode(cleanKey);
             Intent broadcastIntent = new Intent(context, MishkahAlarmReceiver.class);
             broadcastIntent.setAction(ACTION_EXACT_PRAYER_ALARM);
+            MainActivity.markInternalTrustedIntent(context, broadcastIntent);
             broadcastIntent.putExtra("prayerKey", cleanKey);
             broadcastIntent.putExtra("soundRaw", soundRaw != null ? soundRaw : "");
             broadcastIntent.putExtra("title", title != null ? title : "");
@@ -655,6 +735,11 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
                 broadcastIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerEpochMs, operation);
+                return true;
+            }
 
             PendingIntent showIntent = MishkahPrayerWidgetProvider.buildDeepLinkPendingIntent(
                 context,
@@ -719,11 +804,15 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
             String rawMap = prefs.getString("exactAlarmsJson", "{}");
             JSONObject map = new JSONObject(rawMap);
             long now = System.currentTimeMillis();
+            List<String> expiredKeys = new ArrayList<>();
             Iterator<String> keys = map.keys();
             while (keys.hasNext()) {
                 String k = keys.next();
                 JSONObject entry = map.optJSONObject(k);
-                if (entry == null) continue;
+                if (entry == null) {
+                    expiredKeys.add(k);
+                    continue;
+                }
                 long ep = entry.optLong("epochMs", 0L);
                 if (ep > now) {
                     armAlarmManagerForPrayer(
@@ -740,7 +829,15 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
                         entry.optInt("snoozeMinutes", 5),
                         entry.optBoolean("fullScreenWake", true)
                     );
+                } else {
+                    expiredKeys.add(k);
                 }
+            }
+            if (!expiredKeys.isEmpty()) {
+                for (String expired : expiredKeys) {
+                    map.remove(expired);
+                }
+                prefs.edit().putString("exactAlarmsJson", map.toString()).apply();
             }
         } catch (Throwable ignored) {
             // Ignore
@@ -825,6 +922,7 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
 
         Intent quietIntent = new Intent(context, MishkahAlarmReceiver.class);
         quietIntent.setAction(ACTION_QUICK_MOSQUE_DND);
+        MainActivity.markInternalTrustedIntent(context, quietIntent);
         PendingIntent quietPi = PendingIntent.getBroadcast(
             context,
             7704,

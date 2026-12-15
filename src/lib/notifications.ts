@@ -454,6 +454,8 @@ const SMART_SPIRITUAL_CHANNEL_ID = 'mishkah_smart_spiritual_v2';
 const SILENT_CHANNEL_ID = 'mishkah_silent_v2';
 const VIBRATE_CHANNEL_ID = 'mishkah_vibrate_v2';
 
+const activeWebSnoozeTimers = new Set<ReturnType<typeof setTimeout>>();
+
 function getHourInTimeZone(date: Date, timeZone?: string): number {
   if (!timeZone) return date.getHours();
   try {
@@ -468,6 +470,21 @@ function getHourInTimeZone(date: Date, timeZone?: string): number {
     // Fallback to local hour
   }
   return date.getHours();
+}
+
+function getMinuteInTimeZone(date: Date, timeZone?: string): number {
+  if (!timeZone) return date.getMinutes();
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      minute: '2-digit',
+    }).formatToParts(date);
+    const val = Number(parts.find((p) => p.type === 'minute')?.value ?? NaN);
+    if (Number.isFinite(val)) return val % 60;
+  } catch {
+    // Fallback to local minute
+  }
+  return date.getMinutes();
 }
 
 function isWithinQuietHours(
@@ -578,6 +595,8 @@ export function buildSmartAlertTimeline(params: {
       timeZone: tz,
       highLatitudeRule: schedule.highLatitudeRule,
       adjustments: schedule.adjustments,
+      precisionConfig: schedule.precisionConfig,
+      altitudeMeters: schedule.coordinates.altitudeMeters,
       hijriOffsetDays: settings.hijriOffsetDays ?? 0,
       days: daysCount + 1,
     }
@@ -639,7 +658,12 @@ export function buildSmartAlertTimeline(params: {
       const pName = getLocalizedPrayerName(p.key, locale);
 
       // 1. Pre-Adhan Preparation Chime (SEPARATE gentle channel — NEVER full Adhan!)
-      if (rule.preAlertMinutes > 0 && p.key !== 'fajr' && p.key !== 'maghrib') {
+      // Only skip Fajr/Maghrib pre-alert on armed fasting days where dedicated Suhoor/Iftar alerts fire instead.
+      const coveredByFastingPrep =
+        isArmedFastDay &&
+        ((p.key === 'fajr' && settings.suhoorAlert) ||
+          (p.key === 'maghrib' && settings.iftarAlert));
+      if (rule.preAlertMinutes > 0 && !coveredByFastingPrep) {
         const preMs = p.timeMs - rule.preAlertMinutes * 60_000;
         const preDate = new Date(preMs);
         if (preMs > nowMs && !isWithinQuietHours(preDate, settings, tz)) {
@@ -1211,7 +1235,7 @@ export function buildSmartAlertTimeline(params: {
     if (settings.adaptiveHabitWird && rowIdx >= 1 && dayIdx <= 2) {
       const dhuhrDate = new Date(row.dhuhr);
       const dhuhrHour = getHourInTimeZone(dhuhrDate, tz);
-      const dhuhrMin = dhuhrDate.getMinutes();
+      const dhuhrMin = getMinuteInTimeZone(dhuhrDate, tz);
       const baseDay = new Date(
         row.dhuhr + (goldenHour - dhuhrHour) * 3600_000 + (15 - dhuhrMin) * 60_000
       );
@@ -1286,13 +1310,24 @@ export function buildSmartAlertTimeline(params: {
     }
   }
 
-  // Priority-partitioned cap (max 60 slots): guarantee ALL 7-day obligatory Adhans + Suhoor/Tahajjud
+  // Priority-partitioned cap (max 60 slots): guarantee ALL 7-day obligatory Adhans + Suhoor/Tahajjud/Qadr/Jumuah
   // before filling remaining slots chronologically with secondary reminders.
   const sorted = alerts.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
   const obligatory = sorted.filter((a) => a.category === 'adhan');
-  const highPriority = sorted.filter((a) => a.category === 'suhoor' || a.category === 'tahajjud');
+  const highPriority = sorted.filter(
+    (a) =>
+      a.category === 'suhoor' ||
+      a.category === 'tahajjud' ||
+      a.category === 'qadr' ||
+      a.category === 'jumuah'
+  );
   const secondary = sorted.filter(
-    (a) => a.category !== 'adhan' && a.category !== 'suhoor' && a.category !== 'tahajjud'
+    (a) =>
+      a.category !== 'adhan' &&
+      a.category !== 'suhoor' &&
+      a.category !== 'tahajjud' &&
+      a.category !== 'qadr' &&
+      a.category !== 'jumuah'
   );
   const selected = [
     ...obligatory.slice(0, 40),
@@ -1590,77 +1625,25 @@ export async function requestAndSchedulePrayerNotifications(
         // Ignore if unsupported
       }
 
+      // Preserve active snooze/test alerts (id >= 95000) when refreshing the rolling schedule
       const pending = await LocalNotifications.getPending();
-      if (pending.notifications.length > 0) {
-        await LocalNotifications.cancel({ notifications: pending.notifications });
+      const toCancel = pending.notifications.filter((n) => n.id < 95000);
+      if (toCancel.length > 0) {
+        await LocalNotifications.cancel({ notifications: toCancel });
       }
 
-      const isIos = Capacitor.getPlatform() === 'ios';
+      const platformName = Capacitor.getPlatform();
+      const isIos = platformName === 'ios';
+      const isAndroid = platformName === 'android';
       const allowExact = exactAlarmState === 'granted';
       const isMosqueQuietActive = Boolean(
         habitProfile?.mosqueQuietUntilMs && habitProfile.mosqueQuietUntilMs > Date.now()
       );
-      const payload = timeline.map((item) => {
-        const isCriticalExact =
-          item.category === 'adhan' || item.category === 'suhoor' || item.category === 'tahajjud';
-        const isSecondarySummary =
-          item.category === 'athkar' ||
-          item.category === 'duha' ||
-          item.category === 'shuruq' ||
-          item.category === 'salawat' ||
-          item.category === 'habit_wird';
-        const isSilent =
-          isMosqueQuietActive || item.soundMode === 'silent' || item.soundMode === 'vibrate_only';
-        const iosInterruption = isIos
-          ? isCriticalExact && settings.iphone.timeSensitivePrayers
-            ? ('timeSensitive' as const)
-            : isSecondarySummary && settings.iphone.scheduledSummarySecondary
-              ? ('passive' as const)
-              : ('active' as const)
-          : undefined;
-        const threadGroup =
-          item.category === 'adhan' || item.category === 'pre_adhan' || item.category === 'iqama'
-            ? 'mishkah-prayers'
-            : item.category === 'suhoor' || item.category === 'iftar_prep' || item.category === 'fasting_intent'
-              ? 'mishkah-fasting'
-              : 'mishkah-athkar';
-        const briefTitle =
-          settings.samsung.briefLockscreenStyle && item.title.length > 42
-            ? `${item.title.slice(0, 40)}…`
-            : item.title;
 
-        return {
-          id: item.id,
-          title: briefTitle,
-          body: item.body,
-          // Never pass allowWhileIdle on secondary reminders (avoids Android's 9-min Doze throttle blocking Adhan!)
-          // Never request exact alarms when OS permission is not granted (prevents unprompted Settings hijack!)
-          schedule: { at: item.fireAt, allowWhileIdle: isCriticalExact },
-          isExactNotification: allowExact && isCriticalExact,
-          channelId:
-            item.channelId === customToneMeta.channelId && nativeToneChannelOverride
-              ? nativeToneChannelOverride
-              : item.channelId,
-          actionTypeId: item.actionTypeId,
-          ...(isIos && iosInterruption ? { interruptionLevel: iosInterruption } : {}),
-          ...(settings.iphone.threadGrouping ? { group: threadGroup, threadIdentifier: threadGroup } : {}),
-          extra: {
-            url: item.deepLinkUrl,
-            deepLinkUrl: item.deepLinkUrl,
-            category: item.category,
-            prayerKey: item.prayerKey,
-            dateKey: item.dateKey,
-          },
-          ...(isIos && !isSilent ? { sound: 'default' } : {}),
-        };
-      });
-
-      if (payload.length > 0) {
-        await LocalNotifications.schedule({ notifications: payload });
-      }
-
-      // Also arm native Android AlarmManager.setAlarmClock for the next upcoming Adhan per prayer
-      if (Capacitor.getPlatform() === 'android') {
+      // Arm native exact alarms FIRST (Android AlarmManager + iOS UNCalendar/TimeInterval bridge)
+      // Track Android-armed eventKeys so LocalNotifications doesn't fire a duplicate overlapping Adhan!
+      const androidNativeAlarmKeys = new Set<string>();
+      if (isAndroid || isIos) {
         const five: FivePrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
         for (const pk of five) {
           const nextAdhanForPrayer = timeline.find(
@@ -1686,7 +1669,7 @@ export async function requestAndSchedulePrayerNotifications(
                   : pk === 'fajr' && settings.fajrSpecialAdhan && !pRule?.customMuezzinId
                     ? fajrSoundFile.replace('.mp3', '')
                     : effSoundFile.replace('.mp3', '');
-            scheduleNativeExactPrayerAlarm(pk, nextAdhanForPrayer.fireAt.getTime(), {
+            const armed = scheduleNativeExactPrayerAlarm(pk, nextAdhanForPrayer.fireAt.getTime(), {
               soundRaw: exactSound,
               title: nextAdhanForPrayer.title,
               body: nextAdhanForPrayer.body,
@@ -1697,10 +1680,74 @@ export async function requestAndSchedulePrayerNotifications(
               snoozeMinutes: settings.snoozeDefaultMinutes,
               fullScreenWake: settings.fullScreenWakeModal,
             });
+            if (armed && isAndroid) {
+              androidNativeAlarmKeys.add(nextAdhanForPrayer.eventKey);
+            }
           } else {
             cancelNativePrayerAlarm(pk);
           }
         }
+      }
+
+      const payload = timeline
+        .filter((item) => !androidNativeAlarmKeys.has(item.eventKey))
+        .map((item) => {
+          const isCriticalExact =
+            item.category === 'adhan' || item.category === 'suhoor' || item.category === 'tahajjud';
+          const isSecondarySummary =
+            item.category === 'athkar' ||
+            item.category === 'duha' ||
+            item.category === 'shuruq' ||
+            item.category === 'salawat' ||
+            item.category === 'habit_wird';
+          const isSilent =
+            isMosqueQuietActive || item.soundMode === 'silent' || item.soundMode === 'vibrate_only';
+          const iosInterruption = isIos
+            ? isCriticalExact && settings.iphone.timeSensitivePrayers
+              ? ('timeSensitive' as const)
+              : isSecondarySummary && settings.iphone.scheduledSummarySecondary
+                ? ('passive' as const)
+                : ('active' as const)
+            : undefined;
+          const threadGroup =
+            item.category === 'adhan' || item.category === 'pre_adhan' || item.category === 'iqama'
+              ? 'mishkah-prayers'
+              : item.category === 'suhoor' || item.category === 'iftar_prep' || item.category === 'fasting_intent'
+                ? 'mishkah-fasting'
+                : 'mishkah-athkar';
+          const briefTitle =
+            settings.samsung.briefLockscreenStyle && item.title.length > 42
+              ? `${item.title.slice(0, 40)}…`
+              : item.title;
+
+          return {
+            id: item.id,
+            title: briefTitle,
+            body: item.body,
+            // Never pass allowWhileIdle on secondary reminders (avoids Android's 9-min Doze throttle blocking Adhan!)
+            // Never request exact alarms when OS permission is not granted (prevents unprompted Settings hijack!)
+            schedule: { at: item.fireAt, allowWhileIdle: isCriticalExact },
+            isExactNotification: allowExact && isCriticalExact,
+            channelId:
+              item.channelId === customToneMeta.channelId && nativeToneChannelOverride
+                ? nativeToneChannelOverride
+                : item.channelId,
+            actionTypeId: item.actionTypeId,
+            ...(isIos && iosInterruption ? { interruptionLevel: iosInterruption } : {}),
+            ...(settings.iphone.threadGrouping ? { group: threadGroup, threadIdentifier: threadGroup } : {}),
+            extra: {
+              url: item.deepLinkUrl,
+              deepLinkUrl: item.deepLinkUrl,
+              category: item.category,
+              prayerKey: item.prayerKey,
+              dateKey: item.dateKey,
+            },
+            ...(isIos && !isSilent ? { sound: 'default' } : {}),
+          };
+        });
+
+      if (payload.length > 0) {
+        await LocalNotifications.schedule({ notifications: payload });
       }
 
       const exactHint =
@@ -1885,6 +1932,13 @@ export async function scheduleSnoozeAlert(params: {
     const { Capacitor } = await import('@capacitor/core');
     if (Capacitor.isNativePlatform()) {
       const { LocalNotifications } = await import('@capacitor/local-notifications');
+      let allowExact = false;
+      try {
+        const ex = await LocalNotifications.checkExactNotificationSetting();
+        allowExact = ex.exact_alarm === 'granted';
+      } catch {
+        allowExact = false;
+      }
       await LocalNotifications.schedule({
         notifications: [
           {
@@ -1892,6 +1946,7 @@ export async function scheduleSnoozeAlert(params: {
             title: snoozeTitle,
             body: params.body,
             schedule: { at: fireAt, allowWhileIdle: true },
+            isExactNotification: allowExact,
             channelId: SMART_SPIRITUAL_CHANNEL_ID,
             actionTypeId: 'PRAYER_ACTIONS',
             extra: {
@@ -1909,7 +1964,8 @@ export async function scheduleSnoozeAlert(params: {
   }
 
   if (typeof window !== 'undefined') {
-    window.setTimeout(() => {
+    const timer = globalThis.setTimeout(() => {
+      activeWebSnoozeTimers.delete(timer);
       void dispatchLiveWebNotification(
         {
           title: snoozeTitle,
@@ -1928,6 +1984,7 @@ export async function scheduleSnoozeAlert(params: {
         })
       );
     }, mins * 60_000);
+    activeWebSnoozeTimers.add(timer);
     return true;
   }
   return false;
@@ -2015,6 +2072,13 @@ export async function sendTestSmartNotification(
       } catch {
         // Ignore on iOS
       }
+      let allowExact = false;
+      try {
+        const ex = await LocalNotifications.checkExactNotificationSetting();
+        allowExact = ex.exact_alarm === 'granted';
+      } catch {
+        allowExact = false;
+      }
       await LocalNotifications.schedule({
         notifications: [
           {
@@ -2022,6 +2086,7 @@ export async function sendTestSmartNotification(
             title,
             body,
             schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true },
+            isExactNotification: allowExact,
             channelId: useAdhanChannel ? adhanChannelId : resolvedTestToneChannel,
           },
         ],
@@ -2155,11 +2220,12 @@ export function registerFlipToSilence(onFlipFaceDown: () => void): () => void {
   let fired = false;
 
   const onOrient = (ev: DeviceOrientationEvent) => {
-    if (typeof ev.beta !== 'number' || fired) return;
+    if (typeof ev.beta !== 'number') return;
     const absBeta = Math.abs(ev.beta);
     if (absBeta < 65) {
       wasFaceUp = true;
-    } else if (wasFaceUp && absBeta > 152) {
+      fired = false;
+    } else if (!fired && wasFaceUp && absBeta > 152) {
       fired = true;
       onFlipFaceDown();
     }
@@ -2170,6 +2236,10 @@ export function registerFlipToSilence(onFlipFaceDown: () => void): () => void {
 }
 
 export async function cancelAllScheduledNotifications() {
+  for (const t of activeWebSnoozeTimers) {
+    globalThis.clearTimeout(t);
+  }
+  activeWebSnoozeTimers.clear();
   try {
     const five: FivePrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
     for (const pk of five) {

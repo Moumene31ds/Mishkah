@@ -3,52 +3,38 @@ import { z } from 'zod';
 import {
   getOrCreateVapidKeys,
   isAllowedPushEndpoint,
+  isServerlessRuntime,
   sendWebPushNotification,
+  validatePushSubscriptionKeys,
   type WebPushNotificationMessage,
   type WebPushSubscriptionPayload,
 } from '@/lib/webPushServer';
+import {
+  createBoundedRateLimiter,
+  readJsonBodyWithByteLimit,
+  resolveAllowedApiCorsOrigin,
+  resolveTrustedClientIp,
+  verifyFirebaseBearerToken,
+} from '@/lib/adminServerAuth';
 
 const NO_STORE_HEADERS: Record<string, string> = {
   'Cache-Control': 'no-store, no-cache, must-revalidate',
   'X-Content-Type-Options': 'nosniff',
 };
 
-function resolveAllowedPushOrigin(req: NextRequest): { allowed: boolean; corsOrigin: string | null } {
-  const origin = req.headers.get('origin');
-  if (!origin) {
-    const fetchSite = req.headers.get('sec-fetch-site');
-    const host = req.headers.get('host') || '';
-    const isLocalHost = host.startsWith('localhost') || host.startsWith('127.0.0.1');
-    return { allowed: fetchSite === 'same-origin' || isLocalHost, corsOrigin: null };
-  }
-  const isDevServer = process.env.NODE_ENV !== 'production';
-  if (
-    origin === 'https://localhost' ||
-    origin === 'capacitor://localhost' ||
-    (isDevServer && origin === 'http://localhost:3000')
-  ) {
-    return { allowed: true, corsOrigin: origin };
-  }
-  const configuredWebUrl = process.env.NEXT_PUBLIC_WEB_APP_URL?.trim();
-  if (configuredWebUrl) {
-    try {
-      if (new URL(configuredWebUrl).origin === origin) {
-        return { allowed: true, corsOrigin: origin };
-      }
-    } catch {
-      // Ignore invalid URL
-    }
-  }
-  const host = req.headers.get('host');
-  if (!host) return { allowed: false, corsOrigin: null };
-  try {
-    return new URL(origin).host === host
-      ? { allowed: true, corsOrigin: origin }
-      : { allowed: false, corsOrigin: null };
-  } catch {
-    return { allowed: false, corsOrigin: null };
-  }
-}
+const MAX_PUSH_BODY_BYTES = 128_000;
+
+const allowPushGet = createBoundedRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 60,
+  maxBuckets: 2000,
+});
+
+const allowPushPost = createBoundedRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 20,
+  maxBuckets: 2000,
+});
 
 function buildPushHeaders(corsOrigin: string | null): Record<string, string> {
   if (!corsOrigin) return NO_STORE_HEADERS;
@@ -56,19 +42,23 @@ function buildPushHeaders(corsOrigin: string | null): Record<string, string> {
     ...NO_STORE_HEADERS,
     'Access-Control-Allow-Origin': corsOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     Vary: 'Origin',
   };
 }
 
-const SubscriptionSchema = z.object({
-  endpoint: z.string().url().max(2048),
-  expirationTime: z.number().nullable().optional(),
-  keys: z.object({
-    p256dh: z.string().min(40).max(200),
-    auth: z.string().min(16).max(120),
-  }),
-});
+const SubscriptionSchema = z
+  .object({
+    endpoint: z.string().url().max(2048),
+    expirationTime: z.number().nullable().optional(),
+    keys: z.object({
+      p256dh: z.string().min(80).max(200),
+      auth: z.string().min(20).max(120),
+    }),
+  })
+  .refine((sub) => validatePushSubscriptionKeys(sub.keys.p256dh, sub.keys.auth), {
+    message: 'Invalid Web Push cryptographic subscription keys',
+  });
 
 const ScheduledPushItemSchema = z.object({
   id: z.string().max(120),
@@ -113,55 +103,49 @@ const PostRequestSchema = z.discriminatedUnion('action', [
   }),
 ]);
 
-// Lightweight in-memory rolling timer queue for active Node.js server deployments (`next start` / Cloud Run / VPS)
+// Lightweight in-memory rolling timer queue for long-lived Node.js deployments (`next start` / VPS)
+// Keyed by `${ownerUid}::${endpoint}` so callers can never cancel or overwrite another user's timers
 interface ActiveSubscriptionTimers {
-  timers: ReturnType<typeof setTimeout>[];
+  ownerUid: string;
+  timers: Set<ReturnType<typeof setTimeout>>;
 }
 const MAX_SUBSCRIPTION_TIMERS = 500;
 const subscriptionTimers = new Map<string, ActiveSubscriptionTimers>();
-const rateBuckets = new Map<string, number[]>();
 
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const bucket = (rateBuckets.get(ip) || []).filter((t) => now - t < 60_000);
-  if (bucket.length >= 20) {
-    rateBuckets.set(ip, bucket);
-    return false;
-  }
-  bucket.push(now);
-  rateBuckets.set(ip, bucket);
-  if (rateBuckets.size > 500) {
-    for (const [k, list] of rateBuckets.entries()) {
-      if (list.length === 0 || now - list[list.length - 1] > 60_000) {
-        rateBuckets.delete(k);
-      }
-    }
-  }
-  return true;
+function buildTimerKey(ownerUid: string, endpoint: string): string {
+  return `${ownerUid}::${endpoint}`;
 }
 
-function clearTimersForEndpoint(endpoint: string) {
-  const existing = subscriptionTimers.get(endpoint);
+function clearTimersForOwnerEndpoint(ownerUid: string, endpoint: string) {
+  const key = buildTimerKey(ownerUid, endpoint);
+  const existing = subscriptionTimers.get(key);
   if (existing) {
     existing.timers.forEach((t) => clearTimeout(t));
-    subscriptionTimers.delete(endpoint);
+    existing.timers.clear();
+    subscriptionTimers.delete(key);
   }
 }
 
 function armInProcessPushTimers(
+  ownerUid: string,
   subscription: WebPushSubscriptionPayload,
   alerts: z.infer<typeof ScheduledPushItemSchema>[],
   locale: 'ar' | 'fr' | 'en'
 ): number {
-  clearTimersForEndpoint(subscription.endpoint);
+  clearTimersForOwnerEndpoint(ownerUid, subscription.endpoint);
   const now = Date.now();
-  const maxHorizonMs = 48 * 3600_000; // Up to 48h in-memory timer horizon
-  const timers: ReturnType<typeof setTimeout>[] = [];
+  const maxHorizonMs = 48 * 3600_000;
+  const timerKey = buildTimerKey(ownerUid, subscription.endpoint);
+  const timerSet = new Set<ReturnType<typeof setTimeout>>();
 
   for (const item of alerts) {
     const delayMs = item.fireAtEpochMs - now;
     if (delayMs < 2_000 || delayMs > maxHorizonMs) continue;
     const timer = setTimeout(() => {
+      timerSet.delete(timer);
+      if (timerSet.size === 0) {
+        subscriptionTimers.delete(timerKey);
+      }
       const msg: WebPushNotificationMessage = {
         title: item.title,
         body: item.body,
@@ -176,21 +160,25 @@ function armInProcessPushTimers(
     if (typeof timer.unref === 'function') {
       timer.unref();
     }
-    timers.push(timer);
+    timerSet.add(timer);
   }
 
-  if (timers.length > 0) {
+  if (timerSet.size > 0) {
     if (subscriptionTimers.size >= MAX_SUBSCRIPTION_TIMERS) {
       const oldestKey = subscriptionTimers.keys().next().value;
-      if (oldestKey) clearTimersForEndpoint(oldestKey);
+      if (oldestKey) {
+        const old = subscriptionTimers.get(oldestKey);
+        old?.timers.forEach((t) => clearTimeout(t));
+        subscriptionTimers.delete(oldestKey);
+      }
     }
-    subscriptionTimers.set(subscription.endpoint, { timers });
+    subscriptionTimers.set(timerKey, { ownerUid, timers: timerSet });
   }
-  return timers.length;
+  return timerSet.size;
 }
 
 export async function OPTIONS(req: NextRequest) {
-  const { allowed, corsOrigin } = resolveAllowedPushOrigin(req);
+  const { allowed, corsOrigin } = resolveAllowedApiCorsOrigin(req);
   if (!allowed) {
     return new NextResponse(null, { status: 403, headers: NO_STORE_HEADERS });
   }
@@ -198,12 +186,19 @@ export async function OPTIONS(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const { allowed, corsOrigin } = resolveAllowedPushOrigin(req);
+  const { allowed, corsOrigin } = resolveAllowedApiCorsOrigin(req);
   const resHeaders = buildPushHeaders(corsOrigin);
   if (!allowed) {
     return NextResponse.json(
       { supported: false, error: 'Forbidden origin' },
       { status: 403, headers: resHeaders }
+    );
+  }
+  const ip = resolveTrustedClientIp(req);
+  if (!allowPushGet(ip)) {
+    return NextResponse.json(
+      { supported: false, error: 'Rate limited' },
+      { status: 429, headers: resHeaders }
     );
   }
   try {
@@ -212,19 +207,21 @@ export async function GET(req: NextRequest) {
       {
         supported: true,
         publicKey: vapid.publicKey,
+        schedulingMode: isServerlessRuntime() ? 'serverless_ephemeral' : 'in_process_node',
       },
       { status: 200, headers: resHeaders }
     );
-  } catch {
+  } catch (err) {
+    const code = err instanceof Error ? err.message : 'VAPID initialization failed';
     return NextResponse.json(
-      { supported: false, error: 'VAPID initialization failed' },
-      { status: 500, headers: resHeaders }
+      { supported: false, error: code },
+      { status: 503, headers: resHeaders }
     );
   }
 }
 
 export async function POST(req: NextRequest) {
-  const { allowed, corsOrigin } = resolveAllowedPushOrigin(req);
+  const { allowed, corsOrigin } = resolveAllowedApiCorsOrigin(req);
   const resHeaders = buildPushHeaders(corsOrigin);
   if (!allowed) {
     return NextResponse.json(
@@ -233,35 +230,34 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const forwardedChain = req.headers
-    .get('x-forwarded-for')
-    ?.split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const ip =
-    (forwardedChain && forwardedChain.length > 0
-      ? forwardedChain[forwardedChain.length - 1]
-      : null) ||
-    req.headers.get('x-real-ip')?.trim() ||
-    'local';
-  if (!checkRateLimit(ip)) {
+  let ownerUid = `ip:${resolveTrustedClientIp(req)}`;
+  if (process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim()) {
+    const authResult = await verifyFirebaseBearerToken(req, { allowAnonymous: true });
+    if (!authResult.ok) {
+      return NextResponse.json(
+        { ok: false, error: authResult.code },
+        { status: authResult.status, headers: resHeaders }
+      );
+    }
+    ownerUid = authResult.user.uid;
+  }
+
+  if (!allowPushPost(ownerUid)) {
     return NextResponse.json(
       { ok: false, error: 'Too many push requests, please wait a moment.' },
       { status: 429, headers: resHeaders }
     );
   }
 
-  let bodyUnknown: unknown;
-  try {
-    bodyUnknown = await req.json();
-  } catch {
+  const bodyRead = await readJsonBodyWithByteLimit(req, MAX_PUSH_BODY_BYTES);
+  if (!bodyRead.ok) {
     return NextResponse.json(
-      { ok: false, error: 'Invalid JSON payload' },
-      { status: 400, headers: resHeaders }
+      { ok: false, error: bodyRead.error },
+      { status: bodyRead.status, headers: resHeaders }
     );
   }
 
-  const parsed = PostRequestSchema.safeParse(bodyUnknown);
+  const parsed = PostRequestSchema.safeParse(bodyRead.data);
   if (!parsed.success) {
     return NextResponse.json(
       { ok: false, error: 'Invalid request parameters' },
@@ -272,7 +268,7 @@ export async function POST(req: NextRequest) {
   const data = parsed.data;
 
   if (data.action === 'unsubscribe') {
-    clearTimersForEndpoint(data.endpoint);
+    clearTimersForOwnerEndpoint(ownerUid, data.endpoint);
     return NextResponse.json({ ok: true }, { status: 200, headers: resHeaders });
   }
 
@@ -307,7 +303,7 @@ export async function POST(req: NextRequest) {
       };
       const res = await sendWebPushNotification(data.subscription, welcomeMsg);
       return NextResponse.json(res, {
-        status: res.ok ? 200 : 502,
+        status: res.ok ? 200 : res.status >= 400 && res.status < 600 ? res.status : 502,
         headers: resHeaders,
       });
     }
@@ -339,15 +335,26 @@ export async function POST(req: NextRequest) {
     };
     const res = await sendWebPushNotification(data.subscription, testMsg);
     return NextResponse.json(res, {
-      status: res.ok ? 200 : 502,
+      status: res.ok ? 200 : res.status >= 400 && res.status < 600 ? res.status : 502,
       headers: resHeaders,
     });
   }
 
   if (data.action === 'schedule-window') {
-    const armedCount = armInProcessPushTimers(data.subscription, data.alerts, locale);
+    if (isServerlessRuntime()) {
+      return NextResponse.json(
+        {
+          ok: false,
+          armedCount: 0,
+          mode: 'serverless_ephemeral',
+          error: 'Background scheduled Web Push requires persistent storage/cron on serverless deployments.',
+        },
+        { status: 501, headers: resHeaders }
+      );
+    }
+    const armedCount = armInProcessPushTimers(ownerUid, data.subscription, data.alerts, locale);
     return NextResponse.json(
-      { ok: true, armedCount },
+      { ok: true, armedCount, mode: 'in_process_node' },
       { status: 200, headers: resHeaders }
     );
   }

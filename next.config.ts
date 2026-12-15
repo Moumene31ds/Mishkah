@@ -43,6 +43,8 @@ const CONNECT_SOURCES = [
   ...(configuredUpdateOrigin ? [configuredUpdateOrigin] : []),
 ].join(' ');
 
+const isProd = process.env.NODE_ENV === 'production';
+
 const SECURITY_HEADERS = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
@@ -62,18 +64,21 @@ const SECURITY_HEADERS = [
     key: 'Content-Security-Policy',
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://accounts.google.com",
+      isProd
+        ? "script-src 'self' 'unsafe-inline' https://apis.google.com https://accounts.google.com"
+        : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://apis.google.com https://accounts.google.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https://lh3.googleusercontent.com https://*.googleusercontent.com",
       MEDIA_SOURCES,
       "font-src 'self' data:",
       CONNECT_SOURCES,
-      "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://*.google.com",
+      "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com",
       "worker-src 'self' blob:",
       "object-src 'none'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self' https://accounts.google.com",
+      ...(isProd ? ['upgrade-insecure-requests'] : []),
     ].join('; '),
   },
 ];
@@ -85,6 +90,10 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   reactStrictMode: true,
+  outputFileTracingIncludes: {
+    '/api/app-update': ['./public/update-manifest.json'],
+    '/api/gemini/live-token': ['./public/data/quran-uthmani.json'],
+  },
   experimental: {
     optimizePackageImports: ['lucide-react', 'framer-motion', 'adhan', 'dexie'],
   },
@@ -95,6 +104,24 @@ const nextConfig: NextConfig = {
             {
               source: '/(.*)',
               headers: SECURITY_HEADERS,
+            },
+            {
+              source: '/update-manifest.json',
+              headers: [
+                { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+              ],
+            },
+            {
+              source: '/api/app-update',
+              headers: [
+                { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+              ],
+            },
+            {
+              source: '/ota/:path*',
+              headers: [
+                { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+              ],
             },
           ];
         },

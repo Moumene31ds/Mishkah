@@ -189,7 +189,8 @@ export function haversineKm(
       Math.cos(lat2 * rad) *
       Math.sin(dLon / 2) *
       Math.sin(dLon / 2);
-  return 6371 * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  const clampedA = Math.min(1, Math.max(0, a));
+  return 6371 * (2 * Math.atan2(Math.sqrt(clampedA), Math.sqrt(1 - clampedA)));
 }
 
 export function computeDistanceToKaabaKm(lat: number, lon: number): number {
@@ -241,48 +242,47 @@ export function inferRegionalProfile(
   let recommendedMethod: CalculationMethodId = city.recommendedMethod;
   let countryAr = city.countryAr;
   const hasRealDeviceTz = Boolean(deviceTz && deviceTz !== 'UTC');
+  // Only adopt deviceTz for distant unknown coordinates if longitude is reasonably close to device UTC offset
+  const deviceOffsetHours = -new Date().getTimezoneOffset() / 60;
+  const expectedDeviceLon = deviceOffsetHours * 15;
+  const lonNearDeviceTz = Math.abs(lon - expectedDeviceLon) <= 35;
   let timeZone =
     distanceKm <= 65
       ? city.timeZone
-      : hasRealDeviceTz
+      : hasRealDeviceTz && lonNearDeviceTz
         ? deviceTz
         : city.timeZone;
 
-  const inEuropeTz = Boolean(deviceTz && deviceTz.startsWith('Europe/'));
+  // Classify regions strictly from geographic coordinates (never from deviceTz)
+  const inMainlandEurope = lat >= 36.2 && lat <= 71.0 && lon >= -10.0 && lon <= 40.0;
 
   // Regional boundary refinements ONLY when far from a known gazetteer city (> 115 km)
-  // and respecting continental boundaries (never classify Southern Spain or Western Libya as Morocco/Algeria!)
-  if (distanceKm > 115 && !inEuropeTz) {
-    if (lat >= 19.0 && lat <= 35.9 && lon >= -17.1 && lon <= 11.5) {
+  // Refined polygons exclude Canary Islands, Mauritania, Western Libya, and Northern Mali/Niger
+  if (distanceKm > 115 && !inMainlandEurope) {
+    const inCanaryIslands = lat >= 27.5 && lat <= 29.5 && lon >= -18.5 && lon <= -13.3;
+    const inMauritania = lat < 27.3 && lon < -8.7;
+    if (lat >= 21.0 && lat <= 35.9 && lon >= -13.2 && lon <= 11.5 && !inCanaryIslands && !inMauritania) {
       if (lon < -1.5 && (lon < -2.2 || lat < 32.0) && !(lat < 27.9 && lon >= -8.7)) {
         recommendedMethod = 'Moroccan';
         countryAr = 'المملكة المغربية';
-        if (!hasRealDeviceTz || deviceTz === 'Africa/Casablanca') {
-          timeZone = 'Africa/Casablanca';
-        }
-      } else if (lon >= 8.2 && lat >= 30.2 && lat <= 37.2 && lon <= 11.5) {
+        timeZone = 'Africa/Casablanca';
+      } else if (lon >= 8.2 && lon <= 11.1 && lat >= 32.0 && lat <= 37.2) {
         recommendedMethod = 'Tunisian';
         countryAr = 'الجمهورية التونسية';
-        if (!hasRealDeviceTz || deviceTz === 'Africa/Tunis') {
-          timeZone = 'Africa/Tunis';
-        }
-      } else {
+        timeZone = 'Africa/Tunis';
+      } else if (lat >= 21.5 && lon >= -8.7 && lon <= 11.5) {
         recommendedMethod = 'Algerian';
         countryAr = 'الجزائر';
-        if (!hasRealDeviceTz || deviceTz === 'Africa/Algiers') {
-          timeZone = 'Africa/Algiers';
-        }
+        timeZone = 'Africa/Algiers';
       }
     } else if (lat >= 16.5 && lat <= 29.0 && lon >= 36.5 && lon <= 50.8) {
       recommendedMethod = 'UmmAlQura';
     } else if (lat >= 22.5 && lat <= 26.2 && lon >= 51.8 && lon <= 56.3) {
       recommendedMethod = 'Dubai';
-    } else if (lat >= 42.3 && lat <= 51.1 && lon >= -4.8 && lon <= 8.2) {
-      recommendedMethod = 'FranceUOIF';
     } else if (lat >= 24.0 && lat <= 60.0 && lon >= -140.0 && lon <= -52.0) {
       recommendedMethod = 'NorthAmerica';
     }
-  } else if (inEuropeTz && distanceKm > 35 && lat >= 41.3 && lat <= 51.1 && lon >= -4.8 && lon <= 8.2) {
+  } else if (inMainlandEurope && distanceKm > 35 && lat >= 41.3 && lat <= 51.1 && lon >= -4.8 && lon <= 8.2) {
     recommendedMethod = 'FranceUOIF';
   }
 
@@ -589,7 +589,7 @@ export async function acquireHighPrecisionLocation(
         );
       };
 
-      const maxWindow = window.setTimeout(finishBest, 3800);
+      const maxWindow = globalThis.setTimeout(finishBest, 3800);
 
       watchId = navigator.geolocation.watchPosition(
         (pos) => {
@@ -608,14 +608,20 @@ export async function acquireHighPrecisionLocation(
             };
           }
           if (acc <= 12) {
-            window.clearTimeout(maxWindow);
+            globalThis.clearTimeout(maxWindow);
             done = true;
             cleanup();
             resolve(best);
           }
         },
-        () => {
-          window.clearTimeout(maxWindow);
+        (err) => {
+          globalThis.clearTimeout(maxWindow);
+          if (err && err.code === 1) {
+            done = true;
+            cleanup();
+            reject(new Error(appDeniedMsg));
+            return;
+          }
           finishBest();
         },
         { enableHighAccuracy: true, timeout: 9000, maximumAge: 0 }
@@ -631,17 +637,15 @@ export async function acquireHighPrecisionLocation(
     regional.distanceKm <= 15
       ? null
       : await tryOnlineReverseGeocode(lat, lon, locale);
-  const farFallbackCity = regional.distanceKm > 35 ? onlineName?.cityName : undefined;
-  const farFallbackCountry = regional.distanceKm > 35 ? onlineName?.countryName : undefined;
 
   onStage?.('completed');
   return {
-    cityAr: (locale === 'ar' ? onlineName?.cityName : undefined) || farFallbackCity || regional.cityAr,
-    countryAr: (locale === 'ar' ? onlineName?.countryName : undefined) || farFallbackCountry || regional.countryAr,
-    cityFr: (locale === 'fr' ? onlineName?.cityName : undefined) || farFallbackCity || regional.cityFr,
-    countryFr: (locale === 'fr' ? onlineName?.countryName : undefined) || farFallbackCountry || regional.countryFr,
-    cityEn: (locale === 'en' ? onlineName?.cityName : undefined) || farFallbackCity || regional.cityEn,
-    countryEn: (locale === 'en' ? onlineName?.countryName : undefined) || farFallbackCountry || regional.countryEn,
+    cityAr: (locale === 'ar' || locale === 'ur' ? onlineName?.cityName : undefined) || regional.cityAr,
+    countryAr: (locale === 'ar' || locale === 'ur' ? onlineName?.countryName : undefined) || regional.countryAr,
+    cityFr: (locale === 'fr' ? onlineName?.cityName : undefined) || regional.cityFr,
+    countryFr: (locale === 'fr' ? onlineName?.countryName : undefined) || regional.countryFr,
+    cityEn: (locale !== 'ar' && locale !== 'ur' && locale !== 'fr' ? onlineName?.cityName : undefined) || regional.cityEn,
+    countryEn: (locale !== 'ar' && locale !== 'ur' && locale !== 'fr' ? onlineName?.countryName : undefined) || regional.countryEn,
     latitude: lat,
     longitude: lon,
     altitudeMeters: raw.altitude ?? regional.altitudeMeters,

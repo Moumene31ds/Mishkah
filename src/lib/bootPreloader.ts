@@ -77,7 +77,7 @@ export function detectBootHardwareTier(): BootHardwareTier {
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   return new Promise((resolve) => {
     let settled = false;
-    const timer = window.setTimeout(() => {
+    const timer = globalThis.setTimeout(() => {
       if (!settled) {
         settled = true;
         resolve(null);
@@ -87,14 +87,14 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
       .then((val) => {
         if (!settled) {
           settled = true;
-          window.clearTimeout(timer);
+          globalThis.clearTimeout(timer);
           resolve(val);
         }
       })
       .catch(() => {
         if (!settled) {
           settled = true;
-          window.clearTimeout(timer);
+          globalThis.clearTimeout(timer);
           resolve(null);
         }
       });
@@ -178,16 +178,21 @@ export async function runSmartBootPreload({
   let completedWeight = 0;
   let completedTasks = 0;
   let currentStage: BootStageId = 'init';
+  let finished = false;
+  let maxEmittedProgress = 0;
 
   const emit = (forceProgress?: number, forceStage?: BootStageId) => {
     if (signal?.aborted) return;
+    if (finished && forceStage !== 'ready') return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const rawPct =
       typeof forceProgress === 'number'
         ? forceProgress
         : Math.min(98, Math.round((completedWeight / totalWeight) * 100));
+    const monotonicPct = Math.max(maxEmittedProgress, rawPct);
+    maxEmittedProgress = monotonicPct;
     onProgress({
-      progress: rawPct,
+      progress: monotonicPct,
       stage: forceStage ?? currentStage,
       tier,
       completedTasks,
@@ -204,7 +209,7 @@ export async function runSmartBootPreload({
 
   const runQueue = async () => {
     const workers = Array.from({ length: Math.min(concurrency, steps.length) }, async () => {
-      while (cursor < steps.length && !signal?.aborted) {
+      while (cursor < steps.length && !finished && !signal?.aborted) {
         const idx = cursor;
         cursor += 1;
         const step = steps[idx];
@@ -215,6 +220,7 @@ export async function runSmartBootPreload({
         } catch {
           // Never fail boot on a single optional resource
         }
+        if (finished || signal?.aborted) break;
         completedWeight += step.weight;
         completedTasks += 1;
         emit();
@@ -225,6 +231,7 @@ export async function runSmartBootPreload({
 
   // Enforce hard upper bound so the user is NEVER stuck on the preloader
   await withTimeout(runQueue(), MAX_BOOT_WAIT_MS);
+  finished = true;
 
   if (!signal?.aborted) {
     emit(100, 'ready');
@@ -248,8 +255,9 @@ export function scheduleBackgroundHydration(
     return () => {};
   }
 
+  // Always include idempotent prewarmTafsirData() so if Tier-1 timed out on ultra, it still warms
   const queue: Array<() => Promise<unknown>> = [
-    ...(tier !== 'ultra' ? [() => prewarmTafsirData()] : []),
+    () => prewarmTafsirData(),
     ...remainingTasks,
   ];
 

@@ -234,6 +234,7 @@ public class MishkahPrayerWidgetProvider extends AppWidgetProvider {
             intent.setAction(Intent.ACTION_VIEW);
             intent.setData(Uri.parse(deepLinkUri));
         }
+        MainActivity.markInternalTrustedIntent(context, intent);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         return PendingIntent.getActivity(
             context,
@@ -305,13 +306,23 @@ public class MishkahPrayerWidgetProvider extends AppWidgetProvider {
         long triggerAt = state.nextEpochMs + 1500L;
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
-                am.set(AlarmManager.RTC, triggerAt, pi);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                } else {
+                    am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
             } else {
-                am.setExact(AlarmManager.RTC, triggerAt, pi);
+                am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
             }
         } catch (Throwable ignored) {
             try {
-                am.set(AlarmManager.RTC, triggerAt, pi);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                } else {
+                    am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                }
             } catch (Throwable ignored2) {
                 // Safe fallback
             }
@@ -334,11 +345,45 @@ public class MishkahPrayerWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_next_time, state.nextTime);
         views.setProgressBar(R.id.widget_horizon_bar, 1000, state.progressPermille, false);
 
-        boolean isFr = "fr".equals(state.locale);
-        boolean isEn = "en".equals(state.locale);
-        views.setTextViewText(R.id.widget_btn_quran, isFr ? "Coran" : isEn ? "Quran" : "المصحف");
-        views.setTextViewText(R.id.widget_btn_qibla, isFr ? "Qibla" : isEn ? "Qibla" : "القبلة");
-        views.setTextViewText(R.id.widget_btn_athkar, isFr ? "Athkar" : isEn ? "Athkar" : "الأذكار");
+        String loc = state.locale != null ? state.locale : "ar";
+        String quranLbl;
+        String qiblaLbl;
+        String athkarLbl;
+        switch (loc) {
+            case "fr":
+                quranLbl = "Coran";
+                qiblaLbl = "Qibla";
+                athkarLbl = "Athkar";
+                break;
+            case "en":
+                quranLbl = "Quran";
+                qiblaLbl = "Qibla";
+                athkarLbl = "Athkar";
+                break;
+            case "tr":
+                quranLbl = "Kur'an";
+                qiblaLbl = "Kıble";
+                athkarLbl = "Zikir";
+                break;
+            case "id":
+                quranLbl = "Al-Qur'an";
+                qiblaLbl = "Kiblat";
+                athkarLbl = "Dzikir";
+                break;
+            case "ur":
+                quranLbl = "قرآن";
+                qiblaLbl = "قبلہ";
+                athkarLbl = "اذکار";
+                break;
+            default:
+                quranLbl = "المصحف";
+                qiblaLbl = "القبلة";
+                athkarLbl = "الأذكار";
+                break;
+        }
+        views.setTextViewText(R.id.widget_btn_quran, quranLbl);
+        views.setTextViewText(R.id.widget_btn_qibla, qiblaLbl);
+        views.setTextViewText(R.id.widget_btn_athkar, athkarLbl);
 
         boolean hasFiveGrid = !state.fiveTimes[0].isEmpty();
         if (hasFiveGrid) {

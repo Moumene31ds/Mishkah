@@ -60,30 +60,25 @@ export const DEFAULT_MIRATH_INPUT: MirathHeirsInput = {
 };
 
 function L(locale: AppLocale, ar: string, fr: string, en: string): string {
+  if (locale === 'ar' || locale === 'ur') return ar;
   if (locale === 'fr') return fr;
-  if (locale === 'en') return en;
-  return ar;
+  return en;
 }
 
-/**
- * Scholarly Islamic Inheritance (Fara'id) Calculator supporting:
- * - Estate deductions (Funeral -> Debts -> Bequest capped at 1/3)
- * - Fixed Quranic shares (Ashab al-Furud)
- * - Al-'Umariyyatan (Al-Gharrawayn) special ruling (Spouse + Mother + Father, no descendants/multiple siblings)
- * - Hajb (Exclusion by male descendants or father)
- * - Ta'sib (Residuary 2:1 male-to-female, 'Asabah ma'a al-ghayr, 'Asabah bi-nafsihi)
- * - 'Awl (Proportional reduction when fixed shares exceed 1)
- * - Radd (Proportional return of surplus to non-spouse blood Fard heirs)
- */
+function safeNonNeg(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
 export function calculateIslamicMirath(
   input: MirathHeirsInput,
   locale: AppLocale
 ): MirathCalculationResult {
-  const gross = Math.max(0, Number(input.grossEstate) || 0);
-  const funeralAndDebts = Math.max(0, (Number(input.funeralCost) || 0) + (Number(input.debts) || 0));
+  const gross = safeNonNeg(input.grossEstate);
+  const funeralAndDebts = safeNonNeg(input.funeralCost) + safeNonNeg(input.debts);
   const afterDebts = Math.max(0, gross - funeralAndDebts);
   const maxLegalBequest = afterDebts / 3;
-  const reqBequest = Math.max(0, Number(input.bequest) || 0);
+  const reqBequest = safeNonNeg(input.bequest);
   const bequestWasCapped = reqBequest > maxLegalBequest + 0.001;
   const appliedBequest = Math.min(reqBequest, maxLegalBequest);
   const netEstate = Math.max(0, afterDebts - appliedBequest);
@@ -244,7 +239,7 @@ export function calculateIslamicMirath(
     }
   }
 
-  // 3. Father Fard (1/6 when descendants exist; if only female descendants, 1/6 + residual later)
+  // 3. Father Fard (1/6 when descendants exist; if only female descendants and remainder exists, + residuary added below)
   if (input.fatherAlive && hasDescendants) {
     entries.push({
       id: 'father',
@@ -252,12 +247,10 @@ export function calculateIslamicMirath(
       count: 1,
       fardFraction: 1 / 6,
       isSpouse: false,
-      shareLabel: hasMaleDescendant
-        ? L(locale, 'السدس (1/6 فرضاً)', '1/6 (Part fixe)', '1/6 (Fixed Fard)')
-        : L(locale, 'السدس فرضاً + الباقي تعصيباً', '1/6 fixe + Reliquat (Ta‘sib)', '1/6 Fixed + Residuary'),
+      shareLabel: L(locale, 'السدس (1/6 فرضاً)', '1/6 (Part fixe)', '1/6 (Fixed Fard)'),
       explanation: hasMaleDescendant
         ? L(locale, 'يرث بالفرض فقط لوجود الفرع الوارث المذكر (النساء: ١١).', '1/6 fixe en présence du fils (4:11).', '1/6 fixed share due to presence of a son (Quran 4:11).')
-        : L(locale, 'يرث السدس فرضاً والباقي تعصيباً لوجود الفرع الوارث المؤنث فقط.', '1/6 fixe plus le reliquat en présence de filles uniquement.', '1/6 fixed share plus residuary with daughters only.'),
+        : L(locale, 'يرث السدس فرضاً لوجود الفرع الوارث المؤنث، ويأخذ الباقي تعصيباً إن وُجد فائض.', '1/6 fixe en présence de filles, plus le reliquat s’il en reste.', '1/6 fixed share with daughters, plus any remaining residuary.'),
       finalWeight: 1 / 6,
     });
   }
@@ -330,12 +323,31 @@ export function calculateIslamicMirath(
     );
     for (const e of entries) {
       e.finalWeight = e.fardFraction / totalFard;
+      e.shareLabel += L(locale, ' (بالعول)', ' (‘Awl)', ' (‘Awl)');
     }
-    // Any Asabah gets 0 in 'Awl when Fard already exceeds 100%
-    if (sons > 0) {
+    // Any non-Fard Asabah (Full Brothers, or Full Sisters as 'Asabah ma'a al-ghayr with daughters) get 0 in 'Awl
+    if (activeBrothers > 0) {
       blockedHeirs.push({
-        heirTitle: L(locale, 'العصبة', 'Héritiers résiduaires', 'Residuary Heirs'),
-        reason: L(locale, 'استغرقت الفروض التركة بالكامل مع العول.', 'Les parts fixes ont absorbé toute la succession.', 'Fixed shares absorbed the entire estate.'),
+        heirTitle:
+          activeSisters > 0
+            ? L(locale, 'الإخوة والأخوات الأشقاء (عصبة)', 'Frères et sœurs germains (Ta‘sib)', 'Full Brothers & Sisters (Residuary)')
+            : L(locale, 'الإخوة الأشقاء (عصبة)', 'Frères germains (Ta‘sib)', 'Full Brothers (Residuary)'),
+        reason: L(
+          locale,
+          'استغرقت الفروض التركة بالكامل مع العول فلم يبقَ للعصبة شيء.',
+          'Les parts fixes ont absorbé toute la succession par ‘Awl (aucun reliquat).',
+          'Fixed shares exhausted the estate via ‘Awl, leaving no residuary.'
+        ),
+      });
+    } else if (daughters > 0 && activeSisters > 0) {
+      blockedHeirs.push({
+        heirTitle: L(locale, 'الأخوات الشقيقات (عصبة مع الغير)', 'Sœurs germaines (Ta‘sib ma‘a al-ghayr)', 'Full Sisters (Residuary with Daughters)'),
+        reason: L(
+          locale,
+          'استغرقت الفروض التركة بالكامل مع العول فلم يبقَ للعصبة مع الغير شيء.',
+          'Les parts fixes ont absorbé toute la succession par ‘Awl (aucun reliquat).',
+          'Fixed shares exhausted the estate via ‘Awl, leaving no residuary.'
+        ),
       });
     }
   } else {
@@ -395,6 +407,12 @@ export function calculateIslamicMirath(
         const existingFather = entries.find((e) => e.id === 'father');
         if (existingFather) {
           existingFather.finalWeight += remainder;
+          existingFather.shareLabel = L(
+            locale,
+            'السدس فرضاً + الباقي تعصيباً',
+            '1/6 fixe + Reliquat (Ta‘sib)',
+            '1/6 Fixed + Residuary'
+          );
         } else {
           entries.push({
             id: 'father-asabah',
@@ -502,6 +520,22 @@ export function calculateIslamicMirath(
   const allocatedWeight = entries.reduce((acc, e) => acc + e.finalWeight, 0);
   const unallocatedWeight = Math.max(0, 1 - allocatedWeight);
 
+  if (entries.length === 0) {
+    caseClassification = L(
+      locale,
+      'لا يوجد ورثة من أصحاب الفروض أو العصبات (تؤول لذوي الأرحام أو بيت المال)',
+      'Aucun héritier Fard/Ta‘sib sélectionné (Reliquat pour Dhawu al-Arham / Trésor)',
+      'No Fard/Residuary Heirs Selected (Remaining Estate for Extended Kin / Bayt al-Mal)'
+    );
+  } else if (unallocatedWeight > 0.00001) {
+    caseClassification = L(
+      locale,
+      'فرض الزوجية فقط مع بقاء فائض (يُنظر فيه لذوي الأرحام أو بيت المال)',
+      'Part conjugale seule avec reliquat non attribué (Dhawu al-Arham / Trésor)',
+      'Spouse Fixed Share Only with Unallocated Remainder (Extended Kin / Bayt al-Mal)'
+    );
+  }
+
   const shares: MirathShareRow[] = entries.map((e) => {
     const totalAmount = netEstate * e.finalWeight;
     const perPersonAmount = e.count > 0 ? totalAmount / e.count : 0;
@@ -517,16 +551,34 @@ export function calculateIslamicMirath(
     };
   });
 
+  // Reconcile ±0.01 currency rounding residual onto the largest share when 100% allocated
+  const netRounded = Number(netEstate.toFixed(2));
+  const unallocRounded = Number((netEstate * unallocatedWeight).toFixed(2));
+  if (shares.length > 0 && unallocatedWeight <= 0.00001 && netRounded > 0) {
+    const sumRounded = Number(shares.reduce((acc, s) => acc + s.totalAmount, 0).toFixed(2));
+    const diff = Number((netRounded - sumRounded).toFixed(2));
+    if (Math.abs(diff) > 0 && Math.abs(diff) <= 0.05) {
+      let maxIdx = 0;
+      for (let i = 1; i < shares.length; i += 1) {
+        if (shares[i].totalAmount > shares[maxIdx].totalAmount) maxIdx = i;
+      }
+      shares[maxIdx].totalAmount = Number((shares[maxIdx].totalAmount + diff).toFixed(2));
+      shares[maxIdx].perPersonAmount = Number(
+        (shares[maxIdx].count > 0 ? shares[maxIdx].totalAmount / shares[maxIdx].count : 0).toFixed(2)
+      );
+    }
+  }
+
   return {
     grossEstate: gross,
     funeralAndDebts,
     requestedBequest: reqBequest,
     appliedBequest: Number(appliedBequest.toFixed(2)),
     bequestWasCapped,
-    netDistributableEstate: Number(netEstate.toFixed(2)),
+    netDistributableEstate: netRounded,
     caseClassification,
     shares,
     blockedHeirs,
-    unallocatedRemainder: Number((netEstate * unallocatedWeight).toFixed(2)),
+    unallocatedRemainder: unallocRounded,
   };
 }

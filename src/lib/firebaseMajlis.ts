@@ -279,6 +279,24 @@ function broadcastLocalChange(roomId: string) {
   }
 }
 
+export async function getClientFirebaseIdToken(): Promise<string | null> {
+  const clients = getFirebaseClients();
+  if (!clients) return null;
+  try {
+    if (typeof clients.auth.authStateReady === 'function') {
+      await clients.auth.authStateReady();
+    }
+    let user = clients.auth.currentUser;
+    if (!user) {
+      const cred = await signInAnonymously(clients.auth);
+      user = cred.user;
+    }
+    return await user.getIdToken();
+  } catch {
+    return null;
+  }
+}
+
 export class MajlisService {
   private roomId = 'RAMADAN-1448';
   private userName = 'أنت';
@@ -288,6 +306,13 @@ export class MajlisService {
   private bc: BroadcastChannel | null = null;
 
   getCurrentUid(): string {
+    if (this.currentMode === 'firebase') {
+      const liveUid = getFirebaseClients()?.auth.currentUser?.uid;
+      if (liveUid) {
+        this.currentUid = liveUid;
+        return liveUid;
+      }
+    }
     return this.currentUid;
   }
 
@@ -304,11 +329,15 @@ export class MajlisService {
     const clients = getFirebaseClients();
     if (clients) {
       try {
+        if (typeof clients.auth.authStateReady === 'function') {
+          await clients.auth.authStateReady();
+        }
         const cred = clients.auth.currentUser
           ? { user: clients.auth.currentUser }
           : await signInAnonymously(clients.auth);
         const uid = cred.user.uid;
         this.currentUid = uid;
+        this.currentMode = 'firebase';
         const roomRef = doc(clients.db, 'majlis_rooms', cleanRoomId);
         const snap = await getDoc(roomRef);
         const now = Date.now();
@@ -455,6 +484,7 @@ export class MajlisService {
         const fallbackToLocalSync = () => {
           if (fellBackLocal) return;
           fellBackLocal = true;
+          this.disposeListeners();
           this.currentMode = 'local-sync';
           const store = readLocalStore();
           if (!store.rooms[roomId]) {
@@ -470,8 +500,27 @@ export class MajlisService {
                 : createCleanLocalRoom(roomId, this.currentUid, this.userName);
             writeLocalStore(store);
           }
-          const entry = store.rooms[roomId];
-          if (entry) onUpdate(entry.room, Object.values(entry.participants));
+          const pushFallbackLocal = () => {
+            const latestStore = readLocalStore();
+            const entry = latestStore.rooms[roomId];
+            if (entry) onUpdate(entry.room, Object.values(entry.participants));
+          };
+          pushFallbackLocal();
+          if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+            this.bc = new BroadcastChannel('mishkah_majlis_sync');
+            this.bc.onmessage = (ev) => {
+              if (ev.data?.roomId === roomId) pushFallbackLocal();
+            };
+          }
+          const onLocalStorage = (ev: StorageEvent) => {
+            if (ev.key === LOCAL_STORAGE_KEY) pushFallbackLocal();
+          };
+          window.addEventListener('storage', onLocalStorage);
+          this.unsubs.push(() => {
+            window.removeEventListener('storage', onLocalStorage);
+            this.bc?.close();
+            this.bc = null;
+          });
         };
 
         const unsubRoom = onSnapshot(
@@ -504,8 +553,11 @@ export class MajlisService {
         );
 
         const heartbeatId = window.setInterval(() => {
-          if (fellBackLocal || !this.currentUid) return;
-          const partRef = doc(clients.db, 'majlis_rooms', roomId, 'participants', this.currentUid);
+          if (fellBackLocal) return;
+          const activeUid = clients.auth.currentUser?.uid || this.currentUid;
+          if (!activeUid) return;
+          this.currentUid = activeUid;
+          const partRef = doc(clients.db, 'majlis_rooms', roomId, 'participants', activeUid);
           void updateDoc(partRef, { isOnline: true, lastSeen: Date.now() }).catch(() => {});
         }, 45_000);
 
@@ -562,17 +614,24 @@ export class MajlisService {
     rejectedByReadingLimit?: boolean;
     syncFailed?: boolean;
   }> {
+    if (!Number.isInteger(juzNumber) || juzNumber < 1 || juzNumber > 30) {
+      return { completedKhatmah: false };
+    }
     const key = String(juzNumber);
     const now = Date.now();
-    const orbColor = pickOrbColor(this.currentUid);
+    const effectiveMode = this.currentMode === 'local-sync' ? 'local-sync' : mode;
     const STALE_READING_MS = 12 * 60 * 60 * 1000;
 
-    if (mode === 'firebase') {
+    if (effectiveMode === 'firebase') {
       const clients = getFirebaseClients();
       if (clients) {
         try {
+          const activeUid = clients.auth.currentUser?.uid || this.currentUid;
+          if (!activeUid) return { completedKhatmah: false, syncFailed: true };
+          this.currentUid = activeUid;
+          const orbColor = pickOrbColor(activeUid);
           const roomRef = doc(clients.db, 'majlis_rooms', roomId);
-          const partRef = doc(clients.db, 'majlis_rooms', roomId, 'participants', this.currentUid);
+          const partRef = doc(clients.db, 'majlis_rooms', roomId, 'participants', activeUid);
 
           const txResult = await runTransaction(clients.db, async (tx) => {
             const roomSnap = await tx.get(roomRef);
@@ -581,7 +640,7 @@ export class MajlisService {
 
             const room = roomSnap.data() as MajlisRoom;
             const currentEntry = room.juzStatus?.[key];
-            const isHost = room.hostId === this.currentUid;
+            const isHost = room.hostId === activeUid;
             const isStaleReading =
               currentEntry?.status === 'reading' &&
               typeof currentEntry.updatedAt === 'number' &&
@@ -593,7 +652,7 @@ export class MajlisService {
               currentEntry &&
               currentEntry.status !== 'available' &&
               currentEntry.ownerId &&
-              currentEntry.ownerId !== this.currentUid &&
+              currentEntry.ownerId !== activeUid &&
               !isStaleReading
             ) {
               return { completedKhatmah: false, rejectedByOwnership: true };
@@ -603,7 +662,7 @@ export class MajlisService {
             if (!isHost && nextStatus === 'reading') {
               const myActiveReadingCount = Object.entries(room.juzStatus || {}).filter(
                 ([k, entry]) =>
-                  k !== key && entry?.status === 'reading' && entry?.ownerId === this.currentUid
+                  k !== key && entry?.status === 'reading' && entry?.ownerId === activeUid
               ).length;
               if (myActiveReadingCount >= 3) {
                 return { completedKhatmah: false, rejectedByReadingLimit: true };
@@ -618,7 +677,7 @@ export class MajlisService {
                 ? { status: 'available', updatedAt: now }
                 : {
                     status: nextStatus,
-                    ownerId: this.currentUid,
+                    ownerId: activeUid,
                     ownerName: this.userName,
                     orbColor,
                     updatedAt: now,
@@ -694,6 +753,7 @@ export class MajlisService {
     }
 
     const wasAlreadyCompletedLocal = currentEntry?.status === 'completed';
+    const localOrbColor = pickOrbColor(this.currentUid);
 
     entry.room.juzStatus[key] =
       nextStatus === 'available'
@@ -702,7 +762,7 @@ export class MajlisService {
             status: nextStatus,
             ownerId: this.currentUid,
             ownerName: this.userName,
-            orbColor,
+            orbColor: localOrbColor,
             updatedAt: now,
           };
 

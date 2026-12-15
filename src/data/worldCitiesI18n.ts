@@ -15,6 +15,9 @@ export const WORLD_CITY_I18N: Record<string, CityI18nEntry> = {
   jeddah: { cityFr: 'Djeddah', countryFr: 'Arabie Saoudite', cityEn: 'Jeddah', countryEn: 'Saudi Arabia' },
   dammam: { cityFr: 'Dammam', countryFr: 'Arabie Saoudite', cityEn: 'Dammam', countryEn: 'Saudi Arabia' },
   abha: { cityFr: 'Abha', countryFr: 'Arabie Saoudite', cityEn: 'Abha', countryEn: 'Saudi Arabia' },
+  taif: { cityFr: 'Taëf', countryFr: 'Arabie Saoudite', cityEn: 'Taif', countryEn: 'Saudi Arabia' },
+  buraydah: { cityFr: 'Buraydah', countryFr: 'Arabie Saoudite', cityEn: 'Buraydah', countryEn: 'Saudi Arabia' },
+  tabuk: { cityFr: 'Tabouk', countryFr: 'Arabie Saoudite', cityEn: 'Tabuk', countryEn: 'Saudi Arabia' },
 
   algiers: { cityFr: 'Alger', countryFr: 'Algérie', cityEn: 'Algiers', countryEn: 'Algeria' },
   oran: { cityFr: 'Oran', countryFr: 'Algérie', cityEn: 'Oran', countryEn: 'Algeria' },
@@ -32,14 +35,31 @@ export const WORLD_CITY_I18N: Record<string, CityI18nEntry> = {
   adrar: { cityFr: 'Adrar', countryFr: 'Algérie', cityEn: 'Adrar', countryEn: 'Algeria' },
   tiziouzou: { cityFr: 'Tizi Ouzou', countryFr: 'Algérie', cityEn: 'Tizi Ouzou', countryEn: 'Algeria' },
   chlef: { cityFr: 'Chlef', countryFr: 'Algérie', cityEn: 'Chlef', countryEn: 'Algeria' },
+  djelfa: { cityFr: 'Djelfa', countryFr: 'Algérie', cityEn: 'Djelfa', countryEn: 'Algeria' },
+  medea: { cityFr: 'Médéa', countryFr: 'Algérie', cityEn: 'Medea', countryEn: 'Algeria' },
+  sidibelabbes: { cityFr: 'Sidi Bel Abbès', countryFr: 'Algérie', cityEn: 'Sidi Bel Abbes', countryEn: 'Algeria' },
+  mostaganem: { cityFr: 'Mostaganem', countryFr: 'Algérie', cityEn: 'Mostaganem', countryEn: 'Algeria' },
+  skikda: { cityFr: 'Skikda', countryFr: 'Algérie', cityEn: 'Skikda', countryEn: 'Algeria' },
+  msila: { cityFr: "M'Sila", countryFr: 'Algérie', cityEn: "M'Sila", countryEn: 'Algeria' },
+  bba: { cityFr: 'Bordj Bou Arréridj', countryFr: 'Algérie', cityEn: 'Bordj Bou Arreridj', countryEn: 'Algeria' },
+  eloued: { cityFr: 'El Oued', countryFr: 'Algérie', cityEn: 'El Oued', countryEn: 'Algeria' },
+  bechar: { cityFr: 'Béchar', countryFr: 'Algérie', cityEn: 'Bechar', countryEn: 'Algeria' },
+  tiaret: { cityFr: 'Tiaret', countryFr: 'Algérie', cityEn: 'Tiaret', countryEn: 'Algeria' },
+  laghouat: { cityFr: 'Laghouat', countryFr: 'Algérie', cityEn: 'Laghouat', countryEn: 'Algeria' },
+  boumerdes: { cityFr: 'Boumerdès', countryFr: 'Algérie', cityEn: 'Boumerdes', countryEn: 'Algeria' },
+  tipaza: { cityFr: 'Tipaza', countryFr: 'Algérie', cityEn: 'Tipaza', countryEn: 'Algeria' },
 
   tunis: { cityFr: 'Tunis', countryFr: 'Tunisie', cityEn: 'Tunis', countryEn: 'Tunisia' },
   sfax: { cityFr: 'Sfax', countryFr: 'Tunisie', cityEn: 'Sfax', countryEn: 'Tunisia' },
+  sousse: { cityFr: 'Sousse', countryFr: 'Tunisie', cityEn: 'Sousse', countryEn: 'Tunisia' },
+  kairouan: { cityFr: 'Kairouan', countryFr: 'Tunisie', cityEn: 'Kairouan', countryEn: 'Tunisia' },
   rabat: { cityFr: 'Rabat', countryFr: 'Maroc', cityEn: 'Rabat', countryEn: 'Morocco' },
   casablanca: { cityFr: 'Casablanca', countryFr: 'Maroc', cityEn: 'Casablanca', countryEn: 'Morocco' },
   marrakech: { cityFr: 'Marrakech', countryFr: 'Maroc', cityEn: 'Marrakesh', countryEn: 'Morocco' },
   fes: { cityFr: 'Fès', countryFr: 'Maroc', cityEn: 'Fez', countryEn: 'Morocco' },
   tangier: { cityFr: 'Tanger', countryFr: 'Maroc', cityEn: 'Tangier', countryEn: 'Morocco' },
+  agadir: { cityFr: 'Agadir', countryFr: 'Maroc', cityEn: 'Agadir', countryEn: 'Morocco' },
+  oujda: { cityFr: 'Oujda', countryFr: 'Maroc', cityEn: 'Oujda', countryEn: 'Morocco' },
   tripoli: { cityFr: 'Tripoli', countryFr: 'Libye', cityEn: 'Tripoli', countryEn: 'Libya' },
   nouakchott: { cityFr: 'Nouakchott', countryFr: 'Mauritanie', cityEn: 'Nouakchott', countryEn: 'Mauritania' },
 
@@ -56,6 +76,7 @@ export const WORLD_CITY_I18N: Record<string, CityI18nEntry> = {
   jerusalem: { cityFr: 'Jérusalem (Al-Qods)', countryFr: 'Palestine', cityEn: 'Jerusalem (Al-Quds)', countryEn: 'Palestine' },
   gaza: { cityFr: 'Gaza', countryFr: 'Palestine', cityEn: 'Gaza', countryEn: 'Palestine' },
   amman: { cityFr: 'Amman', countryFr: 'Jordanie', cityEn: 'Amman', countryEn: 'Jordan' },
+  irbid: { cityFr: 'Irbid', countryFr: 'Jordanie', cityEn: 'Irbid', countryEn: 'Jordan' },
   beirut: { cityFr: 'Beyrouth', countryFr: 'Liban', cityEn: 'Beirut', countryEn: 'Lebanon' },
   damascus: { cityFr: 'Damas', countryFr: 'Syrie', cityEn: 'Damascus', countryEn: 'Syria' },
   baghdad: { cityFr: 'Bagdad', countryFr: 'Irak', cityEn: 'Baghdad', countryEn: 'Iraq' },
@@ -88,11 +109,29 @@ export const WORLD_CITY_I18N: Record<string, CityI18nEntry> = {
   sydney: { cityFr: 'Sydney', countryFr: 'Australie', cityEn: 'Sydney', countryEn: 'Australia' },
 };
 
+function haversineDistanceKm(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad;
+  const dLon = (lon2 - lon1) * rad;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * rad) *
+      Math.cos(lat2 * rad) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  return 6371 * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a))));
+}
+
 export function getLocalizedCityPreset(
   city: WorldCityPreset,
   locale: AppLocale
 ): { cityName: string; countryName: string } {
-  if (locale === 'ar') {
+  if (locale === 'ar' || locale === 'ur') {
     return { cityName: city.cityAr, countryName: city.countryAr };
   }
   const entry = WORLD_CITY_I18N[city.id];
@@ -109,19 +148,46 @@ export function getLocalizedLocationDisplay(
   allCities: WorldCityPreset[],
   locale: AppLocale
 ): { cityName: string; countryName: string } {
-  if (locale === 'ar') {
+  if (locale === 'ar' || locale === 'ur') {
     return { cityName: loc.cityAr, countryName: loc.countryAr };
   }
   if (locale === 'fr' && loc.cityFr) {
-    return { cityName: loc.cityFr, countryName: loc.countryFr || loc.countryAr };
+    return { cityName: loc.cityFr, countryName: loc.countryFr || loc.countryEn || loc.countryAr };
   }
-  if (locale === 'en' && loc.cityEn) {
+  if (locale !== 'fr' && loc.cityEn) {
     return { cityName: loc.cityEn, countryName: loc.countryEn || loc.countryAr };
   }
-  // Match closest city preset when near (<= 35 km) or same Arabic name
+  // Match exact Arabic city name first
   const byName = allCities.find((c) => c.cityAr === loc.cityAr);
   if (byName) {
     return getLocalizedCityPreset(byName, locale);
+  }
+  // Proximity matching fallback when within <= 35 km of a known city preset
+  if (
+    Number.isFinite(loc.latitude) &&
+    Number.isFinite(loc.longitude) &&
+    allCities.length > 0
+  ) {
+    let nearest: WorldCityPreset | null = null;
+    let minKm = Infinity;
+    for (const city of allCities) {
+      const km = haversineDistanceKm(
+        loc.latitude,
+        loc.longitude,
+        city.latitude,
+        city.longitude
+      );
+      if (km < minKm) {
+        minKm = km;
+        nearest = city;
+      }
+    }
+    if (nearest && minKm <= 35) {
+      return getLocalizedCityPreset(nearest, locale);
+    }
+  }
+  if (loc.cityEn) {
+    return { cityName: loc.cityEn, countryName: loc.countryEn || loc.countryAr };
   }
   return { cityName: loc.cityAr, countryName: loc.countryAr };
 }

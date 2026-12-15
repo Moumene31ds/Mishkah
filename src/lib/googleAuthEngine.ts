@@ -303,8 +303,18 @@ export function subscribeGoogleAuthState(
     return () => {};
   }
 
-  // Complete any pending redirect auth seamlessly
-  void getRedirectResult(clients.auth).catch(() => null);
+  // Complete any pending redirect auth seamlessly and surface errors if redirect failed
+  void getRedirectResult(clients.auth).catch((err: unknown) => {
+    const code = String((err as { code?: string })?.code || '');
+    if (code && typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new CustomEvent('mishkah-google-auth-error', { detail: { code } }));
+      } catch {
+        // Ignore event dispatch errors
+      }
+    }
+    return null;
+  });
 
   return onAuthStateChanged(clients.auth, (fbUser) => {
     const mapped = mapFirebaseUserToGoogleUser(fbUser);
@@ -409,7 +419,7 @@ function buildGoogleProvider(locale: AppLocale, forceAccountPicker: boolean): Go
   provider.addScope('email');
   provider.addScope('profile');
   provider.setCustomParameters({
-    prompt: forceAccountPicker ? 'select_account' : 'select_account',
+    ...(forceAccountPicker ? { prompt: 'select_account' } : {}),
     hl: locale,
   });
   return provider;
@@ -531,8 +541,16 @@ export async function signInWithGooglePro(params: {
       } catch (linkErr: unknown) {
         const code = String((linkErr as { code?: string })?.code || '');
         if (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use') {
-          const res = await signInWithPopup(clients.auth, provider);
-          finalUser = res.user;
+          const existingCred = GoogleAuthProvider.credentialFromError(
+            linkErr as Parameters<typeof GoogleAuthProvider.credentialFromError>[0]
+          );
+          if (existingCred) {
+            const res = await signInWithCredential(clients.auth, existingCred);
+            finalUser = res.user;
+          } else {
+            const res = await signInWithPopup(clients.auth, provider);
+            finalUser = res.user;
+          }
         } else {
           throw linkErr;
         }
@@ -659,13 +677,13 @@ export async function syncUserProfileToCloud(params: {
 
     const profilePayload: CloudUserProfileDoc = {
       uid,
-      email: params.user.email.slice(0, 160),
+      email: (params.user.email || '').slice(0, 160),
       displayName: (params.user.displayName || 'مستخدم مِشكاة').slice(0, 80),
-      photoURL: params.user.photoURL.slice(0, 512),
+      photoURL: (params.user.photoURL || '').slice(0, 512),
       provider: 'google.com',
       createdAt,
       updatedAt: now,
-      lastDeviceLabel: params.deviceLabel.slice(0, 80),
+      lastDeviceLabel: (params.deviceLabel || 'Mishkah Device').slice(0, 80),
       preferences: safePrefs,
       spiritualStats: safeStats,
     };
@@ -674,10 +692,10 @@ export async function syncUserProfileToCloud(params: {
 
     const devicePayload: SyncedDeviceRecord = {
       deviceId,
-      label: params.deviceLabel.slice(0, 80),
+      label: (params.deviceLabel || 'Mishkah Device').slice(0, 80),
       platform: params.devicePlatform,
       isFoldable: Boolean(params.isFoldable),
-      posture: params.posture.slice(0, 32),
+      posture: (params.posture || '').slice(0, 32),
       lastSeen: now,
     };
     await setDoc(deviceRef, devicePayload, { merge: true });
@@ -729,7 +747,7 @@ export async function uploadEncryptedVaultToCloud(passphrase: string): Promise<{
   if (!clients || !clients.auth.currentUser || clients.auth.currentUser.isAnonymous) {
     return { ok: false, error: 'not_authenticated' };
   }
-  if (!passphrase || passphrase.length < 6) {
+  if (!passphrase || passphrase.trim().length < 6) {
     return { ok: false, error: 'passphrase_too_short' };
   }
 
@@ -810,34 +828,40 @@ export async function deleteCloudProfileAndSignOut(locale: AppLocale): Promise<{
   const uid = user.uid;
 
   try {
-    // Delete devices first, then profile doc, then Firebase user (reauth if required)
-    const devSnap = await getDocs(
-      query(collection(clients.db, 'user_profiles', uid, 'devices'), limit(20))
-    );
-    await Promise.all(devSnap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+    // 1. Ensure recent authentication BEFORE deleting any cloud data so cancellation never destroys user vault
+    const tokenRes = await user.getIdTokenResult(false).catch(() => null);
+    const authTimeMs = tokenRes?.authTime ? Date.parse(tokenRes.authTime) : 0;
+    const isRecentAuth = Number.isFinite(authTimeMs) && Date.now() - authTimeMs < 4 * 60_000;
+    if (!isRecentAuth && !user.isAnonymous) {
+      if (isCapacitorNative() && getNativePlatform() === 'android') {
+        const clientId = await getConfiguredGoogleWebClientId();
+        const re = await invokeNativeAndroidGoogleSignIn(clientId, true);
+        if (!re.ok || !re.idToken) {
+          return { ok: false, error: re.error || 'reauth_cancelled' };
+        }
+        await reauthenticateWithCredential(user, GoogleAuthProvider.credential(re.idToken));
+      } else {
+        await reauthenticateWithPopup(user, buildGoogleProvider(locale, true));
+      }
+    }
+
+    // 2. Delete all synced devices in bounded batches, then profile doc
+    for (let batchIdx = 0; batchIdx < 10; batchIdx += 1) {
+      const devSnap = await getDocs(
+        query(collection(clients.db, 'user_profiles', uid, 'devices'), limit(20))
+      );
+      if (devSnap.empty) break;
+      await Promise.all(devSnap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+      if (devSnap.size < 20) break;
+    }
     await deleteDoc(doc(clients.db, 'user_profiles', uid)).catch(() => {});
 
+    // 3. Delete Firebase user account and sign out native Google bridge
+    await deleteUser(user);
     try {
-      await deleteUser(user);
-    } catch (err: unknown) {
-      const code = String((err as { code?: string })?.code || '');
-      if (code === 'auth/requires-recent-login') {
-        if (isCapacitorNative() && getNativePlatform() === 'android') {
-          const clientId = await getConfiguredGoogleWebClientId();
-          const re = await invokeNativeAndroidGoogleSignIn(clientId, true);
-          if (re.ok && re.idToken) {
-            await reauthenticateWithCredential(user, GoogleAuthProvider.credential(re.idToken));
-            await deleteUser(user);
-          } else {
-            throw err;
-          }
-        } else {
-          await reauthenticateWithPopup(user, buildGoogleProvider(locale, true));
-          await deleteUser(user);
-        }
-      } else {
-        throw err;
-      }
+      getNativeGoogleBridge()?.signOutGoogleNative?.();
+    } catch {
+      // Ignore native sign out errors
     }
     cacheGoogleUser(null);
     return { ok: true };

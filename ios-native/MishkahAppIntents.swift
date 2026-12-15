@@ -121,7 +121,7 @@ public struct ResumeLastQuranAyahIntent: AppIntent {
 
     public init() {}
 
-    public func perform() async throws -> some IntentResult & OpensIntent {
+    public func perform() async throws -> some IntentResult {
         let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
         ud.set("play-last-ayah", forKey: "mishkah_pending_action")
         ud.set("quran", forKey: "mishkah_pending_sheet")
@@ -136,7 +136,7 @@ public struct OpenMishkahQuranIntent: AppIntent {
 
     public init() {}
 
-    public func perform() async throws -> some IntentResult & OpensIntent {
+    public func perform() async throws -> some IntentResult {
         let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
         ud.set("quran", forKey: "mishkah_pending_sheet")
         return .result()
@@ -150,7 +150,7 @@ public struct OpenMishkahQiblaIntent: AppIntent {
 
     public init() {}
 
-    public func perform() async throws -> some IntentResult & OpensIntent {
+    public func perform() async throws -> some IntentResult {
         let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
         ud.set("qibla", forKey: "mishkah_pending_sheet")
         return .result()
@@ -165,7 +165,7 @@ public struct OpenMishkahStandByIntent: AppIntent {
 
     public init() {}
 
-    public func perform() async throws -> some IntentResult & OpensIntent {
+    public func perform() async throws -> some IntentResult {
         let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
         ud.set("standby", forKey: "mishkah_pending_sheet")
         return .result()
@@ -179,7 +179,7 @@ public struct OpenMishkahMajlisIntent: AppIntent {
 
     public init() {}
 
-    public func perform() async throws -> some IntentResult & OpensIntent {
+    public func perform() async throws -> some IntentResult {
         let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
         ud.set("majlis", forKey: "mishkah_pending_sheet")
         return .result()

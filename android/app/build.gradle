@@ -13,8 +13,8 @@ android {
         applicationId "app.mishkah.spiritual"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 703
-        versionName "7.0.3"
+        versionCode 710
+        versionName "7.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,14 +22,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures {
+        buildConfig true
+    }
     signingConfigs {
         release {
-            if (keystorePropsFile.exists()) {
-                storeFile file(keystoreProps.getProperty('storeFile'))
-                storePassword keystoreProps.getProperty('storePassword')
-                keyAlias keystoreProps.getProperty('keyAlias')
-                keyPassword keystoreProps.getProperty('keyPassword')
-                enableV1Signing true
+            def ksStoreFile = keystoreProps.getProperty('storeFile')
+            def ksStorePassword = keystoreProps.getProperty('storePassword')
+            def ksKeyAlias = keystoreProps.getProperty('keyAlias')
+            def ksKeyPassword = keystoreProps.getProperty('keyPassword')
+            if (keystorePropsFile.exists() && ksStoreFile && ksStorePassword && ksKeyAlias && ksKeyPassword) {
+                storeFile file(ksStoreFile)
+                storePassword ksStorePassword
+                keyAlias ksKeyAlias
+                keyPassword ksKeyPassword
+                enableV1Signing false
                 enableV2Signing true
                 enableV3Signing true
             }
@@ -40,8 +47,8 @@ android {
             // Use incremental D8 release dexing + release keystore signing so <4GB RAM hosts build reliably without R8 OOM/swap stalls
             minifyEnabled false
             shrinkResources false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-            if (keystorePropsFile.exists()) {
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keystorePropsFile.exists() && keystoreProps.getProperty('storeFile')) {
                 signingConfig signingConfigs.release
             }
         }

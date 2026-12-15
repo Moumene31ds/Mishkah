@@ -167,11 +167,13 @@ export interface PrayerScheduleSnapshot {
     longitude: number;
     cityAr: string;
     timeZone?: string;
+    altitudeMeters?: number | null;
   };
   method: CalculationMethodId;
   madhab: MadhabId;
   highLatitudeRule: HighLatitudeRuleId;
   adjustments: PrayerMinuteAdjustments;
+  precisionConfig?: Partial<PrayerPrecisionConfig>;
   prayers: {
     fajr: Date;
     sunrise: Date;
@@ -572,7 +574,8 @@ export function getCalculationParameters(
 }
 
 export function formatCountdown(ms: number): string {
-  const safe = Math.max(0, Math.floor(ms / 1000));
+  if (!Number.isFinite(ms)) return '--:--:--';
+  const safe = Math.max(0, Math.ceil(ms / 1000));
   const hours = Math.floor(safe / 3600);
   const mins = Math.floor((safe % 3600) / 60);
   const secs = safe % 60;
@@ -719,8 +722,10 @@ export function computeSolarPrecisionTelemetry(
 
   // Standard horizon refraction is 34 arcmin at 1010 hPa, 10°C.
   // Bennett's pressure/temperature correction factor: (P / 1010) * (283 / (273 + T))
-  const safePressure = Math.max(650, Math.min(1080, Number(options?.pressureHpa ?? 1010)));
-  const safeTemp = Math.max(-40, Math.min(60, Number(options?.temperatureC ?? 15)));
+  const rawPressure = Number(options?.pressureHpa);
+  const rawTemp = Number(options?.temperatureC);
+  const safePressure = Math.max(650, Math.min(1080, Number.isFinite(rawPressure) ? rawPressure : 1010));
+  const safeTemp = Math.max(-40, Math.min(60, Number.isFinite(rawTemp) ? rawTemp : 15));
   const refractionArcmin = options?.useAtmosphericRefraction
     ? 34.0 * (safePressure / 1010) * (283 / (273 + safeTemp))
     : 34.0;
@@ -818,13 +823,15 @@ function refinePrayerTimesWithPrecision(
 
   if (mode === 'sharia_precaution') {
     // Precautionary Sharia rounding:
-    // - Fajr & Sunrise rounded down/nearest so Imsak & prohibited sunrise window are never entered late
-    // - Dhuhr, Asr, Maghrib, Isha ceiled to next minute if >5s fraction remains so Adhan/Iftar never precedes true entry
-    const safeFloor = (ms: number) => new Date(Math.floor((ms + 10_000) / 60_000) * 60_000);
-    const safeCeil = (ms: number) => new Date(Math.ceil((ms - 5_000) / 60_000) * 60_000);
+    // - Fajr & Sunrise floored to full minute so Imsak & prohibited sunrise window are never entered late
+    // - Dhuhr, Asr, Maghrib, Isha ceiled to next minute so Adhan/Iftar never precedes true astronomical entry
+    const safeFloor = (ms: number) =>
+      Number.isFinite(ms) ? new Date(Math.floor(ms / 60_000) * 60_000) : new Date(NaN);
+    const safeCeil = (ms: number) =>
+      Number.isFinite(ms) ? new Date(Math.ceil(ms / 60_000) * 60_000) : new Date(NaN);
     return {
       fajr: safeFloor(raw.fajr),
-      sunrise: new Date(Math.floor(raw.sunrise / 60_000) * 60_000),
+      sunrise: safeFloor(raw.sunrise),
       dhuhr: safeCeil(raw.dhuhr),
       asr: safeCeil(raw.asr),
       maghrib: safeCeil(raw.maghrib),
@@ -914,8 +921,14 @@ export function computeMoonAstronomy(date: Date, lat: number, lon: number): Moon
     Math.cos(lonMoon)
   );
   const dec = Math.asin(
-    Math.sin(latMoon) * Math.cos(obliquity) +
-      Math.cos(latMoon) * Math.sin(obliquity) * Math.sin(lonMoon)
+    Math.max(
+      -1,
+      Math.min(
+        1,
+        Math.sin(latMoon) * Math.cos(obliquity) +
+          Math.cos(latMoon) * Math.sin(obliquity) * Math.sin(lonMoon)
+      )
+    )
   );
 
   const gmst = (280.16 + 360.9856235 * d) * rad;
@@ -924,7 +937,10 @@ export function computeMoonAstronomy(date: Date, lat: number, lon: number): Moon
   const latRad = lat * rad;
 
   const altitude = Math.asin(
-    Math.sin(latRad) * Math.sin(dec) + Math.cos(latRad) * Math.cos(dec) * Math.cos(ha)
+    Math.max(
+      -1,
+      Math.min(1, Math.sin(latRad) * Math.sin(dec) + Math.cos(latRad) * Math.cos(dec) * Math.cos(ha))
+    )
   );
   const azimuth = Math.atan2(
     Math.sin(ha),
@@ -1254,14 +1270,25 @@ export function computeJumuahWindows(
 
 export function computePrayerEndTimes(
   prayers: Pick<PrayerTimes, 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha'>,
-  middleOfTheNight: Date
+  middleOfTheNight: Date,
+  tomorrowFajr?: Date
 ): Record<'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', Date> {
+  const ishaMs = prayers.isha.getTime();
+  const midMs = middleOfTheNight.getTime();
+  const safeIshaEnd =
+    Number.isFinite(midMs) && (!Number.isFinite(ishaMs) || midMs > ishaMs)
+      ? middleOfTheNight
+      : tomorrowFajr && Number.isFinite(tomorrowFajr.getTime())
+        ? tomorrowFajr
+        : Number.isFinite(ishaMs)
+          ? new Date(ishaMs + 60 * 60_000)
+          : middleOfTheNight;
   return {
     fajr: prayers.sunrise,
     dhuhr: prayers.asr,
     asr: prayers.maghrib,
     maghrib: prayers.isha,
-    isha: middleOfTheNight,
+    isha: safeIshaEnd,
   };
 }
 
@@ -1763,13 +1790,27 @@ export function computePrayerSnapshot(options: {
   tomorrowTimes.maghrib = tRefined.maghrib;
   tomorrowTimes.isha = tRefined.isha;
 
-  // Active Night SunnahTimes: if before Fajr, the night started at yesterday's Maghrib and ends at today's Fajr
-  const isBeforeTodayFajr = now.getTime() < todayTimes.fajr.getTime();
-  const activeSunnah = isBeforeTodayFajr
-    ? new SunnahTimes(yesterdayTimes)
-    : new SunnahTimes(todayTimes);
+  // Active Night SunnahTimes computed directly from refined nightStart & nightEnd so they honor precision & exact_seconds
+  const isBeforeTodayFajr =
+    Number.isFinite(todayTimes.fajr.getTime()) && now.getTime() < todayTimes.fajr.getTime();
   const nightStart = isBeforeTodayFajr ? yesterdayTimes.maghrib : todayTimes.maghrib;
   const nightEnd = isBeforeTodayFajr ? todayTimes.fajr : tomorrowTimes.fajr;
+  const roundNightMark = (ms: number): Date => {
+    if (!Number.isFinite(ms)) return new Date(NaN);
+    if (precision.roundingMode === 'exact_seconds') return new Date(Math.round(ms / 1000) * 1000);
+    return new Date(Math.round(ms / 60_000) * 60_000);
+  };
+  const nightDurationMs = nightEnd.getTime() - nightStart.getTime();
+  const fallbackSunnah = isBeforeTodayFajr
+    ? new SunnahTimes(yesterdayTimes)
+    : new SunnahTimes(todayTimes);
+  const activeSunnah =
+    Number.isFinite(nightDurationMs) && nightDurationMs > 0
+      ? ({
+          middleOfTheNight: roundNightMark(nightStart.getTime() + nightDurationMs / 2),
+          lastThirdOfTheNight: roundNightMark(nightStart.getTime() + (nightDurationMs * 2) / 3),
+        } as SunnahTimes)
+      : fallbackSunnah;
 
   const entries: PrayerEntry[] = [
     { key: 'fajr', nameAr: 'الفجر', time: todayTimes.fajr, formattedTime: formatClockAr(todayTimes.fajr, timeZone, showSeconds) },
@@ -1781,13 +1822,27 @@ export function computePrayerSnapshot(options: {
   ];
 
   // Determine exact next prayer & interval progress for fluid level
+  // Check yesterday's post-midnight Maghrib/Isha FIRST (critical for summer high latitudes like Paris/London/Reykjavik)
+  const nowMs = now.getTime();
+  const yMaghribMs = yesterdayTimes.maghrib.getTime();
+  const yIshaMs = yesterdayTimes.isha.getTime();
   const nextAdhanPrayer = todayTimes.nextPrayer(now);
   let nextKey = 'fajr';
   let nextNameAr = 'الفجر';
   let nextTime = tomorrowTimes.fajr;
   let prevTime = todayTimes.isha;
 
-  if (nextAdhanPrayer === Prayer.Fajr) {
+  if (Number.isFinite(yMaghribMs) && yMaghribMs > nowMs) {
+    nextKey = 'maghrib';
+    nextNameAr = 'المغرب';
+    nextTime = yesterdayTimes.maghrib;
+    prevTime = yesterdayTimes.asr;
+  } else if (Number.isFinite(yIshaMs) && yIshaMs > nowMs) {
+    nextKey = 'isha';
+    nextNameAr = 'العشاء';
+    nextTime = yesterdayTimes.isha;
+    prevTime = yesterdayTimes.maghrib;
+  } else if (nextAdhanPrayer === Prayer.Fajr) {
     nextKey = 'fajr';
     nextNameAr = 'الفجر';
     nextTime = todayTimes.fajr;
@@ -1824,13 +1879,22 @@ export function computePrayerSnapshot(options: {
     prevTime = todayTimes.isha;
   }
 
-  const remainingMs = Math.max(0, nextTime.getTime() - now.getTime());
-  const totalSpanMs = Math.max(1, nextTime.getTime() - prevTime.getTime());
-  const progressRatio = Math.max(0.05, Math.min(0.97, 1 - remainingMs / totalSpanMs));
+  const nextTimeMs = nextTime.getTime();
+  const prevTimeMs = prevTime.getTime();
+  const remainingMs = Number.isFinite(nextTimeMs) ? Math.max(0, nextTimeMs - nowMs) : NaN;
+  const totalSpanMs =
+    Number.isFinite(nextTimeMs) && Number.isFinite(prevTimeMs)
+      ? Math.max(1, nextTimeMs - prevTimeMs)
+      : NaN;
+  const progressRatio =
+    Number.isFinite(remainingMs) && Number.isFinite(totalSpanMs)
+      ? Math.max(0.05, Math.min(0.97, 1 - remainingMs / totalSpanMs))
+      : 0.5;
 
   // Align weekday anchor with post-Maghrib rollover so Monday/Thursday fasting & Laylat al-Qadr match tonight/tomorrow's fast
   const isNightWindow =
-    now.getTime() >= todayTimes.maghrib.getTime() || now.getTime() < todayTimes.fajr.getTime();
+    (Number.isFinite(todayTimes.maghrib.getTime()) && nowMs >= todayTimes.maghrib.getTime()) ||
+    (Number.isFinite(todayTimes.fajr.getTime()) && nowMs < todayTimes.fajr.getTime());
   const occasionAnchor = new Date(
     localCal.year,
     localCal.month - 1,
@@ -1843,21 +1907,40 @@ export function computePrayerSnapshot(options: {
   const isFastingOccasion =
     Boolean(options.customFastingActive) || occasions.some((o) => o.isFastingRecommended);
   const isFastingWindow =
-    now.getTime() >= todayTimes.fajr.getTime() && now.getTime() < todayTimes.maghrib.getTime();
+    Number.isFinite(todayTimes.fajr.getTime()) &&
+    Number.isFinite(todayTimes.maghrib.getTime()) &&
+    nowMs >= todayTimes.fajr.getTime() &&
+    nowMs < todayTimes.maghrib.getTime();
   const fastingTarget = isFastingWindow
     ? todayTimes.maghrib
-    : nextTime.getTime() <= todayTimes.fajr.getTime()
+    : Number.isFinite(nextTimeMs) && Number.isFinite(todayTimes.fajr.getTime()) && nextTimeMs <= todayTimes.fajr.getTime()
     ? todayTimes.fajr
     : tomorrowTimes.fajr;
-  const fastingRemainingMs = Math.max(0, fastingTarget.getTime() - now.getTime());
+  const fastingRemainingMs = Number.isFinite(fastingTarget.getTime())
+    ? Math.max(0, fastingTarget.getTime() - nowMs)
+    : 0;
 
   const naturalPhase = determinePrayerPhase(now, todayTimes, activeSunnah);
   const phase = options.phaseOverride || naturalPhase;
-  const palette = CIRCADIAN_PALETTES[phase];
+  const palette = CIRCADIAN_PALETTES[phase] || CIRCADIAN_PALETTES[naturalPhase] || CIRCADIAN_PALETTES.isha;
 
   const solarElevationDeg = computeSolarElevationDeg(now, options.latitude, options.longitude);
   const moon = computeMoonAstronomy(now, options.latitude, options.longitude);
-  const qiblaBearing = Number(Qibla(coordinates).toFixed(1));
+  let qiblaBearing = 0;
+  if (Number.isFinite(options.latitude) && Number.isFinite(options.longitude)) {
+    const dLatKaaba = Math.abs(options.latitude - 21.4225241);
+    const dLonKaaba = Math.abs(options.longitude - 39.8261818);
+    if (dLatKaaba < 0.001 && dLonKaaba < 0.001) {
+      qiblaBearing = 0;
+    } else if (options.latitude >= 89.999) {
+      qiblaBearing = 180;
+    } else if (options.latitude <= -89.999) {
+      qiblaBearing = 0;
+    } else {
+      const rawQibla = Qibla(coordinates);
+      qiblaBearing = Number.isFinite(rawQibla) ? Number(rawQibla.toFixed(1)) : 0;
+    }
+  }
 
   return {
     timestamp: now.getTime(),
@@ -1866,11 +1949,13 @@ export function computePrayerSnapshot(options: {
       longitude: options.longitude,
       cityAr: options.cityAr,
       timeZone,
+      altitudeMeters: options.altitudeMeters,
     },
     method: options.method,
     madhab: options.madhab,
     highLatitudeRule: resolvedHighLat,
     adjustments: resolvedAdjustments,
+    precisionConfig: options.precisionConfig,
     prayers: {
       fajr: todayTimes.fajr,
       sunrise: todayTimes.sunrise,
@@ -1992,12 +2077,24 @@ export function generateMonthlyPrayerSchedule(
       isRamadan: hIsha.hm === 9,
       customFajrAngle: precision.customFajrAngle,
       customIshaAngle: precision.customIshaAngle,
+      shafaqRule: precision.shafaqRule,
+      polarResolution: precision.polarResolution,
       unrounded: true,
     });
     const rawTimes = new PrayerTimes(coordinates, d, params);
-    const shiftSec = precision.useElevationDip
-      ? computeSolarPrecisionTelemetry(d, latitude, effectiveElevation).elevationShiftSec
-      : 0;
+    const shiftSec =
+      precision.useElevationDip || precision.useAtmosphericRefraction
+        ? computeSolarPrecisionTelemetry(
+            d,
+            latitude,
+            precision.useElevationDip ? effectiveElevation : 0,
+            {
+              useAtmosphericRefraction: precision.useAtmosphericRefraction,
+              pressureHpa: precision.pressureHpa,
+              temperatureC: precision.temperatureC,
+            }
+          ).elevationShiftSec
+        : 0;
     const refined = refinePrayerTimesWithPrecision(
       rawTimes,
       precision.roundingMode,
@@ -2048,11 +2145,13 @@ export function refreshSnapshotTick(
   now: Date
 ): PrayerScheduleSnapshot | null {
   const nowMs = now.getTime();
+  const nextPrayerMs = base.nextPrayer.time.getTime();
   const baseCal = getCalendarPartsInTimeZone(new Date(base.timestamp), base.coordinates.timeZone);
   const nowCal = getCalendarPartsInTimeZone(now, base.coordinates.timeZone);
-  // Crossed next prayer, midnight boundary, or 60s elapsed -> trigger full astronomical recompute
+  // Crossed next prayer, unresolved polar NaN, midnight boundary, or 60s elapsed -> trigger full astronomical recompute
   if (
-    nowMs >= base.nextPrayer.time.getTime() ||
+    !Number.isFinite(nextPrayerMs) ||
+    nowMs >= nextPrayerMs ||
     Math.abs(nowMs - base.timestamp) >= 60_000 ||
     baseCal.day !== nowCal.day ||
     baseCal.month !== nowCal.month ||
@@ -2061,7 +2160,7 @@ export function refreshSnapshotTick(
     return null;
   }
 
-  const remainingMs = Math.max(0, base.nextPrayer.time.getTime() - nowMs);
+  const remainingMs = Math.max(0, nextPrayerMs - nowMs);
   const elapsedSinceBase = Math.max(0, nowMs - base.timestamp);
   const nextFastingMs = Math.max(0, base.ramadanFasting.remainingMs - elapsedSinceBase);
 

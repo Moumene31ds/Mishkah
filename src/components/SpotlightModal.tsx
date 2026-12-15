@@ -36,7 +36,8 @@ import { isCapacitorNative } from '@/lib/nativeBridge';
 import { useI18n } from '@/lib/i18n';
 
 export type SpotlightActionTarget =
-  | { kind: 'surah'; surahId: number }
+  | { kind: 'surah'; surahId: number; ayahNumber?: number }
+  | { kind: 'athkar'; category?: string }
   | { kind: 'hifz'; surahId?: number }
   | { kind: 'ai' }
   | { kind: 'hadith' }
@@ -94,8 +95,15 @@ export const SpotlightModal = React.memo(function SpotlightModal({
     if (!open) return;
     setActiveIndex(0);
     const timer = window.setTimeout(() => inputRef.current?.focus(), 40);
-    return () => window.clearTimeout(timer);
-  }, [open]);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -258,7 +266,8 @@ export const SpotlightModal = React.memo(function SpotlightModal({
       if (hay.includes(q)) out.push(cmd);
     }
 
-    // 2. Matching Surahs
+    // 2. Matching Surahs (capped at 4 so other categories stay visible)
+    let surahHits = 0;
     for (const s of ALL_SURAHS_META) {
       const hay = normalizeArabicForSearch(
         `سورة ${s.nameArabic} ${s.nameTranslit} ${s.id}`
@@ -276,11 +285,13 @@ export const SpotlightModal = React.memo(function SpotlightModal({
           icon: <BookOpen className="w-4 h-4 text-amber-300" />,
           target: { kind: 'surah', surahId: s.id },
         });
-        if (out.length >= 16) break;
+        surahHits += 1;
+        if (surahHits >= 4) break;
       }
     }
 
-    // 3. Matching Prophetic Hadiths
+    // 3. Matching Prophetic Hadiths (capped at 3)
+    let hadithHits = 0;
     for (const h of PROPHETIC_WISDOM_LIBRARY) {
       const loc = getLocalizedPropheticWisdom(h, locale);
       const hay = normalizeArabicForSearch(
@@ -295,10 +306,13 @@ export const SpotlightModal = React.memo(function SpotlightModal({
           icon: <BookHeart className="w-4 h-4 text-emerald-300" />,
           target: { kind: 'hadith' },
         });
+        hadithHits += 1;
+        if (hadithHits >= 3) break;
       }
     }
 
-    // 4. Matching Asma al-Husna & Adhkar
+    // 4. Matching Asma al-Husna & Adhkar (up to 3 each)
+    let asmaHits = 0;
     for (const a of ASMA_AL_HUSNA) {
       const locA = getLocalizedAsma(a, locale);
       const hay = normalizeArabicForSearch(`${a.nameAr} ${locA.meaning}`).toLowerCase();
@@ -311,10 +325,12 @@ export const SpotlightModal = React.memo(function SpotlightModal({
           icon: <Sparkles className="w-4 h-4 text-amber-200" />,
           target: { kind: 'asma' },
         });
-        break;
+        asmaHits += 1;
+        if (asmaHits >= 3) break;
       }
     }
 
+    let thikrHits = 0;
     for (const th of SEEDED_ATHKAR) {
       const locT = getLocalizedThikr(th, locale);
       const hay = normalizeArabicForSearch(`${th.title} ${th.arabicText} ${locT.title}`).toLowerCase();
@@ -325,13 +341,15 @@ export const SpotlightModal = React.memo(function SpotlightModal({
           title: locT.title,
           subtitle: th.arabicText.slice(0, 85),
           icon: <Sparkles className="w-4 h-4 text-teal-200" />,
-          target: { kind: 'surah', surahId: 1 },
+          target: { kind: 'athkar', category: th.category },
         });
-        break;
+        thikrHits += 1;
+        if (thikrHits >= 3) break;
       }
     }
 
-    // 5. Matching Seerah
+    // 5. Matching Seerah (up to 3)
+    let seerahHits = 0;
     for (const sr of SEERAH_TIMELINE) {
       const locS = getLocalizedSeerahItem(sr, locale);
       const hay = normalizeArabicForSearch(`${sr.titleAr} ${locS.title} ${locS.summary}`).toLowerCase();
@@ -344,7 +362,8 @@ export const SpotlightModal = React.memo(function SpotlightModal({
           icon: <History className="w-4 h-4 text-sky-300" />,
           target: { kind: 'seerah' },
         });
-        break;
+        seerahHits += 1;
+        if (seerahHits >= 3) break;
       }
     }
 
@@ -361,7 +380,7 @@ export const SpotlightModal = React.memo(function SpotlightModal({
           `Page ${vh.pageNumber} • Juz ${vh.juzNumber}`
         ),
         icon: <BookOpen className="w-4 h-4 text-emerald-200" />,
-        target: { kind: 'surah', surahId: vh.surahId },
+        target: { kind: 'surah', surahId: vh.surahId, ayahNumber: vh.ayahNumber },
       });
     }
 
@@ -387,7 +406,7 @@ export const SpotlightModal = React.memo(function SpotlightModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[75] flex items-start justify-center pt-6 sm:pt-16 px-3 mishkah-modal-backdrop"
+      className="fixed inset-0 z-[85] flex items-start justify-center pt-6 sm:pt-16 px-3 mishkah-modal-backdrop"
     >
       <div className="w-full max-w-2xl mishkah-sheet-enter">
         <LiquidGlassSurface
@@ -430,7 +449,10 @@ export const SpotlightModal = React.memo(function SpotlightModal({
             {query && (
               <button
                 type="button"
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('');
+                  setActiveIndex(0);
+                }}
                 className="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-white/75"
               >
                 {L('مسح', 'Effacer', 'Clear')}

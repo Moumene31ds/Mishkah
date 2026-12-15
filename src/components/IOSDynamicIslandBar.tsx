@@ -119,18 +119,30 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
     ? (schedule.nextPrayer.key as 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha')
     : 'dhuhr';
 
+  // Log the CURRENT prayer whose time has already entered (not the upcoming nextPrayer!)
   const trackablePrayerKey: FivePrayerKey =
-    validPrayerKey === 'sunrise' ? 'fajr' : validPrayerKey;
-
-  const nextPrayerLabel = getLocalizedPrayerName(validPrayerKey, locale);
-  const nextPrayerClock = mounted
-    ? formatClockAr(schedule.nextPrayer.time, schedule.coordinates.timeZone)
-    : '--:--';
+    schedule.phase === 'fajr' ||
+    schedule.phase === 'dhuhr' ||
+    schedule.phase === 'asr' ||
+    schedule.phase === 'maghrib' ||
+    schedule.phase === 'isha'
+      ? schedule.phase
+      : 'isha';
 
   const fastingActive = schedule.ramadanFasting.active;
   const fastingShortLabel = schedule.ramadanFasting.isFastingWindow
     ? L('الإفطار', 'Iftar', 'Iftar')
     : L('السحور', 'Souhour', 'Suhoor');
+
+  const activeTargetTime =
+    fastingActive && Number.isFinite(schedule.ramadanFasting.remainingMs)
+      ? new Date(schedule.timestamp + Math.max(0, schedule.ramadanFasting.remainingMs))
+      : schedule.nextPrayer.time;
+
+  const nextPrayerLabel = getLocalizedPrayerName(validPrayerKey, locale);
+  const nextPrayerClock = mounted
+    ? formatClockAr(activeTargetTime, schedule.coordinates.timeZone)
+    : '--:--';
 
   const progressRatio = isQuranPlaying
     ? Math.max(0.04, Math.min(1, liveAudio.quranProgress || 0))

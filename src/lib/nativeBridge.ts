@@ -220,8 +220,12 @@ export function registerAndroidBackHandler(onBack: () => boolean): () => void {
 
   void App.addListener('backButton', ({ canGoBack }) => {
     const handled = onBack();
-    if (!handled && !canGoBack) {
-      void App.exitApp();
+    if (!handled) {
+      if (canGoBack && typeof window !== 'undefined') {
+        window.history.back();
+      } else {
+        minimizeOrExitNativeApp();
+      }
     }
   })
     .then((listener) => {
@@ -275,9 +279,17 @@ export async function acquireScreenWakeLock(): Promise<boolean> {
     if (wakeLockSentinel && !wakeLockSentinel.released) {
       return true;
     }
-    wakeLockSentinel = await navigator.wakeLock.request('screen');
+    const acquired = await navigator.wakeLock.request('screen');
+    if (!wakeLockDesired) {
+      // releaseScreenWakeLock() was called while wakeLock.request was in flight
+      await acquired.release().catch(() => {});
+      return false;
+    }
+    wakeLockSentinel = acquired;
     wakeLockSentinel.addEventListener('release', () => {
-      wakeLockSentinel = null;
+      if (wakeLockSentinel === acquired) {
+        wakeLockSentinel = null;
+      }
     });
     return true;
   } catch {
@@ -441,26 +453,31 @@ export async function shareOrSaveTextFile(options: {
 
       await Share.share({
         title: options.title,
-        url: writeResult.uri,
+        files: [writeResult.uri],
         dialogTitle: options.title,
       });
       return 'native';
     } catch (err) {
       if (isUserCancelledShare(err)) return 'cancelled';
-      // Fallback to native MainActivity FileProvider JSON export when Capacitor Share/Filesystem throws
-      try {
-        const nativeOs = (
-          window as unknown as {
-            MishkahNativeOS?: {
-              exportJsonBackup?: (jsonContent: string, fileName: string) => boolean;
-            };
+      // Fallback to native MainActivity FileProvider JSON export only for JSON files
+      const isJsonFile =
+        mimeType.toLowerCase().includes('json') ||
+        options.fileName.toLowerCase().endsWith('.json');
+      if (isJsonFile) {
+        try {
+          const nativeOs = (
+            window as unknown as {
+              MishkahNativeOS?: {
+                exportJsonBackup?: (jsonContent: string, fileName: string) => boolean;
+              };
+            }
+          ).MishkahNativeOS;
+          if (nativeOs?.exportJsonBackup?.(options.content, options.fileName)) {
+            return 'native';
           }
-        ).MishkahNativeOS;
-        if (nativeOs?.exportJsonBackup?.(options.content, options.fileName)) {
-          return 'native';
+        } catch {
+          // Fall through to web share / download
         }
-      } catch {
-        // Fall through to web share / download
       }
     }
   }
@@ -490,7 +507,7 @@ export async function shareOrSaveTextFile(options: {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
   }
   return 'downloaded';
 }
@@ -502,7 +519,7 @@ export async function shareInviteLink(options: {
   title: string;
   text: string;
   url: string;
-}): Promise<'native' | 'webshare' | 'copied' | 'failed'> {
+}): Promise<'native' | 'webshare' | 'copied' | 'cancelled' | 'failed'> {
   if (isCapacitorNative()) {
     try {
       await Share.share({
@@ -513,7 +530,7 @@ export async function shareInviteLink(options: {
       });
       return 'native';
     } catch (err) {
-      if (isUserCancelledShare(err)) return 'failed';
+      if (isUserCancelledShare(err)) return 'cancelled';
       // Fall through to clipboard
     }
   }
@@ -527,7 +544,7 @@ export async function shareInviteLink(options: {
       });
       return 'webshare';
     } catch (err) {
-      if (isUserCancelledShare(err)) return 'failed';
+      if (isUserCancelledShare(err)) return 'cancelled';
       // Fall through to clipboard
     }
   }

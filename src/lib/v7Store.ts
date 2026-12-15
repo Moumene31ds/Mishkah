@@ -1,8 +1,10 @@
 'use client';
 
 /**
- * Mishkah v7.0 — Offline-First Persistence & Astronomical Cosmic Almanac Engine
+ * Mishkah v7.1 — Offline-First Persistence & Astronomical Cosmic Almanac Engine
  */
+
+import { safeToHijri } from '@/lib/prayerEngine';
 
 export interface WirdTaskItem {
   id: string;
@@ -96,12 +98,26 @@ export function getTodayKey(date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
 function readJson<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback;
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed === null || parsed === undefined) return fallback;
+    if (Array.isArray(fallback)) {
+      return (Array.isArray(parsed) ? parsed : fallback) as T;
+    }
+    if (isPlainObject(fallback)) {
+      if (!isPlainObject(parsed)) return fallback;
+      return { ...fallback, ...parsed } as T;
+    }
+    if (typeof parsed !== typeof fallback) return fallback;
+    return parsed as T;
   } catch {
     return fallback;
   }
@@ -117,21 +133,28 @@ function writeJson<T>(key: string, value: T): void {
 }
 
 export function loadWirdState(): WirdState {
-  return readJson<WirdState>(KEYS.wird, {
+  const raw = readJson<WirdState>(KEYS.wird, {
     tasks: DEFAULT_WIRD_TASKS,
     completionsByDate: {},
     streakDays: 0,
   });
+  return {
+    tasks: Array.isArray(raw.tasks) && raw.tasks.length > 0 ? raw.tasks : DEFAULT_WIRD_TASKS,
+    completionsByDate: isPlainObject(raw.completionsByDate) ? raw.completionsByDate : {},
+    streakDays: typeof raw.streakDays === 'number' && Number.isFinite(raw.streakDays) ? Math.max(0, Math.floor(raw.streakDays)) : 0,
+  };
 }
 
 export function saveWirdState(state: WirdState): WirdState {
-  // Compute current streak
+  const safeTasks = Array.isArray(state.tasks) && state.tasks.length > 0 ? state.tasks : DEFAULT_WIRD_TASKS;
+  const safeCompletions = isPlainObject(state.completionsByDate) ? state.completionsByDate : {};
+  // Compute current streak (up to 10 years = 3650 days)
   let streak = 0;
   const cursor = new Date();
-  for (let i = 0; i < 60; i += 1) {
+  for (let i = 0; i < 3650; i += 1) {
     const k = getTodayKey(cursor);
-    const done = state.completionsByDate[k] || [];
-    if (done.length >= Math.max(1, Math.ceil(state.tasks.length * 0.5))) {
+    const done = Array.isArray(safeCompletions[k]) ? safeCompletions[k] : [];
+    if (done.length >= Math.max(1, Math.ceil(safeTasks.length * 0.5))) {
       streak += 1;
       cursor.setDate(cursor.getDate() - 1);
     } else if (i === 0) {
@@ -140,13 +163,27 @@ export function saveWirdState(state: WirdState): WirdState {
       break;
     }
   }
-  const next = { ...state, streakDays: streak };
+  const next: WirdState = {
+    tasks: safeTasks,
+    completionsByDate: safeCompletions,
+    streakDays: streak,
+  };
   writeJson(KEYS.wird, next);
   return next;
 }
 
 export function loadChallengeProgress(): ChallengeProgressMap {
-  return readJson<ChallengeProgressMap>(KEYS.challenges, {});
+  const raw = readJson<ChallengeProgressMap>(KEYS.challenges, {});
+  const out: ChallengeProgressMap = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (isPlainObject(v) && Array.isArray(v.checkedDates)) {
+      out[k] = {
+        startedAt: typeof v.startedAt === 'string' ? v.startedAt : getTodayKey(),
+        checkedDates: v.checkedDates.filter((d): d is string => typeof d === 'string'),
+      };
+    }
+  }
+  return out;
 }
 
 export function saveChallengeProgress(map: ChallengeProgressMap): void {
@@ -154,13 +191,22 @@ export function saveChallengeProgress(map: ChallengeProgressMap): void {
 }
 
 export function loadAcademyProfile(): AcademyProfile {
-  return readJson<AcademyProfile>(KEYS.academy, {
+  const raw = readJson<AcademyProfile>(KEYS.academy, {
     xp: 0,
     bestStreak: 0,
     totalAnswered: 0,
     totalCorrect: 0,
     masteredLessons: [],
   });
+  return {
+    xp: typeof raw.xp === 'number' && Number.isFinite(raw.xp) ? Math.max(0, raw.xp) : 0,
+    bestStreak: typeof raw.bestStreak === 'number' && Number.isFinite(raw.bestStreak) ? Math.max(0, raw.bestStreak) : 0,
+    totalAnswered: typeof raw.totalAnswered === 'number' && Number.isFinite(raw.totalAnswered) ? Math.max(0, raw.totalAnswered) : 0,
+    totalCorrect: typeof raw.totalCorrect === 'number' && Number.isFinite(raw.totalCorrect) ? Math.max(0, raw.totalCorrect) : 0,
+    masteredLessons: Array.isArray(raw.masteredLessons)
+      ? raw.masteredLessons.filter((id): id is string => typeof id === 'string')
+      : [],
+  };
 }
 
 export function saveAcademyProfile(profile: AcademyProfile): void {
@@ -204,9 +250,10 @@ export function saveFavoriteDuaIds(ids: string[]): void {
  * Uses verified reference New Moon epoch (2000-01-06 18:14 UTC) & synodic month 29.53058867d.
  */
 export function getCosmicAlmanac(now = new Date()): CosmicAlmanacInfo {
+  const safeNow = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date();
   const SYNODIC_MONTH = 29.53058867;
   const EPOCH_MS = Date.UTC(2000, 0, 6, 18, 14, 0);
-  const diffDays = (now.getTime() - EPOCH_MS) / 86400000;
+  const diffDays = (safeNow.getTime() - EPOCH_MS) / 86400000;
   const lunarAgeDays = ((diffDays % SYNODIC_MONTH) + SYNODIC_MONTH) % SYNODIC_MONTH;
   const phaseRatio = lunarAgeDays / SYNODIC_MONTH;
   const illuminationPct = Math.round(((1 - Math.cos(phaseRatio * 2 * Math.PI)) / 2) * 100);
@@ -256,26 +303,55 @@ export function getCosmicAlmanac(now = new Date()): CosmicAlmanacInfo {
       ? Math.ceil(fullMoonAge - lunarAgeDays)
       : Math.ceil(SYNODIC_MONTH - lunarAgeDays + fullMoonAge);
   const daysToNewMoon = Math.max(1, Math.ceil(SYNODIC_MONTH - lunarAgeDays));
-  const hijriDayEstimate = Math.min(30, Math.max(1, Math.floor(lunarAgeDays) + 1));
-  const isWhiteDay = hijriDayEstimate >= 13 && hijriDayEstimate <= 15;
 
-  const dow = now.getDay(); // 0=Sun, 1=Mon, 4=Thu, 5=Fri
+  // Use accurate Hijri conversion (safeToHijri) to honor Islamic calendar rules
+  const hijri = safeToHijri(
+    safeNow.getFullYear(),
+    safeNow.getMonth() + 1,
+    safeNow.getDate()
+  );
+  const hijriDayEstimate = Math.min(30, Math.max(1, hijri.hd || Math.floor(lunarAgeDays) + 1));
+  const isEidAlFitr = hijri.hm === 10 && hijri.hd === 1;
+  const isEidAlAdhaOrTashreeq = hijri.hm === 12 && hijri.hd >= 10 && hijri.hd <= 13;
+  const isForbiddenFastingDay = isEidAlFitr || isEidAlAdhaOrTashreeq;
+  const isRamadan = hijri.hm === 9;
+
+  // 13th of Dhul-Hijjah is Tashreeq (forbidden to fast), and Ramadan is obligatory (not voluntary Sunnah)
+  const isWhiteDay =
+    !isForbiddenFastingDay &&
+    !isRamadan &&
+    hijriDayEstimate >= 13 &&
+    hijriDayEstimate <= 15;
+
+  const dow = safeNow.getDay(); // 0=Sun, 1=Mon, 4=Thu, 5=Fri
   const isMonOrThu = dow === 1 || dow === 4;
-  const isSunnahFastingDay = isWhiteDay || isMonOrThu;
-  const sunnahFastingLabelAr = isWhiteDay
-    ? 'اليوم من الأيام البيض المباركة (١٣–١٥ هجري)'
-    : dow === 1
-      ? 'اليوم الاثنين — تُعرض فيه الأعمال ويُسنّ صيامه'
-      : dow === 4
-        ? 'اليوم الخميس — تُعرض فيه الأعمال ويُسنّ صيامه'
-        : 'أقرب صيام سنة: الاثنين أو الخميس أو الأيام البيض';
-  const sunnahFastingLabelEn = isWhiteDay
-    ? 'Today is one of the blessed White Days (13–15 Hijri)'
-    : dow === 1
-      ? 'Monday Sunnah Fasting — Deeds are presented'
-      : dow === 4
-        ? 'Thursday Sunnah Fasting — Deeds are presented'
-        : 'Upcoming Sunnah Fast: Monday, Thursday, or White Days';
+  const isSunnahFastingDay = !isForbiddenFastingDay && !isRamadan && (isWhiteDay || isMonOrThu);
+
+  let sunnahFastingLabelAr: string;
+  let sunnahFastingLabelEn: string;
+  if (isForbiddenFastingDay) {
+    sunnahFastingLabelAr = isEidAlFitr
+      ? 'يوم عيد الفطر المبارك — يُحرّم صيامه وتُشرع فيه الفرحة والذكر'
+      : 'أيام عيد الأضحى والتشريق — أيام أكل وشرب وذكر لله ويُنهى عن صيامها';
+    sunnahFastingLabelEn = isEidAlFitr
+      ? 'Eid al-Fitr — Fasting is prohibited on this day of celebration'
+      : 'Eid al-Adha / Days of Tashreeq — Fasting is prohibited on these blessed days';
+  } else if (isRamadan) {
+    sunnahFastingLabelAr = 'شهر رمضان المبارك — صيام الفريضة';
+    sunnahFastingLabelEn = 'Blessed Month of Ramadan — Obligatory Fast';
+  } else if (isWhiteDay) {
+    sunnahFastingLabelAr = 'اليوم من الأيام البيض المباركة (١٣–١٥ هجري)';
+    sunnahFastingLabelEn = 'Today is one of the blessed White Days (13–15 Hijri)';
+  } else if (dow === 1) {
+    sunnahFastingLabelAr = 'اليوم الاثنين — تُعرض فيه الأعمال ويُسنّ صيامه';
+    sunnahFastingLabelEn = 'Monday Sunnah Fasting — Deeds are presented';
+  } else if (dow === 4) {
+    sunnahFastingLabelAr = 'اليوم الخميس — تُعرض فيه الأعمال ويُسنّ صيامه';
+    sunnahFastingLabelEn = 'Thursday Sunnah Fasting — Deeds are presented';
+  } else {
+    sunnahFastingLabelAr = 'أقرب صيام سنة: الاثنين أو الخميس أو الأيام البيض';
+    sunnahFastingLabelEn = 'Upcoming Sunnah Fast: Monday, Thursday, or White Days';
+  }
 
   return {
     lunarAgeDays,
@@ -341,11 +417,11 @@ export function computeWeeklyWrapped(): WeeklyWrappedStats {
             recentJournal.length
           ).toFixed(1)
         )
-      : 4.5;
+      : 0;
 
   const answeredDuasCount = duas.filter((d) => d.status === 'answered').length;
   const activeChallengeDays = Object.values(challenges).reduce(
-    (sum, c) => sum + c.checkedDates.length,
+    (sum, c) => sum + (Array.isArray(c?.checkedDates) ? c.checkedDates.length : 0),
     0
   );
   const rank = getAcademyRank(academy.xp);

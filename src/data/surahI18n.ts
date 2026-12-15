@@ -136,7 +136,11 @@ export function getLocalizedRevelation(
   place: 'makkah' | 'madinah',
   locale: AppLocale
 ): string {
+  if (locale === 'ar' || locale === 'ur') {
+    return place === 'makkah' ? 'مكية' : 'مدنية';
+  }
   if (locale === 'fr') return place === 'makkah' ? 'Mecquoise' : 'Médinoise';
-  if (locale === 'en') return place === 'makkah' ? 'Meccan' : 'Medinan';
-  return place === 'makkah' ? 'مكية' : 'مدنية';
+  if (locale === 'tr') return place === 'makkah' ? 'Mekkî' : 'Medenî';
+  if (locale === 'id') return place === 'makkah' ? 'Makkiyah' : 'Madaniyah';
+  return place === 'makkah' ? 'Meccan' : 'Medinan';
 }

@@ -8,6 +8,7 @@ import {
 } from '@/data/quranSeed';
 import { SEEDED_ATHKAR, ThikrItem } from '@/data/athkar';
 import type { DailyPrayerCacheRow } from '@/lib/prayerEngine';
+import { APP_VERSION } from '@/lib/appVersion';
 
 export interface CachedTadabburEntry {
   cacheKey: string; // e.g., "1:2" or "1:2:w3"
@@ -204,7 +205,8 @@ export async function bootstrapOfflineStore(): Promise<void> {
       await db.settings.put({ key: SEED_STAMP_KEY, value: 1 });
       settingsMemoryCache.set(SEED_STAMP_KEY, 1);
     } catch {
-      // IndexedDB disabled in private browsing fallback
+      // Reset cached promise so a transient IDB failure can retry later
+      bootstrapPromise = null;
     }
   })();
 
@@ -269,12 +271,44 @@ export async function getSettingsBatch<T extends Record<string, unknown>>(
 }
 
 export async function setSetting<T>(key: string, value: T): Promise<void> {
-  settingsMemoryCache.set(key, value);
-  if (!db) return;
+  if (!db) {
+    settingsMemoryCache.set(key, value);
+    return;
+  }
   try {
     await db.settings.put({ key, value });
+    settingsMemoryCache.set(key, value);
   } catch {
     // Ignore storage quota errors gracefully
+  }
+}
+
+async function updateSettingAtomic<T>(
+  key: string,
+  fallback: T,
+  updater: (current: T) => T
+): Promise<T> {
+  if (!db) {
+    const cur = settingsMemoryCache.has(key) ? (settingsMemoryCache.get(key) as T) : fallback;
+    const next = updater(cur);
+    settingsMemoryCache.set(key, next);
+    return next;
+  }
+  const database = db;
+  try {
+    return await database.transaction('rw', database.settings, async () => {
+      const row = await database.settings.get(key);
+      const cur = row ? (row.value as T) : fallback;
+      const next = updater(cur);
+      await database.settings.put({ key, value: next });
+      settingsMemoryCache.set(key, next);
+      return next;
+    });
+  } catch {
+    const cur = await getSetting<T>(key, fallback);
+    const next = updater(cur);
+    await setSetting(key, next);
+    return next;
   }
 }
 
@@ -513,20 +547,22 @@ export async function prewarmOfflineDatabase(): Promise<boolean> {
 
 export async function prewarmTafsirData(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
+  let activePromise = bundledTafsirPromise;
   try {
-    if (!bundledTafsirPromise) {
-      bundledTafsirPromise = fetch('/data/tafsir-muyassar.json', { cache: 'force-cache' })
+    if (!activePromise) {
+      activePromise = fetch('/data/tafsir-muyassar.json', { cache: 'force-cache' })
         .then((res) => (res.ok ? (res.json() as Promise<string[]>) : null))
         .catch(() => null);
+      bundledTafsirPromise = activePromise;
     }
-    const list = await bundledTafsirPromise;
+    const list = await activePromise;
     if (!list) {
-      bundledTafsirPromise = null;
+      if (bundledTafsirPromise === activePromise) bundledTafsirPromise = null;
       return false;
     }
     return true;
   } catch {
-    bundledTafsirPromise = null;
+    if (bundledTafsirPromise === activePromise) bundledTafsirPromise = null;
     return false;
   }
 }
@@ -541,7 +577,7 @@ export async function getBundledQuranIndex(): Promise<BundledQuranIndex | null> 
   if (bundledQuranSyncCache) return bundledQuranSyncCache;
   if (bundledQuranPromise) return bundledQuranPromise;
 
-  bundledQuranPromise = (async () => {
+  const myPromise = (async () => {
     try {
       const res = await fetch('/data/quran-uthmani.json', { cache: 'force-cache' });
       if (!res.ok) return null;
@@ -591,13 +627,15 @@ export async function getBundledQuranIndex(): Promise<BundledQuranIndex | null> 
       bundledQuranSyncCache = built;
       return built;
     } catch {
-      bundledQuranPromise = null;
       return null;
     }
   })();
 
-  const resolved = await bundledQuranPromise;
-  if (!resolved) bundledQuranPromise = null;
+  bundledQuranPromise = myPromise;
+  const resolved = await myPromise;
+  if (!resolved && bundledQuranPromise === myPromise) {
+    bundledQuranPromise = null;
+  }
   return resolved;
 }
 
@@ -607,14 +645,16 @@ export async function getOfflineTafsirByVerseKey(verseKey: string): Promise<stri
   const verse = index?.byKey.get(verseKey);
   if (!verse?.globalNumber) return null;
 
-  if (!bundledTafsirPromise) {
-    bundledTafsirPromise = fetch('/data/tafsir-muyassar.json', { cache: 'force-cache' })
+  let activePromise = bundledTafsirPromise;
+  if (!activePromise) {
+    activePromise = fetch('/data/tafsir-muyassar.json', { cache: 'force-cache' })
       .then((res) => (res.ok ? (res.json() as Promise<string[]>) : null))
       .catch(() => null);
+    bundledTafsirPromise = activePromise;
   }
-  const list = await bundledTafsirPromise;
+  const list = await activePromise;
   if (!list) {
-    bundledTafsirPromise = null;
+    if (bundledTafsirPromise === activePromise) bundledTafsirPromise = null;
     return null;
   }
   return list[verse.globalNumber - 1] || null;
@@ -628,14 +668,16 @@ export async function getOfflineTafsirMapForVerses(
   verses: QuranVerse[]
 ): Promise<Record<string, string>> {
   if (typeof window === 'undefined' || verses.length === 0) return {};
-  if (!bundledTafsirPromise) {
-    bundledTafsirPromise = fetch('/data/tafsir-muyassar.json', { cache: 'force-cache' })
+  let activePromise = bundledTafsirPromise;
+  if (!activePromise) {
+    activePromise = fetch('/data/tafsir-muyassar.json', { cache: 'force-cache' })
       .then((res) => (res.ok ? (res.json() as Promise<string[]>) : null))
       .catch(() => null);
+    bundledTafsirPromise = activePromise;
   }
-  const [list, index] = await Promise.all([bundledTafsirPromise, getBundledQuranIndex()]);
+  const [list, index] = await Promise.all([activePromise, getBundledQuranIndex()]);
   if (!list) {
-    bundledTafsirPromise = null;
+    if (bundledTafsirPromise === activePromise) bundledTafsirPromise = null;
     return {};
   }
   const out: Record<string, string> = {};
@@ -767,6 +809,12 @@ export async function getSurahVersesOfflineFirst(surahId: number): Promise<{
     }
   }
 
+  // Compute global Ayah offset for surahId so API fallbacks always populate globalNumber
+  const surahGlobalOffset = ALL_SURAHS_META.filter((s) => s.id < surahId).reduce(
+    (sum, s) => sum + s.versesCount,
+    0
+  );
+
   // Try Quran.com v4 API with word-by-word Uthmani fields
   if (typeof navigator === 'undefined' || navigator.onLine) {
     try {
@@ -798,6 +846,7 @@ export async function getSurahVersesOfflineFirst(surahId: number): Promise<{
               verseKey: v.verse_key,
               surahId,
               ayahNumber: v.verse_number,
+              globalNumber: surahGlobalOffset + v.verse_number,
               textUthmani: v.text_uthmani,
               pageNumber: v.page_number || 1,
               juzNumber: v.juz_number || 1,
@@ -823,6 +872,7 @@ export async function getSurahVersesOfflineFirst(surahId: number): Promise<{
         const json = (await fallbackRes.json()) as {
           data?: {
             ayahs?: Array<{
+              number?: number;
               numberInSurah: number;
               text: string;
               page: number;
@@ -836,6 +886,7 @@ export async function getSurahVersesOfflineFirst(surahId: number): Promise<{
             verseKey: `${surahId}:${a.numberInSurah}`,
             surahId,
             ayahNumber: a.numberInSurah,
+            globalNumber: a.number || surahGlobalOffset + a.numberInSurah,
             textUthmani: a.text,
             pageNumber: a.page || 1,
             juzNumber: a.juz || 1,
@@ -880,7 +931,21 @@ export async function downloadAllQuranOffline(
           const list = index.bySurah.get(k);
           if (list) {
             for (const v of list) {
-              batch.push({ ...v, words: v.words });
+              // Strip internal lazy _words cache property before persisting to IndexedDB
+              const clean: QuranVerse = {
+                verseKey: v.verseKey,
+                surahId: v.surahId,
+                ayahNumber: v.ayahNumber,
+                globalNumber: v.globalNumber,
+                textUthmani: v.textUthmani,
+                pageNumber: v.pageNumber,
+                juzNumber: v.juzNumber,
+                isSajda: v.isSajda,
+                tafsirMuyassar: v.tafsirMuyassar,
+                asbabNuzul: v.asbabNuzul,
+                words: v.words,
+              };
+              batch.push(clean);
             }
           }
         }
@@ -1009,8 +1074,12 @@ export async function getKhatmahPlan(): Promise<KhatmahPlanState> {
     completedLogDates: [],
   };
   if (!db) return fallback;
-  await bootstrapOfflineStore();
-  return (await db.khatmahPlan.get('active')) ?? fallback;
+  try {
+    await bootstrapOfflineStore();
+    return (await db.khatmahPlan.get('active')) ?? fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 export async function saveKhatmahPlan(plan: KhatmahPlanState): Promise<void> {
@@ -1025,23 +1094,26 @@ export async function saveKhatmahPlan(plan: KhatmahPlanState): Promise<void> {
 export async function getAthkarWithProgress(): Promise<
   Array<ThikrItem & { currentCount: number }>
 > {
-  await bootstrapOfflineStore();
-  if (!db) {
-    return SEEDED_ATHKAR.map((item) => ({ ...item, currentCount: 0 }));
+  const fallback = SEEDED_ATHKAR.map((item) => ({ ...item, currentCount: 0 }));
+  try {
+    await bootstrapOfflineStore();
+    if (!db) return fallback;
+    const todayKey = getTodayDateKey();
+    const items = await db.athkarItems.toArray();
+    const progress = await db.athkarProgress.toArray();
+    const map = new Map(
+      progress
+        .filter((p) => p.dateKey === todayKey)
+        .map((p) => [p.id, p.count])
+    );
+    const source = items.length > 0 ? items : SEEDED_ATHKAR;
+    return source.map((item) => ({
+      ...item,
+      currentCount: map.get(item.id) ?? 0,
+    }));
+  } catch {
+    return fallback;
   }
-  const todayKey = getTodayDateKey();
-  const items = await db.athkarItems.toArray();
-  const progress = await db.athkarProgress.toArray();
-  const map = new Map(
-    progress
-      .filter((p) => p.dateKey === todayKey)
-      .map((p) => [p.id, p.count])
-  );
-  const source = items.length > 0 ? items : SEEDED_ATHKAR;
-  return source.map((item) => ({
-    ...item,
-    currentCount: map.get(item.id) ?? 0,
-  }));
 }
 
 export async function updateThikrProgress(id: string, count: number): Promise<void> {
@@ -1402,36 +1474,44 @@ export async function toggleQuranBookmark(
   verse: QuranVerse,
   tag: QuranBookmarkTag = 'wird'
 ): Promise<{ bookmarks: QuranBookmarkRecord[]; added: boolean }> {
-  const current = await getQuranBookmarks();
-  const exists = current.some((b) => b.verseKey === verse.verseKey);
-  const next = exists
-    ? current.filter((b) => b.verseKey !== verse.verseKey)
-    : [
-        {
-          verseKey: verse.verseKey,
-          surahId: verse.surahId,
-          ayahNumber: verse.ayahNumber,
-          pageNumber: verse.pageNumber,
-          juzNumber: verse.juzNumber,
-          globalNumber: verse.globalNumber,
-          textUthmani: verse.textUthmani,
-          tag,
-          savedAt: Date.now(),
-        },
-        ...current,
-      ].slice(0, 120);
-  await setSetting('quranBookmarks', next);
-  return { bookmarks: next, added: !exists };
+  let added = false;
+  const bookmarks = await updateSettingAtomic<QuranBookmarkRecord[]>(
+    'quranBookmarks',
+    [],
+    (current) => {
+      const list = Array.isArray(current) ? current : [];
+      const exists = list.some((b) => b.verseKey === verse.verseKey);
+      added = !exists;
+      return exists
+        ? list.filter((b) => b.verseKey !== verse.verseKey)
+        : [
+            {
+              verseKey: verse.verseKey,
+              surahId: verse.surahId,
+              ayahNumber: verse.ayahNumber,
+              pageNumber: verse.pageNumber,
+              juzNumber: verse.juzNumber,
+              globalNumber: verse.globalNumber,
+              textUthmani: verse.textUthmani,
+              tag,
+              savedAt: Date.now(),
+            },
+            ...list,
+          ].slice(0, 120);
+    }
+  );
+  return { bookmarks, added };
 }
 
 export async function updateQuranBookmarkTag(
   verseKey: string,
   tag: QuranBookmarkTag
 ): Promise<QuranBookmarkRecord[]> {
-  const current = await getQuranBookmarks();
-  const next = current.map((b) => (b.verseKey === verseKey ? { ...b, tag } : b));
-  await setSetting('quranBookmarks', next);
-  return next;
+  return updateSettingAtomic<QuranBookmarkRecord[]>('quranBookmarks', [], (current) =>
+    (Array.isArray(current) ? current : []).map((b) =>
+      b.verseKey === verseKey ? { ...b, tag } : b
+    )
+  );
 }
 
 export const QURAN_OFFLINE_AUDIO_CACHE = 'mishkah-offline-quran-audio-v1';
@@ -1445,18 +1525,16 @@ export async function isSurahAudioCachedOffline(
     return false;
   }
   try {
-    const firstGlobal = verses[0]?.globalNumber;
-    const lastGlobal = verses[verses.length - 1]?.globalNumber;
-    if (!firstGlobal || !lastGlobal) return false;
+    const valid = verses.filter((v) => typeof v.globalNumber === 'number' && v.globalNumber > 0);
+    if (valid.length === 0) return false;
     const cache = await window.caches.open(QURAN_OFFLINE_AUDIO_CACHE);
-    const firstHit = await cache.match(
-      `https://cdn.islamic.network/quran/audio/${bitrate}/${reciterId}/${firstGlobal}.mp3`
-    );
-    if (!firstHit) return false;
-    const lastHit = await cache.match(
-      `https://cdn.islamic.network/quran/audio/${bitrate}/${reciterId}/${lastGlobal}.mp3`
-    );
-    return Boolean(lastHit);
+    const keys = await cache.keys();
+    const cachedUrls = new Set(keys.map((k) => k.url));
+    for (const v of valid) {
+      const expectedUrl = `https://cdn.islamic.network/quran/audio/${bitrate}/${reciterId}/${v.globalNumber}.mp3`;
+      if (!cachedUrls.has(expectedUrl)) return false;
+    }
+    return true;
   } catch {
     return false;
   }
@@ -1472,6 +1550,7 @@ export async function downloadSurahAudioOffline(params: {
   if (typeof window === 'undefined' || !('caches' in window) || params.verses.length === 0) {
     return { ok: false, cachedAyahs: 0 };
   }
+  let completed = 0;
   try {
     if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
       void navigator.storage.persist().catch(() => {});
@@ -1481,7 +1560,6 @@ export async function downloadSurahAudioOffline(params: {
     const total = valid.length;
     if (total === 0) return { ok: false, cachedAyahs: 0 };
 
-    let completed = 0;
     const concurrency = 4;
     for (let i = 0; i < total; i += concurrency) {
       if (params.signal?.aborted) {
@@ -1509,7 +1587,7 @@ export async function downloadSurahAudioOffline(params: {
     }
     return { ok: !params.signal?.aborted, cachedAyahs: completed };
   } catch {
-    return { ok: false, cachedAyahs: 0 };
+    return { ok: false, cachedAyahs: completed };
   }
 }
 
@@ -1525,6 +1603,7 @@ export async function downloadJuzAmmaAudioOffline(params: {
   if (typeof window === 'undefined' || !('caches' in window)) {
     return { ok: false, cachedAyahs: 0 };
   }
+  let completed = 0;
   try {
     if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
       void navigator.storage.persist().catch(() => {});
@@ -1537,7 +1616,6 @@ export async function downloadJuzAmmaAudioOffline(params: {
     if (total === 0) return { ok: false, cachedAyahs: 0 };
 
     const cache = await window.caches.open(QURAN_OFFLINE_AUDIO_CACHE);
-    let completed = 0;
     const concurrency = 5;
     for (let i = 0; i < total; i += concurrency) {
       if (params.signal?.aborted) {
@@ -1567,7 +1645,7 @@ export async function downloadJuzAmmaAudioOffline(params: {
     }
     return { ok: !params.signal?.aborted, cachedAyahs: completed };
   } catch {
-    return { ok: false, cachedAyahs: 0 };
+    return { ok: false, cachedAyahs: completed };
   }
 }
 
@@ -1645,14 +1723,13 @@ export async function getSurahTranslationOfflineFirst(
     return {};
   }
 
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), 9000);
   try {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 9000);
     const res = await fetch(
       `https://api.alquran.cloud/v1/surah/${surahId}/${edition}`,
       { signal: controller.signal }
     );
-    clearTimeout(timer);
     if (!res.ok) return {};
 
     const json = (await res.json()) as {
@@ -1673,6 +1750,8 @@ export async function getSurahTranslationOfflineFirst(
     return map;
   } catch {
     return {};
+  } finally {
+    globalThis.clearTimeout(timer);
   }
 }
 
@@ -1731,8 +1810,7 @@ export async function setPrayerLogStatus(
   status: PrayerCompletionState,
   dateKey = getTodayDateKey()
 ): Promise<DailyPrayerLogRecord> {
-  const map = await getSetting<Record<string, DailyPrayerLogRecord>>('prayerTrackerLogs', {});
-  const existing = map[dateKey] ?? {
+  let updatedRecord: DailyPrayerLogRecord = {
     dateKey,
     prayers: {
       fajr: 'none',
@@ -1740,24 +1818,42 @@ export async function setPrayerLogStatus(
       asr: 'none',
       maghrib: 'none',
       isha: 'none',
-    },
-    updatedAt: Date.now(),
-  };
-  const updated: DailyPrayerLogRecord = {
-    ...existing,
-    prayers: {
-      ...existing.prayers,
       [prayerKey]: status,
     },
     updatedAt: Date.now(),
   };
-  // Keep last 90 days compactly
-  const keys = Object.keys(map).sort().slice(-89);
-  const pruned: Record<string, DailyPrayerLogRecord> = {};
-  for (const k of keys) pruned[k] = map[k];
-  pruned[dateKey] = updated;
-  await setSetting('prayerTrackerLogs', pruned);
-  return updated;
+  await updateSettingAtomic<Record<string, DailyPrayerLogRecord>>(
+    'prayerTrackerLogs',
+    {},
+    (map) => {
+      const safeMap = map && typeof map === 'object' ? map : {};
+      const existing = safeMap[dateKey] ?? {
+        dateKey,
+        prayers: {
+          fajr: 'none',
+          dhuhr: 'none',
+          asr: 'none',
+          maghrib: 'none',
+          isha: 'none',
+        },
+        updatedAt: Date.now(),
+      };
+      updatedRecord = {
+        ...existing,
+        prayers: {
+          ...existing.prayers,
+          [prayerKey]: status,
+        },
+        updatedAt: Date.now(),
+      };
+      const keys = Object.keys(safeMap).sort().slice(-89);
+      const pruned: Record<string, DailyPrayerLogRecord> = {};
+      for (const k of keys) pruned[k] = safeMap[k];
+      pruned[dateKey] = updatedRecord;
+      return pruned;
+    }
+  );
+  return updatedRecord;
 }
 
 export async function getRecentPrayerTrackerLogs(days = 7): Promise<DailyPrayerLogRecord[]> {
@@ -1781,14 +1877,24 @@ export async function getHabitLearningProfile(): Promise<HabitLearningProfile> {
 }
 
 export async function recordSpiritualActivityHour(hour = new Date().getHours()): Promise<void> {
-  const profile = await getHabitLearningProfile();
   const safeH = Math.max(0, Math.min(23, Math.floor(hour)));
-  const nextWeights = [...profile.activeHourWeights];
-  nextWeights[safeH] = Math.min(200, (nextWeights[safeH] || 0) + 1);
-  await setSetting('habitProfile', {
-    ...profile,
-    activeHourWeights: nextWeights,
-  });
+  await updateSettingAtomic<HabitLearningProfile>(
+    'habitProfile',
+    DEFAULT_HABIT_PROFILE,
+    (saved) => {
+      const weights =
+        Array.isArray(saved?.activeHourWeights) && saved.activeHourWeights.length === 24
+          ? [...saved.activeHourWeights]
+          : new Array(24).fill(0);
+      weights[safeH] = Math.min(200, (weights[safeH] || 0) + 1);
+      return {
+        ...DEFAULT_HABIT_PROFILE,
+        ...(saved || {}),
+        activeHourWeights: weights,
+        ignoredCounts: saved?.ignoredCounts ?? {},
+      };
+    }
+  );
 }
 
 export function inferGoldenSpiritualHour(profile: HabitLearningProfile): number {
@@ -1806,15 +1912,27 @@ export function inferGoldenSpiritualHour(profile: HabitLearningProfile): number 
 export async function updateHabitProfile(
   patch: Partial<HabitLearningProfile>
 ): Promise<HabitLearningProfile> {
-  const current = await getHabitLearningProfile();
-  const next: HabitLearningProfile = {
-    ...current,
-    ...patch,
-    ignoredCounts: patch.ignoredCounts ?? current.ignoredCounts,
-    activeHourWeights: patch.activeHourWeights ?? current.activeHourWeights,
-  };
-  await setSetting('habitProfile', next);
-  return next;
+  return updateSettingAtomic<HabitLearningProfile>(
+    'habitProfile',
+    DEFAULT_HABIT_PROFILE,
+    (saved) => {
+      const current: HabitLearningProfile = {
+        ...DEFAULT_HABIT_PROFILE,
+        ...(saved || {}),
+        activeHourWeights:
+          Array.isArray(saved?.activeHourWeights) && saved.activeHourWeights.length === 24
+            ? saved.activeHourWeights
+            : new Array(24).fill(0),
+        ignoredCounts: saved?.ignoredCounts ?? {},
+      };
+      return {
+        ...current,
+        ...patch,
+        ignoredCounts: patch.ignoredCounts ?? current.ignoredCounts,
+        activeHourWeights: patch.activeHourWeights ?? current.activeHourWeights,
+      };
+    }
+  );
 }
 
 export interface MishkahBackupPayload {
@@ -1939,88 +2057,113 @@ export async function importMishkahBackup(
     if (!parsed || typeof parsed !== 'object' || parsed.version !== 2) {
       return { ok: false, restoredCount: 0 };
     }
+    const database = db;
+    const safeSettings = Array.isArray(parsed.settings)
+      ? parsed.settings
+          .filter(
+            (row): row is AppSettingRecord =>
+              Boolean(row) &&
+              typeof row === 'object' &&
+              typeof row.key === 'string' &&
+              (ALLOWED_BACKUP_SETTING_KEYS.has(row.key) || row.key.startsWith('quran_tr_'))
+          )
+          .slice(0, 200)
+      : [];
+    const validTadabbur = Array.isArray(parsed.savedTadabbur)
+      ? parsed.savedTadabbur
+          .filter((r) => r && typeof r.id === 'string' && typeof r.meaningAr === 'string')
+          .slice(0, 300)
+      : [];
+    const validCustomAdhkar = Array.isArray(parsed.customAdhkar)
+      ? parsed.customAdhkar
+          .filter((r) => r && typeof r.id === 'string' && typeof r.label === 'string')
+          .slice(0, 100)
+      : [];
+    const validWorshipLogs = Array.isArray(parsed.worshipLogs)
+      ? parsed.worshipLogs
+          .filter((r) => r && typeof r.dateKey === 'string' && Array.isArray(r.completedIds))
+          .slice(0, 400)
+      : [];
+    const validAthkarProgress = Array.isArray(parsed.athkarProgress)
+      ? parsed.athkarProgress
+          .filter((r) => r && typeof r.id === 'string' && typeof r.count === 'number')
+          .slice(0, 200)
+      : [];
+
     let count = 0;
-    if (Array.isArray(parsed.settings) && parsed.settings.length > 0) {
-      const safeSettings = parsed.settings
-        .filter(
-          (row): row is AppSettingRecord =>
-            Boolean(row) &&
-            typeof row === 'object' &&
-            typeof row.key === 'string' &&
-            (ALLOWED_BACKUP_SETTING_KEYS.has(row.key) || row.key.startsWith('quran_tr_'))
-        )
-        .slice(0, 200);
-      if (safeSettings.length > 0) {
-        await db.settings.bulkPut(safeSettings);
-        settingsMemoryCache.clear();
-        for (const s of safeSettings) {
-          settingsMemoryCache.set(s.key, s.value);
+    await database.transaction(
+      'rw',
+      [
+        database.settings,
+        database.khatmahPlan,
+        database.savedTadabbur,
+        database.customAdhkar,
+        database.worshipLogs,
+        database.athkarProgress,
+      ],
+      async () => {
+        if (safeSettings.length > 0) {
+          await database.settings.bulkPut(safeSettings);
+          count += safeSettings.length;
         }
-        count += safeSettings.length;
-        const localeRow = safeSettings.find((s) => s.key === 'appLocale');
-        const locVal = localeRow?.value;
-        if (locVal === 'ar' || locVal === 'fr' || locVal === 'en') {
-          if (typeof window !== 'undefined') {
-            try {
-              window.localStorage.setItem('mishkah_app_locale', locVal);
-            } catch {
-              // Ignore storage restrictions
-            }
-            window.dispatchEvent(
-              new CustomEvent('mishkah-locale-restored', { detail: { locale: locVal } })
-            );
+        if (
+          parsed.khatmahPlan &&
+          typeof parsed.khatmahPlan === 'object' &&
+          parsed.khatmahPlan.id === 'active' &&
+          typeof parsed.khatmahPlan.currentPage === 'number'
+        ) {
+          await database.khatmahPlan.put({
+            ...parsed.khatmahPlan,
+            totalPages: 604,
+            currentPage: Math.max(1, Math.min(604, Math.round(parsed.khatmahPlan.currentPage))),
+            totalDays: Math.max(1, Math.min(365, Math.round(parsed.khatmahPlan.totalDays || 30))),
+          });
+          count += 1;
+        }
+        if (validTadabbur.length > 0) {
+          await database.savedTadabbur.bulkPut(validTadabbur);
+          count += validTadabbur.length;
+        }
+        if (validCustomAdhkar.length > 0) {
+          await database.customAdhkar.bulkPut(validCustomAdhkar);
+          count += validCustomAdhkar.length;
+        }
+        if (validWorshipLogs.length > 0) {
+          await database.worshipLogs.bulkPut(validWorshipLogs);
+          count += validWorshipLogs.length;
+        }
+        if (validAthkarProgress.length > 0) {
+          await database.athkarProgress.bulkPut(validAthkarProgress);
+          count += validAthkarProgress.length;
+        }
+      }
+    );
+
+    if (safeSettings.length > 0) {
+      settingsMemoryCache.clear();
+      for (const s of safeSettings) {
+        settingsMemoryCache.set(s.key, s.value);
+      }
+      const localeRow = safeSettings.find((s) => s.key === 'appLocale');
+      const locVal = localeRow?.value;
+      if (
+        locVal === 'ar' ||
+        locVal === 'fr' ||
+        locVal === 'en' ||
+        locVal === 'tr' ||
+        locVal === 'id' ||
+        locVal === 'ur'
+      ) {
+        if (typeof window !== 'undefined') {
+          try {
+            window.localStorage.setItem('mishkah_app_locale', locVal);
+          } catch {
+            // Ignore storage restrictions
           }
+          window.dispatchEvent(
+            new CustomEvent('mishkah-locale-restored', { detail: { locale: locVal } })
+          );
         }
-      }
-    }
-    if (
-      parsed.khatmahPlan &&
-      typeof parsed.khatmahPlan === 'object' &&
-      parsed.khatmahPlan.id === 'active' &&
-      typeof parsed.khatmahPlan.currentPage === 'number'
-    ) {
-      await db.khatmahPlan.put({
-        ...parsed.khatmahPlan,
-        totalPages: 604,
-        currentPage: Math.max(1, Math.min(604, Math.round(parsed.khatmahPlan.currentPage))),
-        totalDays: Math.max(1, Math.min(365, Math.round(parsed.khatmahPlan.totalDays || 30))),
-      });
-      count += 1;
-    }
-    if (Array.isArray(parsed.savedTadabbur) && parsed.savedTadabbur.length > 0) {
-      const valid = parsed.savedTadabbur
-        .filter((r) => r && typeof r.id === 'string' && typeof r.meaningAr === 'string')
-        .slice(0, 300);
-      if (valid.length > 0) {
-        await db.savedTadabbur.bulkPut(valid);
-        count += valid.length;
-      }
-    }
-    if (Array.isArray(parsed.customAdhkar) && parsed.customAdhkar.length > 0) {
-      const valid = parsed.customAdhkar
-        .filter((r) => r && typeof r.id === 'string' && typeof r.label === 'string')
-        .slice(0, 100);
-      if (valid.length > 0) {
-        await db.customAdhkar.bulkPut(valid);
-        count += valid.length;
-      }
-    }
-    if (Array.isArray(parsed.worshipLogs) && parsed.worshipLogs.length > 0) {
-      const valid = parsed.worshipLogs
-        .filter((r) => r && typeof r.dateKey === 'string' && Array.isArray(r.completedIds))
-        .slice(0, 400);
-      if (valid.length > 0) {
-        await db.worshipLogs.bulkPut(valid);
-        count += valid.length;
-      }
-    }
-    if (Array.isArray(parsed.athkarProgress) && parsed.athkarProgress.length > 0) {
-      const valid = parsed.athkarProgress
-        .filter((r) => r && typeof r.id === 'string' && typeof r.count === 'number')
-        .slice(0, 200);
-      if (valid.length > 0) {
-        await db.athkarProgress.bulkPut(valid);
-        count += valid.length;
       }
     }
     return { ok: true, restoredCount: count };
@@ -2108,9 +2251,11 @@ export async function optimizeOfflineCaches(): Promise<{ clearedItems: number }>
   if (typeof caches !== 'undefined') {
     try {
       const names = await caches.keys();
+      const activeSwPrefix = `mishkah-v${APP_VERSION}`;
       for (const name of names) {
         if (
-          !name.includes('mishkah-v6.') &&
+          !name.includes(activeSwPrefix) &&
+          name !== 'mishkah-static-media-v1' &&
           name !== QURAN_OFFLINE_AUDIO_CACHE
         ) {
           await caches.delete(name);
@@ -2154,21 +2299,18 @@ export async function saveHifzDeck(cards: StoredHifzCard[]): Promise<void> {
 }
 
 export async function upsertHifzCard(card: StoredHifzCard): Promise<StoredHifzCard[]> {
-  const current = await getHifzDeck();
-  const idx = current.findIndex((c) => c.id === card.id);
-  const next =
-    idx >= 0
-      ? current.map((c, i) => (i === idx ? card : c))
-      : [card, ...current];
-  await saveHifzDeck(next);
-  return next;
+  return updateSettingAtomic<StoredHifzCard[]>('hifzDeck', [], (current) => {
+    const list = Array.isArray(current) ? current : [];
+    const idx = list.findIndex((c) => c.id === card.id);
+    const next = idx >= 0 ? list.map((c, i) => (i === idx ? card : c)) : [card, ...list];
+    return next.slice(0, 500);
+  });
 }
 
 export async function removeHifzCard(id: string): Promise<StoredHifzCard[]> {
-  const current = await getHifzDeck();
-  const next = current.filter((c) => c.id !== id);
-  await saveHifzDeck(next);
-  return next;
+  return updateSettingAtomic<StoredHifzCard[]>('hifzDeck', [], (current) =>
+    (Array.isArray(current) ? current : []).filter((c) => c.id !== id)
+  );
 }
 
 export type SadaqahCategory =

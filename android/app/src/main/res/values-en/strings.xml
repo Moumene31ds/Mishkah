@@ -8,7 +8,10 @@
     <string name="shortcut_majlis_long">Join Khatmah Circle</string>
     <string name="shortcut_worship_short">Worship</string>
     <string name="shortcut_worship_long">Tasbih, Sunnah &amp; Zakat</string>
+    <string name="widget_prayer_label">Mishkah • Royal Prayer Dashboard (4×2)</string>
     <string name="widget_prayer_desc">Live next-prayer countdown, Hijri date and daily schedule</string>
+    <string name="widget_compact_label">Mishkah • Horizon Capsule (2×1)</string>
+    <string name="widget_compact_desc">Compact 2×1 widget showing the next prayer, live countdown and horizon bar</string>
     <string name="qs_tile_label">Mishkah</string>
     <string name="live_channel_name">Live Prayer Countdown</string>
     <string name="live_channel_desc">Ongoing Android 16 Live Update for the upcoming prayer</string>

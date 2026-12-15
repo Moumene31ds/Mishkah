@@ -555,12 +555,17 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     updater: (prev: GlobalAdminConfig) => GlobalAdminConfig,
     successLabel?: string
   ) => {
-    if (!googleUser || !access?.permissions.canManageConfig) return;
+    if (!googleUser) return;
+    const canFull = Boolean(access?.permissions.canManageConfig);
+    const canBroadcast = Boolean(access?.permissions.canSendBroadcasts);
+    if (!canFull && !canBroadcast) return;
     const previous = globalConfig;
     const next = updater(previous);
     setGlobalConfig(next);
     setConfigSaving(true);
-    const res = await saveGlobalAdminConfig(next, googleUser);
+    const res = canFull
+      ? await saveGlobalAdminConfig(next, googleUser)
+      : await saveBroadcastOnlyConfig(next, googleUser);
     setConfigSaving(false);
     if (res.ok) {
       setSavedConfigSnapshot(JSON.stringify(next));
@@ -700,7 +705,26 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
   };
 
   const handleDisableVaultPin = async () => {
-    await clearAdminElevationPin();
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(
+        L(
+          'هل تريد تعطيل رمز الأمان الثنائي (2FA) للوحة الإدارة؟',
+          'Désactiver le code 2FA du centre d’administration ?',
+          'Disable the Admin 2FA Vault Passcode?'
+        )
+      )
+    ) {
+      return;
+    }
+    const clearRes = await clearAdminElevationPin(pinInput || undefined);
+    if (!clearRes.ok) {
+      setPinFeedback({
+        type: 'error',
+        text: clearRes.error || L('أدخل الرمز الحالي أولاً لتعطيل القفل الثنائي.', 'PIN actuel requis.', 'Current PIN required.'),
+      });
+      return;
+    }
     if (googleUser) {
       await appendAdminAuditLog({
         actor: googleUser,
@@ -1448,7 +1472,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
 
   return (
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center p-0 sm:p-4 bg-slate-950/88 backdrop-blur-2xl"
+      className="fixed inset-0 z-[105] flex items-center justify-center p-0 sm:p-4 bg-slate-950/88 backdrop-blur-2xl"
       dir={isAr ? 'rtl' : 'ltr'}
       onClick={() => {
         resetSessionTimer();

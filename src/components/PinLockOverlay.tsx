@@ -50,12 +50,19 @@ export function PinLockOverlay({
   const [confirmResetVault, setConfirmResetVault] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const bioAutoTriggeredRef = useRef(false);
-  const targetPinLen = config.pinLength ?? 6;
+  const targetPinLen = config.decoyModeEnabled ? 6 : (config.pinLength ?? 6);
+  const autoSubmitLen = config.decoyModeEnabled ? 0 : (config.pinLength ?? 0);
+
+  const lockoutRemainingSec = Math.max(
+    0,
+    Math.ceil((config.lockoutUntilMs - nowMs) / 1000)
+  );
+  const isLockedOut = lockoutRemainingSec > 0;
 
   const biometricReady = Boolean(osConfig?.biometricUnlockEnabled);
 
   const handleBiometricUnlock = useCallback(async () => {
-    if (!biometricReady || biometricBusy || checking) return;
+    if (!biometricReady || biometricBusy || checking || isLockedOut) return;
     setBiometricBusy(true);
     setErrorMsg(null);
     try {
@@ -76,22 +83,16 @@ export function PinLockOverlay({
     } finally {
       setBiometricBusy(false);
     }
-  }, [biometricReady, biometricBusy, checking, L, osConfig?.webAuthnCredentialIdB64, onUnlocked]);
+  }, [biometricReady, biometricBusy, checking, isLockedOut, L, osConfig?.webAuthnCredentialIdB64, onUnlocked]);
 
   useEffect(() => {
-    if (!biometricReady || bioAutoTriggeredRef.current) return;
+    if (!biometricReady || isLockedOut || bioAutoTriggeredRef.current) return;
     bioAutoTriggeredRef.current = true;
     const t = window.setTimeout(() => {
       void handleBiometricUnlock();
     }, 260);
     return () => window.clearTimeout(t);
-  }, [biometricReady, handleBiometricUnlock]);
-
-  const lockoutRemainingSec = Math.max(
-    0,
-    Math.ceil((config.lockoutUntilMs - nowMs) / 1000)
-  );
-  const isLockedOut = lockoutRemainingSec > 0;
+  }, [biometricReady, isLockedOut, handleBiometricUnlock]);
 
   useEffect(() => {
     if (!isLockedOut) return;
@@ -149,8 +150,10 @@ export function PinLockOverlay({
         }
 
         const durationMs = computePinLockoutDurationMs(nextFailed);
-        const lockoutMs = durationMs > 0 ? Date.now() + durationMs : 0;
+        const nowTs = Date.now();
+        const lockoutMs = durationMs > 0 ? nowTs + durationMs : 0;
         const waitSec = Math.ceil(durationMs / 1000);
+        setNowMs(nowTs);
         void appendSecurityAuditEvent(
           lockoutMs > 0 ? 'lockout_triggered' : 'pin_failed',
           lockoutMs > 0
@@ -159,6 +162,7 @@ export function PinLockOverlay({
         );
         onFailedAttempt(nextFailed, lockoutMs);
         setPin('');
+        const maxDisplay = config.wipeAfterMaxAttempts > 0 ? config.wipeAfterMaxAttempts : 5;
         const wipeNote =
           config.wipeAfterMaxAttempts > 0
             ? L(
@@ -175,9 +179,9 @@ export function PinLockOverlay({
                 `Too many attempts — wait ${waitSec} seconds for protection.${wipeNote}`
               )
             : L(
-                `الرمز غير صحيح (${nextFailed}/٥)${wipeNote}`,
-                `Code incorrect (${nextFailed}/5)${wipeNote}`,
-                `Incorrect PIN (${nextFailed}/5)${wipeNote}`
+                `الرمز غير صحيح (${nextFailed}/${maxDisplay})${wipeNote}`,
+                `Code incorrect (${nextFailed}/${maxDisplay})${wipeNote}`,
+                `Incorrect PIN (${nextFailed}/${maxDisplay})${wipeNote}`
               )
         );
       } finally {
@@ -210,20 +214,20 @@ export function PinLockOverlay({
         setErrorMsg(null);
         return;
       }
-      setPin((prev) => {
-        if (prev.length >= targetPinLen) return prev;
-        const next = prev + d;
-        if (config.pinLength && next.length === config.pinLength) {
-          window.setTimeout(() => {
-            void handleSubmit(next);
-          }, 80);
-        }
-        return next;
-      });
+      setPin((prev) => (prev.length >= targetPinLen ? prev : prev + d));
       setErrorMsg(null);
     },
-    [checking, isLockedOut, targetPinLen, config.pinLength, handleSubmit]
+    [checking, isLockedOut, targetPinLen]
   );
+
+  useEffect(() => {
+    if (!autoSubmitLen || checking || isLockedOut) return;
+    if (pin.length !== autoSubmitLen) return;
+    const tId = window.setTimeout(() => {
+      void handleSubmit(pin);
+    }, 80);
+    return () => window.clearTimeout(tId);
+  }, [pin, autoSubmitLen, checking, isLockedOut, handleSubmit]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -248,7 +252,7 @@ export function PinLockOverlay({
       role="dialog"
       aria-modal="true"
       aria-label={L('قفل الأمان والخصوصية', 'Verrouillage de sécurité', 'Privacy PIN Lock')}
-      className="fixed inset-0 z-[100] overflow-y-auto flex items-start sm:items-center justify-center p-4 bg-slate-950/95 backdrop-blur-md safe-area-shell"
+      className="fixed inset-0 z-[130] overflow-y-auto flex items-start sm:items-center justify-center p-4 bg-slate-950/95 backdrop-blur-md safe-area-shell"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.94, y: 18 }}
@@ -361,8 +365,9 @@ export function PinLockOverlay({
               {!confirmResetVault ? (
                 <button
                   type="button"
+                  disabled={isLockedOut}
                   onClick={() => setConfirmResetVault(true)}
-                  className="text-[11px] text-white/50 hover:text-white/80 underline underline-offset-4 transition"
+                  className="text-[11px] text-white/50 hover:text-white/80 disabled:opacity-35 underline underline-offset-4 transition"
                 >
                   {L('نسيت رمز القفل؟', 'Code PIN oublié ?', 'Forgot PIN?')}
                 </button>
@@ -370,21 +375,22 @@ export function PinLockOverlay({
                 <div className="p-2.5 rounded-2xl bg-rose-500/15 border border-rose-300/35 space-y-2 text-[11px]">
                   <p className="text-rose-100">
                     {L(
-                      'حمايةً لخصوصيتك: إعادة الضبط ستمسح المذكرات الخاصة وحقول الزكاة وتفتح التطبيق من جديد.',
-                      'Pour votre confidentialité, la réinitialisation effacera les notes privées et les montants de Zakat.',
-                      'To protect your privacy, resetting clears private notes & Zakat balances before unlocking.'
+                      'حمايةً لخصوصيتك: إعادة الضبط ستمسح جميع البيانات المحلية وتسجّل الخروج من حسابك قبل فتح التطبيق.',
+                      'Pour votre sécurité, la réinitialisation effacera toutes les données locales et déconnectera votre compte.',
+                      'For your security, resetting wipes all local data & signs out your account before unlocking.'
                     )}
                   </p>
                   <div className="flex items-center justify-center gap-2">
                     <button
                       type="button"
+                      disabled={isLockedOut}
                       onClick={() => {
                         setConfirmResetVault(false);
                         onResetForgottenPin();
                       }}
-                      className="px-3 py-1 rounded-full bg-rose-500/35 hover:bg-rose-500/50 border border-rose-300/50 font-bold text-white"
+                      className="px-3 py-1 rounded-full bg-rose-500/35 hover:bg-rose-500/50 disabled:opacity-40 border border-rose-300/50 font-bold text-white"
                     >
-                      {L('تأكيد المسح والفتح', 'Confirmer', 'Confirm Reset')}
+                      {L('تأكيد المسح الكامل والفتح', 'Confirmer', 'Confirm Full Wipe')}
                     </button>
                     <button
                       type="button"

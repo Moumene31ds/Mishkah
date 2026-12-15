@@ -153,7 +153,9 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
             type="button"
             data-active={isActive ? 'true' : 'false'}
             aria-current={isActive ? 'page' : undefined}
-            onPointerEnter={() => handlePreload(id)}
+            onPointerEnter={(e) => {
+              if (e.pointerType === 'mouse') handlePreload(id);
+            }}
             onTouchStart={() => handlePreload(id)}
             onClick={() => handleSelect(id)}
             className="mishkah-dock-tab"

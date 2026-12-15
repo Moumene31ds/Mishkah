@@ -112,7 +112,6 @@
 
 .mishkah-sheet-enter {
   animation: mishkah-sheet-in 105ms cubic-bezier(0.2, 0, 0, 1) both;
-  will-change: transform, opacity;
   backface-visibility: hidden;
 }
 
@@ -480,7 +479,7 @@ input[type="range"]::-moz-range-thumb {
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
-  padding-bottom: 115px;
+  padding-bottom: calc(104px + var(--safe-bottom));
   padding-left: var(--safe-left);
   padding-right: var(--safe-right);
   display: flex;
@@ -502,7 +501,7 @@ input[type="range"]::-moz-range-thumb {
   height: 64px;
   margin: 0 auto;
   border-radius: 9999px;
-  z-index: 9999;
+  z-index: 50;
   /* Android Capacitor APK bottom placement */
   bottom: calc(14px + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)));
   /* Dark Mode (Mishkah Default) Multi-Layer Refractive Glass */
@@ -525,17 +524,23 @@ input[type="range"]::-moz-range-thumb {
 /* iOS Web / Safari PWA flush balanced placement right above Home Indicator */
 @supports (-webkit-touch-callout: none) {
   .mishkah-liquid-dock {
-    bottom: calc(6px + env(safe-area-inset-bottom, 10px));
+    bottom: calc(6px + max(10px, var(--safe-bottom)));
   }
 }
 
 .mishkah-high-contrast ~ .mishkah-liquid-dock,
+[data-high-contrast="true"] ~ .mishkah-liquid-dock,
 [data-high-contrast="true"] .mishkah-liquid-dock {
   background: rgba(10, 14, 24, 0.88);
   border-color: rgba(255, 255, 255, 0.34);
 }
 
 /* Light Mode: Bright iOS Frosted Glass */
+[data-theme="light"],
+.mishkah-light {
+  color-scheme: light;
+}
+
 [data-theme="light"] .mishkah-liquid-dock,
 .mishkah-light .mishkah-liquid-dock {
   background: rgba(255, 255, 255, 0.72);
@@ -630,7 +635,7 @@ input[type="range"]::-moz-range-thumb {
   right: 16px;
   max-width: 420px;
   margin: 0 auto;
-  z-index: 9998;
+  z-index: 49;
   bottom: calc(88px + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)));
   border-radius: 22px;
   background: rgba(20, 25, 36, 0.66);
@@ -646,7 +651,7 @@ input[type="range"]::-moz-range-thumb {
 
 @supports (-webkit-touch-callout: none) {
   .mishkah-ios-install-toast {
-    bottom: calc(80px + env(safe-area-inset-bottom, 10px));
+    bottom: calc(80px + max(10px, var(--safe-bottom)));
   }
 }
 
@@ -688,8 +693,8 @@ input[type="range"]::-moz-range-thumb {
     0 -14px 44px rgba(0, 0, 0, 0.48);
 }
 
-@media (max-width: 640px) {
-  .ios-device .mobile-sheet-frame::before {
+@media (max-width: 639px) {
+  .ios-device .mobile-sheet-frame:not([data-custom-handle="true"])::before {
     content: '';
     display: block;
     width: 36px;

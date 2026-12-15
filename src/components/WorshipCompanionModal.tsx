@@ -79,6 +79,7 @@ import type { AppLocale } from '@/data/translations';
 interface WorshipCompanionModalProps {
   open: boolean;
   onClose: () => void;
+  initialTab?: CompanionTab;
   onCustomAdhkarChanged: (items: CustomThikr[]) => void;
   privacyBlurSensitive?: boolean;
   isDecoySession?: boolean;
@@ -194,6 +195,7 @@ const CURRENCY_DEFAULTS: Record<
 export const WorshipCompanionModal = React.memo(function WorshipCompanionModal({
   open,
   onClose,
+  initialTab,
   onCustomAdhkarChanged,
   privacyBlurSensitive = false,
   isDecoySession = false,
@@ -208,13 +210,16 @@ export const WorshipCompanionModal = React.memo(function WorshipCompanionModal({
   const isFr = locale === 'fr';
   const L = (ar: string, fr: string, en: string) => (isAr ? ar : isFr ? fr : en);
 
-  const [tab, setTab] = useState<CompanionTab>('sunnah');
+  const [tab, setTab] = useState<CompanionTab>(initialTab || 'sunnah');
   const [revealPrivate, setRevealPrivate] = useState(false);
   const [qadaPlanYears, setQadaPlanYears] = useState<number>(1);
+  const [qadaPlanYearsDraft, setQadaPlanYearsDraft] = useState<string>('1');
   const [qadaDailyMakeup, setQadaDailyMakeup] = useState<number>(2);
   const [selectedPrayerDateKey, setSelectedPrayerDateKey] = useState<string>(() =>
     getTodayDateKey()
   );
+  const [prayerDayLoading, setPrayerDayLoading] = useState<boolean>(false);
+  const dayLoadSeqRef = useRef(0);
   const [recentPrayerLogs, setRecentPrayerLogs] = useState<DailyPrayerLogRecord[]>([]);
   const [habitProfile, setHabitProfile] = useState<HabitLearningProfile | null>(null);
   const [todayLog, setTodayLog] = useState<WorshipDayLog>({
@@ -273,10 +278,18 @@ export const WorshipCompanionModal = React.memo(function WorshipCompanionModal({
   }, [open, onClose]);
 
   useEffect(() => {
+    if (open && initialTab) {
+      setTab(initialTab);
+    }
+  }, [open, initialTab]);
+
+  useEffect(() => {
     if (!open) return;
     let active = true;
     const todayKey = getTodayDateKey();
+    dayLoadSeqRef.current += 1;
     setSelectedPrayerDateKey(todayKey);
+    setPrayerDayLoading(false);
     setZakatDraft({});
     void recordSpiritualActivityHour();
     setRevealPrivate(false);
@@ -476,19 +489,34 @@ export const WorshipCompanionModal = React.memo(function WorshipCompanionModal({
   const completedPrayersCount = FIVE_PRAYERS.filter((k) => prayerLog.prayers[k] !== 'none').length;
 
   const handleSelectPrayerDay = async (dateKey: string) => {
+    const seq = ++dayLoadSeqRef.current;
     setSelectedPrayerDateKey(dateKey);
-    const logForDay = await getDailyPrayerLog(dateKey);
-    setPrayerLog(logForDay);
+    setPrayerDayLoading(true);
+    try {
+      const logForDay = await getDailyPrayerLog(dateKey);
+      if (seq !== dayLoadSeqRef.current) return;
+      setPrayerLog(logForDay);
+    } finally {
+      if (seq === dayLoadSeqRef.current) {
+        setPrayerDayLoading(false);
+      }
+    }
   };
 
   const handleCyclePrayer = async (key: FivePrayerKey) => {
+    const targetDate = selectedPrayerDateKey || getTodayDateKey();
+    if (prayerDayLoading || (prayerLog.dateKey && prayerLog.dateKey !== targetDate)) {
+      return;
+    }
+    const seqAtStart = dayLoadSeqRef.current;
     const current = prayerLog.prayers[key] || 'none';
     const nextIdx = (PRAYER_STATE_CYCLE.indexOf(current) + 1) % PRAYER_STATE_CYCLE.length;
     const nextState = PRAYER_STATE_CYCLE[nextIdx];
     audioEngine.playCrystalDroplet(nextIdx + 1, true);
-    const targetDate = selectedPrayerDateKey || getTodayDateKey();
     const updated = await setPrayerLogStatus(key, nextState, targetDate);
-    setPrayerLog(updated);
+    if (seqAtStart === dayLoadSeqRef.current) {
+      setPrayerLog(updated);
+    }
     if (targetDate === getTodayDateKey()) {
       onTodayPrayerLogChanged?.(updated);
     }
@@ -749,8 +777,9 @@ export const WorshipCompanionModal = React.memo(function WorshipCompanionModal({
                         <button
                           key={pk}
                           type="button"
+                          disabled={prayerDayLoading}
                           onClick={() => void handleCyclePrayer(pk)}
-                          className={`p-2.5 min-h-[54px] rounded-xl border text-center active:scale-95 transition flex flex-col items-center justify-center gap-1 touch-manipulation ${meta.cls}`}
+                          className={`p-2.5 min-h-[54px] rounded-xl border text-center active:scale-95 transition flex flex-col items-center justify-center gap-1 touch-manipulation disabled:opacity-50 ${meta.cls}`}
                         >
                           <span className="text-xs font-bold">
                             {getLocalizedPrayerName(pk, locale)}
@@ -837,7 +866,7 @@ export const WorshipCompanionModal = React.memo(function WorshipCompanionModal({
                     {heatmapDays.map((day) => (
                       <div
                         key={day.dateKey}
-                        title={`${day.dateKey}: ${day.count} / ${DAILY_SUNNAH_ITEMS.length} • ${day.tasbih} tasbih`}
+                        title={`${day.dateKey}: ${day.count} / ${DAILY_SUNNAH_ITEMS.length + 5} • ${day.tasbih} tasbih`}
                         className={`p-1.5 rounded-lg border text-center transition ${
                           day.score === 0
                             ? 'bg-white/5 border-white/10 text-white/45'
@@ -1242,8 +1271,24 @@ export const WorshipCompanionModal = React.memo(function WorshipCompanionModal({
                           min={0.5}
                           max={40}
                           step={0.5}
-                          value={qadaPlanYears}
-                          onChange={(e) => setQadaPlanYears(Math.max(0.5, Math.min(40, Number(e.target.value) || 1)))}
+                          value={qadaPlanYearsDraft}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setQadaPlanYearsDraft(raw);
+                            const parsed = Number(raw);
+                            if (raw.trim() !== '' && Number.isFinite(parsed) && parsed >= 0.5) {
+                              setQadaPlanYears(Math.min(40, parsed));
+                            }
+                          }}
+                          onBlur={() => {
+                            const parsed = Number(qadaPlanYearsDraft);
+                            const clamped =
+                              Number.isFinite(parsed) && parsed >= 0.5
+                                ? Math.min(40, parsed)
+                                : 0.5;
+                            setQadaPlanYears(clamped);
+                            setQadaPlanYearsDraft(String(clamped));
+                          }}
                           className="w-16 rounded-lg bg-slate-900 border border-white/20 px-2 py-1 text-center font-mono text-white"
                         />
                       </label>
@@ -1324,6 +1369,12 @@ export const WorshipCompanionModal = React.memo(function WorshipCompanionModal({
                         onChange={(e) => {
                           const cur = e.target.value as ZakatCalculatorState['currency'];
                           const d = CURRENCY_DEFAULTS[cur];
+                          setZakatDraft((prev) => {
+                            const next = { ...prev };
+                            delete next.goldPricePerGram;
+                            delete next.silverPricePerGram;
+                            return next;
+                          });
                           handleUpdateZakat({
                             currency: cur,
                             goldPricePerGram: d.goldPerGram,
@@ -1644,9 +1695,20 @@ export const WorshipCompanionModal = React.memo(function WorshipCompanionModal({
 
                 {/* Saved Tadabbur Bookmarks & Personal Reflections */}
                 <div className="space-y-2.5">
-                  <h4 className="text-xs font-bold text-white/85">
-                    {t.worshipModal.tabJournal} ({isDecoySession ? 0 : savedTadabbur.length})
-                  </h4>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-xs font-bold text-white/85">
+                      {t.worshipModal.tabJournal} ({isDecoySession ? 0 : savedTadabbur.length})
+                    </h4>
+                    {privacyBlurSensitive && !isDecoySession && (
+                      <button
+                        type="button"
+                        onClick={() => setRevealPrivate((v) => !v)}
+                        className="px-2.5 py-0.5 rounded-full bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/35 text-[11px] font-bold text-amber-100"
+                      >
+                        {revealPrivate ? L('إخفاء الخواطر', 'Masquer', 'Hide Notes') : L('إظهار مؤقت', 'Révéler', 'Reveal')}
+                      </button>
+                    )}
+                  </div>
                   {isDecoySession || savedTadabbur.length === 0 ? (
                     <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-xs text-white/65 text-center">
                       {t.worshipModal.emptyJournal}
@@ -1658,7 +1720,7 @@ export const WorshipCompanionModal = React.memo(function WorshipCompanionModal({
                         className="p-3.5 rounded-2xl bg-white/5 border border-white/15 space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
+                          <div className={`flex items-center gap-2 transition ${maskPrivate ? 'blur-sm select-none' : ''}`}>
                             <span className="font-quran text-sm font-bold text-amber-200">
                               {entry.wordText || entry.root}
                             </span>
@@ -1678,7 +1740,7 @@ export const WorshipCompanionModal = React.memo(function WorshipCompanionModal({
                         <p className={`text-xs text-white/90 leading-relaxed transition ${maskPrivate ? 'blur-sm select-none' : ''}`}>
                           {entry.meaningAr}
                         </p>
-                        <p className="text-[11px] text-white/65 leading-relaxed">
+                        <p className={`text-[11px] text-white/65 leading-relaxed transition ${maskPrivate ? 'blur-sm select-none' : ''}`}>
                           {entry.tafsirMuyassar}
                         </p>
                       </div>
@@ -1709,21 +1771,15 @@ export const WorshipCompanionModal = React.memo(function WorshipCompanionModal({
                     return (
                       <div
                         key={item.index}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => audioEngine.playCrystalDroplet(item.index, true)}
-                        onKeyDown={(e) => {
-                          if (e.target !== e.currentTarget) return;
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            audioEngine.playCrystalDroplet(item.index, true);
-                          }
-                        }}
                         style={{ contentVisibility: 'auto', containIntrinsicSize: '0 116px' }}
-                        className="p-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 text-start transition space-y-1.5 cursor-pointer"
+                        className="p-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/15 text-start transition space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div>
+                          <button
+                            type="button"
+                            onClick={() => audioEngine.playCrystalDroplet(item.index, true)}
+                            className="text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 rounded-lg"
+                          >
                             <span className="font-quran text-xl font-bold text-amber-200">
                               {locAsma.name}
                             </span>
@@ -1732,7 +1788,7 @@ export const WorshipCompanionModal = React.memo(function WorshipCompanionModal({
                                 {locAsma.translit}
                               </span>
                             )}
-                          </div>
+                          </button>
                           <div className="flex items-center gap-1.5 shrink-0">
                             {onActivateTasbihPhrase && (
                               <button

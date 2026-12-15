@@ -215,37 +215,58 @@ export interface NativeAppleAuthResult {
   error?: string;
 }
 
+type AppleAuthResolver = (payload: NativeAppleAuthResult) => void;
+const pendingAppleAuthResolvers = new Map<string, AppleAuthResolver>();
+
+function ensureGlobalAppleAuthCallback() {
+  if (typeof window === 'undefined') return;
+  const w = window as unknown as {
+    __mishkahAppleAuthResult?: (payload: NativeAppleAuthResult & { requestId?: string }) => void;
+  };
+  if (!w.__mishkahAppleAuthResult) {
+    w.__mishkahAppleAuthResult = (payload) => {
+      const reqId = payload?.requestId;
+      if (reqId && pendingAppleAuthResolvers.has(reqId)) {
+        const resolver = pendingAppleAuthResolvers.get(reqId)!;
+        pendingAppleAuthResolvers.delete(reqId);
+        resolver(payload || { ok: false, error: 'empty_response' });
+        return;
+      }
+      // Fallback if native side omitted requestId and only one request is pending
+      if (!reqId && pendingAppleAuthResolvers.size === 1) {
+        const [[onlyKey, resolver]] = Array.from(pendingAppleAuthResolvers.entries());
+        pendingAppleAuthResolvers.delete(onlyKey);
+        resolver(payload || { ok: false, error: 'empty_response' });
+      }
+    };
+  }
+}
+
 export function requestNativeAppleSignIn(): Promise<NativeAppleAuthResult> {
   const bridge = getNativeOSBridge();
   if (!bridge?.signInWithApple || typeof window === 'undefined') {
     return Promise.resolve({ ok: false, error: 'apple_signin_unavailable' });
   }
+  ensureGlobalAppleAuthCallback();
   const requestId = `apple_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   return new Promise((resolve) => {
-    const w = window as unknown as {
-      __mishkahAppleAuthResult?: (payload: NativeAppleAuthResult & { requestId?: string }) => void;
-    };
-    const prevHandler = w.__mishkahAppleAuthResult;
     const timeout = window.setTimeout(() => {
-      w.__mishkahAppleAuthResult = prevHandler;
-      resolve({ ok: false, error: 'apple_signin_timeout' });
+      if (pendingAppleAuthResolvers.has(requestId)) {
+        pendingAppleAuthResolvers.delete(requestId);
+        resolve({ ok: false, error: 'apple_signin_timeout' });
+      }
     }, 60_000);
 
-    w.__mishkahAppleAuthResult = (payload) => {
-      if (payload?.requestId && payload.requestId !== requestId) {
-        prevHandler?.(payload);
-        return;
-      }
+    pendingAppleAuthResolvers.set(requestId, (payload) => {
       window.clearTimeout(timeout);
-      w.__mishkahAppleAuthResult = prevHandler;
-      resolve(payload || { ok: false, error: 'empty_response' });
-    };
+      resolve(payload);
+    });
 
     try {
       bridge.signInWithApple?.(requestId);
     } catch (err) {
       window.clearTimeout(timeout);
-      w.__mishkahAppleAuthResult = prevHandler;
+      pendingAppleAuthResolvers.delete(requestId);
       resolve({ ok: false, error: err instanceof Error ? err.message : 'apple_signin_error' });
     }
   });
@@ -347,7 +368,8 @@ export async function detectOSCapabilities(): Promise<OSCapabilitiesSnapshot> {
     typeof window !== 'undefined' &&
     ((typeof window.matchMedia === 'function' &&
       window.matchMedia('(display-mode: standalone)').matches) ||
-      Boolean((navigator as unknown as { standalone?: boolean }).standalone));
+      (typeof navigator !== 'undefined' &&
+        Boolean((navigator as unknown as { standalone?: boolean }).standalone)));
   const isFoldableWeb =
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&

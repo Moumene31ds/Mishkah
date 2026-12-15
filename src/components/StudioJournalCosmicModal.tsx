@@ -324,14 +324,14 @@ export const StudioJournalCosmicModal = React.memo(function StudioJournalCosmicM
     if (!isDecoySession) savePersonalDuas(updated);
   };
 
-  const blurClass = privacyBlurSensitive ? 'blur-sm hover:blur-none transition' : '';
+  const blurClass = privacyBlurSensitive || isDecoySession ? 'blur-sm select-none transition' : '';
 
   return (
     <div
       dir={dir}
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[10010] flex items-end sm:items-center justify-center mishkah-modal-backdrop safe-modal-inset p-0 sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center mishkah-modal-backdrop safe-modal-inset p-0 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

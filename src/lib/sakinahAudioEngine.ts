@@ -121,6 +121,9 @@ class SakinahAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private channels = new Map<SoundChannelId, ChannelNodes>();
+  private noiseBufferCache = new Map<string, AudioBuffer>();
+  private stopDeferredTimer: ReturnType<typeof setTimeout> | null = null;
+  private coordinationBound = false;
   private levels: Record<SoundChannelId, number> = {
     rain: 0,
     wind: 0,
@@ -134,6 +137,26 @@ class SakinahAudioEngine {
   private sleepEndAt: number | null = null;
   private sleepTimerId: ReturnType<typeof setInterval> | null = null;
   private listeners = new Set<() => void>();
+
+  private bindCoordination() {
+    if (this.coordinationBound || typeof window === 'undefined') return;
+    this.coordinationBound = true;
+    window.addEventListener('mishkah-stop-sakinah', () => {
+      if (this.playing) this.stop();
+    });
+  }
+
+  private setIOSAudioSessionType(type: 'playback' | 'ambient') {
+    if (typeof navigator === 'undefined') return;
+    try {
+      const nav = navigator as Navigator & { audioSession?: { type: string } };
+      if (nav.audioSession && nav.audioSession.type !== type) {
+        nav.audioSession.type = type;
+      }
+    } catch {
+      // Ignore on browsers without W3C AudioSession API
+    }
+  }
 
   private notify() {
     this.listeners.forEach((cb) => {
@@ -154,6 +177,7 @@ class SakinahAudioEngine {
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    this.bindCoordination();
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
@@ -165,7 +189,8 @@ class SakinahAudioEngine {
       this.masterGain.gain.value = this.playing ? this.masterVolume : 0;
       this.masterGain.connect(this.ctx.destination);
     }
-    if (this.ctx.state === 'suspended') {
+    const stateStr = this.ctx.state as string;
+    if (stateStr === 'suspended' || stateStr === 'interrupted') {
       void this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -176,6 +201,9 @@ class SakinahAudioEngine {
     type: 'pink' | 'brown' | 'white',
     durationSec = 4
   ): AudioBuffer {
+    const cacheKey = `${type}:${durationSec}:${ctx.sampleRate}`;
+    const cached = this.noiseBufferCache.get(cacheKey);
+    if (cached) return cached;
     const sampleRate = ctx.sampleRate;
     const length = Math.floor(sampleRate * durationSec);
     const buffer = ctx.createBuffer(2, length, sampleRate);
@@ -202,6 +230,7 @@ class SakinahAudioEngine {
         }
       }
     }
+    this.noiseBufferCache.set(cacheKey, buffer);
     return buffer;
   }
 
@@ -233,6 +262,8 @@ class SakinahAudioEngine {
         try {
           src.stop();
           src.disconnect();
+          hp.disconnect();
+          lp.disconnect();
         } catch {
           // ignore
         }
@@ -264,6 +295,9 @@ class SakinahAudioEngine {
           src.stop();
           lfo.stop();
           src.disconnect();
+          bp.disconnect();
+          lfo.disconnect();
+          lfoGain.disconnect();
         } catch {
           // ignore
         }
@@ -298,6 +332,10 @@ class SakinahAudioEngine {
           src.stop();
           lfo.stop();
           src.disconnect();
+          lp.disconnect();
+          swellGain.disconnect();
+          lfo.disconnect();
+          lfoGain.disconnect();
         } catch {
           // ignore
         }
@@ -336,6 +374,12 @@ class SakinahAudioEngine {
           drone.stop();
           shimmer.stop();
           lfo.stop();
+          drone.disconnect();
+          droneGain.disconnect();
+          shimmer.disconnect();
+          shimmerGain.disconnect();
+          lfo.disconnect();
+          lfoGain.disconnect();
         } catch {
           // ignore
         }
@@ -348,7 +392,7 @@ class SakinahAudioEngine {
       lp.frequency.value = 620;
       lp.connect(outGain);
 
-      const oscs = freqs.map((f, idx) => {
+      const oscPairs = freqs.map((f, idx) => {
         const osc = ctx.createOscillator();
         osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
         osc.frequency.value = f;
@@ -357,7 +401,7 @@ class SakinahAudioEngine {
         osc.connect(g);
         g.connect(lp);
         osc.start();
-        return osc;
+        return { osc, g };
       });
 
       const lfo = ctx.createOscillator();
@@ -369,15 +413,20 @@ class SakinahAudioEngine {
       lfo.start();
 
       cleanups.push(() => {
-        oscs.forEach((o) => {
+        oscPairs.forEach(({ osc, g }) => {
           try {
-            o.stop();
+            osc.stop();
+            osc.disconnect();
+            g.disconnect();
           } catch {
             // ignore
           }
         });
         try {
           lfo.stop();
+          lfo.disconnect();
+          lfoGain.disconnect();
+          lp.disconnect();
         } catch {
           // ignore
         }
@@ -414,6 +463,11 @@ class SakinahAudioEngine {
         try {
           src.stop();
           crackle.stop();
+          src.disconnect();
+          lp.disconnect();
+          crackle.disconnect();
+          bp.disconnect();
+          crackleGain.disconnect();
         } catch {
           // ignore
         }
@@ -454,13 +508,19 @@ class SakinahAudioEngine {
   }
 
   public setChannelLevel(id: SoundChannelId, value: number) {
-    const clamped = Math.max(0, Math.min(1, value));
+    const safeVal = Number.isFinite(value) ? value : 0;
+    const clamped = Math.max(0, Math.min(1, safeVal));
     this.levels = { ...this.levels, [id]: clamped };
     if (clamped > 0.01 && !this.playing) {
       this.play();
     } else {
       this.syncChannel(id);
-      this.notify();
+      const anyActive = Object.values(this.levels).some((v) => v > 0.01);
+      if (!anyActive && this.playing) {
+        this.stop();
+      } else {
+        this.notify();
+      }
     }
   }
 
@@ -470,7 +530,8 @@ class SakinahAudioEngine {
   }
 
   public setMasterVolume(val: number) {
-    this.masterVolume = Math.max(0, Math.min(1, val));
+    const safeVal = Number.isFinite(val) ? val : 0.75;
+    this.masterVolume = Math.max(0, Math.min(1, safeVal));
     if (this.ctx && this.masterGain && this.playing) {
       this.masterGain.gain.setTargetAtTime(
         this.masterVolume,
@@ -482,6 +543,14 @@ class SakinahAudioEngine {
   }
 
   public play() {
+    if (this.stopDeferredTimer) {
+      clearTimeout(this.stopDeferredTimer);
+      this.stopDeferredTimer = null;
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('mishkah-stop-ambient'));
+    }
+    this.setIOSAudioSessionType('playback');
     const hasAny = Object.values(this.levels).some((v) => v > 0.01);
     if (!hasAny) {
       this.levels = { ...SOUNDSCAPE_PRESETS[0].levels };
@@ -490,6 +559,7 @@ class SakinahAudioEngine {
     if (!ctx) return;
     this.playing = true;
     if (this.masterGain) {
+      this.masterGain.gain.cancelScheduledValues(ctx.currentTime);
       this.masterGain.gain.setTargetAtTime(
         this.masterVolume,
         ctx.currentTime,
@@ -505,11 +575,25 @@ class SakinahAudioEngine {
   public stop() {
     this.playing = false;
     this.clearSleepTimer();
-    if (this.ctx && this.masterGain) {
-      this.masterGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15);
-    }
-    this.channels.forEach((node) => node.stop());
+    const nodesToStop = Array.from(this.channels.values());
     this.channels.clear();
+    if (this.ctx && this.masterGain) {
+      this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.masterGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.07);
+    }
+    if (this.stopDeferredTimer) {
+      clearTimeout(this.stopDeferredTimer);
+    }
+    this.stopDeferredTimer = setTimeout(() => {
+      this.stopDeferredTimer = null;
+      nodesToStop.forEach((node) => node.stop());
+      if (!this.playing && this.ctx && this.ctx.state === 'running') {
+        void this.ctx.suspend().catch(() => {});
+      }
+      if (!this.playing) {
+        this.setIOSAudioSessionType('ambient');
+      }
+    }, 250);
     this.notify();
   }
 
@@ -523,7 +607,12 @@ class SakinahAudioEngine {
 
   public setSleepTimer(minutes: number | null) {
     this.clearSleepTimer();
-    if (!minutes || minutes <= 0) {
+    if (!minutes || !Number.isFinite(minutes) || minutes <= 0) {
+      // Restore masterGain if cancelled during 8-second fade-out
+      if (this.playing && this.ctx && this.masterGain) {
+        this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.masterGain.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.15);
+      }
       this.notify();
       return;
     }

@@ -110,7 +110,7 @@ public final class MishkahIOSNativeBridge: NSObject,
               supportsMaterialYouIcon: false,
               supportsSignInWithApple: true,
               isLargeScreenOrFoldable: \(UIDevice.current.userInterfaceIdiom == .pad ? "true" : "false"),
-              deviceModel: '\(sanitizeJSString(UIDevice.current.model))'
+              model: '\(sanitizeJSString(UIDevice.current.model))'
             });
           },
           getAppVersionInfoJson: function() {
@@ -446,6 +446,7 @@ public final class MishkahIOSNativeBridge: NSObject,
         }
     }
 
+    @available(iOS 16.2, *)
     private func observeActivityUpdateToken(_ activity: Activity<MishkahPrayerAttributes>) {
         liveActivityTokenTask?.cancel()
         liveActivityTokenTask = Task { [weak self] in
@@ -551,20 +552,22 @@ public final class MishkahIOSNativeBridge: NSObject,
             if mgr.authorizationStatus == .notDetermined {
                 mgr.requestWhenInUseAuthorization()
             }
+            mgr.startUpdatingLocation()
             mgr.startUpdatingHeading()
         }
     }
 
     private func stopTrueNorthCompass() {
         locationManager?.stopUpdatingHeading()
+        locationManager?.stopUpdatingLocation()
     }
 
     nonisolated public func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
         let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
         let isTrueNorth = newHeading.trueHeading >= 0
-        let lowAcc = newHeading.headingAccuracy < 0 || newHeading.headingAccuracy > 25
+        let accuracy = newHeading.headingAccuracy
         Task { @MainActor [weak self] in
-            let js = "window.dispatchEvent(new CustomEvent('mishkah-compass-update', { detail: { heading: \(heading), trueNorth: \(isTrueNorth ? "true" : "false"), lowAccuracy: \(lowAcc ? "true" : "false") } }));"
+            let js = "window.dispatchEvent(new CustomEvent('mishkah-compass-update', { detail: { azimuth: \(heading), accuracy: \(accuracy), trueNorth: \(isTrueNorth ? "true" : "false") } }));"
             self?.webView?.evaluateJavaScript(js, completionHandler: nil)
         }
     }
@@ -1128,11 +1131,14 @@ public final class MishkahIOSNativeBridge: NSObject,
         }
 
         context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { [weak self] ok, authError in
-            self?.resolveBiometric(
-                requestId: requestId,
-                success: ok,
-                error: authError?.localizedDescription ?? ""
-            )
+            let errText = authError?.localizedDescription ?? ""
+            Task { @MainActor [weak self] in
+                self?.resolveBiometric(
+                    requestId: requestId,
+                    success: ok,
+                    error: errText
+                )
+            }
         }
     }
 

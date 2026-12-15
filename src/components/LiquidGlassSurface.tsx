@@ -47,7 +47,16 @@ export function LiquidGlassSurface({
       unregisterPanel(id);
       return;
     }
-    registerPanel(id, el, radiusPx, layerOrder);
+    let effectiveRadius = radiusPx;
+    try {
+      const computed = Number.parseFloat(window.getComputedStyle(el).borderTopLeftRadius);
+      if (Number.isFinite(computed) && computed > 0) {
+        effectiveRadius = Math.min(computed, 120);
+      }
+    } catch {
+      // Fall back to prop radiusPx
+    }
+    registerPanel(id, el, effectiveRadius, layerOrder);
     return () => unregisterPanel(id);
   }, [id, useCssGlass, isModalLayer, radiusPx, layerOrder, registerPanel, unregisterPanel]);
 
@@ -72,7 +81,19 @@ export function LiquidGlassSurface({
   return (
     <div
       ref={ref}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick(e as unknown as React.MouseEvent<HTMLDivElement>);
+              }
+            }
+          : undefined
+      }
       onPointerEnter={(e) => {
         if (e.pointerType === 'mouse') setPanelHover(id, true);
       }}

@@ -69,22 +69,24 @@ function getNativeFoldableMetrics(): Partial<{
   }
 }
 
+const STANDARD_FOLDABLE_METRICS: FoldableHardwareMetrics = {
+  hardwareDetected: false,
+  detectedReason: 'standard',
+  suggestedPosture: 'standard',
+  hingeOrientation: 'none',
+  hingeGapPx: 0,
+  segmentCount: 1,
+  viewportWidth: 390,
+  viewportHeight: 844,
+  isSamsungFoldableLikely: false,
+  deviceFormFactorLabelAr: 'هاتف قياسي',
+  deviceFormFactorLabelEn: 'Standard Screen',
+  deviceFormFactorLabelFr: 'Écran standard',
+};
+
 export function detectFoldableHardwareMetrics(): FoldableHardwareMetrics {
   if (typeof window === 'undefined') {
-    return {
-      hardwareDetected: false,
-      detectedReason: 'standard',
-      suggestedPosture: 'standard',
-      hingeOrientation: 'none',
-      hingeGapPx: 0,
-      segmentCount: 1,
-      viewportWidth: 390,
-      viewportHeight: 844,
-      isSamsungFoldableLikely: false,
-      deviceFormFactorLabelAr: 'هاتف قياسي',
-      deviceFormFactorLabelEn: 'Standard Screen',
-      deviceFormFactorLabelFr: 'Écran standard',
-    };
+    return STANDARD_FOLDABLE_METRICS;
   }
 
   const w = window.innerWidth || 390;
@@ -125,9 +127,30 @@ export function detectFoldableHardwareMetrics(): FoldableHardwareMetrics {
   }
 
   // 3. Check W3C Device Posture API (navigator.devicePosture)
-  const devicePosture = (navigator as unknown as { devicePosture?: DevicePostureLike })
-    ?.devicePosture;
+  const devicePosture =
+    typeof navigator !== 'undefined'
+      ? (navigator as unknown as { devicePosture?: DevicePostureLike })?.devicePosture
+      : undefined;
   const isPostureFolded = devicePosture?.type === 'folded';
+
+  // Check horizontal segments BEFORE generic isPostureFolded so Galaxy Z Fold / Pixel Fold
+  // book posture (vertical hinge, 2 horizontal segments) is classified as dual-book.
+  if (hasHorizSegments) {
+    return {
+      hardwareDetected: true,
+      detectedReason: 'viewport-segments-horizontal',
+      suggestedPosture: 'dual-book',
+      hingeOrientation: 'vertical',
+      hingeGapPx: Math.max(hingeGapPx, 18),
+      segmentCount: Math.max(segmentCount, 2),
+      viewportWidth: w,
+      viewportHeight: h,
+      isSamsungFoldableLikely: isSamsung || isFoldModelUa,
+      deviceFormFactorLabelAr: 'شاشة الكتاب المزدوجة (مفتوح)',
+      deviceFormFactorLabelEn: 'Unfolded Dual-Book Display',
+      deviceFormFactorLabelFr: 'Écran Livre Pliable (Ouvert)',
+    };
+  }
 
   if (hasVertSegments || isPostureFolded) {
     return {
@@ -143,23 +166,6 @@ export function detectFoldableHardwareMetrics(): FoldableHardwareMetrics {
       deviceFormFactorLabelAr: 'وضع الطاولة المرن (Flex 90°)',
       deviceFormFactorLabelEn: 'Flex Tabletop Mode (90°)',
       deviceFormFactorLabelFr: 'Mode Flex 90° (Plié)',
-    };
-  }
-
-  if (hasHorizSegments) {
-    return {
-      hardwareDetected: true,
-      detectedReason: 'viewport-segments-horizontal',
-      suggestedPosture: 'dual-book',
-      hingeOrientation: 'vertical',
-      hingeGapPx: Math.max(hingeGapPx, 18),
-      segmentCount: Math.max(segmentCount, 2),
-      viewportWidth: w,
-      viewportHeight: h,
-      isSamsungFoldableLikely: isSamsung || isFoldModelUa,
-      deviceFormFactorLabelAr: 'شاشة الكتاب المزدوجة (مفتوح)',
-      deviceFormFactorLabelEn: 'Unfolded Dual-Book Display',
-      deviceFormFactorLabelFr: 'Écran Livre Pliable (Ouvert)',
     };
   }
 
@@ -191,14 +197,15 @@ export function detectFoldableHardwareMetrics(): FoldableHardwareMetrics {
   const isUnfoldedSquareCanvas =
     w >= 580 && h >= 540 && ((aspect >= 0.72 && aspect <= 1.48) || Boolean(nativeMeta?.isBookLayout));
   if (isUnfoldedSquareCanvas || (nativeMeta?.isFoldableSize && w >= 580)) {
+    const hardwareDetected = isFoldModelUa || Boolean(nativeMeta?.isFoldableSize);
     return {
-      hardwareDetected: isFoldModelUa || Boolean(nativeMeta?.isFoldableSize),
+      hardwareDetected,
       detectedReason: nativeMeta?.isFoldableSize
         ? 'android-foldable-metrics'
         : 'unfolded-book-geometry',
       suggestedPosture: 'dual-book',
-      hingeOrientation: 'vertical',
-      hingeGapPx: 16,
+      hingeOrientation: hardwareDetected ? 'vertical' : 'none',
+      hingeGapPx: hardwareDetected ? 16 : 0,
       segmentCount: 2,
       viewportWidth: w,
       viewportHeight: h,
@@ -227,9 +234,8 @@ export function detectFoldableHardwareMetrics(): FoldableHardwareMetrics {
 
 export function useFoldableState() {
   const [preference, setPreferenceState] = useState<FoldableModePreference>('auto');
-  const [metrics, setMetrics] = useState<FoldableHardwareMetrics>(() =>
-    detectFoldableHardwareMetrics()
-  );
+  // Start with SSR-safe constant to avoid React 19 hydration mismatches
+  const [metrics, setMetrics] = useState<FoldableHardwareMetrics>(STANDARD_FOLDABLE_METRICS);
 
   useEffect(() => {
     let active = true;
@@ -237,7 +243,11 @@ export function useFoldableState() {
       if (active && saved) setPreferenceState(saved);
     });
 
-    const refresh = () => {
+    const refresh = (ev?: Event) => {
+      const detail = (ev as CustomEvent<{ preference?: FoldableModePreference }> | undefined)?.detail;
+      if (detail?.preference) {
+        setPreferenceState(detail.preference);
+      }
       setMetrics(detectFoldableHardwareMetrics());
     };
     refresh();
@@ -252,7 +262,10 @@ export function useFoldableState() {
     mqHoriz?.addEventListener?.('change', refresh);
     mqVert?.addEventListener?.('change', refresh);
 
-    const posture = (navigator as unknown as { devicePosture?: DevicePostureLike })?.devicePosture;
+    const posture =
+      typeof navigator !== 'undefined'
+        ? (navigator as unknown as { devicePosture?: DevicePostureLike })?.devicePosture
+        : undefined;
     posture?.addEventListener?.('change', refresh);
 
     return () => {
@@ -271,9 +284,9 @@ export function useFoldableState() {
     setPreferenceState(next);
     void setSetting(FOLDABLE_PREF_KEY, next);
     if (typeof window !== 'undefined') {
-      window.setTimeout(() => {
-        window.dispatchEvent(new CustomEvent('mishkah-foldable-change'));
-      }, 40);
+      window.dispatchEvent(
+        new CustomEvent('mishkah-foldable-change', { detail: { preference: next } })
+      );
     }
   }, []);
 

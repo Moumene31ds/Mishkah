@@ -156,6 +156,25 @@ export const MajlisRoom = React.memo(function MajlisRoom({
   const [warningMsg, setWarningMsg] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [myUid, setMyUid] = useState<string>(() => majlisService.getCurrentUid());
+  const lastSavedRoomKeyRef = useRef<string>('');
+  const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+
+  const scheduleTimeout = (fn: () => void, ms: number) => {
+    const t = globalThis.setTimeout(() => {
+      timersRef.current.delete(t);
+      fn();
+    }, ms);
+    timersRef.current.add(t);
+  };
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((t) => globalThis.clearTimeout(t));
+      timers.clear();
+    };
+  }, []);
 
   const { syncMajlisParticipants, triggerCrescentMerge } = useLiquidGlass();
 
@@ -229,16 +248,29 @@ export const MajlisRoom = React.memo(function MajlisRoom({
     majlisService
       .joinRoom(joinedRoomId, committedName, pendingRoomTitle || undefined)
       .then((res) => {
-        if (!active) return;
+        if (!active) {
+          void majlisService.leaveCurrentRoom();
+          return;
+        }
+        setMyUid(majlisService.getCurrentUid());
         setMode(res.mode);
         if (pendingRoomTitle) setPendingRoomTitle('');
         unsub = majlisService.subscribeRoom(res.roomId, res.mode, (nextRoom, nextParts) => {
           if (!active) return;
+          setMyUid(majlisService.getCurrentUid());
           setRoom(nextRoom);
           setParticipants(nextParts);
           syncMajlisParticipants(nextParts);
-          rememberRoomInHistory(nextRoom.id, nextRoom.title || `مجلس ${nextRoom.id}`);
+          const resolvedTitle = nextRoom.title || `مجلس ${nextRoom.id}`;
+          const roomKey = `${nextRoom.id}::${resolvedTitle}`;
+          if (lastSavedRoomKeyRef.current !== roomKey) {
+            lastSavedRoomKeyRef.current = roomKey;
+            rememberRoomInHistory(nextRoom.id, resolvedTitle);
+          }
         });
+      })
+      .catch(() => {
+        // Fallback silently on network failure
       });
 
     return () => {
@@ -249,7 +281,6 @@ export const MajlisRoom = React.memo(function MajlisRoom({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, sessionHydrated, joinedRoomId, committedName, syncMajlisParticipants]);
 
-  const myUid = majlisService.getCurrentUid();
   const isHost = Boolean(room && room.hostId === myUid);
 
   const stats = useMemo(() => {
@@ -337,7 +368,7 @@ export const MajlisRoom = React.memo(function MajlisRoom({
     try {
       await navigator.clipboard.writeText(joinedRoomId);
       setCopiedCode(true);
-      setTimeout(() => setCopiedCode(false), 2000);
+      scheduleTimeout(() => setCopiedCode(false), 2000);
     } catch {
       // Ignore if clipboard blocked
     }
@@ -372,9 +403,9 @@ export const MajlisRoom = React.memo(function MajlisRoom({
       ),
       url,
     });
-    if (outcome !== 'failed') {
+    if (outcome !== 'failed' && outcome !== 'cancelled') {
       setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2400);
+      scheduleTimeout(() => setCopiedLink(false), 2400);
     }
   };
 
@@ -390,7 +421,7 @@ export const MajlisRoom = React.memo(function MajlisRoom({
           `Juz ${juzNum} is completed ✓ — tap again if you wish to reopen it.`
         )
       );
-      setTimeout(() => {
+      scheduleTimeout(() => {
         setConfirmReopenJuz((curr) => (curr === juzNum ? null : curr));
         setWarningMsg(null);
       }, 3600);
@@ -415,7 +446,7 @@ export const MajlisRoom = React.memo(function MajlisRoom({
           'You already have 3 Juz in progress — complete one first so others can join.'
         )
       );
-      setTimeout(() => setWarningMsg(null), 4000);
+      scheduleTimeout(() => setWarningMsg(null), 4000);
       return;
     }
 
@@ -427,7 +458,7 @@ export const MajlisRoom = React.memo(function MajlisRoom({
           `Juz ${juzNum} is currently claimed by another participant — please choose an available Juz.`
         )
       );
-      setTimeout(() => setWarningMsg(null), 3800);
+      scheduleTimeout(() => setWarningMsg(null), 3800);
       return;
     }
 
@@ -439,7 +470,7 @@ export const MajlisRoom = React.memo(function MajlisRoom({
           'Could not sync change — please check your connection and retry.'
         )
       );
-      setTimeout(() => setWarningMsg(null), 3800);
+      scheduleTimeout(() => setWarningMsg(null), 3800);
       return;
     }
 
@@ -455,7 +486,7 @@ export const MajlisRoom = React.memo(function MajlisRoom({
           ? t.majlisModal.khatmahCompleteMsg
           : `${t.majlisModal.juzPrefix} ${juzNum} — ${t.majlisModal.juzCompleteMsg}`
       );
-      setTimeout(() => setCelebrationMsg(null), 5000);
+      scheduleTimeout(() => setCelebrationMsg(null), 5000);
     } else {
       audioEngine.playCrystalDroplet(1, true);
     }
@@ -1013,94 +1044,123 @@ export const MajlisRoom = React.memo(function MajlisRoom({
                 <span className="text-[11px] text-white/55">{t.majlisModal.tapJuzHint}</span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-5 md:grid-cols-6 gap-2.5">
-                {Array.from({ length: 30 }, (_, idx) => {
+              {(() => {
+                const visibleJuz = Array.from({ length: 30 }, (_, idx) => {
                   const juzNum = idx + 1;
                   const entry = room?.juzStatus?.[String(juzNum)];
                   const status = entry?.status || 'available';
                   const isMine = entry?.ownerId === myUid && status !== 'available';
+                  return { idx, juzNum, entry, status, isMine };
+                }).filter(({ status, isMine }) => {
+                  if (filterMode === 'available') return status === 'available';
+                  if (filterMode === 'reading') return status === 'reading';
+                  if (filterMode === 'completed') return status === 'completed';
+                  if (filterMode === 'mine') return isMine;
+                  return true;
+                });
 
-                  if (filterMode === 'available' && status !== 'available') return null;
-                  if (filterMode === 'reading' && status !== 'reading') return null;
-                  if (filterMode === 'completed' && status !== 'completed') return null;
-                  if (filterMode === 'mine' && !isMine) return null;
-
-                  const juzTitle = isAr
-                    ? JUZ_QURAN_TITLES_AR[idx]
-                    : JUZ_QURAN_TITLES_LATIN[idx];
-
+                if (visibleJuz.length === 0) {
                   return (
-                    <div
-                      key={juzNum}
-                      className={`relative rounded-2xl border transition flex flex-col justify-between min-h-[88px] ${
-                        status === 'completed'
-                          ? 'bg-emerald-500/20 border-emerald-300/45 text-emerald-50'
-                          : status === 'reading'
-                            ? isMine
-                              ? 'bg-amber-400/25 border-amber-300/60 text-amber-50 shadow-[0_0_20px_rgba(251,191,36,0.14)]'
-                              : 'bg-amber-400/15 border-amber-300/35 text-amber-50'
-                            : 'bg-white/[0.045] border-white/12 text-white/85 hover:bg-white/10'
-                      }`}
-                    >
+                    <div className="p-6 rounded-2xl bg-white/[0.04] border border-white/10 text-center space-y-2">
+                      <p className="text-xs text-white/70">
+                        {L(
+                          'لا توجد أجزاء مطابقة لهذا التصنيف حالياً.',
+                          'Aucun Juz ne correspond à ce filtre pour le moment.',
+                          'No Juz match this filter right now.'
+                        )}
+                      </p>
                       <button
                         type="button"
-                        onClick={() => void handleToggleJuz(juzNum)}
-                        className="w-full flex-1 p-2.5 text-start flex flex-col justify-between cursor-pointer rounded-2xl focus:outline-none"
+                        onClick={() => setFilterMode('all')}
+                        className="px-3 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-[11px] font-bold text-amber-100 transition"
                       >
-                        <div className="flex items-center justify-between w-full gap-1 pe-6">
-                          <span className="font-mono text-xs font-extrabold">
-                            {t.majlisModal.juzPrefix} {juzNum}
-                          </span>
-                          {status === 'completed' && (
-                            <Check className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                          )}
-                          {status === 'reading' && (
-                            <span
-                              className="w-2 h-2 rounded-full animate-ping shrink-0"
-                              style={{ backgroundColor: entry?.orbColor || '#fbbf24' }}
-                            />
-                          )}
-                        </div>
-
-                        <div className="text-[10px] text-white/65 line-clamp-1 my-1">
-                          {juzTitle}
-                        </div>
-
-                        <div className="flex items-center gap-1 text-[10px] font-semibold truncate">
-                          {status !== 'available' && entry?.orbColor && (
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: entry.orbColor }}
-                            />
-                          )}
-                          <span className="truncate opacity-90">
-                            {status === 'available'
-                              ? t.majlisModal.statusAvailable
-                              : status === 'reading'
-                                ? entry?.ownerName || t.majlisModal.statusReading
-                                : entry?.ownerName || t.majlisModal.statusCompleted}
-                          </span>
-                        </div>
+                        {L('عرض جميع الأجزاء (30)', 'Afficher les 30 Juz', 'Show All 30 Juz')}
                       </button>
-
-                      {onOpenJuzInMushaf && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenJuzInMushaf(juzNum);
-                          }}
-                          title={L(`افتح الجزء ${juzNum} في المصحف`, `Ouvrir Juz ${juzNum}`, `Open Juz ${juzNum}`)}
-                          aria-label={L(`افتح الجزء ${juzNum} في المصحف`, `Ouvrir Juz ${juzNum}`, `Open Juz ${juzNum}`)}
-                          className="absolute top-2 end-2 w-6 h-6 rounded-lg bg-black/35 hover:bg-amber-400/30 border border-white/15 flex items-center justify-center text-amber-200/90 transition"
-                        >
-                          <BookOpen className="w-3 h-3" />
-                        </button>
-                      )}
                     </div>
                   );
-                })}
-              </div>
+                }
+
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-5 md:grid-cols-6 gap-2.5">
+                    {visibleJuz.map(({ idx, juzNum, entry, status, isMine }) => {
+                      const juzTitle = isAr
+                        ? JUZ_QURAN_TITLES_AR[idx]
+                        : JUZ_QURAN_TITLES_LATIN[idx];
+
+                      return (
+                        <div
+                          key={juzNum}
+                          className={`relative rounded-2xl border transition flex flex-col justify-between min-h-[88px] ${
+                            status === 'completed'
+                              ? 'bg-emerald-500/20 border-emerald-300/45 text-emerald-50'
+                              : status === 'reading'
+                                ? isMine
+                                  ? 'bg-amber-400/25 border-amber-300/60 text-amber-50 shadow-[0_0_20px_rgba(251,191,36,0.14)]'
+                                  : 'bg-amber-400/15 border-amber-300/35 text-amber-50'
+                                : 'bg-white/[0.045] border-white/12 text-white/85 hover:bg-white/10'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleJuz(juzNum)}
+                            className="w-full flex-1 p-2.5 text-start flex flex-col justify-between cursor-pointer rounded-2xl focus:outline-none"
+                          >
+                            <div className="flex items-center justify-between w-full gap-1 pe-6">
+                              <span className="font-mono text-xs font-extrabold">
+                                {t.majlisModal.juzPrefix} {juzNum}
+                              </span>
+                              {status === 'completed' && (
+                                <Check className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                              )}
+                              {status === 'reading' && (
+                                <span
+                                  className="w-2 h-2 rounded-full animate-ping shrink-0"
+                                  style={{ backgroundColor: entry?.orbColor || '#fbbf24' }}
+                                />
+                              )}
+                            </div>
+
+                            <div className="text-[10px] text-white/65 line-clamp-1 my-1">
+                              {juzTitle}
+                            </div>
+
+                            <div className="flex items-center gap-1 text-[10px] font-semibold truncate">
+                              {status !== 'available' && entry?.orbColor && (
+                                <span
+                                  className="w-2 h-2 rounded-full shrink-0"
+                                  style={{ backgroundColor: entry.orbColor }}
+                                />
+                              )}
+                              <span className="truncate opacity-90">
+                                {status === 'available'
+                                  ? t.majlisModal.statusAvailable
+                                  : status === 'reading'
+                                    ? entry?.ownerName || t.majlisModal.statusReading
+                                    : entry?.ownerName || t.majlisModal.statusCompleted}
+                              </span>
+                            </div>
+                          </button>
+
+                          {onOpenJuzInMushaf && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenJuzInMushaf(juzNum);
+                              }}
+                              title={L(`افتح الجزء ${juzNum} في المصحف`, `Ouvrir Juz ${juzNum}`, `Open Juz ${juzNum}`)}
+                              aria-label={L(`افتح الجزء ${juzNum} في المصحف`, `Ouvrir Juz ${juzNum}`, `Open Juz ${juzNum}`)}
+                              className="absolute top-2 end-2 w-6 h-6 rounded-lg bg-black/35 hover:bg-amber-400/30 border border-white/15 flex items-center justify-center text-amber-200/90 transition"
+                            >
+                              <BookOpen className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </LiquidGlassSurface>

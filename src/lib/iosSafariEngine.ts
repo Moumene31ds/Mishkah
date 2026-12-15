@@ -10,6 +10,7 @@ import {
   type PrayerScheduleSnapshot,
 } from '@/lib/prayerEngine';
 import { Capacitor } from '@capacitor/core';
+import { getClientFirebaseIdToken } from '@/lib/firebaseMajlis';
 
 function checkCapacitorNative(): boolean {
   if (typeof window === 'undefined') return false;
@@ -84,10 +85,38 @@ let tapticSwitchLabel: HTMLLabelElement | null = null;
 let tapticSwitchInput: HTMLInputElement | null = null;
 let dynamicSplashInjected = false;
 let iosEnhancementsInitialized = false;
+let cachedIOSEnv: IOSSafariEnvironment | null = null;
 
 function resolveApiUrl(pathname: string): string {
   const base = (process.env.NEXT_PUBLIC_API_BASE_URL || '').trim().replace(/\/+$/, '');
   return base ? `${base}${pathname}` : pathname;
+}
+
+async function fetchWebPushWithAuth(
+  method: 'GET' | 'POST',
+  body?: Record<string, unknown>,
+  timeoutMs = 10_000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const headers: Record<string, string> = {};
+    if (method === 'POST') {
+      headers['Content-Type'] = 'application/json';
+      const idToken = await getClientFirebaseIdToken().catch(() => null);
+      if (idToken) {
+        headers.Authorization = `Bearer ${idToken}`;
+      }
+    }
+    return await fetch(resolveApiUrl('/api/web-push'), {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
 }
 
 function base64UrlToUint8Array(base64Url: string): Uint8Array<ArrayBuffer> {
@@ -129,6 +158,7 @@ export function detectIOSSafariEnvironment(): IOSSafariEnvironment {
       requiresCompassPermission: false,
     };
   }
+  if (cachedIOSEnv) return cachedIOSEnv;
 
   const ua = navigator.userAgent || '';
   const isIPad =
@@ -227,7 +257,7 @@ export function detectIOSSafariEnvironment(): IOSSafariEnvironment {
   const supportsFileShare =
     typeof navigator.canShare === 'function' && typeof navigator.share === 'function';
 
-  return {
+  cachedIOSEnv = {
     isIOS,
     isIPad,
     iosMajor,
@@ -247,6 +277,7 @@ export function detectIOSSafariEnvironment(): IOSSafariEnvironment {
     supportsAudioSession,
     requiresCompassPermission,
   };
+  return cachedIOSEnv;
 }
 
 function ensureIOSTapticSwitchDom(): HTMLLabelElement | null {
@@ -496,7 +527,7 @@ export async function getIOSWebPushState(): Promise<IOSWebPushState> {
 
   let serverAvailable = Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);
   try {
-    const res = await fetch(resolveApiUrl('/api/web-push'), { method: 'GET' });
+    const res = await fetchWebPushWithAuth('GET', undefined, 8000);
     if (res.ok) {
       const data = (await res.json()) as { supported?: boolean; publicKey?: string };
       serverAvailable = Boolean(data.supported && data.publicKey);
@@ -549,7 +580,7 @@ export async function subscribeIOSWebPush(
 
   let publicKey = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '').trim();
   try {
-    const keyRes = await fetch(resolveApiUrl('/api/web-push'), { method: 'GET' });
+    const keyRes = await fetchWebPushWithAuth('GET', undefined, 8000);
     if (keyRes.ok) {
       const json = (await keyRes.json()) as { publicKey?: string };
       if (json.publicKey) publicKey = json.publicKey;
@@ -601,24 +632,20 @@ export async function subscribeIOSWebPush(
     const subJson = sub.toJSON();
     await setSetting(IOS_PUSH_SUB_SETTING_KEY, subJson);
 
-    const verifyRes = await fetch(resolveApiUrl('/api/web-push'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'subscribe',
-        subscription: subJson,
-        locale,
-        sendWelcome: true,
-      }),
+    const verifyRes = await fetchWebPushWithAuth('POST', {
+      action: 'subscribe',
+      subscription: subJson,
+      locale,
+      sendWelcome: true,
     });
 
     if (!verifyRes.ok) {
       return {
-        ok: true,
+        ok: false,
         message: L(
-          'تم إنشاء اشتراك Apple Push بنجاح على جهازك ✓',
-          'Abonnement Apple Push créé sur votre appareil ✓',
-          'Apple Push subscription registered on device ✓'
+          `تم إنشاء الاشتراك محلياً لكن الخادم رفض التسجيل (رمز ${verifyRes.status}). تحقق من الجلسة أو حاول لاحقاً.`,
+          `Abonnement créé localement mais rejeté par le serveur (code ${verifyRes.status}).`,
+          `Push subscription created locally, but the server rejected registration (HTTP ${verifyRes.status}).`
         ),
       };
     }
@@ -652,11 +679,7 @@ export async function unsubscribeIOSWebPush(): Promise<boolean> {
     if (sub) {
       const endpoint = sub.endpoint;
       await sub.unsubscribe();
-      await fetch(resolveApiUrl('/api/web-push'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'unsubscribe', endpoint }),
-      }).catch(() => {});
+      await fetchWebPushWithAuth('POST', { action: 'unsubscribe', endpoint }).catch(() => {});
     }
     await setSetting(IOS_PUSH_SUB_SETTING_KEY, null);
     return true;
@@ -688,17 +711,13 @@ export async function sendTestIOSWebPush(params: {
       };
     }
 
-    const res = await fetch(resolveApiUrl('/api/web-push'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'test',
-        subscription: sub.toJSON(),
-        locale: params.locale,
-        cityName: params.cityName,
-        nextPrayerName: params.nextPrayerName,
-        nextPrayerTime: params.nextPrayerTime,
-      }),
+    const res = await fetchWebPushWithAuth('POST', {
+      action: 'test',
+      subscription: sub.toJSON(),
+      locale: params.locale,
+      cityName: params.cityName,
+      nextPrayerName: params.nextPrayerName,
+      nextPrayerTime: params.nextPrayerTime,
     });
 
     if (res.ok) {
@@ -755,15 +774,11 @@ export async function syncIOSWebPushWindowIfSubscribed(
     const sub = await reg?.pushManager.getSubscription();
     if (!sub) return;
 
-    await fetch(resolveApiUrl('/api/web-push'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'schedule-window',
-        subscription: sub.toJSON(),
-        locale,
-        alerts: alerts.slice(0, 36),
-      }),
+    await fetchWebPushWithAuth('POST', {
+      action: 'schedule-window',
+      subscription: sub.toJSON(),
+      locale,
+      alerts: alerts.slice(0, 36),
     });
   } catch {
     // Silent best-effort sync
@@ -820,6 +835,8 @@ export function generateAppleCalendarPrayerICS(
       timeZone: schedule.coordinates.timeZone,
       highLatitudeRule: schedule.highLatitudeRule,
       adjustments: schedule.adjustments,
+      precisionConfig: schedule.precisionConfig,
+      altitudeMeters: schedule.coordinates.altitudeMeters,
       hijriOffsetDays,
       days,
     }
@@ -871,7 +888,7 @@ export function generateAppleCalendarPrayerICS(
 
     for (const p of prayerSpecs) {
       const startMs = row[p.key];
-      if (!startMs || startMs < Date.now() - 15 * 60_000) continue;
+      if (!Number.isFinite(startMs) || startMs < Date.now() - 15 * 60_000) continue;
       const endMs = startMs + p.durationMin * 60_000;
       const pName = getLocalizedPrayerName(p.key, locale);
       const clockStr = formatClockAr(new Date(startMs), schedule.coordinates.timeZone);
@@ -939,7 +956,7 @@ export function generateAppleCalendarPrayerICS(
     }
 
     // Optional Last Third of the Night (Tahajjud / Suhoor spiritual window)
-    if (includeLastThird && row.lastThird > Date.now()) {
+    if (includeLastThird && Number.isFinite(row.lastThird) && row.lastThird > Date.now()) {
       const ltSummary = L(
         '✨ الثلث الأخير من الليل · قيام وسحر',
         '✨ Dernier tiers de la nuit · Qiyâm',
@@ -965,8 +982,9 @@ export function generateAppleCalendarPrayerICS(
     }
 
     // Optional Friday Surah Al-Kahf reminder (1h before Jumu'ah / Dhuhr on Fridays)
-    const dhuhrDay = new Date(row.dhuhr).getDay();
-    if (includeFridayKahf && dhuhrDay === 5) {
+    // Use row.weekday (computed in the city's timezone) instead of device-local getDay()
+    const cityWeekday = row.weekday;
+    if (includeFridayKahf && cityWeekday === 5 && Number.isFinite(row.dhuhr)) {
       const kahfMs = row.dhuhr - 60 * 60_000;
       if (kahfMs > Date.now()) {
         const kahfSummary = L(
@@ -995,7 +1013,20 @@ export function generateAppleCalendarPrayerICS(
     }
 
     // Optional Monday & Thursday Sunnah Fasting Suhoor reminder (45 min before Fajr)
-    if (includeSunnahFasting && (dhuhrDay === 1 || dhuhrDay === 4)) {
+    // Strictly exclude Eid al-Fitr (10/1), Eid al-Adha & Tashreeq (12/10..13), and Ramadan (9/*)
+    const isForbiddenOrRamadan =
+      row.hijriMonth === 9 ||
+      (row.hijriMonth === 10 && row.hijriDay === 1) ||
+      (row.hijriMonth === 12 &&
+        typeof row.hijriDay === 'number' &&
+        row.hijriDay >= 10 &&
+        row.hijriDay <= 13);
+    if (
+      includeSunnahFasting &&
+      !isForbiddenOrRamadan &&
+      (cityWeekday === 1 || cityWeekday === 4) &&
+      Number.isFinite(row.fajr)
+    ) {
       const suhoorMs = row.fajr - 45 * 60_000;
       if (suhoorMs > Date.now()) {
         const fastSummary = L(
@@ -1026,7 +1057,7 @@ export function generateAppleCalendarPrayerICS(
     // Optional Morning & Evening Adhkar Windows (15m after Fajr & 20m after Asr)
     if (includeAdhkarWindows) {
       const morningMs = row.fajr + 15 * 60_000;
-      if (morningMs > Date.now()) {
+      if (Number.isFinite(morningMs) && morningMs > Date.now()) {
         const mSum = L('🌤️ أذكار الصباح · حصن يومك', '🌤️ Adhkar du matin', '🌤️ Morning Adhkar');
         lines.push(
           'BEGIN:VEVENT',
@@ -1047,7 +1078,7 @@ export function generateAppleCalendarPrayerICS(
         eventCount++;
       }
       const eveningMs = row.asr + 20 * 60_000;
-      if (eveningMs > Date.now()) {
+      if (Number.isFinite(eveningMs) && eveningMs > Date.now()) {
         const eSum = L('🌆 أذكار المساء · سكينة ليلتك', '🌆 Adhkar du soir', '🌆 Evening Adhkar');
         lines.push(
           'BEGIN:VEVENT',
@@ -1326,10 +1357,20 @@ export function generateIOSScriptableWidgetScript(
       timeZone: schedule.coordinates.timeZone,
       highLatitudeRule: schedule.highLatitudeRule,
       adjustments: schedule.adjustments,
+      precisionConfig: schedule.precisionConfig,
+      altitudeMeters: schedule.coordinates.altitudeMeters,
       hijriOffsetDays,
       days: 30,
     }
   );
+
+  const safeCityComment = String(schedule.coordinates.cityAr || '').replace(/[\r\n]+/g, ' ');
+  const expiredLabel =
+    locale === 'fr'
+      ? 'Renouveler dans Mishkah'
+      : locale === 'en'
+        ? 'Refresh in Mishkah'
+        : 'حدّث الويدجت من مِشكاة';
 
   const originUrl =
     typeof window !== 'undefined' && window.location.origin.startsWith('http')
@@ -1354,20 +1395,22 @@ export function generateIOSScriptableWidgetScript(
 
   return `// Variables used by Scriptable.
 // icon-color: deep-purple; icon-glyph: moon;
-// Mishkah v5.2 Native iOS Home & Lock Screen Offline Prayer Widget (${schedule.coordinates.cityAr})
+// Mishkah v7.1 Native iOS Home & Lock Screen Offline Prayer Widget (${safeCityComment})
 
 const CITY = ${JSON.stringify(schedule.coordinates.cityAr)};
 const TZ = ${JSON.stringify(schedule.coordinates.timeZone)};
 const APP_URL = ${JSON.stringify(originUrl)};
 const NAMES = ${JSON.stringify(names)};
+const EXPIRED_LABEL = ${JSON.stringify(expiredLabel)};
 const DAYS = ${JSON.stringify(compactDays)};
 
 function fmtHm(ms) {
-  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TZ });
+  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TZ });
 }
 
 const now = Date.now();
-let nextName = NAMES[0];
+let found = false;
+let nextName = EXPIRED_LABEL;
 let nextMs = now + 3600000;
 let hijriLabel = DAYS[0] ? DAYS[0].h : '';
 let todayRow = DAYS[0];
@@ -1375,6 +1418,7 @@ let todayRow = DAYS[0];
 outer: for (const row of DAYS) {
   for (let i = 0; i < 5; i++) {
     if (row.p[i] > now) {
+      found = true;
       nextName = NAMES[i];
       nextMs = row.p[i];
       hijriLabel = row.h;
@@ -1609,6 +1653,7 @@ function drawFloatingIslandFrame() {
   ctx.fillText(`${Math.round(prog * 100)}%`, ringX, ringY + 20);
 
   // Right-aligned Arabic / Multilingual Telemetry
+  ctx.direction = /[\u0600-\u06FF]/.test(`${tel.city}${tel.prayerName}`) ? 'rtl' : 'ltr';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#FDE68A';
@@ -1640,10 +1685,20 @@ export function updateIOSFloatingIslandTelemetry(next: IOSFloatingIslandTelemetr
   }
 }
 
+function stopPipStreamTracks() {
+  if (pipVideo?.srcObject && typeof (pipVideo.srcObject as MediaStream).getTracks === 'function') {
+    (pipVideo.srcObject as MediaStream).getTracks().forEach((t) => t.stop());
+    pipVideo.srcObject = null;
+  }
+}
+
 function stopPipTicker() {
   if (pipTimer !== null && typeof window !== 'undefined') {
     window.clearInterval(pipTimer);
     pipTimer = null;
+  }
+  if (!pipActive) {
+    stopPipStreamTracks();
   }
 }
 
@@ -1709,9 +1764,12 @@ export async function toggleIOSFloatingLiveIslandPiP(
         notifyPipListeners();
       });
 
-      const stream = pipCanvas.captureStream(2);
-      v.srcObject = stream;
       pipVideo = v;
+    }
+
+    if (!pipVideo.srcObject) {
+      const stream = pipCanvas.captureStream(2);
+      pipVideo.srcObject = stream;
     }
 
     if (typeof pipVideo.webkitSetPresentationMode === 'function') {
@@ -1720,6 +1778,20 @@ export async function toggleIOSFloatingLiveIslandPiP(
       pipVideo.webkitSetPresentationMode('picture-in-picture');
       pipActive = true;
     } else if (typeof pipVideo.requestPictureInPicture === 'function') {
+      if (pipVideo.readyState < 1) {
+        await new Promise<void>((resolve) => {
+          const done = () => resolve();
+          const t = globalThis.setTimeout(done, 1500);
+          pipVideo?.addEventListener(
+            'loadedmetadata',
+            () => {
+              globalThis.clearTimeout(t);
+              done();
+            },
+            { once: true }
+          );
+        });
+      }
       await pipVideo.play().catch(() => {});
       await pipVideo.requestPictureInPicture();
       pipActive = true;

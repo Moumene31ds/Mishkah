@@ -248,9 +248,9 @@ public struct MishkahPrayerLiveActivity: Widget {
         }
 
         if #available(iOS 18.0, *) {
-            return config.supplementalActivityFamilies([.small, .medium])
+            config.supplementalActivityFamilies([.small, .medium])
         } else {
-            return config
+            config
         }
     }
 }

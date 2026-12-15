@@ -21,7 +21,10 @@ export interface OfficialVerificationReport {
   suggestedAdjustments: PrayerMinuteAdjustments;
 }
 
-const ALADHAN_METHOD_MAP: Record<CalculationMethodId, { id: number; name: string }> = {
+const ALADHAN_METHOD_MAP: Record<
+  CalculationMethodId,
+  { id: number; name: string; methodSettings?: string }
+> = {
   MuslimWorldLeague: { id: 3, name: 'Muslim World League (MWL)' },
   UmmAlQura: { id: 4, name: 'Umm al-Qura University, Makkah' },
   Egyptian: { id: 5, name: 'Egyptian General Authority of Survey' },
@@ -29,13 +32,13 @@ const ALADHAN_METHOD_MAP: Record<CalculationMethodId, { id: number; name: string
   Algerian: { id: 19, name: 'وزارة الشؤون الدينية والأوقاف — الجزائر (MARA)' },
   Moroccan: { id: 21, name: 'وزارة الأوقاف والشؤون الإسلامية — المغرب (Habous)' },
   Tunisian: { id: 18, name: 'وزارة الشؤون الدينية — تونس' },
-  LibyaAwqaf: { id: 5, name: 'الهيئة العامة للأوقاف — ليبيا' },
+  LibyaAwqaf: { id: 99, name: 'الهيئة العامة للأوقاف — ليبيا (18°/18°)', methodSettings: '18,null,18' },
   JordanAwqaf: { id: 23, name: 'وزارة الأوقاف والشؤون والمقدسات الإسلامية — الأردن' },
   FranceUOIF: { id: 12, name: 'Musulmans de France (UOIF 12°)' },
-  FranceGMP: { id: 3, name: 'Grande Mosquée de Paris (18°)' },
+  FranceGMP: { id: 99, name: 'Grande Mosquée de Paris (18°/18°)', methodSettings: '18,null,18' },
   France15: { id: 2, name: 'France Standard 15°' },
-  LondonUnified: { id: 15, name: 'London Unified / UK Moonsighting' },
-  GermanyIZM: { id: 13, name: 'DITIB / IZM Germany' },
+  LondonUnified: { id: 99, name: 'London Unified (18°/17°)', methodSettings: '18,null,17' },
+  GermanyIZM: { id: 99, name: 'IZM / Germany (18°/17°)', methodSettings: '18,null,17' },
   RussiaSAMR: { id: 14, name: 'Spiritual Administration of Muslims of Russia' },
   MoonsightingCommittee: { id: 15, name: 'Moonsighting Committee Worldwide' },
   Singapore: { id: 11, name: 'MUIS — Singapore' },
@@ -46,7 +49,7 @@ const ALADHAN_METHOD_MAP: Record<CalculationMethodId, { id: number; name: string
   Qatar: { id: 10, name: 'Qatar Calendar House' },
   Dubai: { id: 16, name: 'IACAD — Dubai' },
   Turkey: { id: 13, name: 'Diyanet İşleri Başkanlığı — Turkey' },
-  CustomAngles: { id: 3, name: 'Reference Standard (MWL)' },
+  CustomAngles: { id: 99, name: 'Custom Angles Reference', methodSettings: '18,null,17' },
 };
 
 function parseHhMmToMinutes(str: string): number | null {
@@ -145,27 +148,43 @@ export async function verifyScheduleAgainstOfficialReference(params: {
   const mapping = ALADHAN_METHOD_MAP[schedule.method] || ALADHAN_METHOD_MAP.MuslimWorldLeague;
   const now = new Date(schedule.timestamp);
 
-  // Format DD-MM-YYYY in target city's timezone
-  const dParts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: schedule.coordinates.timeZone,
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).formatToParts(now);
-  const dd = dParts.find((p) => p.type === 'day')?.value || '01';
-  const mm = dParts.find((p) => p.type === 'month')?.value || '01';
-  const yyyy = dParts.find((p) => p.type === 'year')?.value || '2026';
-
   const school = madhab === 'hanafi' ? 1 : 0;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 5000);
 
   try {
+    if (!Number.isFinite(now.getTime())) return null;
+    // Format DD-MM-YYYY in target city's timezone (safely inside try/catch)
+    let dParts: Intl.DateTimeFormatPart[];
+    try {
+      dParts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: schedule.coordinates.timeZone,
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }).formatToParts(now);
+    } catch {
+      dParts = new Intl.DateTimeFormat('en-GB', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }).formatToParts(now);
+    }
+    const dd = dParts.find((p) => p.type === 'day')?.value || '01';
+    const mm = dParts.find((p) => p.type === 'month')?.value || '01';
+    const yyyy = dParts.find((p) => p.type === 'year')?.value || '2026';
+
+    const tzParam = schedule.coordinates.timeZone
+      ? `&timezonestring=${encodeURIComponent(schedule.coordinates.timeZone)}`
+      : '';
+    const settingsParam = mapping.methodSettings
+      ? `&methodSettings=${encodeURIComponent(mapping.methodSettings)}`
+      : '';
     const url = `https://api.aladhan.com/v1/timings/${dd}-${mm}-${yyyy}?latitude=${encodeURIComponent(
       schedule.coordinates.latitude.toFixed(5)
     )}&longitude=${encodeURIComponent(
       schedule.coordinates.longitude.toFixed(5)
-    )}&method=${mapping.id}&school=${school}`;
+    )}&method=${mapping.id}&school=${school}${tzParam}${settingsParam}`;
 
     const res = await fetch(url, { signal: ctrl.signal });
     if (!res.ok) return null;
@@ -191,6 +210,7 @@ export async function verifyScheduleAgainstOfficialReference(params: {
 
     const rows: OfficialComparisonRow[] = [];
     let maxAbsDiff = 0;
+    let parsedCount = 0;
     const suggestedAdjustments: PrayerMinuteAdjustments = {
       ...schedule.adjustments,
     };
@@ -204,12 +224,14 @@ export async function verifyScheduleAgainstOfficialReference(params: {
       const oMin = parseHhMmToMinutes(rawOfficial);
       let diff = 0;
       if (mMin !== null && oMin !== null) {
+        parsedCount += 1;
         diff = oMin - mMin;
         if (diff > 720) diff -= 1440;
         if (diff < -720) diff += 1440;
       }
       maxAbsDiff = Math.max(maxAbsDiff, Math.abs(diff));
-      suggestedAdjustments[item.key] = (schedule.adjustments[item.key] || 0) + diff;
+      const nextAdj = (schedule.adjustments[item.key] || 0) + diff;
+      suggestedAdjustments[item.key] = Math.max(-30, Math.min(30, nextAdj));
 
       rows.push({
         key: item.key,
@@ -217,6 +239,10 @@ export async function verifyScheduleAgainstOfficialReference(params: {
         officialTime: rawOfficial || '--:--',
         diffMinutes: diff,
       });
+    }
+
+    if (parsedCount < 6) {
+      return null;
     }
 
     return {

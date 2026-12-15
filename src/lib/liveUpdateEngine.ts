@@ -130,6 +130,7 @@ export interface LiveUpdateState {
   phase: LiveUpdatePhase;
   currentVersion: string;
   currentVersionCode: number;
+  nativeVersionCode: number;
   swVersion: string | null;
   swUpdateReady: boolean;
   remoteRelease: RemoteReleaseInfo | null;
@@ -234,12 +235,26 @@ function sanitizeManifestUrl(raw: string): string {
   }
 }
 
+function isValidSha256Hex(raw: string | undefined | null): boolean {
+  return typeof raw === 'string' && /^[a-f0-9]{64}$/i.test(raw.trim());
+}
+
+function isSafeHttpsUrl(raw: string | undefined | null): boolean {
+  if (!raw || typeof raw !== 'string') return false;
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 function normalizeGitHubRelease(data: Record<string, unknown>, channel: UpdateChannel, sourceUrl: string): RemoteReleaseInfo | null {
   const tagName = String(data.tag_name || '').trim();
   if (!tagName) return null;
   const cleanVersion = tagName.replace(/^v/i, '');
-  const parts = cleanVersion.split('.').map((p) => Number.parseInt(p, 10) || 0);
-  const derivedCode = (parts[0] || 0) * 100 + (parts[1] || 0) * 10 + (parts[2] || 0);
+  // Use 0 so isNewerVersion compares exact SemVer without base-10 versionCode collisions (e.g. 1.10.0 vs 2.0.0)
+  const derivedCode = 0;
 
   const assets = Array.isArray(data.assets) ? (data.assets as Array<Record<string, unknown>>) : [];
   const apkAsset = assets.find((a) => String(a.name || '').toLowerCase().endsWith('.apk'));
@@ -408,6 +423,7 @@ class LiveUpdateEngine {
   private nativeEventsBound = false;
   private lifecycleEventsBound = false;
   private refreshingPage = false;
+  private inFlightCheck: Promise<LiveUpdateState> | null = null;
 
   private state: LiveUpdateState = {
     initialized: false,
@@ -415,6 +431,7 @@ class LiveUpdateEngine {
     phase: 'idle',
     currentVersion: APP_VERSION,
     currentVersionCode: APP_VERSION_CODE,
+    nativeVersionCode: APP_VERSION_CODE,
     swVersion: null,
     swUpdateReady: false,
     remoteRelease: null,
@@ -509,6 +526,7 @@ class LiveUpdateEngine {
 
     let currentVersion = APP_VERSION;
     let currentVersionCode = APP_VERSION_CODE;
+    let nativeVersionCode = APP_VERSION_CODE;
     let canInstallPackages = true;
     let cachedApkReady = false;
     let cachedApkSizeBytes = 0;
@@ -524,9 +542,12 @@ class LiveUpdateEngine {
         const raw = bridge?.getAppVersionInfoJson?.();
         if (raw) {
           const info = JSON.parse(raw) as NativeAppVersionInfo;
-          if (info.versionName) currentVersion = info.versionName;
+          if (info.versionName && compareSemver(info.versionName, currentVersion) > 0) {
+            currentVersion = info.versionName;
+          }
           if (typeof info.versionCode === 'number' && info.versionCode > 0) {
-            currentVersionCode = info.versionCode;
+            nativeVersionCode = info.versionCode;
+            currentVersionCode = Math.max(APP_VERSION_CODE, info.versionCode);
           }
           if (typeof info.canInstallPackages === 'boolean') {
             canInstallPackages = info.canInstallPackages;
@@ -548,6 +569,9 @@ class LiveUpdateEngine {
             if (compareSemver(activeOtaVersion, currentVersion) > 0) {
               currentVersion = activeOtaVersion;
             }
+            // Keep currentVersionCode at least APP_VERSION_CODE (bundled in the active OTA JS)
+            // while preserving nativeVersionCode separately for ota.minNativeVersionCode checks.
+            currentVersionCode = Math.max(currentVersionCode, APP_VERSION_CODE);
           }
         }
       } catch {
@@ -563,6 +587,7 @@ class LiveUpdateEngine {
       platform,
       currentVersion,
       currentVersionCode,
+      nativeVersionCode,
       canInstallPackages,
       cachedApkReady,
       cachedApkSizeBytes,
@@ -695,11 +720,9 @@ class LiveUpdateEngine {
           },
           verification: {
             httpsVerified: true,
-            sha256Matched:
-              typeof detail.sha256Matched === 'boolean' ? detail.sha256Matched : true,
+            sha256Matched: detail.sha256Matched === true,
             computedSha256: detail.sha256 || null,
-            packageVerified:
-              typeof detail.packageVerified === 'boolean' ? detail.packageVerified : true,
+            packageVerified: detail.packageVerified === true,
           },
         });
       } else if (phaseStr === 'cancelled') {
@@ -837,7 +860,24 @@ class LiveUpdateEngine {
   }
 
   async checkForUpdates(options?: { silent?: boolean; force?: boolean }): Promise<LiveUpdateState> {
+    if (this.inFlightCheck) {
+      return this.inFlightCheck;
+    }
+    this.inFlightCheck = this.performCheckForUpdates(options).finally(() => {
+      this.inFlightCheck = null;
+    });
+    return this.inFlightCheck;
+  }
+
+  private async performCheckForUpdates(options?: { silent?: boolean; force?: boolean }): Promise<LiveUpdateState> {
     const silent = Boolean(options?.silent);
+    const isBusy =
+      this.state.phase === 'downloading' ||
+      this.state.phase === 'verifying' ||
+      this.state.phase === 'installing';
+    if (isBusy) {
+      return this.state;
+    }
     if (!silent) {
       this.setState({
         phase: 'checking',
@@ -864,9 +904,9 @@ class LiveUpdateEngine {
     let lastError = '';
 
     for (const url of candidates) {
+      const controller = new AbortController();
+      const timer = globalThis.setTimeout(() => controller.abort(), 9000);
       try {
-        const controller = new AbortController();
-        const timer = window.setTimeout(() => controller.abort(), 9000);
         const res = await fetch(url, {
           method: 'GET',
           cache: 'no-store',
@@ -875,7 +915,6 @@ class LiveUpdateEngine {
           },
           signal: controller.signal,
         });
-        window.clearTimeout(timer);
         if (!res.ok) {
           lastError = `HTTP ${res.status}`;
           continue;
@@ -889,7 +928,18 @@ class LiveUpdateEngine {
         }
       } catch (err) {
         lastError = err instanceof Error ? err.message : 'network_error';
+      } finally {
+        globalThis.clearTimeout(timer);
       }
+    }
+
+    // Do not clobber an active download/install started while the manifest request was in flight
+    if (
+      this.state.phase === 'downloading' ||
+      this.state.phase === 'verifying' ||
+      this.state.phase === 'installing'
+    ) {
+      return this.state;
     }
 
     const nowMs = Date.now();
@@ -978,11 +1028,14 @@ class LiveUpdateEngine {
     if (this.state.platform === 'android-native') {
       const release = this.state.remoteRelease;
       const otaUrl = release?.ota?.bundleUrl?.trim() || '';
+      const otaSha = release?.ota?.sha256?.trim() || '';
       const canUseFastOta =
-        Boolean(otaUrl && otaUrl.startsWith('https://')) &&
+        isSafeHttpsUrl(otaUrl) &&
+        isValidSha256Hex(otaSha) &&
         this.state.otaSupported &&
-        this.state.currentVersionCode >= (release?.ota?.minNativeVersionCode || 0);
+        this.state.nativeVersionCode >= (release?.ota?.minNativeVersionCode || 0);
       const apkUrl = release?.android.apkUrl?.trim() || '';
+      const apkSha = release?.android.sha256?.trim() || '';
       const bridge = getNativeUpdateBridge();
 
       // Priority 1: Ultra-fast ~1.5 MB OTA Web Bundle via Vercel Global Edge CDN
@@ -1007,7 +1060,7 @@ class LiveUpdateEngine {
         });
         const started = bridge.startNativeOtaWebUpdate(
           otaUrl,
-          release?.ota?.sha256 || '',
+          otaSha,
           release?.version || ''
         );
         if (!started) {
@@ -1021,10 +1074,17 @@ class LiveUpdateEngine {
 
       // Priority 2: 6-Stream Parallel HTTP Range Native APK Downloader (with Resume)
       if (apkUrl && bridge?.startNativeApkUpdate) {
-        if (!apkUrl.startsWith('https://')) {
+        if (!isSafeHttpsUrl(apkUrl)) {
           this.setState({
             phase: 'error',
             errorMessage: 'insecure_apk_url',
+          });
+          return;
+        }
+        if (!isValidSha256Hex(apkSha)) {
+          this.setState({
+            phase: 'error',
+            errorMessage: 'missing_sha256',
           });
           return;
         }
@@ -1047,7 +1107,7 @@ class LiveUpdateEngine {
         });
         const started = bridge.startNativeApkUpdate(
           apkUrl,
-          release?.android.sha256 || '',
+          apkSha,
           release?.version || ''
         );
         if (!started) {
@@ -1061,7 +1121,7 @@ class LiveUpdateEngine {
 
       // Fallback to store URL if no direct APK URL is configured
       const storeUrl = release?.android.storeUrl?.trim();
-      if (storeUrl && typeof window !== 'undefined') {
+      if (isSafeHttpsUrl(storeUrl) && typeof window !== 'undefined') {
         window.open(storeUrl, '_blank', 'noopener,noreferrer');
         return;
       }
@@ -1077,7 +1137,7 @@ class LiveUpdateEngine {
       const url =
         this.state.remoteRelease?.ios.testFlightUrl ||
         this.state.remoteRelease?.ios.appStoreUrl;
-      if (url && typeof window !== 'undefined') {
+      if (isSafeHttpsUrl(url) && typeof window !== 'undefined') {
         window.open(url, '_blank', 'noopener,noreferrer');
       }
       return;

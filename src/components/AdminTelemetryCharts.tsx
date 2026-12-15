@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import type { ActivityTimelineBucket } from '@/lib/adminEngine';
 
 export function SecurityPostureRing({
@@ -10,7 +10,9 @@ export function SecurityPostureRing({
   score: number;
   label: string;
 }) {
-  const clamped = Math.max(0, Math.min(100, score));
+  const gradId = useId();
+  const safeScore = Number.isFinite(score) ? score : 0;
+  const clamped = Math.max(0, Math.min(100, safeScore));
   const r = 38;
   const circumference = 2 * Math.PI * r;
   const dashOffset = circumference - (clamped / 100) * circumference;
@@ -21,7 +23,7 @@ export function SecurityPostureRing({
     <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
       <svg viewBox="0 0 96 96" className="w-full h-full -rotate-90">
         <defs>
-          <linearGradient id="mishkahRingGrad" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#fbbf24" />
             <stop offset="100%" stopColor={strokeColor} />
           </linearGradient>
@@ -39,7 +41,7 @@ export function SecurityPostureRing({
           cy="48"
           r={r}
           fill="none"
-          stroke="url(#mishkahRingGrad)"
+          stroke={`url(#${gradId})`}
           strokeWidth="8"
           strokeLinecap="round"
           strokeDasharray={circumference}
@@ -65,14 +67,17 @@ export function ActivityPulseChart({
   auditLabel: string;
 }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const syncGradId = useId();
+  const auditGradId = useId();
   const w = 440;
   const h = 128;
   const padX = 10;
   const padTop = 14;
   const padBottom = 18;
   const plotH = h - padTop - padBottom;
+  const safeNum = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
   const maxVal = Math.max(
-    ...buckets.map((b) => Math.max(b.userSyncs, b.auditEvents)),
+    ...buckets.map((b) => Math.max(safeNum(b.userSyncs), safeNum(b.auditEvents))),
     1
   );
 
@@ -82,7 +87,7 @@ export function ActivityPulseChart({
         buckets.length <= 1
           ? w / 2
           : padX + (i / (buckets.length - 1)) * (w - padX * 2);
-      const y = padTop + plotH - (getter(b) / maxVal) * plotH;
+      const y = padTop + plotH - (safeNum(getter(b)) / maxVal) * plotH;
       return { x, y };
     });
 
@@ -121,21 +126,21 @@ export function ActivityPulseChart({
             {activeBucket.label}: <span className="text-emerald-300">{activeBucket.userSyncs}</span> /{' '}
             <span className="text-amber-300">{activeBucket.auditEvents}</span>
           </div>
-        ) : (
+        ) : buckets.length > 0 ? (
           <span className="text-[10px] text-white/45 font-mono">
             {buckets[0]?.label} → {buckets[buckets.length - 1]?.label}
           </span>
-        )}
+        ) : null}
       </div>
 
       <div className="relative w-full h-32 rounded-xl bg-slate-950/70 border border-white/10 p-2">
         <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-full overflow-visible">
           <defs>
-            <linearGradient id="mishkahSyncArea" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={syncGradId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="rgba(52,211,153,0.35)" />
               <stop offset="100%" stopColor="rgba(52,211,153,0.0)" />
             </linearGradient>
-            <linearGradient id="mishkahAuditArea" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={auditGradId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="rgba(251,191,36,0.28)" />
               <stop offset="100%" stopColor="rgba(251,191,36,0.0)" />
             </linearGradient>
@@ -157,8 +162,8 @@ export function ActivityPulseChart({
             );
           })}
 
-          <path d={toArea(syncCoords)} fill="url(#mishkahSyncArea)" />
-          <path d={toArea(auditCoords)} fill="url(#mishkahAuditArea)" />
+          <path d={toArea(syncCoords)} fill={`url(#${syncGradId})`} />
+          <path d={toArea(auditCoords)} fill={`url(#${auditGradId})`} />
 
           <polyline
             fill="none"
@@ -227,13 +232,16 @@ export function PlatformDonutChart({
   web: number;
   ios: number;
 }) {
-  const total = android + web + ios;
+  const safeAndroid = Number.isFinite(android) && android > 0 ? android : 0;
+  const safeWeb = Number.isFinite(web) && web > 0 ? web : 0;
+  const safeIos = Number.isFinite(ios) && ios > 0 ? ios : 0;
+  const total = safeAndroid + safeWeb + safeIos;
   const r = 30;
   const c = 2 * Math.PI * r;
   const segments = [
-    { label: 'Android', val: android, color: '#34d399' },
-    { label: 'Web', val: web, color: '#38bdf8' },
-    { label: 'iOS', val: ios, color: '#a78bfa' },
+    { label: 'Android', val: safeAndroid, color: '#34d399' },
+    { label: 'Web', val: safeWeb, color: '#38bdf8' },
+    { label: 'iOS', val: safeIos, color: '#a78bfa' },
   ];
 
   let offset = 0;

@@ -57,7 +57,6 @@ import {
   isGeminiAIReady,
   recalculateKhatmahStructured,
   setCustomGeminiApiKey,
-  type CompanionAskResponse,
   type CompanionPersona,
   type KhatmahRecalcResponse,
 } from '@/lib/aiCompanion';
@@ -71,6 +70,7 @@ interface SmartQuranSheetProps {
   initialTab?: SheetTab;
   initialJuz?: number | null;
   initialSurahId?: number | null;
+  initialAyah?: number | null;
   initialAthkarCategory?: ThikrCategory | null;
   onClose: () => void;
 }
@@ -80,6 +80,7 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
   initialTab = 'quran',
   initialJuz = null,
   initialSurahId = null,
+  initialAyah = null,
   initialAthkarCategory = null,
   onClose,
 }: SmartQuranSheetProps) {
@@ -90,7 +91,14 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
 
   const [tab, setTab] = useState<SheetTab>(initialTab);
   const [selectedSurahId, setSelectedSurahId] = useState<number>(initialSurahId || 97);
-  const [jumpToPage, setJumpToPage] = useState<number | null>(null);
+  const jumpSeqRef = useRef(0);
+  const [jumpToPage, setJumpToPage] = useState<{ page: number; seq: number } | null>(null);
+  const [surahJumpRequest, setSurahJumpRequest] = useState<{
+    surahId: number;
+    ayahNumber?: number;
+    seq: number;
+  } | null>(null);
+  const [todayDateKey, setTodayDateKey] = useState<string>(() => getTodayDateKey());
   const handleVersesLoaded = useCallback(() => {}, []);
 
   // Khatmah & Athkar state
@@ -107,7 +115,7 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
   const [aiLoading, setAiLoading] = useState(false);
   const [aiPersona, setAiPersona] = useState<CompanionPersona>('tadabbur');
   const [chatTurns, setChatTurns] = useState<AIChatTurnRecord[]>([]);
-  const [aiReply, setAiReply] = useState<{ data: CompanionAskResponse; source: 'ai' | 'offline' } | null>(null);
+  const chatEpochRef = useRef(0);
   const [selectedEmotion, setSelectedEmotion] = useState<EmotionalRemedy | null>(null);
   const [emotionVerse, setEmotionVerse] = useState<QuranVerse | null>(null);
   const [savedNoticeId, setSavedNoticeId] = useState<string | null>(null);
@@ -135,6 +143,7 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
       const q = (presetQuestion ?? aiQuestion).trim();
       if (!q || aiLoading) return;
       if (!presetQuestion) setAiQuestion('');
+      const myEpoch = chatEpochRef.current;
       setAiLoading(true);
       const userTurn: AIChatTurnRecord = {
         id: `u-${Date.now()}`,
@@ -157,7 +166,7 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
           persona: aiPersona,
           history: chatTurns.slice(-6).map((c) => ({ role: c.role, text: c.text })),
         });
-        setAiReply(res);
+        if (chatEpochRef.current !== myEpoch) return;
         const botTurn: AIChatTurnRecord = {
           id: `a-${Date.now()}`,
           role: 'assistant',
@@ -171,11 +180,25 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
         setChatTurns(finalTurns);
         void saveAIChatHistory(finalTurns);
         void recordSpiritualActivityHour();
+      } catch {
+        if (chatEpochRef.current !== myEpoch) return;
+        const errTurn: AIChatTurnRecord = {
+          id: `a-err-${Date.now()}`,
+          role: 'assistant',
+          text: isAr
+            ? 'تعذر الاتصال بالمساعد الذكي حالياً. يرجى المحاولة مرة أخرى بعد لحظات.'
+            : isFr
+              ? 'Connexion au compagnon IA temporairement indisponible. Veuillez réessayer.'
+              : 'Unable to reach the AI companion right now. Please try again in a moment.',
+          source: 'offline',
+          createdAt: Date.now(),
+        };
+        setChatTurns((prev) => [...prev, errTurn].slice(-30));
       } finally {
         setAiLoading(false);
       }
     },
-    [aiQuestion, aiLoading, selectedSurahId, locale, aiPersona, chatTurns]
+    [aiQuestion, aiLoading, selectedSurahId, locale, aiPersona, chatTurns, isAr, isFr]
   );
 
   useEffect(() => {
@@ -200,11 +223,17 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
   useEffect(() => {
     if (initialSurahId && initialSurahId >= 1 && initialSurahId <= 114) {
       setSelectedSurahId(initialSurahId);
+      setSurahJumpRequest({
+        surahId: initialSurahId,
+        ayahNumber: initialAyah ?? undefined,
+        seq: ++jumpSeqRef.current,
+      });
     }
-  }, [initialSurahId]);
+  }, [initialSurahId, initialAyah]);
 
   useEffect(() => {
     if (!open) return;
+    setTodayDateKey(getTodayDateKey());
     getKhatmahPlan().then(setKhatmah);
     getAthkarWithProgress().then(setAthkarList);
     if (!initialSurahId) {
@@ -247,8 +276,10 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
         ? khatmah.completedPages
         : Math.max(0, khatmah.currentPage - 1);
     const startMs = new Date(`${khatmah.startDateIso}T12:00:00`).getTime();
+    const todayMs = new Date(`${todayDateKey}T12:00:00`).getTime();
+    const refMs = Number.isFinite(todayMs) ? todayMs : Date.now();
     const elapsedDays = Number.isFinite(startMs)
-      ? Math.max(0, Math.floor((Date.now() - startMs) / 86400000))
+      ? Math.max(0, Math.floor((refMs - startMs) / 86400000))
       : 0;
     const remainingDays = Math.max(1, khatmah.totalDays - elapsedDays);
     const remainingPages = Math.max(0, khatmah.totalPages - completedPages);
@@ -265,7 +296,7 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
       fromPage,
       toPage,
     };
-  }, [khatmah]);
+  }, [khatmah, todayDateKey]);
 
   const hasOpenedRef = useRef(open);
   if (open) hasOpenedRef.current = true;
@@ -301,21 +332,24 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
     void recordSpiritualActivityHour();
 
     setRecalcLoading(true);
-    const startMs = new Date(`${updated.startDateIso}T12:00:00`).getTime();
-    const elapsedDays = Number.isFinite(startMs)
-      ? Math.max(0, Math.floor((Date.now() - startMs) / 86400000))
-      : 0;
-    const remainingDays = Math.max(1, updated.totalDays - elapsedDays);
-    const remainingPages = Math.max(0, updated.totalPages - nextCompleted);
-    const advice = await recalculateKhatmahStructured({
-      remainingPages,
-      remainingDays,
-      missedDays: updated.missedDaysCount,
-      currentPage: nextPage,
-      locale,
-    });
-    setKhatmahAdvice(advice.data);
-    setRecalcLoading(false);
+    try {
+      const startMs = new Date(`${updated.startDateIso}T12:00:00`).getTime();
+      const elapsedDays = Number.isFinite(startMs)
+        ? Math.max(0, Math.floor((Date.now() - startMs) / 86400000))
+        : 0;
+      const remainingDays = Math.max(1, updated.totalDays - elapsedDays);
+      const remainingPages = Math.max(0, updated.totalPages - nextCompleted);
+      const advice = await recalculateKhatmahStructured({
+        remainingPages,
+        remainingDays,
+        missedDays: updated.missedDaysCount,
+        currentPage: nextPage,
+        locale,
+      });
+      setKhatmahAdvice(advice.data);
+    } finally {
+      setRecalcLoading(false);
+    }
   };
 
   const handleResetKhatmah = async () => {
@@ -443,6 +477,7 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
                 onVersesLoaded={handleVersesLoaded}
                 initialJuz={initialJuz}
                 initialPage={jumpToPage}
+                surahJumpRequest={surahJumpRequest}
                 onMarkPageRead={handleMarkPageReadFromMushaf}
                 isVisible={open && tab === 'quran'}
               />
@@ -454,6 +489,7 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
                 onChangeSurahId={setSelectedSurahId}
                 onOpenSurahInMushaf={(sId) => {
                   setSelectedSurahId(sId);
+                  setSurahJumpRequest({ surahId: sId, seq: ++jumpSeqRef.current });
                   setTab('quran');
                 }}
               />
@@ -511,7 +547,10 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
                           <button
                             type="button"
                             onClick={() => {
-                              setJumpToPage(khatmahMetrics.fromPage);
+                              setJumpToPage({
+                                page: khatmahMetrics.fromPage,
+                                seq: ++jumpSeqRef.current,
+                              });
                               setTab('quran');
                             }}
                             className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-400/25 hover:bg-amber-400/35 border border-amber-300/45 text-[11px] font-bold text-amber-50 transition touch-manipulation"
@@ -787,6 +826,11 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
                                 type="button"
                                 onClick={() => {
                                   setSelectedSurahId(selectedEmotion.surahId);
+                                  setSurahJumpRequest({
+                                    surahId: selectedEmotion.surahId,
+                                    ayahNumber: selectedEmotion.ayahNumber,
+                                    seq: ++jumpSeqRef.current,
+                                  });
                                   setTab('quran');
                                 }}
                                 className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white/85"
@@ -884,8 +928,8 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
                         <button
                           type="button"
                           onClick={() => {
+                            chatEpochRef.current += 1;
                             setChatTurns([]);
-                            setAiReply(null);
                             void saveAIChatHistory([]);
                           }}
                           title={L('مسح المحادثة', 'Effacer', 'Clear Chat')}
@@ -1014,9 +1058,15 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
                                 <button
                                   type="button"
                                   onClick={async () => {
+                                    const refMatch = /(\d{1,3})\s*:\s*(\d{1,3})/.exec(
+                                      `${turn.quranicReference || ''} ${turn.text}`
+                                    );
+                                    const resolvedKey = refMatch
+                                      ? `${Number(refMatch[1])}:${Number(refMatch[2])}`
+                                      : `${selectedSurahId}:1`;
                                     await saveTadabburBookmark({
                                       id: `ai-${turn.id}`,
-                                      verseKey: `${selectedSurahId}:1`,
+                                      verseKey: resolvedKey,
                                       root: 'تدبر ذكي',
                                       meaningAr: turn.text.slice(0, 320),
                                       tafsirMuyassar: turn.quranicReference || '',

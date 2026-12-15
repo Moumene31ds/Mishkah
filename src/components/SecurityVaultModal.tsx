@@ -36,6 +36,7 @@ import {
   appendSecurityAuditEvent,
   applyAndroidScreenSecurity,
   clearSecurityAuditLog,
+  computePinLockoutDurationMs,
   computeSecurityPosture,
   createSaltedPinHash,
   decryptBackupPayload,
@@ -47,6 +48,7 @@ import {
   type MishkahSecurityConfig,
   type SecurityAuditEntry,
 } from '@/lib/securityEngine';
+import { APP_VERSION } from '@/lib/appVersion';
 import {
   DEFAULT_OS_CONFIG,
   detectOSCapabilities,
@@ -166,7 +168,17 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
   };
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setCurrentPin('');
+      setNewPin('');
+      setConfirmPin('');
+      setBackupPassphrase('');
+      setRestorePassphrase('');
+      setPendingEncryptedRaw(null);
+      setDecoyPinInput('');
+      setSealedKeyInput('');
+      return;
+    }
     void detectOSCapabilities().then(setOsCaps);
     void refreshAuditChain();
     void hydrateCustomGeminiApiKey().then((k) => {
@@ -207,15 +219,36 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
   const isNative = isCapacitorNative();
 
   const verifyCurrentPinIfEnabled = async (): Promise<boolean> => {
+    if (isDecoySession) {
+      setPinMsg(
+        L(
+          'هذا الإجراء غير متاح في جلسة التمويه.',
+          'Action indisponible dans cette session.',
+          'This action is unavailable in this session.'
+        )
+      );
+      return false;
+    }
     if (!securityConfig.pinEnabled || !securityConfig.pinSaltB64 || !securityConfig.pinHashB64) {
       return true;
+    }
+    if (securityConfig.lockoutUntilMs > Date.now()) {
+      const waitSec = Math.max(1, Math.ceil((securityConfig.lockoutUntilMs - Date.now()) / 1000));
+      setPinMsg(
+        L(
+          `الحماية نشطة — أعد المحاولة خلال ${waitSec} ثانية.`,
+          `Protection active — réessayez dans ${waitSec}s.`,
+          `Cooldown active — retry in ${waitSec}s.`
+        )
+      );
+      return false;
     }
     if (!/^\d{4,6}$/.test(currentPin)) {
       setPinMsg(
         L(
-          'أدخل الرمز السري الحالي أولاً للتحقق قبل تعديل القفل أو إلغائه.',
+          'أدخل الرمز السري الحالي أولاً للتحقق قبل تعديل إعدادات الأمان.',
           'Saisissez d’abord le code PIN actuel pour confirmer.',
-          'Enter your current PIN first to modify or disable lock settings.'
+          'Enter your current PIN first to modify security settings.'
         )
       );
       return false;
@@ -226,14 +259,39 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
       securityConfig.pinHashB64
     );
     if (!ok) {
+      const nextFailed = (securityConfig.failedAttempts || 0) + 1;
+      const durationMs = computePinLockoutDurationMs(nextFailed);
+      const nextLockout = durationMs > 0 ? Date.now() + durationMs : 0;
+      onUpdateSecurityConfig({
+        ...securityConfig,
+        failedAttempts: nextFailed,
+        lockoutUntilMs: nextLockout,
+      });
+      void appendSecurityAuditEvent(
+        nextLockout > 0 ? 'lockout_triggered' : 'pin_failed',
+        `Vault settings verify failed (#${nextFailed})`
+      );
       setPinMsg(
-        L(
-          'الرمز السري الحالي غير صحيح.',
-          'Le code PIN actuel est incorrect.',
-          'Current PIN is incorrect.'
-        )
+        nextLockout > 0
+          ? L(
+              `تم تجاوز عدد المحاولات — انتظر ${Math.ceil(durationMs / 1000)} ثانية.`,
+              `Trop de tentatives — patientez ${Math.ceil(durationMs / 1000)}s.`,
+              `Too many attempts — wait ${Math.ceil(durationMs / 1000)}s.`
+            )
+          : L(
+              'الرمز السري الحالي غير صحيح.',
+              'Le code PIN actuel est incorrect.',
+              'Current PIN is incorrect.'
+            )
       );
       return false;
+    }
+    if (securityConfig.failedAttempts > 0 || securityConfig.lockoutUntilMs > 0) {
+      onUpdateSecurityConfig({
+        ...securityConfig,
+        failedAttempts: 0,
+        lockoutUntilMs: 0,
+      });
     }
     return true;
   };
@@ -298,12 +356,24 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
   };
 
   const handleSaveDecoyPin = async () => {
+    if (isDecoySession) return;
     if (!securityConfig.pinEnabled) {
       setDecoyPinMsg(
         L(
           'فعّل الرمز الرئيسي أولاً قبل إعداد رمز الطوارئ التمويهي.',
           'Activez d’abord le PIN principal.',
           'Enable primary PIN first.'
+        )
+      );
+      return;
+    }
+    const verified = await verifyCurrentPinIfEnabled();
+    if (!verified) {
+      setDecoyPinMsg(
+        L(
+          'أدخل الرمز السري الحالي أولاً في حقل القفل أعلاه للتحقق.',
+          'Saisissez d’abord votre PIN actuel ci-dessus pour confirmer.',
+          'Enter your current PIN above first to confirm.'
         )
       );
       return;
@@ -377,6 +447,16 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
   };
 
   const handleExportEncryptedBackup = async () => {
+    if (isDecoySession) {
+      setBackupStatus(
+        L(
+          'تصدير النسخة الاحتياطية غير متاح في هذه الجلسة.',
+          'Export indisponible dans cette session.',
+          'Backup export is unavailable in this session.'
+        )
+      );
+      return;
+    }
     if (backupPassphrase.trim().length < 6) {
       setBackupStatus(
         L(
@@ -428,6 +508,16 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
 
   const handleSelectRestoreFile = async (file?: File | null) => {
     if (!file) return;
+    if (isDecoySession) {
+      setBackupStatus(
+        L(
+          'استعادة النسخة الاحتياطية غير متاحة في هذه الجلسة.',
+          'Restauration indisponible dans cette session.',
+          'Backup restore is unavailable in this session.'
+        )
+      );
+      return;
+    }
     setBackupStatus(null);
     try {
       const txt = await file.text();
@@ -442,6 +532,25 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
         );
       } else {
         setPendingEncryptedRaw(null);
+        const verified = await verifyCurrentPinIfEnabled();
+        if (!verified) {
+          setBackupStatus(
+            L(
+              'أدخل الرمز السري الحالي أولاً قبل استعادة نسخة غير مشفّرة.',
+              'Saisissez votre PIN actuel avant de restaurer une sauvegarde non chiffrée.',
+              'Verify your current PIN first before restoring an unencrypted backup.'
+            )
+          );
+          return;
+        }
+        const confirmed = window.confirm(
+          L(
+            'هذا الملف غير مشفّر وسيستبدل بياناتك المحلية الحالية. هل تريد المتابعة؟',
+            'Ce fichier n’est pas chiffré et remplacera vos données locales. Continuer ?',
+            'This backup file is unencrypted and will overwrite your local data. Continue?'
+          )
+        );
+        if (!confirmed) return;
         const res = await importMishkahBackup(txt);
         if (res.ok) {
           audioEngine.playCrystalDroplet(4, true);
@@ -522,9 +631,20 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
   };
 
   const handleToggleBiometric = async () => {
-    if (bioEnrolling) return;
+    if (bioEnrolling || isDecoySession) return;
     setOsStatusMsg(null);
     if (osConfig.biometricUnlockEnabled) {
+      const verified = await verifyCurrentPinIfEnabled();
+      if (!verified) {
+        setOsStatusMsg(
+          L(
+            'أدخل الرمز السري الحالي في تبويب الأمان قبل تعطيل البصمة.',
+            'Vérifiez votre code PIN actuel avant de désactiver la biométrie.',
+            'Verify your current PIN in the Security tab before disabling biometrics.'
+          )
+        );
+        return;
+      }
       updateOS({ biometricUnlockEnabled: false, webAuthnCredentialIdB64: null });
       setOsStatusMsg(
         L(
@@ -1081,7 +1201,7 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
                   </div>
                   <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
                     {[
-                      'Mishkah v6.2.1 Security Core',
+                      `Mishkah v${APP_VERSION} Security Core`,
                       'AES-256-GCM',
                       'PBKDF2-SHA256',
                       'SHA-256 Audit Chain',
@@ -1361,12 +1481,15 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
                         </span>
                         <select
                           value={securityConfig.wipeAfterMaxAttempts}
-                          onChange={(e) =>
+                          onChange={async (e) => {
+                            const nextVal = Number(e.target.value) as MishkahSecurityConfig['wipeAfterMaxAttempts'];
+                            const verified = await verifyCurrentPinIfEnabled();
+                            if (!verified) return;
                             onUpdateSecurityConfig({
                               ...securityConfig,
-                              wipeAfterMaxAttempts: Number(e.target.value) as MishkahSecurityConfig['wipeAfterMaxAttempts'],
-                            })
-                          }
+                              wipeAfterMaxAttempts: nextVal,
+                            });
+                          }}
                           className="rounded-xl bg-slate-900/90 border border-amber-300/30 px-2.5 py-2 text-xs text-white"
                         >
                           <option value={0}>{L('معطّل (تجميد فقط)', 'Désactivé (blocage seul)', 'Disabled (Lockout only)')}</option>
@@ -1427,14 +1550,25 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
                         {securityConfig.decoyModeEnabled && (
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={async () => {
+                              const verified = await verifyCurrentPinIfEnabled();
+                              if (!verified) {
+                                setDecoyPinMsg(
+                                  L(
+                                    'أدخل الرمز السري الحالي أولاً لتعطيل رمز التمويه.',
+                                    'Saisissez votre PIN actuel pour désactiver le mode leurre.',
+                                    'Enter your current PIN first to disable Duress PIN.'
+                                  )
+                                );
+                                return;
+                              }
                               onUpdateSecurityConfig({
                                 ...securityConfig,
                                 decoyModeEnabled: false,
                                 decoyPinSaltB64: null,
                                 decoyPinHashB64: null,
-                              })
-                            }
+                              });
+                            }}
                             className="px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-300/35 text-[10px] font-bold text-rose-100 shrink-0"
                           >
                             {L('تعطيل', 'Désactiver', 'Disable')}
@@ -1485,12 +1619,24 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
                         {hasSealedKey && (
                           <button
                             type="button"
-                            onClick={() => {
-                              void setCustomGeminiApiKeyEncrypted('').then(() => {
-                                setHasSealedKey(false);
-                                setSealedKeyMsg(L('تم مسح المفتاح المشفّر ✓', 'Clé effacée ✓', 'Sealed key wiped ✓'));
-                                void refreshAuditChain();
-                              });
+                            onClick={async () => {
+                              const verified = await verifyCurrentPinIfEnabled();
+                              if (!verified) return;
+                              if (
+                                !window.confirm(
+                                  L(
+                                    'هل تريد مسح مفتاح Gemini API المشفّر؟',
+                                    'Effacer la clé API Gemini chiffrée ?',
+                                    'Wipe the sealed Gemini API key?'
+                                  )
+                                )
+                              ) {
+                                return;
+                              }
+                              await setCustomGeminiApiKeyEncrypted('');
+                              setHasSealedKey(false);
+                              setSealedKeyMsg(L('تم مسح المفتاح المشفّر ✓', 'Clé effacée ✓', 'Sealed key wiped ✓'));
+                              void refreshAuditChain();
                             }}
                             className="px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-300/35 text-[10px] font-bold text-rose-100"
                           >
@@ -1576,8 +1722,22 @@ export const SecurityVaultModal = React.memo(function SecurityVaultModal({
                           {auditEntries.length > 0 && (
                             <button
                               type="button"
-                              onClick={() => {
-                                void clearSecurityAuditLog().then(() => refreshAuditChain());
+                              onClick={async () => {
+                                const verified = await verifyCurrentPinIfEnabled();
+                                if (!verified) return;
+                                if (
+                                  !window.confirm(
+                                    L(
+                                      'هل تريد تصفير سجل التدقيق الأمني بالكامل؟',
+                                      'Réinitialiser tout le journal d’audit ?',
+                                      'Reset the entire security audit log?'
+                                    )
+                                  )
+                                ) {
+                                  return;
+                                }
+                                await clearSecurityAuditLog();
+                                void refreshAuditChain();
                               }}
                               className="px-2.5 py-1 rounded-full bg-rose-500/20 hover:bg-rose-500/30 border border-rose-300/35 text-[10px] font-bold text-rose-100"
                             >

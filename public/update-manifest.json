@@ -1,44 +1,44 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-09T20:41:37.218Z",
+  "generatedAt": "2026-12-15T09:55:02.684Z",
   "channels": {
     "stable": {
-      "version": "7.0.3",
-      "versionCode": 703,
+      "version": "7.1.0",
+      "versionCode": 710,
       "channel": "stable",
-      "releasedAt": "2026-12-09T20:41:37.219Z",
+      "releasedAt": "2026-12-15T09:55:01.836Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.0.3 — محرّك التهيئة المسبقة الذكي وسرعة تنقّل فورية",
-        "fr": "Mishkah v7.0.3 — Préchargement intelligent au démarrage & navigation instantanée",
-        "en": "Mishkah v7.0.3 — Smart Boot Preloader Engine & Instant 0ms Navigation"
+        "ar": "تحديث مِشكاة v7.1.0 — الإصلاح الشامل للأمان والمحركات الفلكية والشرعية والأداء",
+        "fr": "Mishkah v7.1.0 — Refonte sécurité, moteurs astronomiques/Sharia et stabilité",
+        "en": "Mishkah v7.1.0 — Comprehensive Security, Astronomical/Sharia Engines & Stability Overhaul"
       },
       "summary": {
-        "ar": "إضافة محرّك التهيئة المسبقة الذكي قبل الدخول (Smart Boot Preloader) مع فهرسة غير حاجبة للمصحف الشريف وتهيئة صامتة للتفسير والشاشات الثانوية دون أي تغيير في التصميم.",
-        "fr": "Ajout du moteur de préchargement adaptatif au démarrage (Smart Boot Preloader) avec indexation non-bloquante du Coran et préchauffage silencieux en arrière-plan, sans toucher au design.",
-        "en": "Added an adaptive Smart Boot Preloader before entering the app with non-blocking 6,236-verse Quran indexing and silent idle background hydration, keeping the visual design 100% intact."
+        "ar": "تحديث جذري شامل يصلح أكثر من 230 ثغرة وخللاً في الأمان والمصادقة وحساب المواريث ومواقيت الصلاة والتجويد والمصحف والبوصلة وتطبيق أندرويد وiOS.",
+        "fr": "Mise à jour majeure corrigeant plus de 230 anomalies de sécurité, Mirath, horaires de prière, Tajwid, Mushaf, Qibla et intégrations natives Android/iOS.",
+        "en": "Major quality & security release fixing 230+ issues across authentication, Mirath, prayer astronomy, Tajweed, Mushaf, Qibla, and native Android/iOS bridges."
       },
       "changelog": [
         {
-          "type": "performance",
-          "ar": "محرّك تهيئة مسبقة ذكي قبل الدخول يتكيّف تلقائياً مع قدرات الجهاز (Ultra / Balanced / Lite) لتجهيز الخطوط والذاكرة المحلية وفهرسة المصحف والشاشات الأساسية مسبقاً",
-          "fr": "Moteur de préchargement adaptatif (Ultra / Balanced / Lite) préparant polices, cache local, index du Coran et écrans principaux avant l'entrée",
-          "en": "Adaptive Smart Boot Preloader (Ultra / Balanced / Lite) prewarming fonts, IndexedDB, Quran index, and core screens before entry"
+          "type": "security",
+          "ar": "تحصين كامل لقواعد Firestore، مسارات API، الخزينة المشفّرة، قفل PIN، والتحقق الإلزامي من SHA-256 لتحديثات APK وOTA",
+          "fr": "Durcissement complet Firestore, routes API, coffre AES-256, verrouillage PIN et vérification SHA-256 obligatoire",
+          "en": "Hardened Firestore rules, server API routes, AES-256 vault, PIN lock, and mandatory SHA-256 update verification"
         },
         {
-          "type": "performance",
-          "ar": "فهرسة غير حاجبة لآيات المصحف الشريف (6,236 آية) وتهيئة صامتة في الخلفية للتفسير الميسّر وبقية النوافذ للحفاظ على 60 إطار/ثانية",
-          "fr": "Indexation non-bloquante des 6 236 versets du Coran et préchauffage silencieux du Tafsir et des fenêtres secondaires à 60 ips",
-          "en": "Non-blocking chunked indexing of all 6,236 Quran verses plus silent idle hydration for Tafsir Al-Muyassar and secondary modals"
+          "type": "fix",
+          "ar": "دقة شرعية وفلكية كاملة في محرك المواريث (العول والرد والحجب)، مواقيت الصلاة عند العروض العليا، التجويد العثماني، ومصحف 6,236 آية",
+          "fr": "Précision juridique et astronomique renforcée pour Mirath, prières hautes latitudes, Tajwid Uthmani et Mushaf",
+          "en": "Full jurisprudential & astronomical accuracy across Mirath, high-latitude prayer times, Uthmani Tajweed, and 6,236-verse Mushaf"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.0.3/Mishkah-v7.0.3.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.1.0/Mishkah-v7.1.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "feb5a3845bb4abdf0f5402c6e59c198b3f888b060955710aed6faa9930ef7772",
-        "fileSizeBytes": 42719771,
+        "sha256": "00a3b7dba2dbd56f1814fe36f5b45a79b797700df99dc3f4aa681acf52ee6e6c",
+        "fileSizeBytes": 40777649,
         "minSdk": 24
       },
       "ios": {
@@ -47,46 +47,46 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.0.3",
+        "swVersion": "mishkah-v7.1.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.0.3.zip",
-        "sha256": "1f3ceea172875f3b9191acfdf7005d28997af8f2c17cbcd3ec6340e672c16177",
-        "fileSizeBytes": 1979730,
-        "minNativeVersionCode": 691
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.1.0.zip",
+        "sha256": "be08dd1e1be6cd42ffea3b2c6c1701a5f050190053cf1833fbf045bba9ec6667",
+        "fileSizeBytes": 1998806,
+        "minNativeVersionCode": 710
       }
     },
     "beta": {
-      "version": "6.5.0",
-      "versionCode": 650,
+      "version": "7.1.0",
+      "versionCode": 710,
       "channel": "beta",
-      "releasedAt": "2026-12-05T18:55:02.363Z",
+      "releasedAt": "2026-12-15T09:55:02.684Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v6.5.0)",
-        "fr": "Canal Bêta Mishkah (v6.5.0)",
-        "en": "Mishkah Beta Channel (v6.5.0)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.1.0)",
+        "fr": "Canal Bêta Mishkah (v7.1.0)",
+        "en": "Mishkah Beta Channel (v7.1.0)"
       },
       "summary": {
-        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v6.5.0.",
-        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v6.5.0.",
-        "en": "You are on the latest available build in the Beta channel v6.5.0."
+        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v7.1.0.",
+        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v7.1.0.",
+        "en": "You are on the latest available build in the Beta channel v7.1.0."
       },
       "changelog": [
         {
-          "type": "performance",
-          "ar": "أداء فائق السلاسة بدون أي لاق مطلقاً مع ضبط WebGL 60/24fps وتسريع Android WebView",
-          "fr": "Fluidité absolue zéro lag avec régulation WebGL 60/24 ips et accélération WebView",
-          "en": "Absolute zero-lag performance with WebGL 60/24fps pacing and Android WebView hardware acceleration"
+          "type": "security",
+          "ar": "حزمة الإصلاحات الشاملة v7.1.0 للأمان والمحركات الفلكية والشرعية والأداء",
+          "fr": "Correctifs complets v7.1.0 sécurité, moteurs astronomiques et performances",
+          "en": "Full v7.1.0 security, astronomical engines & performance overhaul"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v6.5.0/Mishkah-v6.5.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.1.0/Mishkah-v7.1.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "76be29e438812b7eafdc2bab437a00740faccc1253ec7f6c956b7a5ebfdbb1c6",
-        "fileSizeBytes": 40278827,
+        "sha256": "00a3b7dba2dbd56f1814fe36f5b45a79b797700df99dc3f4aa681acf52ee6e6c",
+        "fileSizeBytes": 40777649,
         "minSdk": 24
       },
       "ios": {
@@ -95,8 +95,14 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v6.5.0",
+        "swVersion": "mishkah-v7.1.0",
         "forceReload": false
+      },
+      "ota": {
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.1.0.zip",
+        "sha256": "be08dd1e1be6cd42ffea3b2c6c1701a5f050190053cf1833fbf045bba9ec6667",
+        "fileSizeBytes": 1998806,
+        "minNativeVersionCode": 710
       }
     }
   }

@@ -153,7 +153,8 @@ interface MushafReaderViewProps {
   onSelectSurahId: (surahId: number) => void;
   onVersesLoaded: (verses: QuranVerse[]) => void;
   initialJuz?: number | null;
-  initialPage?: number | null;
+  initialPage?: number | { page: number; seq: number } | null;
+  surahJumpRequest?: { surahId: number; ayahNumber?: number; seq: number } | null;
   onMarkPageRead?: (pageNumber: number) => void;
   isVisible?: boolean;
 }
@@ -179,17 +180,28 @@ export const MushafReaderView = React.memo(function MushafReaderView({
   onVersesLoaded,
   initialJuz = null,
   initialPage = null,
+  surahJumpRequest = null,
   onMarkPageRead,
   isVisible = true,
 }: MushafReaderViewProps) {
   const { locale, t } = useI18n();
   const isAr = locale === 'ar';
   const isFr = locale === 'fr';
+  const isRtlLocale = locale === 'ar' || locale === 'ur';
   const L = (ar: string, fr: string, en: string) => (isAr ? ar : isFr ? fr : en);
   const fmtNum = (n: number) => (isAr ? toArabicDigits(n) : String(n));
 
+  const resolvedInitialPage =
+    typeof initialPage === 'number'
+      ? initialPage
+      : initialPage && typeof initialPage === 'object'
+        ? initialPage.page
+        : null;
+  const initialPageSeq =
+    initialPage && typeof initialPage === 'object' ? initialPage.seq : resolvedInitialPage;
+
   const [navMode, setNavMode] = useState<NavMode>(
-    initialPage ? 'page' : initialJuz ? 'juz' : 'surah'
+    resolvedInitialPage ? 'page' : initialJuz ? 'juz' : 'surah'
   );
   const [mobileIndexOpen, setMobileIndexOpen] = useState<boolean>(false);
   const [displayStyle, setDisplayStyle] = useState<DisplayStyle>('cards');
@@ -197,7 +209,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
   const [sajdaVerses, setSajdaVerses] = useState<QuranVerse[]>([]);
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
-  const [selectedPage, setSelectedPage] = useState<number>(initialPage || 598);
+  const [selectedPage, setSelectedPage] = useState<number>(resolvedInitialPage || 598);
   const [selectedJuz, setSelectedJuz] = useState<number>(initialJuz || 30);
   const [surahQuery, setSurahQuery] = useState('');
   const [fullSearchQuery, setFullSearchQuery] = useState('');
@@ -207,7 +219,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
   const [verses, setVerses] = useState<QuranVerse[]>(() => {
     const syncIdx = getBundledQuranIndexSync();
     if (!syncIdx) return [];
-    if (initialPage) return syncIdx.byPage.get(initialPage) || [];
+    if (resolvedInitialPage) return syncIdx.byPage.get(resolvedInitialPage) || [];
     if (initialJuz) return syncIdx.byJuz.get(initialJuz) || [];
     return syncIdx.bySurah.get(selectedSurahId) || [];
   });
@@ -260,6 +272,15 @@ export const MushafReaderView = React.memo(function MushafReaderView({
   } | null>(null);
   const [savedTadabburKey, setSavedTadabburKey] = useState<string | null>(null);
   const [sharingCardKey, setSharingCardKey] = useState<string | null>(null);
+  const tadabburReqIdRef = useRef(0);
+  const cleanupTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      cleanupTimersRef.current.forEach((id) => window.clearTimeout(id));
+      cleanupTimersRef.current = [];
+    };
+  }, []);
 
   const versesRef = useRef<QuranVerse[]>([]);
   const verseByKeyRef = useRef<Map<string, QuranVerse>>(new Map());
@@ -320,6 +341,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
   }, [rangeLoopEnabled, loopStartAyah, loopEndAyah]);
 
   useEffect(() => {
+    setRangeLoopEnabled(false);
     setLoopStartAyah(1);
     const maxV = ALL_SURAHS_META.find((s) => s.id === selectedSurahId)?.versesCount ?? 5;
     setLoopEndAyah(Math.min(maxV, 5));
@@ -335,11 +357,25 @@ export const MushafReaderView = React.memo(function MushafReaderView({
   }, [navMode, verses, reciterId]);
 
   useEffect(() => {
-    if (initialPage && initialPage >= 1 && initialPage <= 604) {
-      setSelectedPage(initialPage);
+    if (resolvedInitialPage && resolvedInitialPage >= 1 && resolvedInitialPage <= 604) {
+      setSelectedPage(resolvedInitialPage);
       setNavMode('page');
     }
-  }, [initialPage]);
+  }, [resolvedInitialPage, initialPageSeq]);
+
+  useEffect(() => {
+    if (surahJumpRequest && surahJumpRequest.surahId >= 1 && surahJumpRequest.surahId <= 114) {
+      setNavMode('surah');
+      onSelectSurahId(surahJumpRequest.surahId);
+      if (surahJumpRequest.ayahNumber && surahJumpRequest.ayahNumber >= 1) {
+        setHighlightVerseKey(`${surahJumpRequest.surahId}:${surahJumpRequest.ayahNumber}`);
+      } else {
+        setHighlightVerseKey(null);
+      }
+      setActiveTadabbur(null);
+      setMobileIndexOpen(false);
+    }
+  }, [surahJumpRequest, onSelectSurahId]);
 
   useEffect(() => {
     playbackRateRef.current = playbackRate;
@@ -453,7 +489,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     let active = true;
     const trLocale: 'fr' | 'en' = locale === 'fr' ? 'fr' : 'en';
     void Promise.all(
-      surahIds.slice(0, 12).map(async (sid) => ({
+      surahIds.map(async (sid) => ({
         sid,
         map: await getSurahTranslationOfflineFirst(sid, trLocale),
       }))
@@ -594,17 +630,13 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     };
   }, [navMode, selectedSurahId, selectedPage, selectedJuz, onVersesLoaded]);
 
-  // Progressive Instant Windowing: paint first 30 ayahs in <4ms, then stream remaining ayahs smoothly across idle frames!
+  // Progressive Instant Windowing: reset only when the verse list itself changes
   useEffect(() => {
     if (verses.length <= 36) {
       setVisibleVerseLimit(verses.length);
       return;
     }
-    const targetKey = audioState.activeQuranVerseKey || highlightVerseKey;
-    const jumpIdx = targetKey ? verses.findIndex((v) => v.verseKey === targetKey) : -1;
-    const firstChunk = Math.min(verses.length, Math.max(32, jumpIdx >= 0 ? jumpIdx + 16 : 32));
-    setVisibleVerseLimit(firstChunk);
-    if (firstChunk >= verses.length) return;
+    setVisibleVerseLimit(32);
 
     let raf = 0;
     const step = () => {
@@ -618,7 +650,17 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [verses, highlightVerseKey, audioState.activeQuranVerseKey]);
+  }, [verses]);
+
+  // Expand visible window monotonically when audio/highlight jumps deeper into a long Surah
+  useEffect(() => {
+    const targetKey = audioState.activeQuranVerseKey || highlightVerseKey;
+    if (!targetKey || verses.length <= 36) return;
+    const jumpIdx = verses.findIndex((v) => v.verseKey === targetKey);
+    if (jumpIdx >= 0) {
+      setVisibleVerseLimit((prev) => Math.max(prev, Math.min(verses.length, jumpIdx + 16)));
+    }
+  }, [audioState.activeQuranVerseKey, highlightVerseKey, verses]);
 
   useEffect(() => {
     audioEngine.refreshQuranPreloads();
@@ -632,40 +674,57 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     if (refMatch) {
       const sid = Number(refMatch[1]);
       const aid = Number(refMatch[2]);
+      let active = true;
       setSearchingQuran(true);
-      void getBundledQuranIndex().then((idx) => {
-        const v = idx?.byKey.get(`${sid}:${aid}`);
-        setSearchHits(
-          v
-            ? [
-                {
-                  verseKey: v.verseKey,
-                  surahId: v.surahId,
-                  ayahNumber: v.ayahNumber,
-                  pageNumber: v.pageNumber,
-                  juzNumber: v.juzNumber,
-                  globalNumber: v.globalNumber || 1,
-                  textUthmani: v.textUthmani,
-                },
-              ]
-            : []
-        );
-        setSearchingQuran(false);
-      });
-      return;
+      void getBundledQuranIndex()
+        .then((idx) => {
+          if (!active) return;
+          const v = idx?.byKey.get(`${sid}:${aid}`);
+          setSearchHits(
+            v
+              ? [
+                  {
+                    verseKey: v.verseKey,
+                    surahId: v.surahId,
+                    ayahNumber: v.ayahNumber,
+                    pageNumber: v.pageNumber,
+                    juzNumber: v.juzNumber,
+                    globalNumber: v.globalNumber || 1,
+                    textUthmani: v.textUthmani,
+                  },
+                ]
+              : []
+          );
+        })
+        .catch(() => {
+          if (active) setSearchHits([]);
+        })
+        .finally(() => {
+          if (active) setSearchingQuran(false);
+        });
+      return () => {
+        active = false;
+      };
     }
     if (trimmed.length < 2) {
       setSearchHits([]);
+      setSearchingQuran(false);
       return;
     }
     let active = true;
     setSearchingQuran(true);
     const timer = window.setTimeout(() => {
-      void searchQuranFullText(trimmed, 45).then((hits) => {
-        if (!active) return;
-        setSearchHits(hits);
-        setSearchingQuran(false);
-      });
+      void searchQuranFullText(trimmed, 45)
+        .then((hits) => {
+          if (!active) return;
+          setSearchHits(hits);
+        })
+        .catch(() => {
+          if (active) setSearchHits([]);
+        })
+        .finally(() => {
+          if (active) setSearchingQuran(false);
+        });
     }, 180);
     return () => {
       active = false;
@@ -681,7 +740,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     if (targetEl instanceof HTMLElement) {
       targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, [audioState.activeQuranVerseKey, highlightVerseKey, verses]);
+  }, [audioState.activeQuranVerseKey, highlightVerseKey, verses, visibleVerseLimit]);
 
   const currentSurah = useMemo(
     () => ALL_SURAHS_META.find((s) => s.id === selectedSurahId) || ALL_SURAHS_META[0],
@@ -834,6 +893,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
           started.pageNumber &&
           started.pageNumber !== selectedPageRef.current
         ) {
+          selectedPageRef.current = started.pageNumber;
           setSelectedPage(started.pageNumber);
         }
       },
@@ -885,6 +945,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     }
 
     audioEngine.playCrystalDroplet(word ? word.position : verse.ayahNumber, true);
+    const myReqId = ++tadabburReqIdRef.current;
     setTadabburLoading(true);
     setHighlightVerseKey(verse.verseKey);
     void recordSpiritualActivityHour();
@@ -898,15 +959,22 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     };
     void saveLastReadPosition(pos).then(() => setLastRead(pos));
 
-    const entry = await fetchTadabburStructured({
-      verseKey: verse.verseKey,
-      ayahText: verse.textUthmani,
-      wordText: word?.textUthmani,
-      wordPosition: word?.position,
-      locale,
-    });
-    setActiveTadabbur({ entry, ayahText: verse.textUthmani });
-    setTadabburLoading(false);
+    try {
+      const entry = await fetchTadabburStructured({
+        verseKey: verse.verseKey,
+        ayahText: verse.textUthmani,
+        wordText: word?.textUthmani,
+        wordPosition: word?.position,
+        locale,
+      });
+      if (myReqId === tadabburReqIdRef.current) {
+        setActiveTadabbur({ entry, ayahText: verse.textUthmani });
+      }
+    } finally {
+      if (myReqId === tadabburReqIdRef.current) {
+        setTadabburLoading(false);
+      }
+    }
   };
 
   const verseActionsRef = useRef({
@@ -952,21 +1020,33 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     if (offlineDownloadPct !== null) return;
     setOfflineDownloadPct(8);
     setOfflineDownloadLabel(t.mushaf.downloadingBtn);
-    const res = await downloadAllQuranOffline((pct, label) => {
-      setOfflineDownloadPct(pct);
-      setOfflineDownloadLabel(label);
-    });
-    setCachedTotalVerses(res.totalVerses);
-    setOfflineDownloadLabel(
-      res.ok
-        ? t.mushaf.downloadDoneBadge
-        : L(
-            'تعذر التثبيت الكامل الآن — يمكنك القراءة من النسخة المدمجة',
-            'Installation complète reportée — la copie intégrée reste accessible',
-            'Full sync deferred — the built-in copy remains readable offline'
-          )
-    );
-    setTimeout(() => setOfflineDownloadPct(null), 2600);
+    try {
+      const res = await downloadAllQuranOffline((pct, label) => {
+        setOfflineDownloadPct(pct);
+        setOfflineDownloadLabel(label);
+      });
+      setCachedTotalVerses(res.totalVerses);
+      setOfflineDownloadLabel(
+        res.ok
+          ? t.mushaf.downloadDoneBadge
+          : L(
+              'تعذر التثبيت الكامل الآن — يمكنك القراءة من النسخة المدمجة',
+              'Installation complète reportée — la copie intégrée reste accessible',
+              'Full sync deferred — the built-in copy remains readable offline'
+            )
+      );
+    } catch {
+      setOfflineDownloadLabel(
+        L(
+          'تعذر التثبيت الكامل الآن — يمكنك القراءة من النسخة المدمجة',
+          'Installation complète reportée — la copie intégrée reste accessible',
+          'Full sync deferred — the built-in copy remains readable offline'
+        )
+      );
+    } finally {
+      const tid = window.setTimeout(() => setOfflineDownloadPct(null), 2600);
+      cleanupTimersRef.current.push(tid);
+    }
   };
 
   const handleDownloadSurahAudio = async () => {
@@ -975,22 +1055,26 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     const ctrl = new AbortController();
     audioDlAbortRef.current = ctrl;
     setSurahAudioDlPct(1);
-    const res = await downloadSurahAudioOffline({
-      verses,
-      bitrate: rec.bitrate,
-      reciterId: rec.id,
-      signal: ctrl.signal,
-      onProgress: (done, total) => {
-        setSurahAudioDlPct(Math.round((done / Math.max(1, total)) * 100));
-      },
-    });
-    audioDlAbortRef.current = null;
-    if (res.ok) {
-      setSurahAudioCached(true);
-      audioEngine.playCrystalDroplet(4, true);
+    try {
+      const res = await downloadSurahAudioOffline({
+        verses,
+        bitrate: rec.bitrate,
+        reciterId: rec.id,
+        signal: ctrl.signal,
+        onProgress: (done, total) => {
+          setSurahAudioDlPct(Math.round((done / Math.max(1, total)) * 100));
+        },
+      });
+      if (res.ok) {
+        setSurahAudioCached(true);
+        audioEngine.playCrystalDroplet(4, true);
+      }
+      void getOfflineQuranAudioStats().then((st) => setOfflineAudioCount(st.totalCachedFiles));
+    } finally {
+      audioDlAbortRef.current = null;
+      const tid = window.setTimeout(() => setSurahAudioDlPct(null), 900);
+      cleanupTimersRef.current.push(tid);
     }
-    void getOfflineQuranAudioStats().then((st) => setOfflineAudioCount(st.totalCachedFiles));
-    window.setTimeout(() => setSurahAudioDlPct(null), 900);
   };
 
   const handleDownloadJuzAmmaAudio = async () => {
@@ -999,26 +1083,30 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     const ctrl = new AbortController();
     audioDlAbortRef.current = ctrl;
     setJuzAmmaDlState({ pct: 1, surahAr: '' });
-    const res = await downloadJuzAmmaAudioOffline({
-      bitrate: rec.bitrate,
-      reciterId: rec.id,
-      signal: ctrl.signal,
-      onProgress: (done, total, surahAr) => {
-        setJuzAmmaDlState({
-          pct: Math.round((done / Math.max(1, total)) * 100),
-          surahAr,
-        });
-      },
-    });
-    audioDlAbortRef.current = null;
-    if (res.ok) {
-      audioEngine.playCrystalDroplet(5, true);
-      if (navMode === 'surah' && verses.length > 0) {
-        void isSurahAudioCachedOffline(verses, rec.bitrate, rec.id).then(setSurahAudioCached);
+    try {
+      const res = await downloadJuzAmmaAudioOffline({
+        bitrate: rec.bitrate,
+        reciterId: rec.id,
+        signal: ctrl.signal,
+        onProgress: (done, total, surahAr) => {
+          setJuzAmmaDlState({
+            pct: Math.round((done / Math.max(1, total)) * 100),
+            surahAr,
+          });
+        },
+      });
+      if (res.ok) {
+        audioEngine.playCrystalDroplet(5, true);
+        if (navMode === 'surah' && verses.length > 0) {
+          void isSurahAudioCachedOffline(verses, rec.bitrate, rec.id).then(setSurahAudioCached);
+        }
       }
+      void getOfflineQuranAudioStats().then((st) => setOfflineAudioCount(st.totalCachedFiles));
+    } finally {
+      audioDlAbortRef.current = null;
+      const tid = window.setTimeout(() => setJuzAmmaDlState(null), 1200);
+      cleanupTimersRef.current.push(tid);
     }
-    void getOfflineQuranAudioStats().then((st) => setOfflineAudioCount(st.totalCachedFiles));
-    window.setTimeout(() => setJuzAmmaDlState(null), 1200);
   };
 
   const handleCancelAudioDownload = () => {
@@ -1065,31 +1153,90 @@ export const MushafReaderView = React.memo(function MushafReaderView({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-4">
       {/* Mobile Compact Index Drawer Toggle (eliminates scrolling past 114 Surahs on phones) */}
-      <div className="lg:hidden flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setMobileIndexOpen((v) => !v)}
-          className="flex-1 flex items-center justify-between gap-2 px-3.5 py-2.5 min-h-[44px] rounded-2xl bg-amber-400/15 hover:bg-amber-400/25 active:scale-[0.99] border border-amber-300/35 text-start transition touch-manipulation"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <BookOpen className="w-4 h-4 text-amber-300 shrink-0" />
-            <span className="font-quran text-base font-bold text-amber-100 truncate">
-              {headerTitle}
+      <div className="lg:hidden space-y-2">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileIndexOpen((v) => !v)}
+            className="flex-1 flex items-center justify-between gap-2 px-3.5 py-2.5 min-h-[44px] rounded-2xl bg-amber-400/15 hover:bg-amber-400/25 active:scale-[0.99] border border-amber-300/35 text-start transition touch-manipulation"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <BookOpen className="w-4 h-4 text-amber-300 shrink-0" />
+              <span className="font-quran text-base font-bold text-amber-100 truncate">
+                {headerTitle}
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-200 shrink-0">
+              <span>
+                {mobileIndexOpen
+                  ? L('إخفاء الفهرس', 'Masquer', 'Hide Index')
+                  : L('الفهرس والبحث', 'Index & Recherche', 'Surah / Search')}
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform duration-200 ${
+                  mobileIndexOpen ? 'rotate-180' : ''
+                }`}
+              />
             </span>
+          </button>
+        </div>
+
+        {/* Always-accessible mobile page turner & bookmark filter strip */}
+        {!mobileIndexOpen && navMode === 'page' && (
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-white/5 border border-white/15">
+            <button
+              type="button"
+              disabled={selectedPage <= 1}
+              onClick={() => setSelectedPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 disabled:opacity-40 text-xs text-white"
+            >
+              {isRtlLocale ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+              <span>{L('السابقة', 'Préc.', 'Prev')}</span>
+            </button>
+            <span dir="ltr" className="font-mono text-xs font-bold text-amber-200">
+              {selectedPage} / 604
+            </span>
+            <button
+              type="button"
+              disabled={selectedPage >= 604}
+              onClick={() => setSelectedPage((p) => Math.min(604, p + 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 disabled:opacity-40 text-xs text-white"
+            >
+              <span>{L('التالية', 'Suiv.', 'Next')}</span>
+              {isRtlLocale ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+            </button>
           </div>
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-200 shrink-0">
-            <span>
-              {mobileIndexOpen
-                ? L('إخفاء الفهرس', 'Masquer', 'Hide Index')
-                : L('الفهرس والبحث', 'Index & Recherche', 'Surah / Search')}
-            </span>
-            <ChevronDown
-              className={`w-4 h-4 transition-transform duration-200 ${
-                mobileIndexOpen ? 'rotate-180' : ''
+        )}
+
+        {!mobileIndexOpen && navMode === 'bookmarks' && (
+          <div className="flex flex-wrap items-center gap-1 px-3 py-2 rounded-2xl bg-white/5 border border-white/15">
+            <button
+              type="button"
+              onClick={() => setBookmarkFilterTag('all')}
+              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                bookmarkFilterTag === 'all'
+                  ? 'bg-white/20 border-white/40 text-white'
+                  : 'bg-white/5 border-white/10 text-white/65'
               }`}
-            />
-          </span>
-        </button>
+            >
+              {L('الكل', 'Tout', 'All')}
+            </button>
+            {BOOKMARK_TAGS.map((tg) => (
+              <button
+                key={tg.id}
+                type="button"
+                onClick={() => setBookmarkFilterTag(tg.id)}
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                  bookmarkFilterTag === tg.id
+                    ? tg.cls
+                    : 'bg-white/5 border-white/10 text-white/65'
+                }`}
+              >
+                {L(tg.labelAr, tg.labelFr, tg.labelEn)}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Sidebar: Offline Status + Mode Navigation + Surah/Page/Juz Picker */}
@@ -1102,7 +1249,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
               {bundleReady ? '6236 / 6236 ✓' : `${cachedTotalVerses} / 6236`}
             </span>
           </div>
-          {cachedTotalVerses < 6236 && (
+          {!bundleReady && cachedTotalVerses < 6236 && (
             <button
               type="button"
               onClick={() => void handleDownloadFullQuran()}
@@ -1365,7 +1512,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
                 onClick={() => setSelectedPage((p) => Math.max(1, p - 1))}
                 className="flex-1 inline-flex items-center justify-center gap-1 py-2 min-h-[38px] rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-xs text-white"
               >
-                {isAr ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+                {isRtlLocale ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
                 <span>{L('السابقة', 'Préc.', 'Prev')}</span>
               </button>
               <button
@@ -1375,7 +1522,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
                 className="flex-1 inline-flex items-center justify-center gap-1 py-2 min-h-[38px] rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-40 text-xs text-white"
               >
                 <span>{L('التالية', 'Suiv.', 'Next')}</span>
-                {isAr ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                {isRtlLocale ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
               </button>
             </div>
             {onMarkPageRead && (
@@ -2568,7 +2715,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
                         visibleWordsLimit={visibleWordsLimit}
                         quranFontSize={quranFontSize}
                         tajweedColorsEnabled={tajweedColorsEnabled}
-                        isAr={isAr}
+                        isRtlLocale={isRtlLocale}
                         translationText={translationText}
                         inlineTafsirText={inlineTafsirText}
                         inlineTafsirPrefix={L('التفسير الميسّر: ', 'Tafsir Al-Muyassar : ', 'Tafsir: ')}
@@ -2710,7 +2857,7 @@ const MushafCardVerseItem = React.memo(function MushafCardVerseItem({
   visibleWordsLimit,
   quranFontSize,
   tajweedColorsEnabled,
-  isAr,
+  isRtlLocale,
   translationText,
   inlineTafsirText,
   inlineTafsirPrefix,
@@ -2739,7 +2886,7 @@ const MushafCardVerseItem = React.memo(function MushafCardVerseItem({
   visibleWordsLimit: number;
   quranFontSize: number;
   tajweedColorsEnabled: boolean;
-  isAr: boolean;
+  isRtlLocale: boolean;
   translationText?: string;
   inlineTafsirText?: string;
   inlineTafsirPrefix: string;
@@ -2860,7 +3007,7 @@ const MushafCardVerseItem = React.memo(function MushafCardVerseItem({
 
         {translationText && !isAnyBlurred && (
           <p
-            dir={isAr ? 'ltr' : undefined}
+            dir={isRtlLocale ? 'ltr' : undefined}
             className="text-xs text-sky-100/90 bg-sky-950/30 border border-sky-300/15 rounded-xl px-3 py-2 leading-relaxed"
           >
             {translationText}

@@ -12,10 +12,12 @@ import {
 import { isCapacitorNative } from '@/lib/nativeBridge';
 import {
   appendSecurityAuditEvent,
+  registerSensitiveMemoryWiper,
   sealVaultSecret,
   unsealVaultSecret,
   type SealedSecretEnvelope,
 } from '@/lib/securityEngine';
+import { getClientFirebaseIdToken } from '@/lib/firebaseMajlis';
 import { SEEDED_VERSES } from '@/data/quranSeed';
 
 export const TadabburResponseSchema = z.object({
@@ -68,11 +70,22 @@ const LEGACY_CUSTOM_GEMINI_KEY_STORAGE = 'mishkah_custom_gemini_key';
 const SEALED_GEMINI_KEY_SETTING = 'mishkah_sealed_gemini_key_v1';
 let inMemoryDecryptedGeminiKey = '';
 let geminiKeyHydrated = false;
+let geminiKeyHydrationPromise: Promise<string> | null = null;
+
+export function clearInMemoryGeminiKey(): void {
+  inMemoryDecryptedGeminiKey = '';
+  geminiKeyHydrated = true;
+  geminiKeyHydrationPromise = null;
+}
+
+if (typeof window !== 'undefined') {
+  registerSensitiveMemoryWiper(clearInMemoryGeminiKey);
+}
 
 const GEMINI_CLIENT_MODELS = [
   'gemini-3.5-flash-lite',
-  'gemini-4-argon',
   'gemini-4-hydrogen',
+  'gemini-4-neon',
 ] as const;
 
 const CLIENT_TADABBUR_JSON_SCHEMA = {
@@ -224,13 +237,30 @@ export function setCustomGeminiApiKey(key: string): void {
 }
 
 export function resolveDirectGeminiApiKey(): string {
-  const custom = getCustomGeminiApiKey();
-  if (custom) return custom;
-  return (
-    process.env.NEXT_PUBLIC_MOBILE_GEMINI_KEY?.trim() ||
-    process.env.NEXT_PUBLIC_GEMINI_API_KEY?.trim() ||
-    ''
-  );
+  // Strictly BYOK user-provided key only (never inline server secrets via NEXT_PUBLIC_*)
+  return getCustomGeminiApiKey();
+}
+
+export async function resolveDirectGeminiApiKeyAsync(): Promise<string> {
+  if (inMemoryDecryptedGeminiKey) return inMemoryDecryptedGeminiKey;
+  if (!geminiKeyHydrated) {
+    if (!geminiKeyHydrationPromise) {
+      geminiKeyHydrationPromise = hydrateCustomGeminiApiKey().finally(() => {
+        geminiKeyHydrationPromise = null;
+      });
+    }
+    await geminiKeyHydrationPromise;
+  }
+  return inMemoryDecryptedGeminiKey;
+}
+
+async function buildAuthenticatedJsonHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const token = await getClientFirebaseIdToken().catch(() => null);
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
 }
 
 export function isGeminiAIReady(): boolean {
@@ -245,7 +275,7 @@ async function runDirectClientGeminiJson<T>(params: {
   schema: Record<string, unknown>;
   validator: z.ZodType<T>;
 }): Promise<T | null> {
-  const apiKey = resolveDirectGeminiApiKey();
+  const apiKey = await resolveDirectGeminiApiKeyAsync();
   if (!apiKey || (typeof navigator !== 'undefined' && !navigator.onLine)) {
     return null;
   }
@@ -411,7 +441,7 @@ export async function fetchTadabburStructured(params: {
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await buildAuthenticatedJsonHeaders(),
         body: JSON.stringify({
           task: 'tadabbur',
           payload: params,
@@ -549,7 +579,7 @@ export async function analyzeRecitationStructured(params: {
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await buildAuthenticatedJsonHeaders(),
         body: JSON.stringify({
           task: 'tajweed',
           payload: {
@@ -759,7 +789,7 @@ export async function recalculateKhatmahStructured(params: {
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await buildAuthenticatedJsonHeaders(),
         body: JSON.stringify({
           task: 'khatmah',
           payload: { ...params, computedDailyPages: dailyPages },
@@ -890,7 +920,7 @@ export async function askSpiritualCompanionAI(params: {
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await buildAuthenticatedJsonHeaders(),
         body: JSON.stringify({
           task: 'ask',
           payload: {
@@ -1182,21 +1212,22 @@ export async function startLiveTajweedListener(options: {
         : 'التقاط الصوت السائل نشط — سيُقيَّم التشكيل والتجويد فور الإيقاف'
   );
 
-  // Connect to Gemini Live API (`gemini-3.8-live`) non-blockingly via server token OR direct mobile key
+  // Connect to Gemini Live API (`gemini-4-live`) non-blockingly via server token OR user BYOK key
   const liveTokenUrl = resolveApiUrl('/api/gemini/live-token');
-  const directMobileKey = resolveDirectGeminiApiKey();
-  if ((liveTokenUrl || directMobileKey) && (typeof navigator === 'undefined' || navigator.onLine)) {
+  if (typeof navigator === 'undefined' || navigator.onLine) {
     void (async () => {
       try {
+        const directMobileKey = await resolveDirectGeminiApiKeyAsync();
+        if (!liveTokenUrl && !directMobileKey) return;
         let authKey = directMobileKey;
-        let liveModel = 'gemini-3.8-live';
+        let liveModel = 'gemini-4-live';
         let customInstruction = '';
 
         if (liveTokenUrl) {
           try {
             const tokenRes = await fetch(liveTokenUrl, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: await buildAuthenticatedJsonHeaders(),
               body: JSON.stringify({
                 expectedAyah: options.expectedAyah,
                 verseKey: options.verseKey,
@@ -1215,7 +1246,7 @@ export async function startLiveTajweedListener(options: {
               }
             }
           } catch {
-            // Fall back to directMobileKey
+            // Fall back to user BYOK key if configured
           }
         }
 
@@ -1227,9 +1258,24 @@ export async function startLiveTajweedListener(options: {
         const ai = new GoogleGenAI({
           apiKey: authKey,
           apiVersion: 'v1beta',
+          httpOptions: { apiVersion: 'v1beta' },
         });
 
         const defaultInstruction = `أنت معلم تجويد رحيم ودقيق مخصص حصرياً لتلاوة القرآن الكريم في تطبيق مِشكاة. يستمع المستخدم لتلاوة الآية (${options.verseKey}): "${options.expectedAyah}". استمع بهدوء وراقب التشكيل وأحكام التجويد (المدود، الغنن، القلقلة، الإخفاء والإظهار) وقدّم ملاحظات موجزة ولطيفة عند التوقف فقط. ارفض أي طلب خارج نطاق تلاوة القرآن والتجويد.`;
+
+        const downgradeToLocal = () => {
+          liveSession = null;
+          if (closed) return;
+          activeMode = 'local-waveform';
+          options.onModeResolved(
+            'local-waveform',
+            loc === 'fr'
+              ? 'Capture vocale active — analyse complète à l’arrêt'
+              : loc === 'en'
+                ? 'Voice recording active — full analysis upon stopping'
+                : 'التسجيل الصوتي نشط — سيُقيَّم التشكيل والتجويد فور الإيقاف'
+          );
+        };
 
         const session = await ai.live.connect({
           model: liveModel,
@@ -1244,7 +1290,6 @@ export async function startLiveTajweedListener(options: {
           callbacks: {
             onopen: () => {
               if (closed) return;
-              activeMode = 'gemini-live';
               try {
                 localSpeechRec?.stop();
               } catch {
@@ -1253,10 +1298,10 @@ export async function startLiveTajweedListener(options: {
               options.onModeResolved(
                 'gemini-live',
                 loc === 'fr'
-                  ? 'Flux vocal en direct actif (Gemini 3.8 Live)'
+                  ? 'Flux vocal en direct actif (Gemini 4 Live)'
                   : loc === 'en'
-                    ? 'Connected to live recitation stream (Gemini 3.8 Live)'
-                    : 'متصل بالبث الحي للمقرئ الذكي (Gemini 3.8 Live)'
+                    ? 'Connected to live recitation stream (Gemini 4 Live)'
+                    : 'متصل بالبث الحي للمقرئ الذكي (Gemini 4 Live)'
               );
             },
             onmessage: (msg) => {
@@ -1277,16 +1322,10 @@ export async function startLiveTajweedListener(options: {
               }
             },
             onerror: () => {
-              if (closed) return;
-              activeMode = 'local-waveform';
-              options.onModeResolved(
-                'local-waveform',
-                loc === 'fr'
-                  ? 'Capture vocale active — analyse complète à l’arrêt'
-                  : loc === 'en'
-                    ? 'Voice recording active — full analysis upon stopping'
-                    : 'التسجيل الصوتي نشط — سيُقيَّم التشكيل والتجويد فور الإيقاف'
-              );
+              downgradeToLocal();
+            },
+            onclose: () => {
+              downgradeToLocal();
             },
           },
         });

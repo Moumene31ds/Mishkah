@@ -12,14 +12,20 @@ export interface TajweedSegment {
   rule: TajweedRuleKind;
 }
 
-const COMBINING_MARKS_RE = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/;
+const COMBINING_MARKS_RE = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08F0-\u08F2]/;
 const QALQALAH_LETTERS = new Set(['ق', 'ط', 'ب', 'ج', 'د']);
 const SUKUN_CHARS = ['\u0652', '\u06E1']; // Standard sukun + Quranic jazm head-of-khah
 const SHADDAH = '\u0651';
 const MADDAH = '\u0653';
 const DAGGER_ALIF = '\u0670';
-const SMALL_HIGH_MEEM = ['\u06E2', '\u06ED']; // Iqlab meem marks in Uthmani script
-const TANWEEN_CHARS = ['\u064B', '\u064C', '\u064D', '\u06F0', '\u06F1', '\u06F2'];
+const IQLAB_HIGH_MEEM = '\u06E2';
+const SEQUENTIAL_TANWEEN_LOW_MEEM = '\u06ED';
+const TANWEEN_CHARS = ['\u064B', '\u064C', '\u064D', '\u08F0', '\u08F1', '\u08F2'];
+const HARAKAT_OR_CONSONANT_MARKS = [
+  '\u064E', '\u064F', '\u0650', '\u0651', '\u0652', '\u06E1',
+  ...TANWEEN_CHARS,
+];
+const IZHAR_THROAT_LETTERS = 'ءأإآؤئهعحغخ';
 
 interface GraphemeCluster {
   base: string;
@@ -62,14 +68,26 @@ export function tokenizeWordTajweed(
 
   const rules: TajweedRuleKind[] = clusters.map((c, idx) => {
     const isLastLetter = idx === clusters.length - 1;
-    const nextBase = idx + 1 < clusters.length ? clusters[idx + 1].base : nextWordFirstBase;
+    const nextCluster = idx + 1 < clusters.length ? clusters[idx + 1] : null;
+    const nextBase = nextCluster ? nextCluster.base : nextWordFirstBase;
 
-    // 1. Madd Obligatory / Elongated (Maddah sign ٓ, or Dagger Alif / Madd letter before Hamza)
+    // Resolve lookahead past silent orthographic Alif/Ya carrier after Fathatan (e.g., عَلِيمًا حَكِيمًا, هُدًى)
+    const isSilentCarrierAfterTanween =
+      idx === clusters.length - 2 &&
+      nextCluster !== null &&
+      (nextCluster.base === 'ا' || nextCluster.base === 'ى') &&
+      !hasAnyChar(nextCluster.marks, HARAKAT_OR_CONSONANT_MARKS);
+    const effectiveNextBase = isSilentCarrierAfterTanween ? nextWordFirstBase : nextBase;
+
+    // 1. Madd Obligatory / Elongated (Maddah sign ٓ, or Dagger Alif / unvoweled Madd letter before Hamza)
     if (c.marks.includes(MADDAH) || c.base === 'آ') {
       return 'madd';
     }
+    const isUnvoweledMaddLetter =
+      (c.base === 'ا' || c.base === 'و' || c.base === 'ي' || c.base === 'ى') &&
+      !hasAnyChar(c.marks, HARAKAT_OR_CONSONANT_MARKS);
     if (
-      (c.marks.includes(DAGGER_ALIF) || c.base === 'ا' || c.base === 'و' || c.base === 'ي' || c.base === 'ى') &&
+      (c.marks.includes(DAGGER_ALIF) || isUnvoweledMaddLetter) &&
       (nextBase === 'ء' || nextBase === 'أ' || nextBase === 'إ' || nextBase === 'ئ' || nextBase === 'ؤ')
     ) {
       return 'madd';
@@ -83,17 +101,24 @@ export function tokenizeWordTajweed(
       return 'ghunnah';
     }
 
-    // 3. Iqlab / Ikhfa (Small high meem, bare Noon without vowel marks in Uthmani script, or Tanween before non-throat letters)
-    if (hasAnyChar(c.marks, SMALL_HIGH_MEEM)) {
+    // 3. Iqlab / Ikhfa / Idgham
+    if (c.marks.includes(IQLAB_HIGH_MEEM) && (!isLastLetter || Boolean(effectiveNextBase))) {
       return 'ikhfa';
     }
-    if (c.base === 'ن' && c.marks.length === 0 && !isLastLetter) {
+    if (
+      c.marks.includes(SEQUENTIAL_TANWEEN_LOW_MEEM) &&
+      effectiveNextBase &&
+      !IZHAR_THROAT_LETTERS.includes(effectiveNextBase)
+    ) {
+      return 'ikhfa';
+    }
+    if (c.base === 'ن' && c.marks.length === 0 && (!isLastLetter || Boolean(nextWordFirstBase))) {
       return 'ikhfa';
     }
     if (
       hasAnyChar(c.marks, TANWEEN_CHARS) &&
-      nextBase &&
-      !'ءهعحغخ'.includes(nextBase)
+      effectiveNextBase &&
+      !IZHAR_THROAT_LETTERS.includes(effectiveNextBase)
     ) {
       return 'ikhfa';
     }
@@ -257,6 +282,7 @@ export function findActiveRecitedWordIndex(
   progressRatio: number
 ): number {
   if (windows.length === 0) return -1;
+  if (!Number.isFinite(progressRatio)) return 0;
   const clamped = Math.max(0, Math.min(0.9999, progressRatio));
   for (let i = 0; i < windows.length; i++) {
     if (clamped >= windows[i].start && clamped < windows[i].end) {

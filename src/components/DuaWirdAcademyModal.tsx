@@ -262,7 +262,7 @@ export const DuaWirdAcademyModal = React.memo(function DuaWirdAcademyModal({
       dir={dir}
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[10010] flex items-end sm:items-center justify-center mishkah-modal-backdrop safe-modal-inset p-0 sm:p-4"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center mishkah-modal-backdrop safe-modal-inset p-0 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

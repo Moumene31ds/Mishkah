@@ -40,6 +40,7 @@ import {
   type ReleaseChangelogItem,
   type UpdateCheckFrequency,
 } from '@/lib/liveUpdateEngine';
+import { sanitizeExternalHttpUrl } from '@/lib/adminEngine';
 import { formatLocalizedNumber, useI18n } from '@/lib/i18n';
 
 interface LiveUpdateModalProps {
@@ -258,7 +259,7 @@ export const LiveUpdateModal = React.memo(function LiveUpdateModal({
 
   return (
     <div
-      className="fixed inset-0 z-[85] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-md"
+      className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label={L('مركز التحديث المباشر', 'Centre de mises à jour', 'Live Update Center')}
@@ -613,17 +614,21 @@ export const LiveUpdateModal = React.memo(function LiveUpdateModal({
                       </button>
                     )}
 
-                    {release?.android.storeUrl && updateState.platform === 'android-native' && (
-                      <a
-                        href={release.android.storeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/8 hover:bg-white/16 border border-white/15 text-xs font-bold text-white/85 transition"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        {L('صفحة الإصدار', 'Page de sortie', 'Release Page')}
-                      </a>
-                    )}
+                    {(() => {
+                      const safeStoreUrl = sanitizeExternalHttpUrl(release?.android.storeUrl);
+                      if (!safeStoreUrl || updateState.platform !== 'android-native') return null;
+                      return (
+                        <a
+                          href={safeStoreUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white/8 hover:bg-white/16 border border-white/15 text-xs font-bold text-white/85 transition"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          {L('صفحة الإصدار', 'Page de sortie', 'Release Page')}
+                        </a>
+                      );
+                    })()}
                   </div>
                 </div>
 

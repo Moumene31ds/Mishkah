@@ -219,9 +219,11 @@ export const LocationManagerModal: React.FC<LocationManagerModalProps> = React.m
 
   const handleApplyManual = (e: React.FormEvent) => {
     e.preventDefault();
-    const lat = Number.parseFloat(manualLat);
-    const lon = Number.parseFloat(manualLon);
-    if (Number.isNaN(lat) || Number.isNaN(lon) || lat < -85 || lat > 85 || lon < -180 || lon > 180) {
+    const latTrim = manualLat.trim();
+    const lonTrim = manualLon.trim();
+    const lat = latTrim === '' ? Number.NaN : Number(latTrim);
+    const lon = lonTrim === '' ? Number.NaN : Number(lonTrim);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -85 || lat > 85 || lon < -180 || lon > 180) {
       setGpsError(t.locationModal.manualInvalidError);
       return;
     }

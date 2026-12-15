@@ -78,10 +78,37 @@ public class MishkahCompactWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.compact_next_time, state.nextTime);
         views.setProgressBar(R.id.compact_progress, 1000, state.progressPermille, false);
 
-        boolean isFr = "fr".equals(state.locale);
-        boolean isEn = "en".equals(state.locale);
-        views.setTextViewText(R.id.compact_btn_quran, isFr ? "Coran" : isEn ? "Quran" : "قرآن");
-        views.setTextViewText(R.id.compact_btn_qibla, isFr ? "Qibla" : isEn ? "Qibla" : "قبلة");
+        String loc = state.locale != null ? state.locale : "ar";
+        String quranLbl;
+        String qiblaLbl;
+        switch (loc) {
+            case "fr":
+                quranLbl = "Coran";
+                qiblaLbl = "Qibla";
+                break;
+            case "en":
+                quranLbl = "Quran";
+                qiblaLbl = "Qibla";
+                break;
+            case "tr":
+                quranLbl = "Kur'an";
+                qiblaLbl = "Kıble";
+                break;
+            case "id":
+                quranLbl = "Qur'an";
+                qiblaLbl = "Kiblat";
+                break;
+            case "ur":
+                quranLbl = "قرآن";
+                qiblaLbl = "قبلہ";
+                break;
+            default:
+                quranLbl = "قرآن";
+                qiblaLbl = "قبلة";
+                break;
+        }
+        views.setTextViewText(R.id.compact_btn_quran, quranLbl);
+        views.setTextViewText(R.id.compact_btn_qibla, qiblaLbl);
 
         long nowMs = System.currentTimeMillis();
         long remainingMs = Math.max(0L, state.nextEpochMs - nowMs);

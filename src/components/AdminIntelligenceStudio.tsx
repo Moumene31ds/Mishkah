@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -207,6 +207,10 @@ export const AdminIntelligenceStudio = React.memo(function AdminIntelligenceStud
   // Version gate impact calculator
   const [targetMinVersion, setTargetMinVersion] = useState<string>(globalConfig.minAppVersion || APP_VERSION);
 
+  useEffect(() => {
+    setTargetMinVersion(globalConfig.minAppVersion || APP_VERSION);
+  }, [globalConfig.minAppVersion]);
+
   // JSON config import/diff state
   const [jsonDraft, setJsonDraft] = useState<string>('');
   const [jsonError, setJsonError] = useState<string | null>(null);
@@ -217,7 +221,7 @@ export const AdminIntelligenceStudio = React.memo(function AdminIntelligenceStud
   const [copiedReport, setCopiedReport] = useState(false);
   const [cleaningRoomId, setCleaningRoomId] = useState<string | null>(null);
 
-  const nowMs = Date.now();
+  const [nowMs] = useState<number>(() => Date.now());
   const dayMs = 86_400_000;
 
   // ==================== 1. HEALTH SCORE & ANOMALY RADAR ====================
@@ -537,7 +541,7 @@ ${anomalyLines}
 
   const handlePrintReport = () => {
     if (typeof window === 'undefined') return;
-    const w = window.open('', '_blank', 'width=860,height=900,noopener,noreferrer');
+    const w = window.open('', '_blank', 'width=860,height=900');
     if (!w) return;
     try {
       w.opener = null;
@@ -1223,7 +1227,12 @@ ${anomalyLines}
               dir="ltr"
               rows={9}
               value={jsonDraft}
-              onChange={(e) => setJsonDraft(e.target.value)}
+              onChange={(e) => {
+                setJsonDraft(e.target.value);
+                setParsedImportConfig(null);
+                setJsonDiffPreview(null);
+                setJsonError(null);
+              }}
               placeholder='{"maintenanceMode": false, "minAppVersion": "6.8.0", ...}'
               className="w-full rounded-xl bg-slate-950/85 border border-white/15 p-3 font-mono text-[11px] text-emerald-100 focus:outline-none focus:border-sky-400/60"
             />

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -346,13 +346,14 @@ export const NightAndHijriModal = React.memo(function NightAndHijriModal({
     if (!open) return null;
     const parsedY = Number.parseInt(hijriYearStr, 10);
     const parsedD = Number.parseInt(hijriDayStr, 10);
-    if (!Number.isFinite(parsedY) || parsedY < 1318 || parsedY > 1500) return null;
+    if (!Number.isFinite(parsedY) || parsedY < 1356 || parsedY > 1500) return null;
     if (!Number.isFinite(parsedD) || parsedD < 1 || parsedD > 30) return null;
     try {
-      const safeY = Math.max(1318, Math.min(1500, parsedY));
+      const safeY = Math.max(1356, Math.min(1500, parsedY));
       const safeM = Math.max(1, Math.min(12, hijriInMonth));
       const safeD = Math.max(1, Math.min(30, parsedD));
       const g = toGregorian(safeY, safeM, safeD);
+      if (!Number.isFinite(g.gy) || g.gy < 1937 || g.gy > 2077) return null;
       const dt = new Date(g.gy, g.gm - 1, g.gd - hijriOffsetDays, 12, 0, 0);
       const isoY = dt.getFullYear();
       const isoM = String(dt.getMonth() + 1).padStart(2, '0');
@@ -371,6 +372,7 @@ export const NightAndHijriModal = React.memo(function NightAndHijriModal({
     }
   }, [open, hijriYearStr, hijriInMonth, hijriDayStr, hijriOffsetDays, intlLocale]);
 
+  const lunarMaskId = useId();
   const hasOpenedRef = useRef(open);
   if (open) hasOpenedRef.current = true;
   if (!open && !hasOpenedRef.current) return null;
@@ -462,7 +464,7 @@ export const NightAndHijriModal = React.memo(function NightAndHijriModal({
                 />
                 <svg viewBox="0 0 100 100" className="w-24 h-24 relative drop-shadow-[0_0_16px_rgba(230,185,128,0.45)]">
                   <defs>
-                    <mask id="mishkah-lunar-phase-mask">
+                    <mask id={lunarMaskId}>
                       <rect width="100" height="100" fill="black" />
                       {illumFraction >= 0.985 ? (
                         <circle cx="50" cy="50" r="38" fill="white" />
@@ -492,7 +494,7 @@ export const NightAndHijriModal = React.memo(function NightAndHijriModal({
                   />
                   <g
                     transform={`rotate(${schedule.moon.crescentTiltDeg} 50 50)`}
-                    mask="url(#mishkah-lunar-phase-mask)"
+                    mask={`url(#${lunarMaskId})`}
                   >
                     <circle cx="50" cy="50" r="38" fill="#fde68a" />
                   </g>

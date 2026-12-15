@@ -134,6 +134,20 @@ export const MuezzinModal = React.memo(function MuezzinModal({
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [fetchingElev, setFetchingElev] = useState(false);
   const [fetchingBaro, setFetchingBaro] = useState(false);
+  const [schedulingNotif, setSchedulingNotif] = useState(false);
+  const [precisionDraft, setPrecisionDraft] = useState<{
+    fajrAngle?: string;
+    ishaAngle?: string;
+    elevation?: string;
+    pressure?: string;
+    temp?: string;
+  }>({});
+
+  const precisionConfigRef = useRef(precisionConfig);
+  precisionConfigRef.current = precisionConfig;
+  const verifyReqRef = useRef(0);
+  const elevReqRef = useRef(0);
+  const baroReqRef = useRef(0);
 
   const solarWindows = useMemo(
     () => computeSolarWindows(new Date(schedule.timestamp), schedule.prayers),
@@ -143,6 +157,8 @@ export const MuezzinModal = React.memo(function MuezzinModal({
   useEffect(() => {
     if (!open) return;
     setAudioState(audioEngine.getState());
+    setAmbientMix(audioEngine.getAmbientMix());
+    setPrecisionDraft({});
     return audioEngine.subscribe(() => {
       const next = audioEngine.getState();
       setAudioState((prev) => {
@@ -186,6 +202,8 @@ export const MuezzinModal = React.memo(function MuezzinModal({
         highLatitudeRule,
         adjustments,
         hijriOffsetDays,
+        altitudeMeters: schedule.coordinates.altitudeMeters,
+        precisionConfig,
         days: 7,
       }
     );
@@ -194,11 +212,13 @@ export const MuezzinModal = React.memo(function MuezzinModal({
     schedule.coordinates.latitude,
     schedule.coordinates.longitude,
     schedule.coordinates.timeZone,
+    schedule.coordinates.altitudeMeters,
     method,
     madhab,
     highLatitudeRule,
     adjustments,
     hijriOffsetDays,
+    precisionConfig,
   ]);
 
   const hasOpenedRef = useRef(open);
@@ -244,14 +264,20 @@ export const MuezzinModal = React.memo(function MuezzinModal({
   };
 
   const handleScheduleNotifications = async () => {
-    const nextSettings: NotificationSettings = {
-      ...notificationSettings,
-      enabled: !notificationSettings.enabled,
-      muezzinId: selectedMuezzinId,
-    };
-    onUpdateNotificationSettings(nextSettings);
-    const res = await requestAndSchedulePrayerNotifications(schedule, nextSettings, locale);
-    setNotifFeedback(res.messageAr);
+    if (schedulingNotif) return;
+    setSchedulingNotif(true);
+    try {
+      const nextSettings: NotificationSettings = {
+        ...notificationSettings,
+        enabled: !notificationSettings.enabled,
+        muezzinId: selectedMuezzinId,
+      };
+      onUpdateNotificationSettings(nextSettings);
+      const res = await requestAndSchedulePrayerNotifications(schedule, nextSettings, locale);
+      setNotifFeedback(res.messageAr);
+    } finally {
+      setSchedulingNotif(false);
+    }
   };
 
   const localizedScheduleCity = getLocalizedLocationDisplay(
@@ -682,8 +708,9 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    disabled={schedulingNotif}
                     onClick={() => void handleScheduleNotifications()}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition disabled:opacity-50 ${
                       notificationSettings.enabled
                         ? 'bg-emerald-400/25 border-emerald-300/45 text-emerald-100'
                         : 'bg-white/10 border-white/20 text-white hover:bg-white/20'
@@ -802,13 +829,19 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                         step="0.1"
                         min={9}
                         max={24}
-                        value={precisionConfig.customFajrAngle}
-                        onChange={(e) =>
-                          onChangePrecisionConfig({
-                            ...precisionConfig,
-                            customFajrAngle: Number(e.target.value) || 18,
-                          })
-                        }
+                        value={precisionDraft.fajrAngle ?? String(precisionConfig.customFajrAngle)}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setPrecisionDraft((d) => ({ ...d, fajrAngle: raw }));
+                          const parsed = Number(raw);
+                          if (raw.trim() !== '' && Number.isFinite(parsed) && parsed >= 9 && parsed <= 24) {
+                            onChangePrecisionConfig({
+                              ...precisionConfigRef.current,
+                              customFajrAngle: parsed,
+                            });
+                          }
+                        }}
+                        onBlur={() => setPrecisionDraft((d) => ({ ...d, fajrAngle: undefined }))}
                         className="w-full rounded-lg bg-slate-950 border border-white/20 px-2.5 py-1 font-mono text-white"
                       />
                     </label>
@@ -821,13 +854,19 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                         step="0.1"
                         min={9}
                         max={24}
-                        value={precisionConfig.customIshaAngle}
-                        onChange={(e) =>
-                          onChangePrecisionConfig({
-                            ...precisionConfig,
-                            customIshaAngle: Number(e.target.value) || 17,
-                          })
-                        }
+                        value={precisionDraft.ishaAngle ?? String(precisionConfig.customIshaAngle)}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setPrecisionDraft((d) => ({ ...d, ishaAngle: raw }));
+                          const parsed = Number(raw);
+                          if (raw.trim() !== '' && Number.isFinite(parsed) && parsed >= 9 && parsed <= 24) {
+                            onChangePrecisionConfig({
+                              ...precisionConfigRef.current,
+                              customIshaAngle: parsed,
+                            });
+                          }
+                        }}
+                        onBlur={() => setPrecisionDraft((d) => ({ ...d, ishaAngle: undefined }))}
                         className="w-full rounded-lg bg-slate-950 border border-white/20 px-2.5 py-1 font-mono text-white"
                       />
                     </label>
@@ -898,16 +937,28 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                     type="button"
                     disabled={verifyingOfficial}
                     onClick={async () => {
+                      const reqId = ++verifyReqRef.current;
                       setVerifyingOfficial(true);
                       setVerifyError(null);
-                      const rep = await verifyScheduleAgainstOfficialReference({
-                        schedule,
-                        madhab,
-                      });
-                      setVerifyingOfficial(false);
-                      if (rep) {
-                        setOfficialReport(rep);
-                      } else {
+                      try {
+                        const rep = await verifyScheduleAgainstOfficialReference({
+                          schedule,
+                          madhab,
+                        });
+                        if (reqId !== verifyReqRef.current) return;
+                        if (rep) {
+                          setOfficialReport(rep);
+                        } else {
+                          setVerifyError(
+                            locale === 'fr'
+                              ? 'Vérifiez la connexion Internet pour comparer avec le serveur officiel.'
+                              : locale === 'en'
+                                ? 'Connect to the internet to run live reference comparison.'
+                                : 'تأكد من الاتصال بالإنترنت لإجراء الفحص الحي مع المرصد المرجعي.'
+                          );
+                        }
+                      } catch {
+                        if (reqId !== verifyReqRef.current) return;
                         setVerifyError(
                           locale === 'fr'
                             ? 'Vérifiez la connexion Internet pour comparer avec le serveur officiel.'
@@ -915,6 +966,8 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                               ? 'Connect to the internet to run live reference comparison.'
                               : 'تأكد من الاتصال بالإنترنت لإجراء الفحص الحي مع المرصد المرجعي.'
                         );
+                      } finally {
+                        if (reqId === verifyReqRef.current) setVerifyingOfficial(false);
                       }
                     }}
                     className="px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 text-[11px] font-extrabold text-amber-100 transition"
@@ -1011,16 +1064,25 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                         max={5500}
                         placeholder={String(schedule.astronomyDiagnostics?.elevationMeters ?? 0)}
                         value={
-                          precisionConfig.customElevationMeters ??
-                          schedule.astronomyDiagnostics?.elevationMeters ??
-                          0
+                          precisionDraft.elevation ??
+                          String(
+                            precisionConfig.customElevationMeters ??
+                              schedule.astronomyDiagnostics?.elevationMeters ??
+                              0
+                          )
                         }
-                        onChange={(e) =>
-                          onChangePrecisionConfig({
-                            ...precisionConfig,
-                            customElevationMeters: Math.max(0, Number(e.target.value) || 0),
-                          })
-                        }
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setPrecisionDraft((d) => ({ ...d, elevation: raw }));
+                          const parsed = Number(raw);
+                          if (raw.trim() !== '' && Number.isFinite(parsed)) {
+                            onChangePrecisionConfig({
+                              ...precisionConfigRef.current,
+                              customElevationMeters: Math.max(0, Math.min(5500, parsed)),
+                            });
+                          }
+                        }}
+                        onBlur={() => setPrecisionDraft((d) => ({ ...d, elevation: undefined }))}
                         className="w-20 rounded-lg bg-slate-950 border border-white/20 px-2 py-1 font-mono text-center text-amber-200"
                       />
                       <span className="text-white/65">m</span>
@@ -1028,17 +1090,23 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                         type="button"
                         disabled={fetchingElev}
                         onClick={async () => {
+                          const reqId = ++elevReqRef.current;
                           setFetchingElev(true);
-                          const dem = await fetchTerrainElevationMeters(
-                            schedule.coordinates.latitude,
-                            schedule.coordinates.longitude
-                          );
-                          setFetchingElev(false);
-                          if (dem !== null) {
-                            onChangePrecisionConfig({
-                              ...precisionConfig,
-                              customElevationMeters: dem,
-                            });
+                          try {
+                            const dem = await fetchTerrainElevationMeters(
+                              schedule.coordinates.latitude,
+                              schedule.coordinates.longitude
+                            );
+                            if (reqId !== elevReqRef.current) return;
+                            if (dem !== null) {
+                              setPrecisionDraft((d) => ({ ...d, elevation: undefined }));
+                              onChangePrecisionConfig({
+                                ...precisionConfigRef.current,
+                                customElevationMeters: dem,
+                              });
+                            }
+                          } finally {
+                            if (reqId === elevReqRef.current) setFetchingElev(false);
                           }
                         }}
                         className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-emerald-200"
@@ -1096,13 +1164,19 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                         type="number"
                         min={650}
                         max={1080}
-                        value={precisionConfig.pressureHpa ?? 1010}
-                        onChange={(e) =>
-                          onChangePrecisionConfig({
-                            ...precisionConfig,
-                            pressureHpa: Number(e.target.value) || 1010,
-                          })
-                        }
+                        value={precisionDraft.pressure ?? String(precisionConfig.pressureHpa ?? 1010)}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setPrecisionDraft((d) => ({ ...d, pressure: raw }));
+                          const parsed = Number(raw);
+                          if (raw.trim() !== '' && Number.isFinite(parsed) && parsed >= 650 && parsed <= 1080) {
+                            onChangePrecisionConfig({
+                              ...precisionConfigRef.current,
+                              pressureHpa: parsed,
+                            });
+                          }
+                        }}
+                        onBlur={() => setPrecisionDraft((d) => ({ ...d, pressure: undefined }))}
                         className="w-16 rounded-lg bg-slate-950 border border-white/20 px-1.5 py-1 font-mono text-center text-sky-200"
                       />
                       <span className="text-white/60 text-[10px]">hPa</span>
@@ -1110,13 +1184,19 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                         type="number"
                         min={-40}
                         max={60}
-                        value={precisionConfig.temperatureC ?? 15}
-                        onChange={(e) =>
-                          onChangePrecisionConfig({
-                            ...precisionConfig,
-                            temperatureC: Number(e.target.value) || 15,
-                          })
-                        }
+                        value={precisionDraft.temp ?? String(precisionConfig.temperatureC ?? 15)}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setPrecisionDraft((d) => ({ ...d, temp: raw }));
+                          const parsed = Number(raw);
+                          if (raw.trim() !== '' && Number.isFinite(parsed) && parsed >= -40 && parsed <= 60) {
+                            onChangePrecisionConfig({
+                              ...precisionConfigRef.current,
+                              temperatureC: parsed,
+                            });
+                          }
+                        }}
+                        onBlur={() => setPrecisionDraft((d) => ({ ...d, temp: undefined }))}
                         className="w-14 rounded-lg bg-slate-950 border border-white/20 px-1.5 py-1 font-mono text-center text-amber-200"
                       />
                       <span className="text-white/60 text-[10px]">°C</span>
@@ -1124,18 +1204,28 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                         type="button"
                         disabled={fetchingBaro}
                         onClick={async () => {
+                          const reqId = ++baroReqRef.current;
                           setFetchingBaro(true);
-                          const baro = await fetchLocalBarometricWeather(
-                            schedule.coordinates.latitude,
-                            schedule.coordinates.longitude
-                          );
-                          setFetchingBaro(false);
-                          if (baro) {
-                            onChangePrecisionConfig({
-                              ...precisionConfig,
-                              pressureHpa: baro.pressureHpa,
-                              temperatureC: baro.temperatureC,
-                            });
+                          try {
+                            const baro = await fetchLocalBarometricWeather(
+                              schedule.coordinates.latitude,
+                              schedule.coordinates.longitude
+                            );
+                            if (reqId !== baroReqRef.current) return;
+                            if (baro) {
+                              setPrecisionDraft((d) => ({
+                                ...d,
+                                pressure: undefined,
+                                temp: undefined,
+                              }));
+                              onChangePrecisionConfig({
+                                ...precisionConfigRef.current,
+                                pressureHpa: baro.pressureHpa,
+                                temperatureC: baro.temperatureC,
+                              });
+                            }
+                          } finally {
+                            if (reqId === baroReqRef.current) setFetchingBaro(false);
                           }
                         }}
                         className="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-300/30 text-[10px] font-bold text-sky-200"
@@ -1487,6 +1577,7 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                               weekday: 'short',
                               day: 'numeric',
                               month: 'short',
+                              timeZone: schedule.coordinates.timeZone || undefined,
                             }).format(new Date(row.dhuhr))}
                           </td>
                           <td className="py-1.5">{formatClockAr(new Date(row.fajr), schedule.coordinates.timeZone)}</td>

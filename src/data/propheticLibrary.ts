@@ -349,7 +349,7 @@ export const RUQYAH_STATIONS: readonly RuqyahStation[] = [
     surahId: 114,
     ayahStart: 1,
     ayahEnd: 6,
-    meaningFr: 'Refuge auprès du Seigneur des hommes contre lessuggestions furtives dans les poitrines.',
+    meaningFr: 'Refuge auprès du Seigneur des hommes contre les suggestions furtives dans les poitrines.',
     meaningEn: 'Seeking refuge in the Lord of humankind from whispering anxieties of the chest.',
     targetCount: 3,
     sourceLabelAr: 'سورة الناس (١١٤)',
@@ -747,6 +747,15 @@ export const EMOTIONAL_HEART_COMPASS: readonly EmotionalRemedy[] = [
 ];
 
 export function getLocalizedPropheticWisdom(card: PropheticWisdomCard, locale: AppLocale) {
+  if (locale === 'ar' || locale === 'ur') {
+    return {
+      title: card.titleAr,
+      maxim: card.maximAr,
+      reflection: card.reflectionAr,
+      action: card.actionAr,
+      reference: card.referenceAr,
+    };
+  }
   if (locale === 'fr') {
     return {
       title: card.titleFr,
@@ -756,20 +765,11 @@ export function getLocalizedPropheticWisdom(card: PropheticWisdomCard, locale: A
       reference: card.referenceEn,
     };
   }
-  if (locale === 'en') {
-    return {
-      title: card.titleEn,
-      maxim: card.maximEn,
-      reflection: card.reflectionEn,
-      action: card.actionEn,
-      reference: card.referenceEn,
-    };
-  }
   return {
-    title: card.titleAr,
-    maxim: card.maximAr,
-    reflection: card.reflectionAr,
-    action: card.actionAr,
-    reference: card.referenceAr,
+    title: card.titleEn,
+    maxim: card.maximEn,
+    reflection: card.reflectionEn,
+    action: card.actionEn,
+    reference: card.referenceEn,
   };
 }

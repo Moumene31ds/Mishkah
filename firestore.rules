@@ -18,7 +18,7 @@
 //       +1 requires juzStatus reset to empty map {}, and for non-hosts requires >= 29
 //       completed Juz with the remaining Juz completable by the caller)
 //   - createdAt: timestamp or number (required, immutable, > 0)
-//   - updatedAt: timestamp or number (required, > 0)
+//   - updatedAt: timestamp or number (required, > 0, <= now + 5m clock skew)
 //   - juzStatus: map (required, up to 30 keys "1".."30")
 //       Each value is a map:
 //         - status: string (required, "available" | "reading" | "completed")
@@ -27,14 +27,14 @@
 //             must be omitted or empty when status == "available")
 //         - ownerName: string (optional, <= 40 chars; omitted or empty when status == "available")
 //         - orbColor: string (optional, <= 16 chars; omitted or empty when status == "available")
-//         - updatedAt: timestamp or number (required, >= 0)
+//         - updatedAt: timestamp or number (required, >= 0, <= now + 5m clock skew)
 //
 // Subcollection: majlis_rooms/{roomId}/participants
 // Document ID: {participantId} (must equal request.auth.uid for writes)
 // Read & Delete Access:
-//   - get: active Admin, authenticated owner (participantId == uid), existing room member, or room host
-//   - list: active Admin, authenticated existing room member, or room host (bounded limit 1..50)
-//   - delete: active Admin, authenticated owner (participantId == uid), or room host
+//   - get: Admin (canManageConfig|canViewUsers), authenticated owner (participantId == uid), existing room member, or room host
+//   - list: Admin (canManageConfig|canViewUsers), authenticated existing room member, or room host (bounded limit 1..50)
+//   - delete: Admin (canManageConfig), authenticated owner (participantId == uid), or room host
 // Fields:
 //   - uid: string (required, immutable, must equal participantId and request.auth.uid, 1..128 chars)
 //   - name: string (required, 1..40 chars)
@@ -43,24 +43,24 @@
 //   - completedJuzCount: int (required, == 0 on create, monotonic +0 or +1 on update, 0..3000)
 //   - isOnline: bool (required)
 //   - lastSeen: timestamp or number (required, >= 0)
-//   - lastCompletedAt: timestamp or number (optional, >= 0)
+//   - lastCompletedAt: timestamp or number or null (optional, >= 0 when non-null)
 //
 // Collection: user_profiles
-// Document ID: {userId} (string, 1..128 chars; must equal request.auth.uid; list denied)
+// Document ID: {userId} (string, 1..128 chars; must equal request.auth.uid; list denied for non-admins)
 // Access:
-//   - get: ONLY authenticated non-anonymous or linked-Google owner OR active Admin
+//   - get: ONLY authenticated non-anonymous or linked-Google owner OR Admin (canViewUsers)
 //     (request.auth.uid == userId && (sign_in_provider != 'anonymous' || 'google.com' in identities))
 //   - create, update, delete: ONLY authenticated non-anonymous or linked-Google owner
-//   - list: active Admin only with bounded limit (1..100) (no user enumeration)
+//   - list: Admin (canViewUsers) only with bounded limit (1..100) (no user enumeration)
 // Fields:
 //   - uid: string (required, immutable, 1..128 chars, must equal userId and request.auth.uid)
-//   - email: string (optional, <= 160 chars, empty or valid email format)
+//   - email: string or null (optional, <= 160 chars, empty or valid email format)
 //   - displayName: string (required, 1..80 chars)
-//   - photoURL: string (optional, <= 512 chars, empty or http(s) URL)
+//   - photoURL: string or null (optional, <= 512 chars, empty or http(s) URL)
 //   - provider: string (required, 'google.com' | 'linked')
 //   - createdAt: timestamp or number (required, immutable, > 0)
 //   - updatedAt: timestamp or number (required, > 0)
-//   - lastDeviceLabel: string (optional, <= 80 chars)
+//   - lastDeviceLabel: string or null (optional, <= 80 chars)
 //   - preferences: map (optional, hasOnly: locale, method, madhab, highLatitudeRule,
 //       muezzinId, alertToneId, glassMode, foldableMode, notificationsJson,
 //       hijriOffsetDays, autoPrayerDnd)
@@ -71,15 +71,15 @@
 // Subcollection: user_profiles/{userId}/devices
 // Document ID: {deviceId} (string, 1..64 chars)
 // Access:
-//   - get: authenticated non-anonymous/linked-Google owner (userId) OR active Admin
-//   - list: authenticated non-anonymous/linked-Google owner (userId) OR active Admin with bounded limit (1..20)
+//   - get: authenticated non-anonymous/linked-Google owner (userId) OR Admin (canViewUsers)
+//   - list: authenticated non-anonymous/linked-Google owner (userId) OR Admin (canViewUsers) with bounded limit (1..20)
 //   - create, update, delete: ONLY authenticated non-anonymous/linked-Google owner (userId)
 // Fields:
 //   - deviceId: string (required, immutable, 1..64 chars, must equal deviceId)
 //   - label: string (required, 1..80 chars)
 //   - platform: string (required, 'android' | 'ios' | 'web' | 'desktop' | 'foldable')
 //   - isFoldable: bool (required)
-//   - posture: string (optional, <= 32 chars)
+//   - posture: string or null (optional, <= 32 chars)
 //   - lastSeen: timestamp or number (required, >= 0)
 //
 // Collection: admin_roles
@@ -106,7 +106,8 @@
 // Access:
 //   - get: configId == 'global' (publicly readable) OR isAdmin()
 //   - list: isAdmin() with bounded limit (1..20)
-//   - create, update: isAdmin() with strict schema validation for configId == 'global'
+//   - create: hasAdminPermission('canManageConfig') with strict schema validation for configId == 'global'
+//   - update: hasAdminPermission('canManageConfig') OR (hasAdminPermission('canSendBroadcasts') && broadcast-only diff)
 //   - delete: isRootAdmin()
 // Fields (global):
 //   - maintenanceMode: bool (required)
@@ -153,13 +154,13 @@
 // Collection: admin_audit_logs
 // Document ID: {logId} (string, 1..80 chars)
 // Access (IMMUTABLE forensic log):
-//   - get: isAdmin()
-//   - list: isAdmin() with bounded limit (1..100)
+//   - get: hasAdminPermission('canViewAuditLogs')
+//   - list: hasAdminPermission('canViewAuditLogs') with bounded limit (1..100)
 //   - create: isAdmin() with strict 10-field schema validation
 //   - update, delete: false (strictly immutable)
 // Fields:
 //   - id: string (required, 1..80 chars, must equal logId)
-//   - ts: timestamp or number (required, > 0)
+//   - ts: timestamp or number (required, > 0, <= now + 5m clock skew)
 //   - actorEmail: string (required, case-insensitive match to request.auth.token.email)
 //   - actorUid: string (required, must equal request.auth.uid)
 //   - action: string (required, 1..80 chars)
@@ -172,11 +173,11 @@
 // Collection: admin_config_snapshots
 // Document ID: {snapshotId} (string, 1..80 chars)
 // Access (IMMUTABLE config history / rollback snapshots):
-//   - get: isAdmin()
-//   - list: isAdmin() with bounded limit (1..50)
-//   - create: isAdmin() with strict 5-field schema validation
+//   - get: hasAdminPermission('canManageConfig') || hasAdminPermission('canViewAuditLogs')
+//   - list: (hasAdminPermission('canManageConfig') || hasAdminPermission('canViewAuditLogs')) with bounded limit (1..50)
+//   - create: hasAdminPermission('canManageConfig') with strict 5-field schema validation
 //   - update: false (immutable)
-//   - delete: isAdmin()
+//   - delete: hasAdminPermission('canManageConfig')
 // Fields:
 //   - id: string (required, 1..80 chars, must equal snapshotId)
 //   - label: string (required, 1..120 chars)
@@ -189,9 +190,9 @@
 // Access (Shared Admin Operations & Incident Notes/Tasks):
 //   - get: isAdmin()
 //   - list: isAdmin() with bounded limit (1..50)
-//   - create: isAdmin() with strict 9-field schema validation and authorEmail bound to caller
-//   - update: isAdmin() with immutable id/createdAt/authorEmail and strict 9-field validation
-//   - delete: isAdmin()
+//   - create: (hasAdminPermission('canManageConfig') || hasAdminPermission('canSendBroadcasts')) with strict 9-field schema validation and authorEmail bound to caller
+//   - update: (hasAdminPermission('canManageConfig') || hasAdminPermission('canSendBroadcasts')) with immutable id/createdAt/authorEmail and strict 9-field validation
+//   - delete: hasAdminPermission('canManageConfig') || hasAdminPermission('canSendBroadcasts')
 // Fields:
 //   - id: string (required, immutable, 1..80 chars, must equal noteId)
 //   - title: string (required, 1..160 chars)
@@ -274,6 +275,21 @@ service cloud.firestore {
         (val is timestamp && val.toMillis() >= 0);
     }
 
+    // Validate non-negative timestamp or finite epoch number bounded to <= now + 5m clock skew
+    // Prevents Year-5138 future-timestamp griefing (e.g., permanent Juz lockouts)
+    function isValidBoundedFutureTimestampOrNumber(val) {
+      let maxMs = request.time.toMillis() + 300000;
+      return (val is number && val >= 0 && val <= maxMs) ||
+        (val is timestamp && val.toMillis() >= 0 && val.toMillis() <= maxMs);
+    }
+
+    // Validate positive timestamp or finite epoch number (> 0) bounded to <= now + 5m clock skew
+    function isValidBoundedPositiveTimestampOrNumber(val) {
+      let maxMs = request.time.toMillis() + 300000;
+      return (val is number && val > 0 && val <= maxMs) ||
+        (val is timestamp && val.toMillis() > 0 && val.toMillis() <= maxMs);
+    }
+
     // Validate roomId length constraints
     function isValidRoomId(roomId) {
       return validStringLength(roomId, 3, 32);
@@ -354,10 +370,12 @@ service cloud.firestore {
         request.auth.token.email_verified == true;
     }
 
-    // Check if the caller is the bootstrapped Root Admin
+    // Check if the caller is the bootstrapped Root Admin (verified email OR root_admin custom claim)
     function isRootAdmin() {
-      return isVerifiedGoogleUser() &&
-        request.auth.token.email.lower() == 'attouabdelkarim2@gmail.com';
+      return isVerifiedGoogleUser() && (
+        request.auth.token.email.lower() == 'attouabdelkarim2@gmail.com' ||
+        request.auth.token.get('root_admin', false) == true
+      );
     }
 
     // Check whether an admin_roles document is active and not expired
@@ -372,6 +390,13 @@ service cloud.firestore {
         );
     }
 
+    // Check whether an admin_roles document is active, non-expired, and grants a specific permission
+    function hasActiveRoleWithPermission(roleData, perm) {
+      return hasActiveNonExpiredRole(roleData) &&
+        roleData.get('permissions', {}) is map &&
+        roleData.get('permissions', {}).get(perm, false) == true;
+    }
+
     // Check if the caller is the Root Admin or an active, non-expired delegated Admin in admin_roles
     function isAdmin() {
       return isRootAdmin() || (
@@ -381,6 +406,34 @@ service cloud.firestore {
           get(/databases/$(database)/documents/admin_roles/$(request.auth.token.email.lower())).data
         )
       );
+    }
+
+    // Check if the caller is Root Admin or an active, non-expired delegated Admin with a specific permission
+    function hasAdminPermission(perm) {
+      return isRootAdmin() || (
+        isVerifiedGoogleUser() &&
+        exists(/databases/$(database)/documents/admin_roles/$(request.auth.token.email.lower())) &&
+        hasActiveRoleWithPermission(
+          get(/databases/$(database)/documents/admin_roles/$(request.auth.token.email.lower())).data,
+          perm
+        )
+      );
+    }
+
+    // Check if an admin_config/global update only modifies broadcast fields + updatedAt/updatedBy
+    function isBroadcastOnlyConfigDiff(newData, oldData) {
+      return newData.diff(oldData).affectedKeys().hasOnly([
+        'broadcastEnabled', 'broadcastId',
+        'broadcastTitle', 'broadcastTitleAr', 'broadcastTitleEn', 'broadcastTitleFr',
+        'broadcastBody', 'broadcastBodyAr', 'broadcastBodyEn', 'broadcastBodyFr',
+        'broadcastSeverity', 'broadcastStyle', 'broadcastIcon', 'broadcastBadgeText',
+        'broadcastCtaLabelAr', 'broadcastCtaLabelEn', 'broadcastCtaLabelFr',
+        'broadcastCtaAction', 'broadcastCtaTarget',
+        'broadcastStartAt', 'broadcastExpiresAt',
+        'broadcastDismissible', 'broadcastRequireAcknowledge',
+        'broadcastTargetAudience', 'broadcastTargetPlatforms', 'broadcastTargetLocales',
+        'updatedAt', 'updatedBy'
+      ]);
     }
 
     // ===============================================================
@@ -419,7 +472,7 @@ service cloud.firestore {
     function isValidJuzFields(entry, ks, rk, ak, vs, expectedOwnerId) {
       return ks.hasAll(rk) &&
         entry.status in vs &&
-        isValidNonNegTimestampOrNumber(entry.updatedAt) &&
+        isValidBoundedFutureTimestampOrNumber(entry.updatedAt) &&
         (
           entry.status == 'available'
             ? (ks.size() == 2 || isValidJuzOptionalFields(entry, ks, ak, false, ''))
@@ -600,8 +653,8 @@ service cloud.firestore {
     // --- Non-Host Khatmah Cycle Completion Verification ---
     // Assigns each Juz a score:
     //   2 = already 'completed'
-    //   1 = not completed, and completable by caller (missing, 'available', unowned, or owned by caller)
-    //   0 = not completed and currently owned by another participant
+    //   1 = not completed, and completable by caller (missing, 'available', unowned, owned by caller, or stale >12h reading claim)
+    //   0 = not completed and currently owned by another participant (non-stale)
     // Across all 30 Juz, sum >= 59 holds iff:
     //   - all 30 Juz are already completed (sum == 60), OR
     //   - 29 Juz are already completed AND the 1 remaining Juz is completable by caller (sum == 59).
@@ -611,7 +664,8 @@ service cloud.firestore {
       return st == 'completed' ? 2 : (
         (st == 'available' ||
          e.get('ownerId', '') == '' ||
-         e.get('ownerId', '') == request.auth.uid) ? 1 : 0
+         e.get('ownerId', '') == request.auth.uid ||
+         isStaleReadingJuz(e)) ? 1 : 0
       );
     }
 
@@ -669,7 +723,7 @@ service cloud.firestore {
         data.khatmahCycle >= 1 &&
         data.khatmahCycle <= 100000 &&
         isValidPositiveTimestampOrNumber(data.createdAt) &&
-        isValidPositiveTimestampOrNumber(data.updatedAt) &&
+        isValidBoundedPositiveTimestampOrNumber(data.updatedAt) &&
         data.juzStatus is map &&
         data.juzStatus.size() <= 30 &&
         data.juzStatus.keys().hasOnly(validJuzKeyList());
@@ -726,7 +780,7 @@ service cloud.firestore {
         data.completedJuzCount <= 3000 &&
         data.isOnline is bool &&
         isValidNonNegTimestampOrNumber(data.lastSeen) &&
-        (!('lastCompletedAt' in data) || isValidNonNegTimestampOrNumber(data.lastCompletedAt));
+        (!('lastCompletedAt' in data) || data.lastCompletedAt == null || isValidNonNegTimestampOrNumber(data.lastCompletedAt));
     }
 
     // --- User Profile, Synced Preferences, Spiritual Stats, Encrypted Vault & Devices Validators ---
@@ -802,14 +856,14 @@ service cloud.firestore {
         validStringLength(data.uid, 1, 128) &&
         data.uid == userId &&
         data.uid == request.auth.uid &&
-        (!('email' in data) || isValidOptionalEmail(data.email)) &&
+        (!('email' in data) || data.email == null || isValidOptionalEmail(data.email)) &&
         validStringLength(data.displayName, 1, 80) &&
-        (!('photoURL' in data) || isValidOptionalUrl(data.photoURL)) &&
+        (!('photoURL' in data) || data.photoURL == null || isValidOptionalUrl(data.photoURL)) &&
         data.provider is string &&
         data.provider in ['google.com', 'linked'] &&
         isValidPositiveTimestampOrNumber(data.createdAt) &&
         isValidPositiveTimestampOrNumber(data.updatedAt) &&
-        (!('lastDeviceLabel' in data) || (data.lastDeviceLabel is string && data.lastDeviceLabel.size() <= 80)) &&
+        (!('lastDeviceLabel' in data) || data.lastDeviceLabel == null || (data.lastDeviceLabel is string && data.lastDeviceLabel.size() <= 80)) &&
         (!('preferences' in data) || isValidPreferencesMap(data.preferences)) &&
         (!('spiritualStats' in data) || isValidSpiritualStatsMap(data.spiritualStats)) &&
         (!('encryptedVault' in data) || isValidEncryptedVaultMap(data.encryptedVault));
@@ -831,7 +885,7 @@ service cloud.firestore {
         data.platform is string &&
         data.platform in ['android', 'ios', 'web', 'desktop', 'foldable'] &&
         data.isFoldable is bool &&
-        (!('posture' in data) || (data.posture is string && data.posture.size() <= 32)) &&
+        (!('posture' in data) || data.posture == null || (data.posture is string && data.posture.size() <= 32)) &&
         isValidNonNegTimestampOrNumber(data.lastSeen);
     }
 
@@ -920,7 +974,7 @@ service cloud.firestore {
       return sc is map &&
         sc.keys().size() <= 45 &&
         sc.keys().hasOnly(allowedKeys) &&
-        (!('supportUrl' in sc) || isValidOptionalUrl(sc.supportUrl)) &&
+        (!('supportUrl' in sc) || sc.supportUrl == null || isValidOptionalUrl(sc.supportUrl)) &&
         (!('hijriGlobalOffset' in sc) || (sc.hijriGlobalOffset is int && sc.hijriGlobalOffset >= -5 && sc.hijriGlobalOffset <= 5)) &&
         (!('featuredDhikrTarget' in sc) || (sc.featuredDhikrTarget is int && sc.featuredDhikrTarget >= 1 && sc.featuredDhikrTarget <= 1000));
     }
@@ -958,6 +1012,13 @@ service cloud.firestore {
         data.maintenanceMode is bool &&
         data.broadcastEnabled is bool &&
         (!('minAppVersion' in data) || (data.minAppVersion is string && data.minAppVersion.size() <= 24)) &&
+        (!('maintenanceSupportUrl' in data) || data.maintenanceSupportUrl == null || isValidOptionalUrl(data.maintenanceSupportUrl)) &&
+        (!('minVersionUpdateUrl' in data) || data.minVersionUpdateUrl == null || isValidOptionalUrl(data.minVersionUpdateUrl)) &&
+        (!('broadcastCtaTarget' in data) || data.broadcastCtaTarget == null || (
+          data.get('broadcastCtaAction', 'none') == 'external_url'
+            ? isValidOptionalUrl(data.broadcastCtaTarget)
+            : (data.broadcastCtaTarget is string && data.broadcastCtaTarget.size() <= 500)
+        )) &&
         (!('maintenanceChecklist' in data) || (data.maintenanceChecklist is list && data.maintenanceChecklist.size() <= 20)) &&
         (!('maintenanceAllowedEmails' in data) || (data.maintenanceAllowedEmails is list && data.maintenanceAllowedEmails.size() <= 50)) &&
         (!('maintenanceTargetPlatforms' in data) || (data.maintenanceTargetPlatforms is list && data.maintenanceTargetPlatforms.size() <= 5)) &&
@@ -980,7 +1041,7 @@ service cloud.firestore {
         hasRequiredFields(requiredFields) &&
         validStringLength(data.id, 1, 80) &&
         data.id == logId &&
-        isValidPositiveTimestampOrNumber(data.ts) &&
+        isValidBoundedPositiveTimestampOrNumber(data.ts) &&
         data.actorEmail is string &&
         data.actorEmail.lower() == request.auth.token.email.lower() &&
         data.actorUid is string &&
@@ -1036,9 +1097,14 @@ service cloud.firestore {
     // ===============================================================
 
     match /majlis_rooms/{roomId} {
-      // Invite-only single room lookup by exact roomId (or Admin read); bounded list for Admin only
-      allow get: if isAuthenticated() || isAdmin();
-      allow list: if isAdmin() &&
+      // Invite-only single room lookup by exact roomId (or authorized Admin); bounded list for authorized Admin only
+      allow get: if isAuthenticated() ||
+        hasAdminPermission('canManageConfig') ||
+        hasAdminPermission('canViewUsers');
+      allow list: if (
+          hasAdminPermission('canManageConfig') ||
+          hasAdminPermission('canViewUsers')
+        ) &&
         request.query.limit is int &&
         request.query.limit > 0 &&
         request.query.limit <= 100;
@@ -1054,7 +1120,7 @@ service cloud.firestore {
       // - Host may update title, hostName, juzStatus, khatmahCycle, updatedAt (with monotonic khatmahCycle).
       // - Existing non-host members may update at most 1 Juz (respecting ownership & ownerId binding)
       //   OR complete a Khatmah cycle when >= 29 Juz are completed and the remaining Juz is completable by caller.
-      // - Active Admin may moderate title, juzStatus, khatmahCycle, updatedAt (including cycle reset).
+      // - Admin with canManageConfig may moderate title, juzStatus, khatmahCycle, updatedAt (including cycle reset).
       allow update: if isAuthenticated() &&
         isValidRoomId(roomId) &&
         resource != null &&
@@ -1087,23 +1153,24 @@ service cloud.firestore {
               )
             )
           ) || (
-            isAdmin() &&
+            hasAdminPermission('canManageConfig') &&
             request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['title', 'juzStatus', 'khatmahCycle', 'updatedAt']) &&
             isValidHostJuzUpdate(request.resource.data, resource.data)
           )
         );
 
-      // Room deletion: host or active admin (for moderation)
+      // Room deletion: host or admin with canManageConfig (for moderation)
       allow delete: if resource != null && (
         (isAuthenticated() && resource.data.hostId == request.auth.uid) ||
-        isAdmin()
+        hasAdminPermission('canManageConfig')
       );
 
       // Participant presence and progress subcollection
       match /participants/{participantId} {
-        // Own doc readable during join/check; other participants readable by room members, host, or active Admin
-        allow get: if isAdmin() || (
+        // Own doc readable during join/check; other participants readable by room members, host, or authorized Admin
+        allow get: if hasAdminPermission('canManageConfig') ||
+          hasAdminPermission('canViewUsers') || (
           isAuthenticated() && (
             isOwner(participantId) ||
             isRoomMember(roomId) ||
@@ -1111,12 +1178,13 @@ service cloud.firestore {
           )
         );
 
-        // Bounded participant listing restricted to active Admin, existing room members, or room host
+        // Bounded participant listing restricted to authorized Admin, existing room members, or room host
         allow list: if request.query.limit is int &&
           request.query.limit > 0 &&
           request.query.limit <= 50 &&
           (
-            isAdmin() ||
+            hasAdminPermission('canManageConfig') ||
+            hasAdminPermission('canViewUsers') ||
             (isAuthenticated() && (isRoomMember(roomId) || isRoomHost(roomId)))
           );
 
@@ -1137,8 +1205,8 @@ service cloud.firestore {
           request.resource.data.completedJuzCount >= resource.data.completedJuzCount &&
           request.resource.data.completedJuzCount <= resource.data.completedJuzCount + 1;
 
-        // Leave room (owner), remove participant (room host), or moderate (active Admin)
-        allow delete: if isAdmin() || (
+        // Leave room (owner), remove participant (room host), or moderate (Admin with canManageConfig)
+        allow delete: if hasAdminPermission('canManageConfig') || (
           isAuthenticated() &&
           (isOwner(participantId) || isRoomHost(roomId))
         );
@@ -1147,9 +1215,9 @@ service cloud.firestore {
 
     // Authenticated Google/linked user profiles, cloud sync state, and zero-knowledge backup vault
     match /user_profiles/{userId} {
-      // Strictly owner-only non-anonymous single-document access (or Admin read); bounded list for Admin only
-      allow get: if (isNonAnonymousOwner(userId) && isValidUserId(userId)) || isAdmin();
-      allow list: if isAdmin() &&
+      // Strictly owner-only non-anonymous single-document access (or Admin with canViewUsers); bounded list for Admin with canViewUsers only
+      allow get: if (isNonAnonymousOwner(userId) && isValidUserId(userId)) || hasAdminPermission('canViewUsers');
+      allow list: if hasAdminPermission('canViewUsers') &&
         request.query.limit is int &&
         request.query.limit > 0 &&
         request.query.limit <= 100;
@@ -1178,15 +1246,15 @@ service cloud.firestore {
           isNonAnonymousOwner(userId) &&
           isValidUserId(userId) &&
           isValidDeviceId(deviceId)
-        ) || isAdmin();
+        ) || hasAdminPermission('canViewUsers');
 
-        // Bounded device listing for the authenticated non-anonymous/linked owner or active Admin
+        // Bounded device listing for the authenticated non-anonymous/linked owner or Admin with canViewUsers
         allow list: if request.query.limit is int &&
           request.query.limit > 0 &&
           request.query.limit <= 20 &&
           (
             (isNonAnonymousOwner(userId) && isValidUserId(userId)) ||
-            isAdmin()
+            hasAdminPermission('canViewUsers')
           );
 
         // Device registration: non-anonymous owner with valid schema and matching deviceId
@@ -1248,23 +1316,28 @@ service cloud.firestore {
         request.query.limit > 0 &&
         request.query.limit <= 20;
 
-      allow create: if isAdmin() &&
+      allow create: if hasAdminPermission('canManageConfig') &&
         configId == 'global' &&
         isValidAdminGlobalConfig(request.resource.data);
 
-      allow update: if isAdmin() &&
-        configId == 'global' &&
+      allow update: if configId == 'global' &&
         resource != null &&
+        (
+          hasAdminPermission('canManageConfig') || (
+            hasAdminPermission('canSendBroadcasts') &&
+            isBroadcastOnlyConfigDiff(request.resource.data, resource.data)
+          )
+        ) &&
         isValidAdminGlobalConfig(request.resource.data);
 
       allow delete: if isRootAdmin();
     }
 
-    // Immutable forensic audit log (append-only by active admins; no updates or deletes)
+    // Immutable forensic audit log (append-only by active admins; reads require canViewAuditLogs)
     match /admin_audit_logs/{logId} {
-      allow get: if isAdmin();
+      allow get: if hasAdminPermission('canViewAuditLogs');
 
-      allow list: if isAdmin() &&
+      allow list: if hasAdminPermission('canViewAuditLogs') &&
         request.query.limit is int &&
         request.query.limit > 0 &&
         request.query.limit <= 100;
@@ -1275,22 +1348,25 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Config history / rollback snapshots (immutable once created; deletable by active admins)
+    // Config history / rollback snapshots (immutable once created; writes require canManageConfig)
     match /admin_config_snapshots/{snapshotId} {
-      allow get: if isAdmin();
+      allow get: if hasAdminPermission('canManageConfig') || hasAdminPermission('canViewAuditLogs');
 
-      allow list: if isAdmin() &&
+      allow list: if (
+          hasAdminPermission('canManageConfig') ||
+          hasAdminPermission('canViewAuditLogs')
+        ) &&
         request.query.limit is int &&
         request.query.limit > 0 &&
         request.query.limit <= 50;
 
-      allow create: if isAdmin() &&
+      allow create: if hasAdminPermission('canManageConfig') &&
         validStringLength(snapshotId, 1, 80) &&
         isValidAdminConfigSnapshot(request.resource.data, snapshotId);
 
       allow update: if false;
 
-      allow delete: if isAdmin();
+      allow delete: if hasAdminPermission('canManageConfig');
     }
 
     // Shared admin operations & incident notes/tasks
@@ -1302,18 +1378,24 @@ service cloud.firestore {
         request.query.limit > 0 &&
         request.query.limit <= 50;
 
-      allow create: if isAdmin() &&
+      allow create: if (
+          hasAdminPermission('canManageConfig') ||
+          hasAdminPermission('canSendBroadcasts')
+        ) &&
         validStringLength(noteId, 1, 80) &&
         isValidAdminNote(request.resource.data, noteId) &&
         request.resource.data.authorEmail.lower() == request.auth.token.email.lower();
 
-      allow update: if isAdmin() &&
+      allow update: if (
+          hasAdminPermission('canManageConfig') ||
+          hasAdminPermission('canSendBroadcasts')
+        ) &&
         validStringLength(noteId, 1, 80) &&
         resource != null &&
         areImmutableFieldsUnchanged(['id', 'createdAt', 'authorEmail']) &&
         isValidAdminNote(request.resource.data, noteId);
 
-      allow delete: if isAdmin();
+      allow delete: if hasAdminPermission('canManageConfig') || hasAdminPermission('canSendBroadcasts');
     }
 
     // ===============================================================

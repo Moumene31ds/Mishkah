@@ -27,7 +27,23 @@ function hasBinary(bin) {
 }
 
 const useFfmpeg = hasBinary('ffmpeg');
+const useFfprobe = hasBinary('ffprobe');
 const useAfconvert = hasBinary('afconvert');
+
+function probeDurationSec(filePath) {
+  if (!useFfprobe) return null;
+  try {
+    const out = execFileSync(
+      'ffprobe',
+      ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', filePath],
+      { encoding: 'utf8' }
+    ).trim();
+    const num = Number.parseFloat(out);
+    return Number.isFinite(num) ? num : null;
+  } catch {
+    return null;
+  }
+}
 
 if (!useFfmpeg && !useAfconvert) {
   console.error('❌ Neither `ffmpeg` nor macOS `afconvert` was found in PATH.');
@@ -52,27 +68,17 @@ for (const file of files) {
 
   try {
     if (useFfmpeg) {
-      execFileSync(
-        'ffmpeg',
-        [
-          '-y',
-          '-i',
-          srcPath,
-          '-t',
-          '29.2',
-          '-af',
-          'afade=t=out:st=27.5:d=1.7',
-          '-acodec',
-          'pcm_s16le',
-          '-ar',
-          '22050',
-          '-ac',
-          '1',
-          outPath,
-        ],
-        { stdio: 'ignore' }
-      );
+      const dur = probeDurationSec(srcPath);
+      const ffmpegArgs = ['-y', '-i', srcPath, '-t', '29.2'];
+      if (dur === null || dur > 27.5) {
+        ffmpegArgs.push('-af', 'afade=t=out:st=27.5:d=1.7');
+      }
+      ffmpegArgs.push('-acodec', 'pcm_s16le', '-ar', '22050', '-ac', '1', outPath);
+      execFileSync('ffmpeg', ffmpegArgs, { stdio: 'ignore' });
     } else if (useAfconvert) {
+      console.warn(
+        `⚠️ afconvert cannot trim ${file} to <=29.2s automatically; install ffmpeg for guaranteed iOS 30s notification compliance.`
+      );
       execFileSync(
         'afconvert',
         ['-f', 'caff', '-d', 'LEI16@22050', '-c', '1', srcPath, outPath],

@@ -49,6 +49,19 @@ function collectFiles(dir, relBase = '') {
 }
 
 function buildZipBuffer(files) {
+  if (files.length > 65535) {
+    throw new Error(`ZIP entry limit exceeded (${files.length} > 65535)`);
+  }
+  const now = new Date();
+  const dosTime =
+    ((now.getHours() & 0x1f) << 11) |
+    ((now.getMinutes() & 0x3f) << 5) |
+    ((Math.floor(now.getSeconds() / 2)) & 0x1f);
+  const dosDate =
+    (((Math.max(1980, now.getFullYear()) - 1980) & 0x7f) << 9) |
+    (((now.getMonth() + 1) & 0x0f) << 5) |
+    (now.getDate() & 0x1f);
+
   const localParts = [];
   const centralParts = [];
   let offset = 0;
@@ -67,8 +80,8 @@ function buildZipBuffer(files) {
     localHeader.writeUInt16LE(20, 4); // version needed
     localHeader.writeUInt16LE(0x0800, 6); // UTF-8 flag
     localHeader.writeUInt16LE(method, 8);
-    localHeader.writeUInt16LE(0, 10);
-    localHeader.writeUInt16LE(0, 12);
+    localHeader.writeUInt16LE(dosTime, 10);
+    localHeader.writeUInt16LE(dosDate, 12);
     localHeader.writeUInt32LE(crc, 14);
     localHeader.writeUInt32LE(payload.length, 18);
     localHeader.writeUInt32LE(raw.length, 22);
@@ -83,8 +96,8 @@ function buildZipBuffer(files) {
     centralHeader.writeUInt16LE(20, 6);
     centralHeader.writeUInt16LE(0x0800, 8);
     centralHeader.writeUInt16LE(method, 10);
-    centralHeader.writeUInt16LE(0, 12);
-    centralHeader.writeUInt16LE(0, 14);
+    centralHeader.writeUInt16LE(dosTime, 12);
+    centralHeader.writeUInt16LE(dosDate, 14);
     centralHeader.writeUInt32LE(crc, 16);
     centralHeader.writeUInt32LE(payload.length, 20);
     centralHeader.writeUInt32LE(raw.length, 24);
@@ -117,18 +130,20 @@ function buildZipBuffer(files) {
 const otaDir = path.join(root, 'public', 'ota');
 fs.mkdirSync(otaDir, { recursive: true });
 
-// Remove previous OTA zip files so public/ota stays tiny
-for (const old of fs.readdirSync(otaDir)) {
-  if (old.endsWith('.zip')) {
-    fs.unlinkSync(path.join(otaDir, old));
-  }
-}
-
 const files = collectFiles(outDir);
 const zipBuf = buildZipBuffer(files);
 const otaFilename = `mishkah-ota-v${version}.zip`;
 const otaPath = path.join(otaDir, otaFilename);
-fs.writeFileSync(otaPath, zipBuf);
+const tmpPath = `${otaPath}.tmp`;
+fs.writeFileSync(tmpPath, zipBuf);
+fs.renameSync(tmpPath, otaPath);
+
+// Remove previous OTA zip files ONLY after the new bundle is atomically in place
+for (const old of fs.readdirSync(otaDir)) {
+  if (old.endsWith('.zip') && old !== otaFilename) {
+    fs.unlinkSync(path.join(otaDir, old));
+  }
+}
 
 const sha256 = crypto.createHash('sha256').update(zipBuf).digest('hex');
 console.log(

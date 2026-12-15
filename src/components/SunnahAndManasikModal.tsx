@@ -129,7 +129,6 @@ export const SunnahAndManasikModal = React.memo(function SunnahAndManasikModal({
 
   const hasOpenedRef = useRef(open);
   if (open) hasOpenedRef.current = true;
-  if (!open && !hasOpenedRef.current) return null;
 
   const filteredHadiths = useMemo(() => {
     const q = normalizeArabicForSearch(hadithSearch).toLowerCase().trim();
@@ -145,6 +144,8 @@ export const SunnahAndManasikModal = React.memo(function SunnahAndManasikModal({
       return hay.includes(q);
     });
   }, [hadithSearch, hadithFilter, savedHadiths]);
+
+  if (!open && !hasOpenedRef.current) return null;
 
   const handleShareHadith = async (card: PropheticWisdomCard) => {
     if (sharingId) return;

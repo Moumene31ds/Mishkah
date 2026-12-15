@@ -108,9 +108,69 @@ import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
 
-    private static final String LIVE_CHANNEL_ID = "mishkah_live_prayer_v1";
-    private static final int LIVE_NOTIFICATION_ID = 7701;
+    private static final int LIVE_NOTIFICATION_ID = MishkahAlarmReceiver.LIVE_NOTIFICATION_ID;
     private static final int ALARM_REQUEST_BASE = 8800;
+    private static final int MAX_OTA_ZIP_ENTRIES = 2000;
+    private static final long MAX_OTA_EXTRACTED_BYTES = 50L * 1024L * 1024L;
+
+    static final String DND_PREFS_NAME = "mishkah_dnd_state";
+    static final String KEY_DND_ACTIVE = "dnd_active";
+    static final String KEY_PREVIOUS_DND_FILTER = "previous_interruption_filter";
+    private static final String EXTRA_INTERNAL_TRUST_TOKEN = "app.mishkah.spiritual.EXTRA_INTERNAL_TRUST_TOKEN";
+    private static final String KEY_INTERNAL_TRUST_SECRET = "internal_intent_trust_secret";
+
+    private static volatile String cachedInternalTrustSecret = null;
+
+    private static String getOrCreateInternalTrustSecret(Context context) {
+        if (cachedInternalTrustSecret != null) return cachedInternalTrustSecret;
+        synchronized (MainActivity.class) {
+            if (cachedInternalTrustSecret != null) return cachedInternalTrustSecret;
+            SharedPreferences prefs = context.getApplicationContext().getSharedPreferences(
+                DND_PREFS_NAME,
+                Context.MODE_PRIVATE
+            );
+            String existing = prefs.getString(KEY_INTERNAL_TRUST_SECRET, null);
+            if (existing != null && existing.length() >= 32) {
+                cachedInternalTrustSecret = existing;
+                return existing;
+            }
+            byte[] bytes = new byte[24];
+            new java.security.SecureRandom().nextBytes(bytes);
+            StringBuilder sb = new StringBuilder(bytes.length * 2);
+            for (byte b : bytes) {
+                sb.append(String.format(Locale.US, "%02x", b & 0xff));
+            }
+            String generated = sb.toString();
+            prefs.edit().putString(KEY_INTERNAL_TRUST_SECRET, generated).apply();
+            cachedInternalTrustSecret = generated;
+            return generated;
+        }
+    }
+
+    static void markInternalTrustedIntent(Context context, Intent intent) {
+        if (context == null || intent == null) return;
+        try {
+            intent.setPackage(context.getPackageName());
+            intent.putExtra(EXTRA_INTERNAL_TRUST_TOKEN, getOrCreateInternalTrustSecret(context));
+        } catch (Throwable ignored) {
+            // Safe fallback
+        }
+    }
+
+    static boolean isInternalTrustedIntent(Context context, Intent intent) {
+        if (context == null || intent == null) return false;
+        try {
+            String supplied = intent.getStringExtra(EXTRA_INTERNAL_TRUST_TOKEN);
+            if (supplied == null || supplied.isEmpty()) return false;
+            String expected = getOrCreateInternalTrustSecret(context);
+            return MessageDigest.isEqual(
+                supplied.getBytes(StandardCharsets.UTF_8),
+                expected.getBytes(StandardCharsets.UTF_8)
+            );
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
 
     private volatile String pendingDeepLinkSheet = null;
     private volatile String pendingDeepLinkJson = null;
@@ -123,13 +183,13 @@ public class MainActivity extends BridgeActivity {
     private volatile float lastSafeLeftDp = 0f;
 
     private Object screenCaptureCallbackObj = null;
-    private QiblaSensorHandler qiblaSensorHandler = null;
+    private volatile QiblaSensorHandler qiblaSensorHandler = null;
     private ConnectivityManager.NetworkCallback networkCallback = null;
     private ActivityResultLauncher<Intent> ringtonePickerLauncher = null;
     private ActivityResultLauncher<Intent> googleSignInLauncher = null;
     private volatile String pendingGoogleAuthReqId = null;
     private volatile String lastGoogleWebClientId = null;
-    private Ringtone activePreviewRingtone = null;
+    private volatile Ringtone activePreviewRingtone = null;
     private final ExecutorService updateDownloadExecutor = Executors.newSingleThreadExecutor();
     private final AtomicBoolean updateDownloadInProgress = new AtomicBoolean(false);
     private final AtomicBoolean updateDownloadCancelled = new AtomicBoolean(false);
@@ -192,8 +252,16 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onPause() {
-        if (qiblaSensorHandler != null) {
-            qiblaSensorHandler.pauseListening();
+        QiblaSensorHandler qh = qiblaSensorHandler;
+        if (qh != null) {
+            qh.pauseListening();
+        }
+        Ringtone rt = activePreviewRingtone;
+        if (rt != null) {
+            try {
+                if (rt.isPlaying()) rt.stop();
+            } catch (Throwable ignored) {}
+            activePreviewRingtone = null;
         }
         super.onPause();
     }
@@ -230,8 +298,16 @@ public class MainActivity extends BridgeActivity {
         updateDownloadCancelled.set(true);
         updateDownloadExecutor.shutdownNow();
         unregisterNetworkObserver();
-        if (qiblaSensorHandler != null) {
-            qiblaSensorHandler.stop();
+        Ringtone rt = activePreviewRingtone;
+        if (rt != null) {
+            try {
+                if (rt.isPlaying()) rt.stop();
+            } catch (Throwable ignored) {}
+            activePreviewRingtone = null;
+        }
+        QiblaSensorHandler qh = qiblaSensorHandler;
+        if (qh != null) {
+            qh.stop();
             qiblaSensorHandler = null;
         }
         super.onDestroy();
@@ -594,17 +670,10 @@ public class MainActivity extends BridgeActivity {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        NotificationChannel channel = new NotificationChannel(
-            LIVE_CHANNEL_ID,
-            getString(R.string.live_channel_name),
-            NotificationManager.IMPORTANCE_LOW
-        );
-        channel.setDescription(getString(R.string.live_channel_desc));
-        channel.setShowBadge(false);
-        channel.enableVibration(false);
-        channel.setSound(null, null);
-        channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        nm.createNotificationChannel(channel);
+        // Remove legacy duplicate channel; MishkahAlarmReceiver owns the canonical live channel
+        try {
+            nm.deleteNotificationChannel("mishkah_live_prayer_v1");
+        } catch (Throwable ignored) {}
     }
 
     private boolean isBiometricAvailableNative() {
@@ -1155,14 +1224,23 @@ public class MainActivity extends BridgeActivity {
             try {
                 NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
                 if (nm == null || !nm.isNotificationPolicyAccessGranted()) return false;
+                SharedPreferences dndPrefs = getSharedPreferences(DND_PREFS_NAME, Context.MODE_PRIVATE);
                 if (enableSilence) {
                     int current = nm.getCurrentInterruptionFilter();
-                    if (current != NotificationManager.INTERRUPTION_FILTER_ALARMS) {
+                    if (!dndPrefs.getBoolean(KEY_DND_ACTIVE, false)) {
                         previousInterruptionFilter = current;
+                        dndPrefs.edit()
+                            .putInt(KEY_PREVIOUS_DND_FILTER, current)
+                            .putBoolean(KEY_DND_ACTIVE, true)
+                            .apply();
+                    }
+                    if (current != NotificationManager.INTERRUPTION_FILTER_ALARMS) {
                         nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALARMS);
                     }
                 } else {
-                    nm.setInterruptionFilter(previousInterruptionFilter);
+                    int restoreFilter = dndPrefs.getInt(KEY_PREVIOUS_DND_FILTER, previousInterruptionFilter);
+                    dndPrefs.edit().putBoolean(KEY_DND_ACTIVE, false).apply();
+                    nm.setInterruptionFilter(restoreFilter);
                 }
                 return true;
             } catch (Throwable ignored) {
@@ -1420,11 +1498,13 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void setAppLanguage(final String langTag) {
             if (langTag == null) return;
-            final String safeTag = langTag.equals("fr")
-                ? "fr"
-                : langTag.equals("en")
-                    ? "en"
-                    : "ar";
+            final String raw = langTag.trim().toLowerCase(Locale.US);
+            final String safeTag;
+            if (raw.equals("fr") || raw.equals("en") || raw.equals("tr") || raw.equals("id") || raw.equals("ur") || raw.equals("ar")) {
+                safeTag = raw;
+            } else {
+                safeTag = "ar";
+            }
             runOnUiThread(() -> {
                 try {
                     LocaleListCompat locales = LocaleListCompat.forLanguageTags(safeTag);
@@ -1778,8 +1858,14 @@ public class MainActivity extends BridgeActivity {
             final String expectedSha256,
             final String targetVersion
         ) {
-            if (apkUrl == null || !apkUrl.trim().startsWith("https://")) {
-                dispatchUpdateProgressEvent("error", 0, 0L, 0L, 0L, -1, "", false, false, "insecure_apk_url");
+            final String trimmedUrl = apkUrl != null ? apkUrl.trim() : "";
+            final String trimmedSha = expectedSha256 != null ? expectedSha256.trim().toLowerCase(Locale.US) : "";
+            if (!isTrustedUpdateHttpsUrl(trimmedUrl)) {
+                dispatchUpdateProgressEvent("error", 0, 0L, 0L, 0L, -1, "", false, false, "untrusted_apk_url");
+                return false;
+            }
+            if (!trimmedSha.matches("^[0-9a-f]{64}$")) {
+                dispatchUpdateProgressEvent("error", 0, 0L, 0L, 0L, -1, "", false, false, "missing_sha256");
                 return false;
             }
             if (!updateDownloadInProgress.compareAndSet(false, true)) {
@@ -1788,8 +1874,8 @@ public class MainActivity extends BridgeActivity {
             updateDownloadCancelled.set(false);
             updateDownloadExecutor.execute(() ->
                 performNativeApkDownloadAndVerify(
-                    apkUrl.trim(),
-                    expectedSha256 != null ? expectedSha256.trim().toLowerCase(Locale.US) : "",
+                    trimmedUrl,
+                    trimmedSha,
                     targetVersion != null ? targetVersion.trim() : ""
                 )
             );
@@ -1805,6 +1891,9 @@ public class MainActivity extends BridgeActivity {
         public boolean installDownloadedApk() {
             final File apkFile = getCachedUpdateApkFile();
             if (!apkFile.exists() || apkFile.length() <= 0L) {
+                return false;
+            }
+            if (lastVerifiedApkSha256 == null || !lastVerifiedApkSha256.matches("^[0-9a-f]{64}$")) {
                 return false;
             }
             if (!canRequestPackageInstallsInternal()) {
@@ -1847,8 +1936,14 @@ public class MainActivity extends BridgeActivity {
             final String expectedSha256,
             final String targetVersion
         ) {
-            if (bundleUrl == null || !bundleUrl.trim().startsWith("https://")) {
-                dispatchUpdateProgressEvent("error", 0, 0L, 0L, 0L, -1, "", false, false, "insecure_ota_url");
+            final String trimmedUrl = bundleUrl != null ? bundleUrl.trim() : "";
+            final String trimmedSha = expectedSha256 != null ? expectedSha256.trim().toLowerCase(Locale.US) : "";
+            if (!isTrustedUpdateHttpsUrl(trimmedUrl)) {
+                dispatchUpdateProgressEvent("error", 0, 0L, 0L, 0L, -1, "", false, false, "untrusted_ota_url");
+                return false;
+            }
+            if (!trimmedSha.matches("^[0-9a-f]{64}$")) {
+                dispatchUpdateProgressEvent("error", 0, 0L, 0L, 0L, -1, "", false, false, "missing_ota_sha256");
                 return false;
             }
             if (!updateDownloadInProgress.compareAndSet(false, true)) {
@@ -1857,8 +1952,8 @@ public class MainActivity extends BridgeActivity {
             updateDownloadCancelled.set(false);
             updateDownloadExecutor.execute(() ->
                 performNativeOtaWebDownloadAndExtract(
-                    bundleUrl.trim(),
-                    expectedSha256 != null ? expectedSha256.trim().toLowerCase(Locale.US) : "",
+                    trimmedUrl,
+                    trimmedSha,
                     targetVersion != null ? targetVersion.trim() : ""
                 )
             );
@@ -1913,7 +2008,7 @@ public class MainActivity extends BridgeActivity {
                 deleteRecursive(new File(getFilesDir(), "mishkah_ota"));
                 runOnUiThread(() -> {
                     if (bridge != null) {
-                        bridge.setServerBasePath("public");
+                        bridge.setServerAssetPath("public");
                     }
                 });
                 return true;
@@ -2508,7 +2603,9 @@ public class MainActivity extends BridgeActivity {
             }
             String computedSha256 = hex.toString();
 
-            boolean shaMatched = expectedSha256.isEmpty() || expectedSha256.equalsIgnoreCase(computedSha256);
+            boolean shaMatched = expectedSha256 != null
+                && expectedSha256.matches("^[0-9a-f]{64}$")
+                && expectedSha256.equalsIgnoreCase(computedSha256);
             if (!shaMatched) {
                 //noinspection ResultOfMethodCallIgnored
                 partApk.delete();
@@ -2535,9 +2632,17 @@ public class MainActivity extends BridgeActivity {
                 throw new IllegalStateException("apk_rename_failed");
             }
 
-            // Verify APK archive package identity before allowing installation
+            // Verify APK archive package identity & prevent downgrade before allowing installation
             PackageInfo archiveInfo = getPackageManager().getPackageArchiveInfo(finalApk.getAbsolutePath(), 0);
-            boolean pkgVerified = archiveInfo != null && getPackageName().equals(archiveInfo.packageName);
+            long archiveVerCode = 0L;
+            if (archiveInfo != null) {
+                archiveVerCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    ? archiveInfo.getLongVersionCode()
+                    : archiveInfo.versionCode;
+            }
+            boolean pkgVerified = archiveInfo != null
+                && getPackageName().equals(archiveInfo.packageName)
+                && archiveVerCode >= getCurrentVersionCodeInternal();
             if (!pkgVerified) {
                 //noinspection ResultOfMethodCallIgnored
                 finalApk.delete();
@@ -2604,6 +2709,25 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private boolean isTrustedUpdateHttpsUrl(String urlStr) {
+        if (urlStr == null || !urlStr.startsWith("https://")) return false;
+        try {
+            Uri uri = Uri.parse(urlStr);
+            String host = uri.getHost();
+            if (host == null) return false;
+            String h = host.toLowerCase(Locale.US);
+            return h.equals("mishkah-five.vercel.app")
+                || h.equals("github.com")
+                || h.equals("raw.githubusercontent.com")
+                || h.equals("objects.githubusercontent.com")
+                || h.equals("release-assets.githubusercontent.com")
+                || h.equals("firebasestorage.googleapis.com")
+                || h.endsWith(".vercel.app");
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private void performNativeOtaWebDownloadAndExtract(
         final String bundleUrl,
         final String expectedSha256,
@@ -2613,8 +2737,8 @@ public class MainActivity extends BridgeActivity {
         File otaRoot = new File(getFilesDir(), "mishkah_ota");
         File zipFile = new File(getCacheDir(), "mishkah-ota-bundle.zip.part");
         String safeVer = targetVersion.replaceAll("[^a-zA-Z0-9._-]", "_");
-        if (safeVer.isEmpty()) safeVer = String.valueOf(System.currentTimeMillis());
-        File targetDir = new File(otaRoot, "v_" + safeVer);
+        if (safeVer.isEmpty()) safeVer = "ota";
+        File targetDir = new File(otaRoot, "v_" + safeVer + "_" + System.currentTimeMillis());
         try {
             if (zipFile.exists()) {
                 //noinspection ResultOfMethodCallIgnored
@@ -2680,7 +2804,7 @@ public class MainActivity extends BridgeActivity {
                 hex.append(String.format(Locale.US, "%02x", b));
             }
             String computedSha256 = hex.toString();
-            if (!expectedSha256.isEmpty() && !expectedSha256.equalsIgnoreCase(computedSha256)) {
+            if (expectedSha256 == null || !expectedSha256.matches("^[0-9a-f]{64}$") || !expectedSha256.equalsIgnoreCase(computedSha256)) {
                 //noinspection ResultOfMethodCallIgnored
                 zipFile.delete();
                 dispatchUpdateProgressEvent("error", 0, 0L, 0L, 0L, -1, computedSha256, false, false, "ota_sha256_mismatch");
@@ -2697,13 +2821,19 @@ public class MainActivity extends BridgeActivity {
             copyAssetTreeToDir(am, "public/data", new File(targetDir, "data"));
             copyAssetTreeToDir(am, "public/icons", new File(targetDir, "icons"));
 
-            // Extract OTA zip with strict zip-slip canonical path verification
+            // Extract OTA zip with strict zip-slip & zip-bomb bounds
             String canonicalTarget = targetDir.getCanonicalPath() + File.separator;
+            int entryCount = 0;
+            long totalExtractedBytes = 0L;
             try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zipFile), 131072))) {
                 ZipEntry entry;
                 while ((entry = zis.getNextEntry()) != null) {
                     if (updateDownloadCancelled.get()) {
                         throw new InterruptedException("cancelled");
+                    }
+                    entryCount += 1;
+                    if (entryCount > MAX_OTA_ZIP_ENTRIES) {
+                        throw new SecurityException("zip_bomb_entry_limit");
                     }
                     File outFile = new File(targetDir, entry.getName());
                     if (!outFile.getCanonicalPath().startsWith(canonicalTarget)) {
@@ -2721,6 +2851,10 @@ public class MainActivity extends BridgeActivity {
                         try (java.io.BufferedOutputStream fos = new java.io.BufferedOutputStream(new FileOutputStream(outFile), 65536)) {
                             int r;
                             while ((r = zis.read(buf)) != -1) {
+                                totalExtractedBytes += r;
+                                if (totalExtractedBytes > MAX_OTA_EXTRACTED_BYTES) {
+                                    throw new SecurityException("zip_bomb_size_limit");
+                                }
                                 fos.write(buf, 0, r);
                             }
                             fos.flush();
@@ -2738,11 +2872,14 @@ public class MainActivity extends BridgeActivity {
                 throw new IllegalStateException("ota_missing_index_html");
             }
 
-            // Cleanup older OTA versions to save storage
+            // Cleanup older OTA versions to save storage (NEVER delete the currently active OTA dir!)
+            SharedPreferences otaPrefs = getSharedPreferences(OTA_PREFS_NAME, Context.MODE_PRIVATE);
+            String activeOtaDir = otaPrefs.getString("activeOtaDir", "");
             File[] siblings = otaRoot.listFiles();
             if (siblings != null) {
                 for (File sib : siblings) {
-                    if (!sib.getAbsolutePath().equals(targetDir.getAbsolutePath())) {
+                    String sibPath = sib.getAbsolutePath();
+                    if (!sibPath.equals(targetDir.getAbsolutePath()) && !sibPath.equals(activeOtaDir)) {
                         deleteRecursive(sib);
                     }
                 }

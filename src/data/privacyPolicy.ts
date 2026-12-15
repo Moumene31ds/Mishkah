@@ -20,7 +20,7 @@ const PRIVACY_AR: PrivacyPolicyContent = {
   title: 'سياسة الخصوصية وميثاق الأمان — تطبيق مِشكاة',
   subtitle:
     'تطبيق عبادة قرآني وفلكي يعمل أولاً بدون إنترنت (Local-First). خصوصيتك أمانة لا تُباع ولا تُتتبّع.',
-  effectiveDate: 'آخر تحديث: نوفمبر 2026 (الإصدار 5.1.1)',
+  effectiveDate: 'آخر تحديث: نوفمبر 2026 (الإصدار 7.1.0)',
   badgeText: 'بلا إعلانات • بلا تتبع • تشفير محلي AES-256',
   backLabel: 'العودة إلى مِشكاة',
   sections: [
@@ -67,7 +67,7 @@ const PRIVACY_FR: PrivacyPolicyContent = {
   title: 'Politique de confidentialité — Mishkah',
   subtitle:
     'Compagnon spirituel et astronomique conçu « Local-First » (hors-ligne d’abord). Zéro publicité, zéro pistage.',
-  effectiveDate: 'Dernière mise à jour : Novembre 2026 (v5.1.1)',
+  effectiveDate: 'Dernière mise à jour : Novembre 2026 (v7.1.0)',
   badgeText: 'Sans pub • Zéro tracking • Chiffrement AES-256',
   backLabel: 'Retour à Mishkah',
   sections: [
@@ -114,7 +114,7 @@ const PRIVACY_EN: PrivacyPolicyContent = {
   title: 'Privacy Policy & Data Safety Charter — Mishkah',
   subtitle:
     'A Local-First spiritual, Qur’an, and astronomical companion. Zero ads, zero behavioral tracking, full user ownership.',
-  effectiveDate: 'Last updated: November 2026 (v5.1.1)',
+  effectiveDate: 'Last updated: November 2026 (v7.1.0)',
   badgeText: 'No Ads • Zero Tracking • AES-256 Local Vault',
   backLabel: 'Back to Mishkah',
   sections: [
@@ -158,7 +158,7 @@ const PRIVACY_EN: PrivacyPolicyContent = {
 };
 
 export function getPrivacyPolicy(locale: AppLocale): PrivacyPolicyContent {
+  if (locale === 'ar' || locale === 'ur') return PRIVACY_AR;
   if (locale === 'fr') return PRIVACY_FR;
-  if (locale === 'en') return PRIVACY_EN;
-  return PRIVACY_AR;
+  return PRIVACY_EN;
 }

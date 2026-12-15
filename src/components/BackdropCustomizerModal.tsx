@@ -187,7 +187,7 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
                 aria-label={t.backdropModal.uploadBtn}
                 className="hidden"
                 onChange={(e) => {

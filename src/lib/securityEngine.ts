@@ -167,8 +167,11 @@ export function generateSecureRandomId(prefix = 'mishkah', byteLength = 12): str
  * to eliminate Prototype Pollution attacks on backup import.
  */
 export function stripDangerousKeys<T>(input: T, depth = 0): T {
-  if (depth > 14 || input === null || typeof input !== 'object') {
+  if (input === null || typeof input !== 'object') {
     return input;
+  }
+  if (depth > 14) {
+    return null as unknown as T;
   }
   if (Array.isArray(input)) {
     return input.map((item) => stripDangerousKeys(item, depth + 1)) as unknown as T;
@@ -275,12 +278,22 @@ export async function decryptBackupPayload(
   envelopeJson: string,
   passphrase: string
 ): Promise<string> {
-  const parsed = stripDangerousKeys(JSON.parse(envelopeJson) as Partial<EncryptedBackupEnvelope>);
+  let rawParsed: unknown;
+  try {
+    rawParsed = JSON.parse(envelopeJson);
+  } catch {
+    throw new Error('INVALID_ENVELOPE');
+  }
+  const parsed = stripDangerousKeys(rawParsed as Partial<EncryptedBackupEnvelope>);
   if (
     !parsed ||
+    typeof parsed !== 'object' ||
     parsed.format !== 'mishkah-encrypted-backup' ||
     parsed.version !== 3 ||
     parsed.cipher !== 'AES-256-GCM' ||
+    typeof parsed.saltB64 !== 'string' ||
+    typeof parsed.ivB64 !== 'string' ||
+    typeof parsed.ciphertextB64 !== 'string' ||
     !parsed.saltB64 ||
     !parsed.ivB64 ||
     !parsed.ciphertextB64
@@ -288,21 +301,37 @@ export async function decryptBackupPayload(
     throw new Error('INVALID_ENVELOPE');
   }
 
+  const rawIterations = Number(parsed.iterations);
   const iterations = Math.max(
     100_000,
-    Math.min(600_000, Number(parsed.iterations) || PBKDF2_ITERATIONS)
+    Math.min(600_000, Number.isFinite(rawIterations) ? Math.round(rawIterations) : PBKDF2_ITERATIONS)
   );
-  const salt = base64ToBytes(parsed.saltB64);
-  const iv = base64ToBytes(parsed.ivB64);
-  const ciphertext = base64ToBytes(parsed.ciphertextB64);
+  let salt: Uint8Array;
+  let iv: Uint8Array;
+  let ciphertext: Uint8Array;
+  try {
+    salt = base64ToBytes(parsed.saltB64);
+    iv = base64ToBytes(parsed.ivB64);
+    ciphertext = base64ToBytes(parsed.ciphertextB64);
+  } catch {
+    throw new Error('INVALID_ENVELOPE');
+  }
 
-  const key = await deriveAesGcmKey(passphrase.trim(), salt, iterations);
-  const plainBuf = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: toArrayBuffer(iv) },
-    key,
-    toArrayBuffer(ciphertext)
-  );
-  return new TextDecoder().decode(plainBuf);
+  if (salt.length < 16 || iv.length !== 12 || ciphertext.length < 16) {
+    throw new Error('INVALID_ENVELOPE');
+  }
+
+  try {
+    const key = await deriveAesGcmKey(passphrase.trim(), salt, iterations);
+    const plainBuf = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: toArrayBuffer(iv) },
+      key,
+      toArrayBuffer(ciphertext)
+    );
+    return new TextDecoder().decode(plainBuf);
+  } catch {
+    throw new Error('DECRYPTION_FAILED');
+  }
 }
 
 /**
@@ -433,26 +462,85 @@ export function applyAndroidScreenSecurity(enabled: boolean): boolean {
  * Device-Bound AES-256-GCM Secret Sealing (Protects API keys & sensitive items at rest)
  * ============================================================================ */
 
-const DEVICE_WRAP_KEY_SETTING = 'mishkah_vault_device_wrap_k1';
+const DEVICE_WRAP_KEY_LEGACY_SETTING = 'mishkah_vault_device_wrap_k1';
+const DEVICE_WRAP_KEY_CRYPTO_SETTING = 'mishkah_vault_device_wrap_ck2';
 const AUDIT_LOG_SETTING = 'securityAuditLog';
+const AUDIT_ANCHOR_SETTING = 'securityAuditAnchorHash';
 const MAX_AUDIT_ENTRIES = 80;
+
+let deviceWrapKeyInFlight: Promise<CryptoKey> | null = null;
+const sensitiveMemoryWipers = new Set<() => void>();
+
+/**
+ * Allows modules holding sensitive decrypted state in RAM (e.g., BYOK API keys)
+ * to register a synchronous wiper executed during emergency vault wipe.
+ */
+export function registerSensitiveMemoryWiper(wiper: () => void): () => void {
+  sensitiveMemoryWipers.add(wiper);
+  return () => {
+    sensitiveMemoryWipers.delete(wiper);
+  };
+}
+
+function isCryptoKeyLike(value: unknown): value is CryptoKey {
+  return (
+    typeof CryptoKey !== 'undefined' &&
+    value instanceof CryptoKey &&
+    value.algorithm?.name === 'AES-GCM'
+  );
+}
 
 async function getOrCreateDeviceWrapKey(): Promise<CryptoKey> {
   if (typeof crypto === 'undefined' || !crypto.subtle) {
     throw new Error('WEB_CRYPTO_UNAVAILABLE');
   }
-  let rawB64 = await getSetting<string | null>(DEVICE_WRAP_KEY_SETTING, null);
-  if (!rawB64 || typeof rawB64 !== 'string') {
-    const keyBytes = new Uint8Array(32);
-    crypto.getRandomValues(keyBytes);
-    rawB64 = bytesToBase64(keyBytes);
-    await setSetting(DEVICE_WRAP_KEY_SETTING, rawB64);
+  if (deviceWrapKeyInFlight) {
+    return deviceWrapKeyInFlight;
   }
-  const keyRaw = base64ToBytes(rawB64);
-  return crypto.subtle.importKey('raw', toArrayBuffer(keyRaw), { name: 'AES-GCM', length: 256 }, false, [
-    'encrypt',
-    'decrypt',
-  ]);
+
+  deviceWrapKeyInFlight = (async () => {
+    // 1. Prefer non-extractable CryptoKey stored via IndexedDB structured clone
+    const storedKey = await getSetting<unknown>(DEVICE_WRAP_KEY_CRYPTO_SETTING, null);
+    if (isCryptoKeyLike(storedKey)) {
+      return storedKey;
+    }
+
+    // 2. Migrate any legacy raw Base64 wrapping key into a non-extractable CryptoKey and erase raw bytes
+    const legacyRawB64 = await getSetting<string | null>(DEVICE_WRAP_KEY_LEGACY_SETTING, null);
+    if (legacyRawB64 && typeof legacyRawB64 === 'string') {
+      const keyRaw = base64ToBytes(legacyRawB64);
+      const migratedKey = await crypto.subtle.importKey(
+        'raw',
+        toArrayBuffer(keyRaw),
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+      try {
+        await setSetting(DEVICE_WRAP_KEY_CRYPTO_SETTING, migratedKey);
+        await deleteSetting(DEVICE_WRAP_KEY_LEGACY_SETTING);
+      } catch {
+        // Keep migrated key in memory even if structured-clone persistence is restricted
+      }
+      return migratedKey;
+    }
+
+    // 3. Generate a fresh non-extractable AES-256-GCM CryptoKey
+    const generatedKey = await crypto.subtle.generateKey(
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+    await setSetting(DEVICE_WRAP_KEY_CRYPTO_SETTING, generatedKey);
+    return generatedKey;
+  })();
+
+  try {
+    return await deviceWrapKeyInFlight;
+  } catch (err) {
+    deviceWrapKeyInFlight = null;
+    throw err;
+  }
 }
 
 export async function sealVaultSecret(plaintext: string): Promise<SealedSecretEnvelope> {
@@ -511,12 +599,7 @@ export async function removeVaultSetting(key: string): Promise<void> {
 
 async function sha256Hex(input: string): Promise<string> {
   if (typeof crypto === 'undefined' || !crypto.subtle) {
-    let h = 2166136261;
-    for (let i = 0; i < input.length; i++) {
-      h ^= input.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return `fnv1a-${(h >>> 0).toString(16).padStart(8, '0')}`;
+    throw new Error('WEB_CRYPTO_SUBTLE_UNAVAILABLE');
   }
   const bytes = new TextEncoder().encode(input);
   const digest = await crypto.subtle.digest('SHA-256', bytes);
@@ -524,37 +607,49 @@ async function sha256Hex(input: string): Promise<string> {
 }
 
 const GENESIS_AUDIT_HASH = '0000000000000000mishkah_genesis_v6';
+let auditAppendQueue: Promise<unknown> = Promise.resolve();
 
 export async function getSecurityAuditLog(): Promise<SecurityAuditEntry[]> {
   const saved = await getSetting<SecurityAuditEntry[]>(AUDIT_LOG_SETTING, []);
   return Array.isArray(saved) ? saved : [];
 }
 
-export async function appendSecurityAuditEvent(
+export function appendSecurityAuditEvent(
   action: SecurityAuditAction,
   detail = ''
 ): Promise<SecurityAuditEntry[]> {
-  try {
-    const current = await getSecurityAuditLog();
-    const last = current.length > 0 ? current[current.length - 1] : null;
-    const prevHash = last?.entryHash || GENESIS_AUDIT_HASH;
-    const ts = Date.now();
-    const cleanDetail = String(detail || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 140);
-    const entryHash = await sha256Hex(`${ts}|${action}|${cleanDetail}|${prevHash}`);
-    const entry: SecurityAuditEntry = {
-      id: generateSecureRandomId('sec', 6),
-      ts,
-      action,
-      detail: cleanDetail,
-      prevHash,
-      entryHash,
-    };
-    const next = [...current, entry].slice(-MAX_AUDIT_ENTRIES);
-    await setSetting(AUDIT_LOG_SETTING, next);
-    return next;
-  } catch {
-    return [];
-  }
+  const task = auditAppendQueue.then(async () => {
+    try {
+      const current = await getSecurityAuditLog();
+      const last = current.length > 0 ? current[current.length - 1] : null;
+      const prevHash = last?.entryHash || GENESIS_AUDIT_HASH;
+      const ts = Date.now();
+      const cleanDetail = String(detail || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 140);
+      const entryHash = await sha256Hex(`${ts}|${action}|${cleanDetail}|${prevHash}`);
+      const entry: SecurityAuditEntry = {
+        id: generateSecureRandomId('sec', 6),
+        ts,
+        action,
+        detail: cleanDetail,
+        prevHash,
+        entryHash,
+      };
+      const combined = [...current, entry];
+      const next = combined.slice(-MAX_AUDIT_ENTRIES);
+      if (combined.length > MAX_AUDIT_ENTRIES) {
+        const expectedAnchor = next[0]?.prevHash || GENESIS_AUDIT_HASH;
+        await setSetting(AUDIT_ANCHOR_SETTING, expectedAnchor);
+      } else if (current.length === 0) {
+        await setSetting(AUDIT_ANCHOR_SETTING, GENESIS_AUDIT_HASH);
+      }
+      await setSetting(AUDIT_LOG_SETTING, next);
+      return next;
+    } catch {
+      return [];
+    }
+  });
+  auditAppendQueue = task.catch(() => undefined);
+  return task;
 }
 
 export async function verifySecurityAuditChain(
@@ -563,34 +658,53 @@ export async function verifySecurityAuditChain(
   const list = entries ?? (await getSecurityAuditLog());
   if (list.length === 0) return { valid: true, brokenIndex: -1, total: 0 };
 
-  for (let i = 0; i < list.length; i++) {
-    const item = list[i];
-    if (i > 0 && item.prevHash !== list[i - 1].entryHash) {
-      return { valid: false, brokenIndex: i, total: list.length };
+  try {
+    const storedAnchor = await getSetting<string | null>(AUDIT_ANCHOR_SETTING, null);
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      if (i === 0) {
+        if (storedAnchor && item.prevHash !== storedAnchor) {
+          return { valid: false, brokenIndex: 0, total: list.length };
+        }
+        if (!storedAnchor && list.length < MAX_AUDIT_ENTRIES && item.prevHash !== GENESIS_AUDIT_HASH) {
+          return { valid: false, brokenIndex: 0, total: list.length };
+        }
+      } else if (item.prevHash !== list[i - 1].entryHash) {
+        return { valid: false, brokenIndex: i, total: list.length };
+      }
+      const recomputed = await sha256Hex(
+        `${item.ts}|${item.action}|${item.detail}|${item.prevHash}`
+      );
+      if (recomputed !== item.entryHash) {
+        return { valid: false, brokenIndex: i, total: list.length };
+      }
     }
-    const recomputed = await sha256Hex(
-      `${item.ts}|${item.action}|${item.detail}|${item.prevHash}`
-    );
-    if (recomputed !== item.entryHash) {
-      return { valid: false, brokenIndex: i, total: list.length };
-    }
+    return { valid: true, brokenIndex: -1, total: list.length };
+  } catch {
+    return { valid: false, brokenIndex: 0, total: list.length };
   }
-  return { valid: true, brokenIndex: -1, total: list.length };
 }
 
 export async function clearSecurityAuditLog(): Promise<SecurityAuditEntry[]> {
-  const ts = Date.now();
-  const entryHash = await sha256Hex(`${ts}|chain_reset|re-anchored|${GENESIS_AUDIT_HASH}`);
-  const anchor: SecurityAuditEntry = {
-    id: generateSecureRandomId('sec', 6),
-    ts,
-    action: 'chain_reset',
-    detail: 're-anchored',
-    prevHash: GENESIS_AUDIT_HASH,
-    entryHash,
-  };
-  await setSetting(AUDIT_LOG_SETTING, [anchor]);
-  return [anchor];
+  try {
+    const ts = Date.now();
+    const entryHash = await sha256Hex(`${ts}|chain_reset|re-anchored|${GENESIS_AUDIT_HASH}`);
+    const anchor: SecurityAuditEntry = {
+      id: generateSecureRandomId('sec', 6),
+      ts,
+      action: 'chain_reset',
+      detail: 're-anchored',
+      prevHash: GENESIS_AUDIT_HASH,
+      entryHash,
+    };
+    await setSetting(AUDIT_ANCHOR_SETTING, GENESIS_AUDIT_HASH);
+    await setSetting(AUDIT_LOG_SETTING, [anchor]);
+    return [anchor];
+  } catch {
+    await setSetting(AUDIT_ANCHOR_SETTING, GENESIS_AUDIT_HASH);
+    await setSetting(AUDIT_LOG_SETTING, []);
+    return [];
+  }
 }
 
 /* ============================================================================
@@ -599,11 +713,33 @@ export async function clearSecurityAuditLog(): Promise<SecurityAuditEntry[]> {
 
 let activeClipboardInterval: number | null = null;
 let activeClipboardClearToken = 0;
+let pendingFocusClipboardWipe = false;
+let focusWipeListenerBound = false;
+
+function ensureFocusClipboardWipeListener(): void {
+  if (focusWipeListenerBound || typeof window === 'undefined') return;
+  focusWipeListenerBound = true;
+  const retryWipe = () => {
+    if (!pendingFocusClipboardWipe) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    void clearClipboardNow().then((wiped) => {
+      if (wiped) {
+        pendingFocusClipboardWipe = false;
+        void appendSecurityAuditEvent('clipboard_wiped', 'deferred on focus');
+      }
+    });
+  };
+  window.addEventListener('focus', retryWipe);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', retryWipe);
+  }
+}
 
 export async function clearClipboardNow(): Promise<boolean> {
   if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) return false;
   try {
     await navigator.clipboard.writeText('');
+    pendingFocusClipboardWipe = false;
     return true;
   } catch {
     return false;
@@ -620,6 +756,7 @@ export async function copyWithClipboardAutoWipe(
   }
   try {
     await navigator.clipboard.writeText(text);
+    pendingFocusClipboardWipe = false;
     if (activeClipboardInterval !== null && typeof window !== 'undefined') {
       window.clearInterval(activeClipboardInterval);
       activeClipboardInterval = null;
@@ -628,6 +765,7 @@ export async function copyWithClipboardAutoWipe(
     const token = activeClipboardClearToken;
 
     if (autoClearSec > 0 && typeof window !== 'undefined') {
+      ensureFocusClipboardWipeListener();
       let remaining = Math.round(autoClearSec);
       onTick?.(remaining);
       activeClipboardInterval = window.setInterval(() => {
@@ -648,6 +786,9 @@ export async function copyWithClipboardAutoWipe(
           void clearClipboardNow().then((wiped) => {
             if (wiped) {
               void appendSecurityAuditEvent('clipboard_wiped', `after ${autoClearSec}s`);
+            } else {
+              // Document was unfocused; wipe immediately when user returns focus
+              pendingFocusClipboardWipe = true;
             }
           });
         }
@@ -666,16 +807,56 @@ export async function copyWithClipboardAutoWipe(
  * ============================================================================ */
 
 export async function executeEmergencyVaultWipe(): Promise<void> {
-  await emergencyWipeSensitiveVault();
-  if (typeof window !== 'undefined') {
+  // 1. Immediately purge decrypted keys and sensitive values held in RAM
+  deviceWrapKeyInFlight = null;
+  for (const wipe of sensitiveMemoryWipers) {
     try {
-      window.localStorage.removeItem('mishkah_v7_muhasabah');
-      window.localStorage.removeItem('mishkah_v7_dua_diary');
-      window.localStorage.removeItem('mishkah_v7_wird_state');
-      window.localStorage.removeItem('mishkah_v7_challenges');
-      window.localStorage.removeItem('mishkah_v7_fav_duas');
+      wipe();
     } catch {
-      // ignore storage errors
+      // Ignore individual wiper errors
+    }
+  }
+
+  // 2. Wipe IndexedDB sensitive vault tables & wrapping/admin/auth/push settings
+  await emergencyWipeSensitiveVault();
+  const extraSensitiveSettings = [
+    DEVICE_WRAP_KEY_LEGACY_SETTING,
+    DEVICE_WRAP_KEY_CRYPTO_SETTING,
+    AUDIT_LOG_SETTING,
+    AUDIT_ANCHOR_SETTING,
+    'mishkah_sealed_gemini_key_v1',
+    'mishkah_admin_elevation_pin_v1',
+    'mishkah_admin_audit_chain_v1',
+    'googleOAuthWebClientId',
+    'iosWebPushSubscriptionMeta',
+  ];
+  await Promise.allSettled(extraSensitiveSettings.map((k) => deleteSetting(k)));
+
+  // 3. Wipe sensitive localStorage keys
+  if (typeof window !== 'undefined') {
+    const sensitiveLocalKeys = [
+      'mishkah_v7_muhasabah',
+      'mishkah_v7_dua_diary',
+      'mishkah_v7_wird_state',
+      'mishkah_v7_challenges',
+      'mishkah_v7_fav_duas',
+      'mishkah_v7_academy_progress',
+      'mishkah_cached_google_user_v1',
+      'mishkah_local_majlis_rooms_v1',
+      'mishkah_custom_gemini_api_key',
+      'mishkah_pin_enabled_hint',
+    ];
+    for (const k of sensitiveLocalKeys) {
+      try {
+        window.localStorage.removeItem(k);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    try {
+      window.dispatchEvent(new CustomEvent('mishkah-emergency-wipe'));
+    } catch {
+      // Ignore event errors
     }
   }
 }
@@ -689,21 +870,23 @@ export function computeSecurityPosture(
     isNativeAndroid: boolean;
   }
 ): SecurityPostureResult {
+  const hasValidPin = Boolean(config.pinEnabled && config.pinHashB64 && config.pinSaltB64);
+  const isSecureCtx = typeof window === 'undefined' || Boolean(window.isSecureContext);
   const checks = [
     {
       id: 'pin_lock',
-      passed: Boolean(config.pinEnabled && config.pinHashB64 && config.pinSaltB64),
-      points: Boolean(config.pinEnabled && config.pinHashB64) ? 25 : 0,
+      passed: hasValidPin,
+      points: hasValidPin ? 25 : 0,
       maxPoints: 25,
     },
     {
       id: 'idle_and_veil',
       passed:
-        config.pinEnabled && (config.foregroundIdleMinutes > 0 || config.blurOnWindowBlur),
+        hasValidPin && (config.foregroundIdleMinutes > 0 || config.blurOnWindowBlur),
       points:
-        config.pinEnabled && config.foregroundIdleMinutes > 0 && config.blurOnWindowBlur
+        hasValidPin && config.foregroundIdleMinutes > 0 && config.blurOnWindowBlur
           ? 15
-          : config.pinEnabled && (config.foregroundIdleMinutes > 0 || config.blurOnWindowBlur)
+          : hasValidPin && (config.foregroundIdleMinutes > 0 || config.blurOnWindowBlur)
             ? 10
             : 0,
       maxPoints: 15,
@@ -739,8 +922,8 @@ export function computeSecurityPosture(
     },
     {
       id: 'vault_crypto',
-      passed: opts.hasSealedApiKey || typeof window === 'undefined' || window.isSecureContext,
-      points: opts.hasSealedApiKey ? 10 : 8,
+      passed: isSecureCtx && (opts.hasSealedApiKey || typeof crypto !== 'undefined'),
+      points: !isSecureCtx ? 0 : opts.hasSealedApiKey ? 10 : 8,
       maxPoints: 10,
     },
   ];

@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -74,6 +75,7 @@ function syncAndroidPerAppLocale(next: AppLocale) {
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<AppLocale>('ar');
+  const userSelectedRef = useRef(false);
 
   const applyDomLocale = useCallback((next: AppLocale) => {
     if (typeof document !== 'undefined') {
@@ -84,6 +86,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     let initial: AppLocale = 'ar';
     let hasExplicitStored = false;
     if (typeof window !== 'undefined') {
@@ -99,13 +102,20 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         initial = detectBrowserPreferredLocale();
       }
     }
-    setLocaleState(initial);
-    applyDomLocale(initial);
+    if (!userSelectedRef.current) {
+      setLocaleState(initial);
+      applyDomLocale(initial);
+      syncAndroidPerAppLocale(initial);
+    }
 
     void getSetting<AppLocale | null>('appLocale', null).then((saved) => {
+      if (cancelled || userSelectedRef.current) return;
       if (isSupportedLocale(saved)) {
         setLocaleState(saved);
         applyDomLocale(saved);
+        if (saved !== initial) {
+          syncAndroidPerAppLocale(saved);
+        }
         try {
           window.localStorage.setItem(LOCALE_STORAGE_KEY, saved);
         } catch {
@@ -120,6 +130,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     const onRestored = (ev: Event) => {
       const next = (ev as CustomEvent<{ locale?: string }>).detail?.locale;
       if (isSupportedLocale(next)) {
+        userSelectedRef.current = true;
         setLocaleState(next);
         applyDomLocale(next);
         syncAndroidPerAppLocale(next);
@@ -131,12 +142,16 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       }
     };
     window.addEventListener('mishkah-locale-restored', onRestored);
-    return () => window.removeEventListener('mishkah-locale-restored', onRestored);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('mishkah-locale-restored', onRestored);
+    };
   }, [applyDomLocale]);
 
   const setLocale = useCallback(
     (next: AppLocale) => {
       if (!isSupportedLocale(next)) return;
+      userSelectedRef.current = true;
       setLocaleState(next);
       applyDomLocale(next);
       syncAndroidPerAppLocale(next);

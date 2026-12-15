@@ -31,30 +31,10 @@ try {
     fs.renameSync(stashDir, apiDir);
   }
 
-  // Resolve mobile Gemini key from env or .env.local for standalone Capacitor APK/AAB AI support
-  let mobileGeminiKey =
-    process.env.NEXT_PUBLIC_MOBILE_GEMINI_KEY ||
-    process.env.NEXT_PUBLIC_GEMINI_API_KEY ||
-    process.env.GEMINI_API_KEY ||
-    process.env.GOOGLE_API_KEY ||
-    '';
-  const envLocalPath = path.join(root, '.env.local');
-  if (!mobileGeminiKey && fs.existsSync(envLocalPath)) {
-    const envContent = fs.readFileSync(envLocalPath, 'utf8');
-    const match = envContent.match(
-      /^(?:NEXT_PUBLIC_MOBILE_GEMINI_KEY|NEXT_PUBLIC_GEMINI_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY)=(.+)$/m
-    );
-    if (match) {
-      mobileGeminiKey = match[1].trim().replace(/^['"]|['"]$/g, '');
-    }
-  }
-
-  if (!process.env.NEXT_PUBLIC_API_BASE_URL && !mobileGeminiKey) {
+  if (!process.env.NEXT_PUBLIC_API_BASE_URL) {
     console.warn(
-      '[Mishkah Capacitor Export] Warning: Neither NEXT_PUBLIC_API_BASE_URL nor GEMINI_API_KEY is set. Mobile AI will fall back to offline mode unless a custom key is entered in-app.'
+      '[Mishkah Capacitor Export] Warning: NEXT_PUBLIC_API_BASE_URL is not set. Mobile AI calls will require a backend base URL or user-entered BYOK key inside Security Vault.'
     );
-  } else if (mobileGeminiKey) {
-    console.log('[Mishkah Capacitor Export] Mobile Gemini AI engine enabled for standalone native build.');
   }
 
   // Next.js static export (`output: 'export'`) does not include server API route handlers.
@@ -75,19 +55,26 @@ try {
     }
   }
 
+  const sanitizedEnv = { ...process.env, CAPACITOR_BUILD: 'true' };
+  // Never inline server secrets or legacy mobile Gemini keys into the static Capacitor JS bundle
+  delete sanitizedEnv.NEXT_PUBLIC_MOBILE_GEMINI_KEY;
+  delete sanitizedEnv.NEXT_PUBLIC_GEMINI_API_KEY;
+
   const res = spawnSync(
     process.platform === 'win32' ? 'npx.cmd' : 'npx',
-    ['next', 'build', '--webpack'],
+    ['next', 'build'],
     {
       cwd: root,
       stdio: 'inherit',
-      env: {
-        ...process.env,
-        CAPACITOR_BUILD: 'true',
-        ...(mobileGeminiKey ? { NEXT_PUBLIC_MOBILE_GEMINI_KEY: mobileGeminiKey } : {}),
-      },
+      env: sanitizedEnv,
     }
   );
+
+  // Strip public/ota/*.zip from static export so stale multi-MB OTA zips are never bundled inside APK/AAB
+  const exportedOtaDir = path.join(root, 'out', 'ota');
+  if (fs.existsSync(exportedOtaDir)) {
+    fs.rmSync(exportedOtaDir, { recursive: true, force: true });
+  }
 
   restoreApi();
   process.exit(res.status ?? 1);

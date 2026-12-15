@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -89,6 +89,17 @@ export const HifzStudioView = React.memo(function HifzStudioView({
   const [dynamicParallels, setDynamicParallels] = useState<DynamicMutashabihMatch[]>([]);
   const [scanningMutashabih, setScanningMutashabih] = useState(false);
 
+  const pendingRangeRef = useRef<{ surahId: number; start: number; end: number } | null>(null);
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
+
   const surahMeta = useMemo(
     () => ALL_SURAHS_META.find((s) => s.id === selectedSurahId) || ALL_SURAHS_META[0],
     [selectedSurahId]
@@ -122,8 +133,17 @@ export const HifzStudioView = React.memo(function HifzStudioView({
       if (!active) return;
       setSurahVerses(res.verses);
       const maxV = res.verses.length || surahMeta.versesCount;
-      setAyahStart(1);
-      setAyahEnd(Math.min(maxV, 7));
+      const pending = pendingRangeRef.current;
+      if (pending && pending.surahId === selectedSurahId) {
+        pendingRangeRef.current = null;
+        const clampedStart = Math.max(1, Math.min(maxV, pending.start));
+        const clampedEnd = Math.max(clampedStart, Math.min(maxV, pending.end));
+        setAyahStart(clampedStart);
+        setAyahEnd(clampedEnd);
+      } else {
+        setAyahStart(1);
+        setAyahEnd(Math.min(maxV, 7));
+      }
     });
     return () => {
       active = false;
@@ -160,7 +180,7 @@ export const HifzStudioView = React.memo(function HifzStudioView({
 
   const rangeVerses = useMemo(() => {
     const start = Math.max(1, Math.min(ayahStart, ayahEnd));
-    const end = Math.max(start, ayahEnd);
+    const end = Math.max(ayahStart, ayahEnd);
     return surahVerses.filter((v) => v.ayahNumber >= start && v.ayahNumber <= end);
   }, [surahVerses, ayahStart, ayahEnd]);
 
@@ -190,7 +210,13 @@ export const HifzStudioView = React.memo(function HifzStudioView({
         `SM-2 Card updated ✓ — Next review in ${updated.intervalDays}d (${updated.nextReviewDateKey})`
       )
     );
-    window.setTimeout(() => setGradeFeedback(null), 4500);
+    if (feedbackTimerRef.current !== null) {
+      window.clearTimeout(feedbackTimerRef.current);
+    }
+    feedbackTimerRef.current = window.setTimeout(() => {
+      feedbackTimerRef.current = null;
+      setGradeFeedback(null);
+    }, 4500);
   };
 
   const handlePlayVerseAudio = (v: QuranVerse) => {
@@ -198,11 +224,13 @@ export const HifzStudioView = React.memo(function HifzStudioView({
       audioEngine.stopQuranAyah();
       return;
     }
+    if (!Number.isFinite(v.globalNumber) || (v.globalNumber ?? 0) < 1) {
+      return;
+    }
     const reciter =
       QURAN_RECITERS.find((r) => r.id === audioState.activeReciterId) || QURAN_RECITERS[0];
-    const globalNum = v.globalNumber || 1;
     void audioEngine.playQuranAyah({
-      globalAyahNumber: globalNum,
+      globalAyahNumber: v.globalNumber as number,
       verseKey: v.verseKey,
       surahLabel: isAr ? `سورة ${surahMeta.nameArabic}` : surahMeta.nameTranslit,
       reciter,
@@ -345,6 +373,7 @@ export const HifzStudioView = React.memo(function HifzStudioView({
                   type="number"
                   min={1}
                   max={surahMeta.versesCount}
+                  aria-label={L('من آية', 'Verset de début', 'Start Ayah')}
                   value={ayahStart}
                   onChange={(e) =>
                     setAyahStart(
@@ -358,6 +387,7 @@ export const HifzStudioView = React.memo(function HifzStudioView({
                   type="number"
                   min={1}
                   max={surahMeta.versesCount}
+                  aria-label={L('إلى آية', 'Verset de fin', 'End Ayah')}
                   value={ayahEnd}
                   onChange={(e) =>
                     setAyahEnd(
@@ -453,7 +483,7 @@ export const HifzStudioView = React.memo(function HifzStudioView({
           </div>
 
           {/* Masked Verses Stream */}
-          <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+          <div className="space-y-2.5 max-h-[340px] overflow-y-auto pe-1">
             {rangeVerses.map((v) => {
               const tokens = getVerseMaskedTokens(v.verseKey, v.textUthmani, maskMode);
               const isPlayingThis =
@@ -709,7 +739,7 @@ export const HifzStudioView = React.memo(function HifzStudioView({
               </p>
             </div>
           ) : (
-            <div className="space-y-2 max-h-[290px] overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-[290px] overflow-y-auto pe-1">
               {deck
                 .slice()
                 .sort((a, b) => a.nextReviewDateKey.localeCompare(b.nextReviewDateKey))
@@ -744,12 +774,19 @@ export const HifzStudioView = React.memo(function HifzStudioView({
                         <button
                           type="button"
                           onClick={() => {
-                            onChangeSurahId(card.surahId);
-                            setTimeout(() => {
+                            if (card.surahId === selectedSurahId) {
                               setAyahStart(card.ayahStart);
                               setAyahEnd(card.ayahEnd);
                               setSubTab('practice');
-                            }, 30);
+                            } else {
+                              pendingRangeRef.current = {
+                                surahId: card.surahId,
+                                start: card.ayahStart,
+                                end: card.ayahEnd,
+                              };
+                              onChangeSurahId(card.surahId);
+                              setSubTab('practice');
+                            }
                           }}
                           className="px-3 py-1.5 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-300/45 text-[11px] font-bold text-emerald-100"
                         >
@@ -761,7 +798,7 @@ export const HifzStudioView = React.memo(function HifzStudioView({
                             const next = await removeHifzCard(card.id);
                             setDeck(next);
                           }}
-                          aria-label="Delete"
+                          aria-label={L('حذف البطاقة', 'Supprimer la carte', 'Delete card')}
                           className="p-1.5 rounded-xl bg-white/8 hover:bg-rose-500/25 text-white/65 hover:text-rose-200 transition"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -776,6 +813,18 @@ export const HifzStudioView = React.memo(function HifzStudioView({
       )}
 
       {/* SUB-TAB 3: INTERACTIVE CLOZE WORD QUIZ */}
+      {subTab === 'quiz' && !clozeQuestion && (
+        <div className="p-6 rounded-3xl bg-slate-950/65 border border-white/12 text-center space-y-2">
+          <p className="text-xs text-white/75">
+            {L(
+              'لا توجد كلمات كافية لتوليد اختبار من هذا المقطع — جرّب توسيع نطاق الآيات أو اختيار سورة أخرى.',
+              'Pas assez de mots pour générer un quiz sur ce passage — essayez d’élargir la plage ou de changer de sourate.',
+              'Not enough words in this range to generate a cloze quiz — try widening the ayah range or selecting another Surah.'
+            )}
+          </p>
+        </div>
+      )}
+
       {subTab === 'quiz' && clozeQuestion && (
         <div className="p-4 sm:p-5 rounded-3xl bg-slate-950/65 border border-amber-300/30 space-y-4">
           <div className="flex items-center justify-between gap-2 text-xs">
@@ -865,7 +914,7 @@ export const HifzStudioView = React.memo(function HifzStudioView({
 
       {/* SUB-TAB 4: MUTASHABIHAT EXPLORER (DYNAMIC + CURATED) */}
       {subTab === 'mutashabihat' && (
-        <div className="space-y-4 max-h-[400px] overflow-y-auto pr-1">
+        <div className="space-y-4 max-h-[400px] overflow-y-auto pe-1">
           {/* Live Dynamic Scanner across 6,236 Offline Verses */}
           <div className="p-4 rounded-2xl bg-indigo-950/40 border border-indigo-300/30 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
@@ -924,7 +973,24 @@ export const HifzStudioView = React.memo(function HifzStudioView({
                             </p>
                             <button
                               type="button"
-                              onClick={() => onChangeSurahId(p.surahId)}
+                              onClick={() => {
+                                const ayahNum = Number(p.verseKey.split(':')[1]) || 1;
+                                const targetMeta = ALL_SURAHS_META[p.surahId - 1];
+                                const maxAyah = targetMeta?.versesCount || ayahNum;
+                                const endAyah = Math.min(maxAyah, ayahNum + 4);
+                                if (p.surahId === selectedSurahId) {
+                                  setAyahStart(ayahNum);
+                                  setAyahEnd(endAyah);
+                                } else {
+                                  pendingRangeRef.current = {
+                                    surahId: p.surahId,
+                                    start: ayahNum,
+                                    end: endAyah,
+                                  };
+                                  onChangeSurahId(p.surahId);
+                                }
+                                setSubTab('practice');
+                              }}
                               className="shrink-0 text-[11px] font-bold text-amber-200 hover:underline self-end sm:self-center"
                             >
                               {isAr ? pMeta?.nameArabic : pMeta?.nameTranslit} ({p.verseKey})
@@ -967,7 +1033,24 @@ export const HifzStudioView = React.memo(function HifzStudioView({
                         <button
                           key={occ.verseKey}
                           type="button"
-                          onClick={() => onChangeSurahId(occ.surahId)}
+                          onClick={() => {
+                            const ayahNum = Number(occ.verseKey.split(':')[1]) || 1;
+                            const targetMeta = ALL_SURAHS_META[occ.surahId - 1];
+                            const maxAyah = targetMeta?.versesCount || ayahNum;
+                            const endAyah = Math.min(maxAyah, ayahNum + 4);
+                            if (occ.surahId === selectedSurahId) {
+                              setAyahStart(ayahNum);
+                              setAyahEnd(endAyah);
+                            } else {
+                              pendingRangeRef.current = {
+                                surahId: occ.surahId,
+                                start: ayahNum,
+                                end: endAyah,
+                              };
+                              onChangeSurahId(occ.surahId);
+                            }
+                            setSubTab('practice');
+                          }}
                           className="p-2.5 rounded-xl bg-black/30 hover:bg-black/45 border border-white/10 text-start transition"
                         >
                           <div className="text-[10px] font-bold text-amber-200 mb-1">

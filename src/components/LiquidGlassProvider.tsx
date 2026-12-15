@@ -190,6 +190,9 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
   );
   const [resolvedBackgroundUrl, setResolvedBackgroundUrl] = useState<string | null>(null);
   const activeObjectUrlRef = useRef<string | null>(null);
+  const bgRevisionRef = useRef(0);
+  const revokeTimersRef = useRef<Map<ReturnType<typeof setTimeout>, string>>(new Map());
+  const webgl2SupportedRef = useRef(true);
   const [focusMode, setFocusMode] = useState(false);
   const [gpuProfile, setGpuProfile] = useState<DeviceGraphicsProfile>({
     webgl2Supported: true,
@@ -258,29 +261,32 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
     setResolvedBackgroundUrl(nextObjectUrl);
     if (prev && prev !== nextObjectUrl && prev.startsWith('blob:')) {
       // Delay revocation slightly so in-flight WebGL/DOM swaps never hit a revoked blob URL
-      window.setTimeout(() => {
+      const timer = globalThis.setTimeout(() => {
+        revokeTimersRef.current.delete(timer);
         try {
           URL.revokeObjectURL(prev);
         } catch {
           // Ignore
         }
       }, 1500);
+      revokeTimersRef.current.set(timer, prev);
     }
   }, []);
 
   // Restore user preferences + detect GPU & Battery status
   useEffect(() => {
     let active = true;
+    const hydrationRev = bgRevisionRef.current;
     getSetting<GlassLegibilityMode>('glassMode', 'clear').then((saved) => {
       if (active) setGlassMode(saved);
     });
     void (async () => {
       const savedBg = await getCustomBackgroundConfig();
-      if (!active || !savedBg) return;
+      if (!active || !savedBg || bgRevisionRef.current !== hydrationRev) return;
 
       if (savedBg.mode === 'image' && savedBg.hasOriginalBlob) {
         const blob = await getCustomBackgroundBlob();
-        if (!active) return;
+        if (!active || bgRevisionRef.current !== hydrationRev) return;
         if (blob) {
           const objUrl = URL.createObjectURL(blob);
           swapActiveObjectUrl(objUrl);
@@ -289,7 +295,7 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
         }
         // Fallback if blob was evicted by OS storage cleanup
         if (savedBg.imageDataUrl) {
-          setResolvedBackgroundUrl(savedBg.imageDataUrl);
+          swapActiveObjectUrl(savedBg.imageDataUrl);
           setBackgroundConfig(savedBg);
         } else {
           setBackgroundConfig(DEFAULT_CUSTOM_BG_CONFIG);
@@ -298,11 +304,12 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
       }
 
       setBackgroundConfig(savedBg);
-      setResolvedBackgroundUrl(savedBg.mode === 'circadian' ? null : savedBg.imageDataUrl);
+      swapActiveObjectUrl(savedBg.mode === 'circadian' ? null : savedBg.imageDataUrl);
     })();
 
     detectDeviceGraphicsProfile().then((profile) => {
       if (!active) return;
+      webgl2SupportedRef.current = profile.webgl2Supported;
       setGpuProfile(profile);
       if (profile.shouldForceLiteMode) {
         setLiteMode(true);
@@ -317,7 +324,7 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
         shouldForceLiteMode: !prev.webgl2Supported || isLowBattery,
       }));
       if (manualLiteOverrideRef.current === null) {
-        setLiteMode((prev) => prev || isLowBattery);
+        setLiteMode(!webgl2SupportedRef.current || isLowBattery);
       }
     });
 
@@ -325,9 +332,19 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
       setGyroSupported(true);
     }
 
+    const timersMap = revokeTimersRef.current;
     return () => {
       active = false;
       unsubBattery();
+      timersMap.forEach((url, timer) => {
+        globalThis.clearTimeout(timer);
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          // Ignore
+        }
+      });
+      timersMap.clear();
       if (activeObjectUrlRef.current?.startsWith('blob:')) {
         try {
           URL.revokeObjectURL(activeObjectUrlRef.current);
@@ -353,7 +370,7 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
     return () => window.removeEventListener('pointermove', onPointerMove);
   }, []);
 
-  // DeviceOrientation gyroscope tracking
+  // DeviceOrientation gyroscope tracking (re-binds after iOS requestGyroPermission resolves)
   useEffect(() => {
     if (typeof window === 'undefined' || !gyroSupported) return;
     const onOrientation = (ev: DeviceOrientationEvent) => {
@@ -369,7 +386,7 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
     };
     window.addEventListener('deviceorientation', onOrientation, { passive: true });
     return () => window.removeEventListener('deviceorientation', onOrientation);
-  }, [gyroSupported]);
+  }, [gyroSupported, gyroGranted]);
 
   const requestGyroPermission = useCallback(async () => {
     if (typeof window === 'undefined') return false;
@@ -380,12 +397,14 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
       try {
         const res = await DevOrient.requestPermission();
         const ok = res === 'granted';
+        gyroGrantedRef.current = ok;
         setGyroGranted(ok);
         return ok;
       } catch {
         return false;
       }
     }
+    gyroGrantedRef.current = true;
     setGyroGranted(true);
     return true;
   }, []);
@@ -408,9 +427,19 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
 
   const uploadOriginalBackground = useCallback(
     async (file: File) => {
+      // Block SVG (XSS vector) and enforce 25 MB upload cap
+      const lowerName = (file.name || '').toLowerCase();
+      const mimeType = inferImageMimeType(file);
+      if (mimeType === 'image/svg+xml' || lowerName.endsWith('.svg')) {
+        throw new Error('SVG backgrounds are not allowed for security reasons');
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        throw new Error('Background image exceeds 25 MB limit');
+      }
+
+      const myRev = ++bgRevisionRef.current;
       // Read exact bit-for-bit original bytes (ZERO compression, ZERO resizing, ZERO canvas re-encoding).
       // Copying into an owned Blob also protects against Android WebView content:// URI revocation.
-      const mimeType = inferImageMimeType(file);
       const buffer = await file.arrayBuffer();
       const rawBlob = new Blob([buffer], { type: mimeType });
       const objectUrl = URL.createObjectURL(rawBlob);
@@ -421,6 +450,16 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
       } catch (err) {
         URL.revokeObjectURL(objectUrl);
         throw err;
+      }
+
+      if (bgRevisionRef.current !== myRev) {
+        URL.revokeObjectURL(objectUrl);
+        return {
+          width: dims.width,
+          height: dims.height,
+          byteSize: rawBlob.size,
+          mimeType,
+        };
       }
 
       const persisted = await saveCustomBackgroundBlob(rawBlob);
@@ -459,15 +498,15 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
 
   const updateBackgroundConfig = useCallback(
     (next: CustomBackgroundConfig) => {
+      bgRevisionRef.current += 1;
       if (next.mode === 'circadian') {
         swapActiveObjectUrl(null);
         void clearCustomBackgroundBlob();
       } else if (next.mode === 'preset') {
-        swapActiveObjectUrl(null);
-        setResolvedBackgroundUrl(next.imageDataUrl);
+        swapActiveObjectUrl(next.imageDataUrl);
         void clearCustomBackgroundBlob();
       } else if (next.mode === 'image' && !next.hasOriginalBlob && next.imageDataUrl) {
-        setResolvedBackgroundUrl(next.imageDataUrl);
+        swapActiveObjectUrl(next.imageDataUrl);
       }
       setBackgroundConfig(next);
       void saveCustomBackgroundConfig(next);
@@ -476,6 +515,7 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
   );
 
   const resetBackgroundConfig = useCallback(() => {
+    bgRevisionRef.current += 1;
     swapActiveObjectUrl(null);
     setBackgroundConfig(DEFAULT_CUSTOM_BG_CONFIG);
     void clearCustomBackgroundBlob();

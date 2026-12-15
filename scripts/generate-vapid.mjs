@@ -4,10 +4,17 @@ const { privateKey } = crypto.generateKeyPairSync('ec', {
   namedCurve: 'prime256v1',
 });
 const jwk = privateKey.export({ format: 'jwk' });
+function padCoord32(base64urlStr) {
+  const buf = Buffer.from(base64urlStr, 'base64url');
+  if (buf.length === 32) return buf;
+  if (buf.length > 32) return buf.subarray(buf.length - 32);
+  return Buffer.concat([Buffer.alloc(32 - buf.length), buf]);
+}
+
 const pubRaw = Buffer.concat([
   Buffer.from([0x04]),
-  Buffer.from(jwk.x, 'base64url'),
-  Buffer.from(jwk.y, 'base64url'),
+  padCoord32(jwk.x),
+  padCoord32(jwk.y),
 ]);
 
 console.log('\n# أضف هذه المتغيرات في إعدادات Vercel -> Environment Variables:\n');

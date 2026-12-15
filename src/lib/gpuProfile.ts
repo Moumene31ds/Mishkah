@@ -36,7 +36,10 @@ export async function detectDeviceGraphicsProfile(): Promise<DeviceGraphicsProfi
 
   try {
     const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2', { powerPreference: 'default' });
+    const gl = canvas.getContext('webgl2', {
+      powerPreference: 'default',
+      failIfMajorPerformanceCaveat: true,
+    });
     if (gl) {
       webgl2Supported = true;
       maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048;
@@ -57,9 +60,16 @@ export async function detectDeviceGraphicsProfile(): Promise<DeviceGraphicsProfi
       getBattery?: () => Promise<BatteryManagerLike>;
     };
     if (typeof nav.getBattery === 'function') {
-      const bat = await nav.getBattery();
-      batteryLevel = bat.level;
-      batteryCharging = bat.charging;
+      const bat = await Promise.race<BatteryManagerLike | null>([
+        nav.getBattery(),
+        new Promise<null>((resolve) => {
+          globalThis.setTimeout(() => resolve(null), 1000);
+        }),
+      ]);
+      if (bat) {
+        batteryLevel = bat.level;
+        batteryCharging = bat.charging;
+      }
     }
   } catch {
     // Battery API unavailable on iOS/Firefox
@@ -70,11 +80,18 @@ export async function detectDeviceGraphicsProfile(): Promise<DeviceGraphicsProfi
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const cores = navigator.hardwareConcurrency || 4;
   const softwareRenderer = /swiftshader|llvmpipe|software|mesa offscreen/i.test(rendererName);
+  const isAppleGpu =
+    /apple/i.test(rendererName) ||
+    (typeof navigator !== 'undefined' && /iPhone|iPad|Macintosh/i.test(navigator.userAgent || ''));
 
   let gpuTier: GpuTier = 'high';
   if (!webgl2Supported || softwareRenderer || lowBattery) {
     gpuTier = 'lite';
-  } else if (cores <= 4 || maxTextureSize < 4096 || (batteryLevel !== null && batteryLevel <= 0.3 && !batteryCharging)) {
+  } else if (
+    (!isAppleGpu && cores <= 4) ||
+    maxTextureSize < 4096 ||
+    (batteryLevel !== null && batteryLevel <= 0.3 && !batteryCharging)
+  ) {
     gpuTier = 'medium';
   }
 
@@ -109,10 +126,16 @@ export function subscribeBatterySaver(
 
   let battery: BatteryManagerLike | null = null;
   let cancelled = false;
+  let lastLow: boolean | null = null;
+  let lastLevelPct: number | null = null;
 
   const evaluate = () => {
     if (!battery || cancelled) return;
     const isLow = battery.level <= 0.15 && !battery.charging;
+    const levelPct = Math.round(battery.level * 100);
+    if (isLow === lastLow && levelPct === lastLevelPct) return;
+    lastLow = isLow;
+    lastLevelPct = levelPct;
     onLowBatteryChange(isLow, battery.level);
   };
 

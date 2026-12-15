@@ -51,21 +51,23 @@ function computeTiltCompensatedHeading(
   const sG = Math.sin(g);
 
   const flatHeading = (360 - alphaDeg + screenAngleDeg + 360) % 360;
-  const absBeta = Math.abs(betaDeg);
-  if (absBeta <= 25) {
+  // Restrict upright back-camera projection strictly to forward tilt (betaDeg > 25°)
+  // so tilting slightly backward never triggers a 180° gimbal flip!
+  if (betaDeg <= 25) {
     return flatHeading;
   }
 
-  // Upright back-camera normal (-Z_device) projected onto horizontal ENU plane
+  // Upright back-camera normal (-Z_device) projected onto horizontal ENU plane.
+  // -Z_device is perpendicular to the screen so it is already invariant to portrait/landscape rotation (no + screenAngleDeg!).
   const vx = -cA * sG - sA * sB * cG;
   const vy = -sA * sG + cA * sB * cG;
-  const uprightHeading = (((Math.atan2(vx, vy) * 180) / Math.PI) + screenAngleDeg + 360) % 360;
-  if (absBeta >= 55) {
+  const uprightHeading = (((Math.atan2(vx, vy) * 180) / Math.PI) + 360) % 360;
+  if (betaDeg >= 55) {
     return uprightHeading;
   }
 
-  // Smooth circular blend across 25°..55° tilt so there is zero 30° jump at 40°
-  const t = (absBeta - 25) / 30;
+  // Smooth circular blend across 25°..55° forward tilt so there is zero jump
+  const t = (betaDeg - 25) / 30;
   const fRad = flatHeading * rad;
   const uRad = uprightHeading * rad;
   const bx = (1 - t) * Math.sin(fRad) + t * Math.sin(uRad);
@@ -95,11 +97,41 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
   const [applyDeclination, setApplyDeclination] = useState(true);
   const [sensorKind, setSensorKind] = useState<'none' | 'absolute' | 'relative'>('none');
   const [nativeCompassActive, setNativeCompassActive] = useState(false);
+  const [iosTrueNorthActive, setIosTrueNorthActive] = useState(false);
   const [sensorLowAccuracy, setSensorLowAccuracy] = useState(false);
   const { gyroGranted, requestGyroPermission } = useLiquidGlass();
   const lastAlignedRef = useRef(false);
   const hasAbsoluteCompassRef = useRef(false);
   const smoothedHeadingRef = useRef<number | null>(null);
+  const manualOverrideRef = useRef(manualOverride);
+  const applyDeclinationRef = useRef(applyDeclination);
+  const celestialDomeLabelRef = useRef(t.qiblaModal.celestialDome);
+  const [dialRotationDeg, setDialRotationDeg] = useState<number>(() =>
+    -Math.round((schedule.qiblaBearing + 135) % 360)
+  );
+
+  useEffect(() => {
+    manualOverrideRef.current = manualOverride;
+  }, [manualOverride]);
+
+  useEffect(() => {
+    applyDeclinationRef.current = applyDeclination;
+  }, [applyDeclination]);
+
+  useEffect(() => {
+    celestialDomeLabelRef.current = t.qiblaModal.celestialDome;
+  }, [t.qiblaModal.celestialDome]);
+
+  // Accumulate shortest-arc rotation so crossing 359° -> 0° never spins 359° backwards
+  useEffect(() => {
+    setDialRotationDeg((prev) => {
+      const target = -heading;
+      const currentMod = ((prev % 360) + 360) % 360;
+      const targetMod = ((target % 360) + 360) % 360;
+      const delta = normalizeAngleDelta(targetMod, currentMod);
+      return prev + delta;
+    });
+  }, [heading]);
 
   const magneticDeclinationDeg = useMemo(
     () =>
@@ -135,6 +167,9 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
         streamRef.current.getTracks().forEach((tr) => tr.stop());
         streamRef.current = null;
       }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
       setCameraActive(false);
       return;
     }
@@ -142,7 +177,7 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
 
     const startCam = async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setCameraError(t.qiblaModal.celestialDome);
+        setCameraError(celestialDomeLabelRef.current);
         return;
       }
       try {
@@ -159,11 +194,18 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
         }
+        if (cancelled) {
+          stream.getTracks().forEach((tr) => tr.stop());
+          if (videoRef.current) videoRef.current.srcObject = null;
+          return;
+        }
         setCameraActive(true);
         setCameraError(null);
       } catch {
-        setCameraActive(false);
-        setCameraError(t.qiblaModal.celestialDome);
+        if (!cancelled) {
+          setCameraActive(false);
+          setCameraError(celestialDomeLabelRef.current);
+        }
       }
     };
 
@@ -175,9 +217,12 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
         streamRef.current.getTracks().forEach((tr) => tr.stop());
         streamRef.current = null;
       }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
       setCameraActive(false);
     };
-  }, [open, viewMode, t.qiblaModal.celestialDome]);
+  }, [open, viewMode]);
 
   // Listen to native Android hardware Qibla fusion + W3C absolute magnetic compass heading & pitch
   useEffect(() => {
@@ -187,6 +232,7 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
     lastAlignedRef.current = false;
     setSensorKind('none');
     setNativeCompassActive(false);
+    setIosTrueNorthActive(false);
     setSensorLowAccuracy(false);
     setHasLiveSensor(false);
     setManualMoved(false);
@@ -215,8 +261,8 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
       setNativeCompassActive(true);
       setSensorLowAccuracy(typeof detail.accuracy === 'number' && detail.accuracy <= 1);
       hasAbsoluteCompassRef.current = true;
-      if (!manualOverride) {
-        // MainActivity.java GeomagneticField already outputs True North azimuth
+      if (!manualOverrideRef.current) {
+        // MainActivity.java GeomagneticField / iOS CLLocationManager already outputs True North azimuth
         setHeading(Math.round((detail.azimuth + 360) % 360));
         setHasLiveSensor(true);
         setSensorKind('absolute');
@@ -239,6 +285,8 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
       ).webkitCompassAccuracy;
       if (typeof iosAccuracy === 'number') {
         setSensorLowAccuracy(iosAccuracy < 0 || iosAccuracy > 24);
+        // Reject uncalibrated / invalid iOS compass readings
+        if (iosAccuracy < 0) return;
       }
       const evAbsolute =
         fromAbsoluteListener ||
@@ -261,6 +309,7 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
       let rawDeg: number | null = null;
       if (isIosCompass) {
         // iOS webkitCompassHeading already accounts for True North when Location Services are active
+        setIosTrueNorthActive(true);
         rawDeg = (iosHeading + screenAngle + 360) % 360;
       } else if (typeof ev.alpha === 'number' && !Number.isNaN(ev.alpha)) {
         const beta = typeof ev.beta === 'number' && !Number.isNaN(ev.beta) ? ev.beta : 0;
@@ -268,8 +317,9 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
         rawDeg = computeTiltCompensatedHeading(ev.alpha, beta, gamma, screenAngle);
       }
 
-      if (rawDeg !== null && !manualOverride) {
-        const declAdj = applyDeclination && evAbsolute && !isIosCompass ? magneticDeclinationDeg : 0;
+      if (rawDeg !== null && !manualOverrideRef.current) {
+        const declAdj =
+          applyDeclinationRef.current && evAbsolute && !isIosCompass ? magneticDeclinationDeg : 0;
         const adjustedDeg = (rawDeg + declAdj + 360) % 360;
         const rawRad = (adjustedDeg * Math.PI) / 180;
         let nextHeading = adjustedDeg;
@@ -314,10 +364,8 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
     schedule.qiblaBearing,
     schedule.coordinates.latitude,
     schedule.coordinates.longitude,
-    applyDeclination,
     magneticDeclinationDeg,
     gyroGranted,
-    manualOverride,
   ]);
 
   const qiblaDelta = normalizeAngleDelta(schedule.qiblaBearing, heading);
@@ -480,7 +528,7 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
                       ? 'border-emerald-300/80 bg-emerald-500/10 shadow-[0_0_50px_rgba(52,211,153,0.45)]'
                       : 'border-white/20 bg-white/[0.04] shadow-[0_0_30px_rgba(0,0,0,0.5)]'
                   }`}
-                  style={{ transform: `rotate(${-heading}deg)` }}
+                  style={{ transform: `rotate(${dialRotationDeg}deg)` }}
                 >
                   <span className="absolute top-2 left-1/2 -translate-x-1/2 text-[11px] font-extrabold text-rose-300">
                     N
@@ -525,7 +573,7 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
                   {/* Center Hub Readout (counter-rotated so text stays upright!) */}
                   <div
                     className="w-24 h-24 rounded-full bg-slate-950/85 border border-white/20 flex flex-col items-center justify-center text-center px-2"
-                    style={{ transform: `rotate(${heading}deg)` }}
+                    style={{ transform: `rotate(${-dialRotationDeg}deg)` }}
                   >
                     <span className="font-mono text-base font-extrabold text-amber-200" dir="ltr">
                       {schedule.qiblaBearing}°
@@ -691,8 +739,8 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
               <label className="inline-flex items-center gap-2 text-white/85 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={nativeCompassActive ? true : applyDeclination}
-                  disabled={nativeCompassActive}
+                  checked={nativeCompassActive || iosTrueNorthActive ? true : applyDeclination}
+                  disabled={nativeCompassActive || iosTrueNorthActive}
                   onChange={(e) => setApplyDeclination(e.target.checked)}
                   className="accent-emerald-400"
                 />

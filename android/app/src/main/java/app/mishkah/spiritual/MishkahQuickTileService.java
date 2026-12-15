@@ -17,6 +17,12 @@ import android.service.quicksettings.TileService;
 public class MishkahQuickTileService extends TileService {
 
     @Override
+    public void onTileAdded() {
+        super.onTileAdded();
+        updateTileState();
+    }
+
+    @Override
     public void onStartListening() {
         super.onStartListening();
         updateTileState();
@@ -53,21 +59,39 @@ public class MishkahQuickTileService extends TileService {
     @Override
     public void onClick() {
         super.onClick();
-        Intent intent = new Intent(this, MainActivity.class);
+        final Intent intent = new Intent(this, MainActivity.class);
         intent.setAction(Intent.ACTION_VIEW);
         intent.setData(Uri.parse("mishkah://open?sheet=none"));
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        MainActivity.markInternalTrustedIntent(this, intent);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            PendingIntent pendingIntent = PendingIntent.getActivity(
-                this,
-                402,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-            );
-            startActivityAndCollapse(pendingIntent);
-        } else {
-            launchLegacy(intent);
+        Runnable launchAction = () -> launchActivitySafely(intent);
+        try {
+            if (isLocked()) {
+                unlockAndRun(launchAction);
+            } else {
+                launchAction.run();
+            }
+        } catch (Throwable ignored) {
+            // Safe fallback if system UI rejects tile launch
+        }
+    }
+
+    private void launchActivitySafely(Intent intent) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                PendingIntent pendingIntent = PendingIntent.getActivity(
+                    this,
+                    402,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+                startActivityAndCollapse(pendingIntent);
+            } else {
+                launchLegacy(intent);
+            }
+        } catch (Throwable ignored) {
+            // Safe fallback if startActivityAndCollapse fails
         }
     }
 

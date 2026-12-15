@@ -231,12 +231,14 @@ import {
 import { getNativePlatform } from '@/lib/nativeBridge';
 import {
   DEFAULT_GLOBAL_ADMIN_CONFIG,
+  evaluateMaintenanceState,
   fetchGlobalAdminConfig,
   isRootAdminEmail,
   subscribeGlobalAdminConfig,
   verifyAdminAccess,
   type GlobalAdminConfig,
 } from '@/lib/adminEngine';
+import { APP_VERSION } from '@/lib/appVersion';
 import { liveUpdateEngine, type LiveUpdateState } from '@/lib/liveUpdateEngine';
 import {
   detectIOSSafariEnvironment,
@@ -457,9 +459,8 @@ const PHASE_DAILY_REFLECTIONS: Record<
   },
 };
 
-function getTomorrowLocalDateKey(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
+function getTomorrowLocalDateKey(baseDate: Date = new Date()): string {
+  const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + 1, 12, 0, 0);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
     d.getDate()
   ).padStart(2, '0')}`;
@@ -490,7 +491,7 @@ function MishkahWorkspace() {
   const [bootSnapshot, setBootSnapshot] = useState<BootProgressSnapshot>(() => ({
     progress: 0,
     stage: 'init',
-    tier: detectBootHardwareTier(),
+    tier: 'balanced',
     completedTasks: 0,
     totalTasks: 1,
     elapsedMs: 0,
@@ -560,6 +561,8 @@ function MishkahWorkspace() {
   const parentSheetRef = useRef<ActiveSheet>('none');
   const [selectedJuzForMushaf, setSelectedJuzForMushaf] = useState<number | null>(null);
   const [initialSurahId, setInitialSurahId] = useState<number | null>(null);
+  const [initialAyahNumber, setInitialAyahNumber] = useState<number | null>(null);
+  const [worshipInitialTab, setWorshipInitialTab] = useState<'sunnah' | 'qada' | 'zakat' | 'journal' | 'asma' | undefined>(undefined);
   const [initialAthkarCategory, setInitialAthkarCategory] = useState<ThikrCategory | null>(null);
   const [initialMajlisRoom, setInitialMajlisRoom] = useState<string | null>(null);
   const [cachedDaysCount, setCachedDaysCount] = useState(0);
@@ -594,12 +597,8 @@ function MishkahWorkspace() {
   );
   const [osConfig, setOsConfig] = useState<MishkahOSConfig>(DEFAULT_OS_CONFIG);
   const foldable = useFoldableState();
-  const [googleUser, setGoogleUser] = useState<MishkahGoogleUser | null>(() =>
-    readCachedGoogleUserFast()
-  );
-  const [isAdminUser, setIsAdminUser] = useState<boolean>(() =>
-    isRootAdminEmail(readCachedGoogleUserFast()?.email)
-  );
+  const [googleUser, setGoogleUser] = useState<MishkahGoogleUser | null>(null);
+  const [isAdminUser, setIsAdminUser] = useState<boolean>(false);
   const [globalAdminConfig, setGlobalAdminConfig] = useState<GlobalAdminConfig>(
     DEFAULT_GLOBAL_ADMIN_CONFIG
   );
@@ -615,14 +614,7 @@ function MishkahWorkspace() {
     colorMode?: SamsungEdgeColorMode;
   } | null>(null);
   const edgeTimerRef = useRef<number | null>(null);
-  const [appLocked, setAppLocked] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return localStorage.getItem('mishkah_pin_enabled_hint') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [appLocked, setAppLocked] = useState<boolean>(false);
   const [isDecoySession, setIsDecoySession] = useState(false);
   const [windowPrivacyVeil, setWindowPrivacyVeil] = useState(false);
   const [clipboardClearSec, setClipboardClearSec] = useState(0);
@@ -631,7 +623,18 @@ function MishkahWorkspace() {
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark');
 
   useEffect(() => {
+    const cachedUser = readCachedGoogleUserFast();
+    if (cachedUser) {
+      setGoogleUser(cachedUser);
+      setIsAdminUser(isRootAdminEmail(cachedUser.email));
+    }
+    setBootSnapshot((prev) =>
+      prev.stage === 'init' ? { ...prev, tier: detectBootHardwareTier() } : prev
+    );
     try {
+      if (window.localStorage.getItem('mishkah_pin_enabled_hint') === '1') {
+        setAppLocked(true);
+      }
       const saved = window.localStorage.getItem('mishkah_theme_mode');
       if (saved === 'light' || saved === 'dark') {
         setThemeMode(saved);
@@ -644,18 +647,16 @@ function MishkahWorkspace() {
   }, []);
 
   const handleToggleThemeMode = useCallback(() => {
-    setThemeMode((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      try {
-        window.localStorage.setItem('mishkah_theme_mode', next);
-        document.documentElement.setAttribute('data-theme', next);
-        document.documentElement.classList.toggle('mishkah-light', next === 'light');
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
-  }, []);
+    const next = themeMode === 'dark' ? 'light' : 'dark';
+    setThemeMode(next);
+    try {
+      window.localStorage.setItem('mishkah_theme_mode', next);
+      document.documentElement.setAttribute('data-theme', next);
+      document.documentElement.classList.toggle('mishkah-light', next === 'light');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [themeMode]);
   const [liveUpdateState, setLiveUpdateState] = useState<LiveUpdateState>(() =>
     liveUpdateEngine.getState()
   );
@@ -672,10 +673,13 @@ function MishkahWorkspace() {
   const scheduleRef = useRef<PrayerScheduleSnapshot | null>(null);
   const dndRestoreTimerRef = useRef<number | null>(null);
   const activeSheetRef = useRef<ActiveSheet>('none');
-  activeSheetRef.current = activeSheet;
+  useEffect(() => {
+    activeSheetRef.current = activeSheet;
+  }, [activeSheet]);
   const pendingTasbihDeltaRef = useRef<number>(0);
   const latestTasbihValueRef = useRef<number>(0);
   const tasbihFlushTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const engageAutoPrayerDnd = useCallback(() => {
     if (!notifSettings.autoPrayerDnd) return;
@@ -704,12 +708,19 @@ function MishkahWorkspace() {
         window.clearTimeout(dndRestoreTimerRef.current);
         setNativePrayerDnd(false);
       }
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
     };
   }, []);
 
   const showToast = useCallback((msg: string) => {
     setActionToast(msg);
-    window.setTimeout(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
       setActionToast((curr) => (curr === msg ? null : curr));
     }, 3600);
   }, []);
@@ -1017,10 +1028,16 @@ function MishkahWorkspace() {
     switch (target.kind) {
       case 'surah':
         setInitialSurahId(target.surahId);
+        setInitialAyahNumber(
+          'ayahNumber' in target && typeof (target as { ayahNumber?: number }).ayahNumber === 'number'
+            ? (target as { ayahNumber?: number }).ayahNumber ?? null
+            : null
+        );
         setActiveSheet('quran');
         break;
       case 'hifz':
         if (target.surahId) setInitialSurahId(target.surahId);
+        setInitialAyahNumber(null);
         setActiveSheet('hifz');
         break;
       case 'ai':
@@ -1042,7 +1059,14 @@ function MishkahWorkspace() {
         break;
       case 'zakat':
       case 'asma':
+        setWorshipInitialTab(target.kind);
         setActiveSheet('worship');
+        break;
+      case 'athkar' as never:
+        if ('category' in target && typeof (target as { category?: ThikrCategory }).category === 'string') {
+          setInitialAthkarCategory((target as { category?: ThikrCategory }).category || 'morning');
+        }
+        setActiveSheet('khatmah');
         break;
       case 'qibla':
         setActiveSheet('qibla');
@@ -1492,12 +1516,11 @@ function MishkahWorkspace() {
       }
 
       if (action === 'tasbih_tap' || action === 'tasbih-tap') {
-        setTasbihCount((prev) => {
-          const next = prev + 1;
-          audioEngine.playCrystalDroplet(prev, true, 33);
-          void setSetting('tasbihCount', next);
-          return next;
-        });
+        const next = latestTasbihValueRef.current + 1;
+        latestTasbihValueRef.current = next;
+        setTasbihCount(next);
+        audioEngine.playCrystalDroplet(next - 1, true, 33);
+        void setSetting('tasbihCount', next);
         void incrementDailyTasbihLog().then(setDailyTasbihTotal);
         setActiveSheet('worship');
         return;
@@ -1591,9 +1614,15 @@ function MishkahWorkspace() {
     ]
   );
 
+  const handleSmartActionRef = useRef(handleSmartAction);
+  useEffect(() => {
+    handleSmartActionRef.current = handleSmartAction;
+  }, [handleSmartAction]);
+
   // Support PWA shortcut deep links & Notification click URLs + SW postMessage + Capacitor actions
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    let cancelled = false;
     const params = new URLSearchParams(window.location.search);
     const sheet = params.get('sheet');
     const action = params.get('action');
@@ -1607,7 +1636,7 @@ function MishkahWorkspace() {
     if (room) setInitialMajlisRoom(room);
     if (surahNum >= 1 && surahNum <= 114) setInitialSurahId(surahNum);
     if (action) {
-      void handleSmartAction(action, {
+      void handleSmartActionRef.current(action, {
         prayerKey: prayer || undefined,
         sheet: sheet || undefined,
         room: room || undefined,
@@ -1616,12 +1645,23 @@ function MishkahWorkspace() {
         minutes: minutesNum > 0 ? minutesNum : undefined,
       });
     } else if (sheet) {
-      void handleSmartAction('', {
+      void handleSmartActionRef.current('', {
         sheet,
         room: room || undefined,
         athkar: athkar || undefined,
         surahId: surahNum >= 1 && surahNum <= 114 ? surahNum : undefined,
       });
+    }
+    if (action || sheet || room || prayer || athkar || surahNum > 0 || minutesNum > 0) {
+      try {
+        const cleanUrl = new URL(window.location.href);
+        ['sheet', 'action', 'room', 'prayer', 'athkar', 'surah', 'minutes'].forEach((k) =>
+          cleanUrl.searchParams.delete(k)
+        );
+        window.history.replaceState(window.history.state, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+      } catch {
+        // Ignore history errors
+      }
     }
 
     const onSwMessage = (ev: MessageEvent) => {
@@ -1646,7 +1686,7 @@ function MishkahWorkspace() {
             // Ignore invalid URL
           }
         }
-        void handleSmartAction(String(ev.data.action || ''), {
+        void handleSmartActionRef.current(String(ev.data.action || ''), {
           prayerKey: ev.data.prayerKey || data.prayerKey,
           dateKey: ev.data.dateKey || data.dateKey,
           sheet: parsedSheet,
@@ -1665,8 +1705,10 @@ function MishkahWorkspace() {
     void (async () => {
       try {
         const { Capacitor } = await import('@capacitor/core');
+        if (cancelled) return;
         if (Capacitor.isNativePlatform()) {
           const { LocalNotifications } = await import('@capacitor/local-notifications');
+          if (cancelled) return;
           const handle = await LocalNotifications.addListener(
             'localNotificationActionPerformed',
             (ev) => {
@@ -1689,7 +1731,7 @@ function MishkahWorkspace() {
                   const sNum = Number(u.searchParams.get('surah') || 0);
                   const mNum = Number(u.searchParams.get('minutes') || 0);
                   if (act || s) {
-                    void handleSmartAction(act, {
+                    void handleSmartActionRef.current(act, {
                       prayerKey: pr,
                       dateKey: extra.dateKey,
                       sheet: s,
@@ -1703,7 +1745,7 @@ function MishkahWorkspace() {
                   // Ignore malformed deep link
                 }
               } else {
-                void handleSmartAction(ev.actionId, {
+                void handleSmartActionRef.current(ev.actionId, {
                   prayerKey: extra.prayerKey,
                   dateKey: extra.dateKey,
                   minutes: extra.minutes,
@@ -1711,6 +1753,10 @@ function MishkahWorkspace() {
               }
             }
           );
+          if (cancelled) {
+            void handle.remove();
+            return;
+          }
           capCleanup = () => {
             void handle.remove();
           };
@@ -1721,12 +1767,13 @@ function MishkahWorkspace() {
     })();
 
     return () => {
+      cancelled = true;
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.removeEventListener('message', onSwMessage);
       }
       capCleanup?.();
     };
-  }, [handleSmartAction]);
+  }, []);
 
   const handleCloseSheet = useCallback(() => {
     const parent = parentSheetRef.current;
@@ -1746,6 +1793,11 @@ function MishkahWorkspace() {
     const handleBackAction = (): boolean => {
       if (appLocked) {
         void minimizeOrExitNativeApp();
+        return true;
+      }
+      if (adhanWakeEvent) {
+        audioEngine.stopAdhan();
+        setAdhanWakeEvent(null);
         return true;
       }
       if (activeSheet !== 'none') {
@@ -1778,6 +1830,7 @@ function MishkahWorkspace() {
   }, [
     activeSheet,
     appLocked,
+    adhanWakeEvent,
     focusMode,
     toggleFocusMode,
     handleCloseSheet,
@@ -1877,8 +1930,16 @@ function MishkahWorkspace() {
     if (activeSheet === 'none' && !appLocked) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const scrollContainer = document.querySelector('.app-scroll-content') as HTMLElement | null;
+    const prevContainerOverflow = scrollContainer?.style.overflow ?? '';
+    if (scrollContainer) {
+      scrollContainer.style.overflow = 'hidden';
+    }
     return () => {
       document.body.style.overflow = prevOverflow;
+      if (scrollContainer) {
+        scrollContainer.style.overflow = prevContainerOverflow;
+      }
     };
   }, [activeSheet, appLocked]);
 
@@ -1902,19 +1963,25 @@ function MishkahWorkspace() {
   // Optional iOS Auto-StandBy when rotating iPhone horizontally at night (21:00 – 06:00)
   useEffect(() => {
     if (typeof window === 'undefined' || !isIOSDevice) return;
-    const evaluateLandscapeStandBy = async () => {
-      const enabled = await getSetting<boolean>('iosAutoStandByLandscape', false);
-      if (!enabled) return;
-      const hour = new Date().getHours();
-      const isNight = hour >= 21 || hour < 6;
-      const isLandscape = window.innerWidth > window.innerHeight && window.innerHeight <= 500;
-      if (isNight && isLandscape) {
-        setActiveSheet((cur) => (cur === 'none' ? 'standby' : cur));
-      }
+    let timerId: number | null = null;
+    const evaluateLandscapeStandBy = () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+      timerId = window.setTimeout(async () => {
+        timerId = null;
+        const enabled = await getSetting<boolean>('iosAutoStandByLandscape', false);
+        if (!enabled) return;
+        const hour = new Date().getHours();
+        const isNight = hour >= 21 || hour < 6;
+        const isLandscape = window.innerWidth > window.innerHeight && window.innerHeight <= 500;
+        if (isNight && isLandscape) {
+          setActiveSheet((cur) => (cur === 'none' ? 'standby' : cur));
+        }
+      }, 220);
     };
     window.addEventListener('orientationchange', evaluateLandscapeStandBy, { passive: true });
     window.addEventListener('resize', evaluateLandscapeStandBy, { passive: true });
     return () => {
+      if (timerId !== null) window.clearTimeout(timerId);
       window.removeEventListener('orientationchange', evaluateLandscapeStandBy);
       window.removeEventListener('resize', evaluateLandscapeStandBy);
     };
@@ -1977,10 +2044,17 @@ function MishkahWorkspace() {
     hijriOffsetDays,
   ]);
 
+  const effectiveHijriOffsetDays = useMemo(() => {
+    const adminOffset = Number(globalAdminConfig.siteControl?.hijriGlobalOffset ?? 0);
+    const total = hijriOffsetDays + (Number.isFinite(adminOffset) ? adminOffset : 0);
+    return Math.max(-2, Math.min(2, total));
+  }, [hijriOffsetDays, globalAdminConfig.siteControl?.hijriGlobalOffset]);
+
   const isFastingToday = habitProfile.armedFastingDateKey === todayLocalKey;
   const customFastingActive =
     isFastingToday ||
-    (now.getHours() >= 17 && habitProfile.armedFastingDateKey === getTomorrowLocalDateKey());
+    globalAdminConfig.siteControl?.ramadanModeOverride === 'force_on' ||
+    (now.getHours() >= 17 && habitProfile.armedFastingDateKey === getTomorrowLocalDateKey(now));
 
   const prayerAdjustmentsSig = useMemo(
     () => JSON.stringify(prayerAdjustments),
@@ -2002,7 +2076,7 @@ function MishkahWorkspace() {
       method,
       madhab,
       resolvedHighLatRule,
-      hijriOffsetDays,
+      effectiveHijriOffsetDays,
       phaseOverride || '',
       customFastingActive ? '1' : '0',
       prayerAdjustmentsSig,
@@ -2027,7 +2101,7 @@ function MishkahWorkspace() {
       highLatitudeRule: resolvedHighLatRule,
       adjustments: prayerAdjustments,
       precisionConfig,
-      hijriOffsetDays,
+      hijriOffsetDays: effectiveHijriOffsetDays,
       phaseOverride,
       customFastingActive,
     });
@@ -2047,11 +2121,13 @@ function MishkahWorkspace() {
     prayerAdjustmentsSig,
     precisionConfig,
     precisionConfigSig,
-    hijriOffsetDays,
+    effectiveHijriOffsetDays,
     phaseOverride,
     customFastingActive,
   ]);
-  scheduleRef.current = schedule;
+  useEffect(() => {
+    scheduleRef.current = schedule;
+  }, [schedule]);
 
   useEffect(() => {
     const onPreviewWake = () => {
@@ -2060,19 +2136,34 @@ function MishkahWorkspace() {
       const nextKey = (['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(s.nextPrayer.key)
         ? s.nextPrayer.key
         : 'fajr') as FivePrayerKey;
+      const activeMuezzin = MUEZZINS.find((m) => m.id === selectedMuezzinId);
+      const locMuezzin = activeMuezzin ? getLocalizedMuezzin(activeMuezzin, locale).name : undefined;
+      const locCity = getLocalizedLocationDisplay(
+        {
+          ...s.coordinates,
+          countryAr: location.countryAr || '',
+          timeZone: s.coordinates.timeZone || 'UTC',
+          recommendedMethod: method,
+          highLatRule: resolvedHighLatRule,
+          source: 'preset',
+          updatedAt: 0,
+        },
+        WORLD_CITIES,
+        locale
+      ).cityName;
       setAdhanWakeEvent({
         id: `preview-${Date.now()}`,
         prayerKey: nextKey,
         prayerName: getLocalizedPrayerName(nextKey, locale),
         clockTime: formatClockAr(s.nextPrayer.time, s.coordinates.timeZone),
         hijriDate: formatLocalizedHijriDate(s.hijri, locale),
-        cityName: s.coordinates.cityAr,
-        muezzinName: MUEZZINS.find((m) => m.id === selectedMuezzinId)?.nameAr,
+        cityName: locCity,
+        muezzinName: locMuezzin,
       });
     };
     window.addEventListener('mishkah-preview-adhan-wake', onPreviewWake);
     return () => window.removeEventListener('mishkah-preview-adhan-wake', onPreviewWake);
-  }, [locale, selectedMuezzinId]);
+  }, [locale, selectedMuezzinId, location.countryAr, method, resolvedHighLatRule]);
 
   // Build 48-hour live foreground smart alert timeline (recomputed once per minute or on settings change)
   const minuteBucket = Math.floor(now.getTime() / 60_000);
@@ -2354,22 +2445,22 @@ function MishkahWorkspace() {
     [habitProfile.mosqueQuietUntilMs, L, showToast]
   );
 
-  // Khushu & Qiyam Breathing Meditation Timer Ticker
+  // Khushu & Qiyam Breathing Meditation Timer Ticker (pure updater, side-effects in effect)
   useEffect(() => {
     if (!khushuRunning) return;
     const id = window.setInterval(() => {
-      setKhushuRemainingSec((prev) => {
-        if (prev <= 1) {
-          setKhushuRunning(false);
-          setKhushuDoneMsg(true);
-          audioEngine.playSessionChime();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setKhushuRemainingSec((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(id);
   }, [khushuRunning]);
+
+  useEffect(() => {
+    if (khushuRunning && khushuRemainingSec === 0) {
+      setKhushuRunning(false);
+      setKhushuDoneMsg(true);
+      audioEngine.playSessionChime();
+    }
+  }, [khushuRunning, khushuRemainingSec]);
 
   const handleQuickGps = async () => {
     if (isLocatingQuick) return;
@@ -2720,12 +2811,14 @@ function MishkahWorkspace() {
 
   const handleActivateTasbihPhrase = useCallback(
     async (label: string, target: number) => {
+      flushPendingTasbih();
       const exists = customAdhkar.some((c) => c.label === label);
       if (!exists) {
         await addCustomThikr(label, target);
         const list = await getCustomAdhkar();
         setCustomAdhkar(list);
       }
+      latestTasbihValueRef.current = 0;
       setTasbihCount(0);
       void setSetting('tasbihCount', 0);
       setExternalPhraseSelection({ label, seq: Date.now() });
@@ -2737,28 +2830,31 @@ function MishkahWorkspace() {
         )
       );
     },
-    [customAdhkar, L, showToast]
+    [customAdhkar, flushPendingTasbih, L, showToast]
   );
 
   const handleResetForgottenPin = useCallback(async () => {
     try {
-      const notes = await getSavedTadabburs();
-      for (const n of notes) {
-        if (!n.verseKey.includes(':')) {
-          await deleteTadabburBookmark(n.id);
-        }
-      }
-      await saveZakatState(DEFAULT_ZAKAT_STATE);
+      await executeEmergencyVaultWipe();
+      const authMod = await import('@/lib/googleAuthEngine');
+      await authMod.signOutGooglePro().catch(() => {});
+      setGoogleUser(null);
+      setIsAdminUser(false);
+      await appendSecurityAuditEvent(
+        'emergency_wipe',
+        'Forgotten PIN reset triggered full local wipe & sign-out'
+      );
     } catch {
       // Ignore partial wipe failure
     }
+    setIsDecoySession(false);
     persistSecurityConfig(DEFAULT_SECURITY_CONFIG);
     setAppLocked(false);
     showToast(
       L(
-        'تمت إعادة ضبط رمز القفل ومسح الخواطر والأرقام المالية الخاصة لحمايتك ✓',
-        'Code PIN réinitialisé et données privées effacées ✓',
-        'PIN reset complete & private vault records cleared ✓'
+        'تمت إعادة ضبط رمز القفل ومسح جميع البيانات المحلية وتسجيل الخروج لحمايتك ✓',
+        'Code PIN réinitialisé, données locales effacées et session déconnectée ✓',
+        'PIN reset complete, local data wiped & session signed out ✓'
       )
     );
   }, [persistSecurityConfig, L, showToast]);
@@ -2876,12 +2972,10 @@ function MishkahWorkspace() {
     void handleToggleFastingToday();
   }, [handleToggleFastingToday]);
   const handleToggleAutoSyncMethod = useCallback(() => {
-    setAutoSyncMethod((prev) => {
-      const next = !prev;
-      void setSetting('autoSyncMethod', next);
-      return next;
-    });
-  }, []);
+    const next = !autoSyncMethod;
+    setAutoSyncMethod(next);
+    void setSetting('autoSyncMethod', next);
+  }, [autoSyncMethod]);
 
   // Stable callbacks to keep React.memo modals & Dynamic Island 100% immune to 1-second Home timer ticks
   const handleChangePrecisionConfig = useCallback((nextPrec: PrayerPrecisionConfig) => {
@@ -2911,12 +3005,10 @@ function MishkahWorkspace() {
   );
 
   const handleToggleIslandCapsuleCb = useCallback(() => {
-    setShowIslandOverride((prev) => {
-      const next = !(prev ?? isIOSDevice);
-      void setSetting('iosShowIslandCapsule', next);
-      return next;
-    });
-  }, [isIOSDevice]);
+    const next = !(showIslandOverride ?? isIOSDevice);
+    setShowIslandOverride(next);
+    void setSetting('iosShowIslandCapsule', next);
+  }, [showIslandOverride, isIOSDevice]);
 
   const handleToggleLiveUpdateCb = useCallback(() => {
     persistOSConfig({
@@ -3099,15 +3191,14 @@ function MishkahWorkspace() {
       const synced = consumeNativeIOSWidgetActions();
       if (!synced) return;
       if (typeof synced.tasbihDelta === 'number' && synced.tasbihDelta > 0) {
-        setTasbihCount((prev) => {
-          const next = prev + (synced.tasbihDelta || 0);
-          void setSetting('tasbihCount', next);
-          return next;
-        });
-        for (let i = 0; i < synced.tasbihDelta; i++) {
-          void incrementDailyTasbihLog().then(setDailyTasbihTotal);
-        }
+        const delta = synced.tasbihDelta;
+        const nextVal = latestTasbihValueRef.current + delta;
+        latestTasbihValueRef.current = nextVal;
+        setTasbihCount(nextVal);
+        void setSetting('tasbihCount', nextVal);
+        void incrementDailyTasbihLog(getTodayDateKey(), delta).then(setDailyTasbihTotal);
       } else if (typeof synced.tasbihCount === 'number' && synced.tasbihCount >= 0) {
+        latestTasbihValueRef.current = synced.tasbihCount;
         setTasbihCount(synced.tasbihCount);
         void setSetting('tasbihCount', synced.tasbihCount);
       }
@@ -3261,7 +3352,14 @@ function MishkahWorkspace() {
     (profile: CloudUserProfileDoc) => {
       const prefs = profile.preferences;
       if (!prefs) return;
-      if (prefs.locale === 'ar' || prefs.locale === 'fr' || prefs.locale === 'en') {
+      if (
+        prefs.locale === 'ar' ||
+        prefs.locale === 'fr' ||
+        prefs.locale === 'en' ||
+        prefs.locale === 'tr' ||
+        prefs.locale === 'id' ||
+        prefs.locale === 'ur'
+      ) {
         handleSelectLocale(prefs.locale);
       }
       if (prefs.method && CALCULATION_METHODS.some((m) => m.id === prefs.method)) {
@@ -3371,15 +3469,21 @@ function MishkahWorkspace() {
   }, []);
 
   const lastAutoSyncUidRef = useRef<string | null>(null);
+  const syncGoogleProfileNowRef = useRef(syncGoogleProfileNow);
+  useEffect(() => {
+    syncGoogleProfileNowRef.current = syncGoogleProfileNow;
+  }, [syncGoogleProfileNow]);
+
   useEffect(() => {
     if (!mounted || !googleUser || googleUser.isAnonymous) return;
     if (lastAutoSyncUidRef.current === googleUser.uid) return;
-    lastAutoSyncUidRef.current = googleUser.uid;
+    const uidToSync = googleUser.uid;
     const tId = window.setTimeout(() => {
-      void syncGoogleProfileNow();
+      lastAutoSyncUidRef.current = uidToSync;
+      void syncGoogleProfileNowRef.current();
     }, 1800);
     return () => window.clearTimeout(tId);
-  }, [mounted, googleUser, syncGoogleProfileNow]);
+  }, [mounted, googleUser]);
 
   // Zero-Trust Admin Verification & Real-Time Global Remote Config Sync
   useEffect(() => {
@@ -3439,12 +3543,28 @@ function MishkahWorkspace() {
     }
   }, [mounted, isAdminUser, activeSheet, globalAdminConfig.featureFlags, globalAdminConfig.siteControl, L, showToast]);
 
-  // Apply Admin Global Sky Theme Phase Override in real time
+  // Apply Admin Global Sky Theme Phase & Glass Mode Overrides in real time
+  const adminForcedPhaseRef = useRef(false);
   useEffect(() => {
     const forced = globalAdminConfig.siteControl?.forceThemePhase;
-    if (!forced || forced === 'auto') return;
+    if (!forced || forced === 'auto') {
+      if (adminForcedPhaseRef.current) {
+        adminForcedPhaseRef.current = false;
+        setPhaseOverride(null);
+      }
+      return;
+    }
+    adminForcedPhaseRef.current = true;
     setPhaseOverride(forced as PrayerPhase);
   }, [globalAdminConfig.siteControl?.forceThemePhase]);
+
+  useEffect(() => {
+    if (!mounted || isAdminUser) return;
+    const forcedGlass = globalAdminConfig.siteControl?.forceGlassMode;
+    if ((forcedGlass === 'clear' || forcedGlass === 'tinted') && forcedGlass !== glassMode) {
+      toggleGlassMode();
+    }
+  }, [mounted, isAdminUser, globalAdminConfig.siteControl?.forceGlassMode, glassMode, toggleGlassMode]);
 
   const effectiveCustomAdhkar = useMemo(() => {
     const featured = siteControl?.featuredDhikrAr?.trim();
@@ -3483,22 +3603,44 @@ function MishkahWorkspace() {
 
   const activeIqamaWindow = useMemo(() => {
     if (!mounted) return null;
-    const nowMs = minuteBucket * 60_000;
+    const nowMs = now.getTime();
     const keys: FivePrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
     for (const pk of keys) {
       const pTime = modalSchedule.prayers[pk];
       if (!pTime) continue;
-      const elapsedMin = Math.floor((nowMs - pTime.getTime()) / 60_000);
       const windowMinutes = pk === 'maghrib' ? 10 : 15;
-      if (elapsedMin >= 0 && elapsedMin < windowMinutes) {
+      const diffMs = nowMs - pTime.getTime();
+      if (diffMs >= 0 && diffMs < windowMinutes * 60_000) {
+        const remainingMin = Math.max(
+          1,
+          Math.ceil((windowMinutes * 60_000 - diffMs) / 60_000)
+        );
         return {
           prayerKey: pk,
-          remainingMin: windowMinutes - elapsedMin,
+          remainingMin,
         };
       }
     }
     return null;
-  }, [mounted, minuteBucket, modalSchedule.prayers]);
+  }, [mounted, now, modalSchedule.prayers]);
+
+  const maintenanceEvaluation = useMemo(
+    () =>
+      mounted
+        ? evaluateMaintenanceState(globalAdminConfig, {
+            isAdmin: isAdminUser,
+            userEmail: googleUser?.email,
+            isAnonymous: Boolean(googleUser?.isAnonymous),
+            platform: getNativePlatform(),
+            appVersion: APP_VERSION,
+            offlineBypassAccepted,
+          })
+        : null,
+    [mounted, globalAdminConfig, isAdminUser, googleUser?.email, googleUser?.isAnonymous, offlineBypassAccepted]
+  );
+  const isMaintenanceBlocking = Boolean(
+    maintenanceEvaluation?.isHardLock || maintenanceEvaluation?.isVersionBlocked
+  );
 
   const activePhaseReflection = useMemo(() => {
     const base = PHASE_DAILY_REFLECTIONS[schedule.phase] || PHASE_DAILY_REFLECTIONS.isha;
@@ -5301,6 +5443,7 @@ function MishkahWorkspace() {
               : lastQuranTabRef.current
           }
           initialSurahId={initialSurahId}
+          initialAyah={initialAyahNumber}
           initialJuz={selectedJuzForMushaf}
           initialAthkarCategory={initialAthkarCategory}
           onClose={handleCloseSheet}
@@ -5393,6 +5536,7 @@ function MishkahWorkspace() {
       {(visitedSheets.has('worship') || activeSheet === 'worship') && (
         <WorshipCompanionModal
           open={activeSheet === 'worship'}
+          initialTab={worshipInitialTab}
           onClose={handleCloseSheet}
           onCustomAdhkarChanged={setCustomAdhkar}
           privacyBlurSensitive={securityConfig.privacyBlurSensitive || isDecoySession}
@@ -5497,7 +5641,8 @@ function MishkahWorkspace() {
         />
       )}
 
-      {isCapacitorNative() &&
+      {mounted &&
+        isCapacitorNative() &&
         (visitedSheets.has('updates') ||
           activeSheet === 'updates' ||
           liveUpdateState.isMandatory) && (
@@ -5747,8 +5892,12 @@ function MishkahWorkspace() {
       !isPinScreenVisible &&
       !adhanWakeEvent &&
       !windowPrivacyVeil &&
+      !isMaintenanceBlocking &&
+      !liveUpdateState.isMandatory &&
       activeSheet !== 'standby' &&
       activeSheet !== 'spotlight' &&
+      activeSheet !== 'admin' &&
+      activeSheet !== 'updates' &&
       (isAdminUser || siteControl?.showBottomDock !== false) && (
         <ModernBottomDock
           activeTab={activeDockTab}

@@ -7,7 +7,7 @@ import { getPrivacyPolicy } from '@/data/privacyPolicy';
 import type { AppLocale } from '@/data/translations';
 
 function getLocaleDir(locale: AppLocale): 'rtl' | 'ltr' {
-  return locale === 'ar' ? 'rtl' : 'ltr';
+  return locale === 'ar' || locale === 'ur' ? 'rtl' : 'ltr';
 }
 
 export default function PrivacyPolicyPage() {
@@ -16,8 +16,17 @@ export default function PrivacyPolicyPage() {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem('mishkah_app_locale');
-      if (saved === 'fr' || saved === 'en' || saved === 'ar') {
+      if (
+        saved === 'fr' ||
+        saved === 'en' ||
+        saved === 'ar' ||
+        saved === 'tr' ||
+        saved === 'id' ||
+        saved === 'ur'
+      ) {
         setLocale(saved);
+        document.documentElement.lang = saved;
+        document.documentElement.dir = getLocaleDir(saved);
       }
     } catch {
       // Ignore storage access restriction
@@ -26,12 +35,12 @@ export default function PrivacyPolicyPage() {
 
   const handleSelectLocale = (next: AppLocale) => {
     setLocale(next);
+    document.documentElement.lang = next;
+    document.documentElement.dir = getLocaleDir(next);
     try {
       window.localStorage.setItem('mishkah_app_locale', next);
-      document.documentElement.lang = next;
-      document.documentElement.dir = getLocaleDir(next);
     } catch {
-      // Ignore
+      // Ignore storage restriction in private browsing
     }
   };
 
@@ -42,7 +51,7 @@ export default function PrivacyPolicyPage() {
   return (
     <main
       dir={dir}
-      className="min-h-[100dvh] bg-gradient-to-b from-[#060913] via-[#0a1124] to-[#060811] text-white px-4 py-8 sm:py-12"
+      className="min-h-[100dvh] safe-area-shell bg-gradient-to-b from-[#060913] via-[#0a1124] to-[#060811] text-white px-4 py-8 sm:py-12"
     >
       <div className="max-w-3xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

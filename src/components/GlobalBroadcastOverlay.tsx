@@ -117,10 +117,30 @@ export function GlobalBroadcastOverlay({
 
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
   const [sessionDismissed, setSessionDismissed] = useState(false);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const currentId = config.broadcastId || 'default-broadcast';
 
   useEffect(() => {
     setSessionDismissed(false);
-  }, [sessionResetKey, config.broadcastId, config.updatedAt]);
+    if (sessionResetKey > 0 && !previewMode && typeof window !== 'undefined') {
+      setDismissedIds((prev) => {
+        if (!prev.includes(currentId)) return prev;
+        const next = prev.filter((id) => id !== currentId);
+        try {
+          window.localStorage.setItem(DISMISSED_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    }
+  }, [sessionResetKey, currentId, config.updatedAt, previewMode]);
+
+  useEffect(() => {
+    if (previewMode || (!config.broadcastStartAt && !config.broadcastExpiresAt)) return;
+    const id = window.setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, [previewMode, config.broadcastStartAt, config.broadcastExpiresAt]);
 
   useEffect(() => {
     if (previewMode || typeof window === 'undefined') return;
@@ -135,7 +155,6 @@ export function GlobalBroadcastOverlay({
     }
   }, [previewMode]);
 
-  const currentId = config.broadcastId || 'default-broadcast';
   const isAlreadyDismissed = !previewMode && (sessionDismissed || dismissedIds.includes(currentId));
 
   const isVisibleByPolicy =
@@ -148,6 +167,7 @@ export function GlobalBroadcastOverlay({
         isAnonymous,
         platform,
         locale: (locale as TargetLocale) || 'ar',
+        now: nowTick,
       }));
 
   if (!isVisibleByPolicy) return null;
@@ -165,16 +185,17 @@ export function GlobalBroadcastOverlay({
       : config.broadcastBodyEn || config.broadcastBody;
 
   const ctaLabel = isAr
-    ? config.broadcastCtaLabelAr
+    ? config.broadcastCtaLabelAr || config.broadcastCtaLabelEn
     : isFr
-      ? config.broadcastCtaLabelFr || config.broadcastCtaLabelEn
-      : config.broadcastCtaLabelEn;
+      ? config.broadcastCtaLabelFr || config.broadcastCtaLabelEn || config.broadcastCtaLabelAr
+      : config.broadcastCtaLabelEn || config.broadcastCtaLabelAr;
 
   if (!title && !body) return null;
 
   const sevStyle = SEVERITY_STYLES[config.broadcastSeverity || 'info'] || SEVERITY_STYLES.info;
   const styleMode = config.broadcastStyle || 'floating_banner';
-  const canDismiss = config.broadcastDismissible !== false;
+  // Never allow modal_card to lock the user permanently without a dismiss or acknowledge action
+  const canDismiss = config.broadcastDismissible !== false || (styleMode === 'modal_card' && !config.broadcastRequireAcknowledge);
 
   const handleDismiss = () => {
     if (previewMode) return;
@@ -214,7 +235,7 @@ export function GlobalBroadcastOverlay({
 
   const cardContent = (
     <div
-      className={`pointer-events-auto w-full backdrop-blur-2xl border shadow-2xl ${sevStyle.container} ${
+      className={`relative pointer-events-auto w-full backdrop-blur-2xl border shadow-2xl ${sevStyle.container} ${
         styleMode === 'modal_card'
           ? 'max-w-md rounded-3xl p-5 space-y-4'
           : styleMode === 'top_ticker'
@@ -312,7 +333,11 @@ export function GlobalBroadcastOverlay({
           <button
             type="button"
             onClick={handleDismiss}
-            className="p-1 rounded-full hover:bg-white/10 transition shrink-0"
+            className={
+              styleMode === 'modal_card'
+                ? 'absolute top-3 end-3 p-1.5 rounded-full bg-white/10 hover:bg-white/20 transition'
+                : 'p-1 rounded-full hover:bg-white/10 transition shrink-0'
+            }
             aria-label={L('إغلاق', 'Fermer', 'Dismiss')}
           >
             <X className="w-3.5 h-3.5" />
@@ -328,7 +353,7 @@ export function GlobalBroadcastOverlay({
 
   if (styleMode === 'modal_card') {
     return (
-      <div className="fixed inset-0 z-[75] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
         {cardContent}
       </div>
     );
@@ -336,7 +361,7 @@ export function GlobalBroadcastOverlay({
 
   if (styleMode === 'bottom_toast') {
     return (
-      <div className="fixed bottom-24 inset-x-0 z-[72] flex justify-center px-3 pointer-events-none">
+      <div className="fixed bottom-24 inset-x-0 z-[80] flex justify-center px-3 pointer-events-none">
         {cardContent}
       </div>
     );
@@ -344,7 +369,7 @@ export function GlobalBroadcastOverlay({
 
   if (styleMode === 'top_ticker') {
     return (
-      <div className="fixed top-2 inset-x-0 z-[72] flex justify-center sm:px-3 pointer-events-none">
+      <div className="fixed top-2 inset-x-0 z-[80] flex justify-center sm:px-3 pointer-events-none">
         {cardContent}
       </div>
     );
@@ -352,7 +377,7 @@ export function GlobalBroadcastOverlay({
 
   // Default: floating_banner
   return (
-    <div className="fixed top-16 inset-x-0 z-[72] flex justify-center px-3 pointer-events-none">
+    <div className="fixed top-16 inset-x-0 z-[80] flex justify-center px-3 pointer-events-none">
       {cardContent}
     </div>
   );

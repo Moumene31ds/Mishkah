@@ -407,7 +407,7 @@ const MAINTENANCE_TEMPLATES: MaintenanceTemplateItem[] = [
     descAr: 'يُمهل المستخدمين 15 دقيقة لإنهاء قراءتهم قبل بدء الصيانة تلقائياً.',
     descFr: 'Avertit les utilisateurs 15 min avant le début automatique.',
     descEn: 'Gives users a 15-minute warning before automatic maintenance.',
-    enable: true,
+    enable: false,
     modeType: 'graceful_countdown',
     theme: 'indigo_cosmic',
     icon: 'clock',
@@ -918,11 +918,11 @@ export const AdminSiteControlStudio = React.memo(function AdminSiteControlStudio
                   >
                     <option value="auto">{L('تلقائي حسب الوقت', 'Auto (Circadien)', 'Auto (Circadian)')}</option>
                     <option value="fajr">{L('الفجر (Fajr)', 'Fajr', 'Fajr Dawn')}</option>
-                    <option value="sunrise">{L('الشروق (Sunrise)', 'Lever', 'Sunrise')}</option>
                     <option value="dhuhr">{L('الظهر (Dhuhr)', 'Dhuhr', 'Dhuhr Noon')}</option>
                     <option value="asr">{L('العصر (Asr)', 'Asr', 'Asr Golden')}</option>
                     <option value="maghrib">{L('المغرب (Maghrib)', 'Maghrib', 'Maghrib Dusk')}</option>
                     <option value="isha">{L('العشاء / ليل (Isha)', 'Isha (Nuit)', 'Isha Cosmos')}</option>
+                    <option value="tahajjud">{L('التهجد (Tahajjud)', 'Tahajjud', 'Tahajjud')}</option>
                   </select>
                 </label>
 

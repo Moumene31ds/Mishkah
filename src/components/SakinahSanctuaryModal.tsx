@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useReducer, useState } from 'react';
 import {
   Flame,
   Headphones,
@@ -39,11 +39,13 @@ const BREATHING_PATTERNS: Record<
   BreathingPatternId,
   {
     ar: string;
+    fr: string;
     en: string;
     steps: Array<{
       phase: 'inhale' | 'hold' | 'exhale' | 'rest';
       sec: number;
       labelAr: string;
+      labelFr: string;
       labelEn: string;
       dhikr: string;
     }>;
@@ -51,32 +53,77 @@ const BREATHING_PATTERNS: Record<
 > = {
   calm478: {
     ar: 'تنفس السكينة (4-7-8)',
+    fr: 'Sérénité Sakinah (4-7-8)',
     en: 'Sakinah Calm (4-7-8)',
     steps: [
-      { phase: 'inhale', sec: 4, labelAr: 'شهيق عميق', labelEn: 'Inhale deeply', dhikr: 'سُبْحَانَ اللَّهِ' },
-      { phase: 'hold', sec: 7, labelAr: 'ثبات وخشوع', labelEn: 'Hold gently', dhikr: 'الْحَمْدُ لِلَّهِ' },
-      { phase: 'exhale', sec: 8, labelAr: 'زفير مطمئن', labelEn: 'Exhale slowly', dhikr: 'لَا إِلَهَ إِلَّا اللَّهُ' },
+      { phase: 'inhale', sec: 4, labelAr: 'شهيق عميق', labelFr: 'Inspirez profondément', labelEn: 'Inhale deeply', dhikr: 'سُبْحَانَ اللَّهِ' },
+      { phase: 'hold', sec: 7, labelAr: 'ثبات وخشوع', labelFr: 'Retenez doucement', labelEn: 'Hold gently', dhikr: 'الْحَمْدُ لِلَّهِ' },
+      { phase: 'exhale', sec: 8, labelAr: 'زفير مطمئن', labelFr: 'Expirez lentement', labelEn: 'Exhale slowly', dhikr: 'لَا إِلَهَ إِلَّا اللَّهُ' },
     ],
   },
   box4444: {
     ar: 'تنفس التوازن (4-4-4-4)',
+    fr: 'Respiration Carrée (4-4-4-4)',
     en: 'Balanced Box (4-4-4-4)',
     steps: [
-      { phase: 'inhale', sec: 4, labelAr: 'شهيق', labelEn: 'Inhale', dhikr: 'سُبْحَانَ اللَّهِ' },
-      { phase: 'hold', sec: 4, labelAr: 'حبس لطيف', labelEn: 'Hold', dhikr: 'الْحَمْدُ لِلَّهِ' },
-      { phase: 'exhale', sec: 4, labelAr: 'زفير', labelEn: 'Exhale', dhikr: 'اللَّهُ أَكْبَرُ' },
-      { phase: 'rest', sec: 4, labelAr: 'سكون', labelEn: 'Rest', dhikr: 'أَسْتَغْفِرُ اللَّهَ' },
+      { phase: 'inhale', sec: 4, labelAr: 'شهيق', labelFr: 'Inspirez', labelEn: 'Inhale', dhikr: 'سُبْحَانَ اللَّهِ' },
+      { phase: 'hold', sec: 4, labelAr: 'حبس لطيف', labelFr: 'Retenez', labelEn: 'Hold', dhikr: 'الْحَمْدُ لِلَّهِ' },
+      { phase: 'exhale', sec: 4, labelAr: 'زفير', labelFr: 'Expirez', labelEn: 'Exhale', dhikr: 'اللَّهُ أَكْبَرُ' },
+      { phase: 'rest', sec: 4, labelAr: 'سكون', labelFr: 'Repos', labelEn: 'Rest', dhikr: 'أَسْتَغْفِرُ اللَّهَ' },
     ],
   },
   dhikr55: {
     ar: 'انسياب الذكر (5-5)',
+    fr: 'Flux du Dhikr (5-5)',
     en: 'Dhikr Flow (5-5)',
     steps: [
-      { phase: 'inhale', sec: 5, labelAr: 'شهيق هادئ', labelEn: 'Gentle Inhale', dhikr: 'لَا حَوْلَ وَلَا قُوَّةَ' },
-      { phase: 'exhale', sec: 5, labelAr: 'زفير مطمئن', labelEn: 'Peaceful Exhale', dhikr: 'إِلَّا بِاللَّهِ الْعَلِيِّ الْعَظِيمِ' },
+      { phase: 'inhale', sec: 5, labelAr: 'شهيق هادئ', labelFr: 'Inspiration douce', labelEn: 'Gentle Inhale', dhikr: 'لَا حَوْلَ وَلَا قُوَّةَ' },
+      { phase: 'exhale', sec: 5, labelAr: 'زفير مطمئن', labelFr: 'Expiration apaisée', labelEn: 'Peaceful Exhale', dhikr: 'إِلَّا بِاللَّهِ الْعَلِيِّ الْعَظِيمِ' },
     ],
   },
 };
+
+interface BreathingState {
+  patternId: BreathingPatternId;
+  active: boolean;
+  stepIdx: number;
+  stepElapsed: number;
+  cycles: number;
+}
+
+type BreathingAction =
+  | { type: 'tick' }
+  | { type: 'toggle' }
+  | { type: 'pause' }
+  | { type: 'setPattern'; patternId: BreathingPatternId }
+  | { type: 'reset' };
+
+function breathingReducer(state: BreathingState, action: BreathingAction): BreathingState {
+  switch (action.type) {
+    case 'toggle':
+      return { ...state, active: !state.active };
+    case 'pause':
+      return state.active ? { ...state, active: false } : state;
+    case 'setPattern':
+      return { ...state, patternId: action.patternId, stepIdx: 0, stepElapsed: 0 };
+    case 'reset':
+      return { ...state, active: false, stepIdx: 0, stepElapsed: 0, cycles: 0 };
+    case 'tick': {
+      const steps = BREATHING_PATTERNS[state.patternId].steps;
+      const cur = steps[state.stepIdx] || steps[0];
+      if (state.stepElapsed + 1 >= cur.sec) {
+        const nextIdx = (state.stepIdx + 1) % steps.length;
+        return {
+          ...state,
+          stepIdx: nextIdx,
+          stepElapsed: 0,
+          cycles: nextIdx === 0 ? state.cycles + 1 : state.cycles,
+        };
+      }
+      return { ...state, stepElapsed: state.stepElapsed + 1 };
+    }
+  }
+}
 
 export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
   open,
@@ -94,12 +141,14 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
   const [tab, setTab] = useState<SakinahTab>(initialTab);
   const [audioState, setAudioState] = useState(() => sakinahAudioEngine.getState());
 
-  // Breathing state
-  const [patternId, setPatternId] = useState<BreathingPatternId>('calm478');
-  const [breathActive, setBreathActive] = useState(false);
-  const [stepIdx, setStepIdx] = useState(0);
-  const [stepElapsed, setStepElapsed] = useState(0);
-  const [breathCycles, setBreathCycles] = useState(0);
+  // Breathing state (pure useReducer — React 19 StrictMode safe)
+  const [breath, dispatchBreath] = useReducer(breathingReducer, {
+    patternId: 'calm478' as BreathingPatternId,
+    active: false,
+    stepIdx: 0,
+    stepElapsed: 0,
+    cycles: 0,
+  });
 
   // Khushu sanctuary state
   const [khushuMinutes, setKhushuMinutes] = useState(15);
@@ -109,7 +158,12 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
   const [verseIdx, setVerseIdx] = useState(0);
 
   useEffect(() => {
-    if (open) setTab(initialTab);
+    if (open) {
+      setTab(initialTab);
+    } else {
+      dispatchBreath({ type: 'pause' });
+      setKhushuRunning(false);
+    }
   }, [open, initialTab]);
 
   useEffect(() => {
@@ -122,47 +176,37 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
   }, [open, onClose]);
 
   useEffect(() => {
+    if (!open) return;
+    setAudioState(sakinahAudioEngine.getState());
     return sakinahAudioEngine.subscribe(() => {
       setAudioState(sakinahAudioEngine.getState());
     });
-  }, []);
+  }, [open]);
 
-  // Breathing ticker
+  // Breathing ticker (dispatches pure action — zero nested setState)
   useEffect(() => {
-    if (!open || !breathActive) return;
-    const steps = BREATHING_PATTERNS[patternId].steps;
+    if (!open || !breath.active) return;
     const timer = setInterval(() => {
-      setStepElapsed((prev) => {
-        const currentStep = steps[stepIdx] || steps[0];
-        if (prev + 1 >= currentStep.sec) {
-          setStepIdx((prevIdx) => {
-            const nextIdx = (prevIdx + 1) % steps.length;
-            if (nextIdx === 0) setBreathCycles((c) => c + 1);
-            return nextIdx;
-          });
-          return 0;
-        }
-        return prev + 1;
-      });
+      dispatchBreath({ type: 'tick' });
     }, 1000);
     return () => clearInterval(timer);
-  }, [open, breathActive, patternId, stepIdx]);
+  }, [open, breath.active]);
 
   // Khushu timer ticker
   useEffect(() => {
     if (!open || !khushuRunning) return;
     const timer = setInterval(() => {
-      setKhushuRemainingSec((prev) => {
-        if (prev <= 1) {
-          setKhushuRunning(false);
-          audioEngine.playSoftUiTap(false);
-          return 0;
-        }
-        return prev - 1;
-      });
+      setKhushuRemainingSec((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(timer);
   }, [open, khushuRunning]);
+
+  useEffect(() => {
+    if (khushuRunning && khushuRemainingSec === 0) {
+      setKhushuRunning(false);
+      audioEngine.playSessionChime();
+    }
+  }, [khushuRunning, khushuRemainingSec]);
 
   // Rotate verse softly every 14 seconds in khushu mode
   useEffect(() => {
@@ -175,11 +219,11 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
 
   if (!open) return null;
 
-  const currentPattern = BREATHING_PATTERNS[patternId];
-  const currentStep = currentPattern.steps[stepIdx] || currentPattern.steps[0];
-  const stepRemaining = Math.max(1, currentStep.sec - stepElapsed);
+  const currentPattern = BREATHING_PATTERNS[breath.patternId];
+  const currentStep = currentPattern.steps[breath.stepIdx] || currentPattern.steps[0];
+  const stepRemaining = Math.max(1, currentStep.sec - breath.stepElapsed);
   const orbScale =
-    !breathActive
+    !breath.active
       ? 1
       : currentStep.phase === 'inhale'
         ? 1.28
@@ -198,7 +242,8 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
       dir={dir}
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[10010] flex items-end sm:items-center justify-center mishkah-modal-backdrop safe-modal-inset p-0 sm:p-4"
+      aria-label={L('مختبر السكينة والخشوع', 'Studio Sakinah & Khushu', 'Sakinah & Khushu Sanctuary')}
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center mishkah-modal-backdrop safe-modal-inset p-0 sm:p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -277,6 +322,11 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
                   <button
                     type="button"
                     onClick={() => sakinahAudioEngine.togglePlay()}
+                    aria-label={
+                      audioState.playing
+                        ? L('إيقاف مؤقت', 'Pause', 'Pause')
+                        : L('تشغيل', 'Lire', 'Play')
+                    }
                     className={`w-12 h-12 rounded-2xl flex items-center justify-center transition shadow-lg ${
                       audioState.playing
                         ? 'bg-emerald-400 text-slate-950'
@@ -379,6 +429,7 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
                         min={0}
                         max={100}
                         value={pct}
+                        aria-label={L(ch.ar, ch.fr, ch.en)}
                         onChange={(e) =>
                           sakinahAudioEngine.setChannelLevel(
                             ch.id,
@@ -403,6 +454,7 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
                   min={0}
                   max={100}
                   value={Math.round(audioState.masterVolume * 100)}
+                  aria-label={L('الصوت العام', 'Volume général', 'Master Volume')}
                   onChange={(e) =>
                     sakinahAudioEngine.setMasterVolume(Number(e.target.value) / 100)
                   }
@@ -423,18 +475,18 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
                   <button
                     key={pid}
                     type="button"
-                    onClick={() => {
-                      setPatternId(pid);
-                      setStepIdx(0);
-                      setStepElapsed(0);
-                    }}
+                    onClick={() => dispatchBreath({ type: 'setPattern', patternId: pid })}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
-                      patternId === pid
+                      breath.patternId === pid
                         ? 'bg-cyan-500/25 border-cyan-300/50 text-cyan-100'
                         : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10'
                     }`}
                   >
-                    {isAr ? BREATHING_PATTERNS[pid].ar : BREATHING_PATTERNS[pid].en}
+                    {L(
+                      BREATHING_PATTERNS[pid].ar,
+                      BREATHING_PATTERNS[pid].fr,
+                      BREATHING_PATTERNS[pid].en
+                    )}
                   </button>
                 ))}
               </div>
@@ -449,14 +501,12 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
                   className="relative w-40 h-40 rounded-full border-2 border-emerald-300/50 bg-gradient-to-br from-emerald-500/25 to-cyan-600/25 backdrop-blur-xl flex flex-col items-center justify-center shadow-[0_0_50px_rgba(16,185,129,0.3)] transition-transform duration-1000 ease-in-out"
                   style={{ transform: `scale(${orbScale})` }}
                 >
-                  <div className="text-2xl font-bold font-mono text-emerald-100">
-                    {breathActive ? stepRemaining : '•'}
+                  <div dir="ltr" className="text-2xl font-bold font-mono tabular-nums text-emerald-100">
+                    {breath.active ? stepRemaining : '•'}
                   </div>
                   <div className="text-xs font-semibold text-white/90 mt-1">
-                    {breathActive
-                      ? isAr
-                        ? currentStep.labelAr
-                        : currentStep.labelEn
+                    {breath.active
+                      ? L(currentStep.labelAr, currentStep.labelFr, currentStep.labelEn)
                       : L('جاهز للسكينة', 'Prêt', 'Ready')}
                   </div>
                 </div>
@@ -469,9 +519,9 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
                 </div>
                 <div className="text-xs text-white/60 mt-1">
                   {L(
-                    `دورات السكينة المكتملة: ${breathCycles}`,
-                    `Cycles complétés : ${breathCycles}`,
-                    `Completed cycles: ${breathCycles}`
+                    `دورات السكينة المكتملة: ${breath.cycles}`,
+                    `Cycles complétés : ${breath.cycles}`,
+                    `Completed cycles: ${breath.cycles}`
                   )}
                 </div>
               </div>
@@ -481,25 +531,20 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
                   type="button"
                   onClick={() => {
                     audioEngine.playSoftUiTap(false);
-                    setBreathActive((v) => !v);
+                    dispatchBreath({ type: 'toggle' });
                   }}
                   className="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-bold text-sm shadow-lg hover:brightness-110 transition flex items-center gap-2"
                 >
-                  {breathActive ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                  {breathActive
+                  {breath.active ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                  {breath.active
                     ? L('إيقاف مؤقت', 'Pause', 'Pause')
                     : L('ابدأ جلسة التنفس الإيماني', 'Commencer', 'Start Breathing Session')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setBreathActive(false);
-                    setStepIdx(0);
-                    setStepElapsed(0);
-                    setBreathCycles(0);
-                  }}
+                  onClick={() => dispatchBreath({ type: 'reset' })}
                   className="p-3 rounded-2xl bg-white/10 hover:bg-white/20 transition"
-                  aria-label="Reset"
+                  aria-label={L('إعادة ضبط', 'Réinitialiser', 'Reset')}
                 >
                   <RotateCcw className="w-4 h-4" />
                 </button>
@@ -542,14 +587,19 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
                   ))}
                 </div>
 
-                <div className="text-5xl font-bold font-mono tracking-wider text-white">
+                <div dir="ltr" className="text-5xl font-bold font-mono tabular-nums tracking-wider text-white">
                   {formatMMSS(khushuRemainingSec)}
                 </div>
 
                 <div className="flex justify-center gap-3">
                   <button
                     type="button"
-                    onClick={() => setKhushuRunning((r) => !r)}
+                    onClick={() => {
+                      if (!khushuRunning && khushuRemainingSec <= 0) {
+                        setKhushuRemainingSec(khushuMinutes * 60);
+                      }
+                      setKhushuRunning((r) => !r);
+                    }}
                     className="px-6 py-2.5 rounded-2xl bg-amber-400 text-slate-950 font-bold text-sm flex items-center gap-2 shadow-lg"
                   >
                     {khushuRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
@@ -559,6 +609,7 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
                   </button>
                   <button
                     type="button"
+                    aria-label={L('إعادة ضبط', 'Réinitialiser', 'Reset')}
                     onClick={() => {
                       setKhushuRunning(false);
                       setKhushuRemainingSec(khushuMinutes * 60);

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Scoped strictly to app-private cache & pictures directories used for Share artwork, encrypted backups & camera picker -->
-    <cache-path name="mishkah_share_cache" path="." />
+    <!-- Scoped strictly to app-private cache subdirs & pictures directory used for APK updates, backups, shared artwork & camera picker -->
+    <cache-path name="mishkah_updates_cache" path="updates/" />
+    <cache-path name="mishkah_backups_cache" path="backups/" />
+    <cache-path name="mishkah_shared_cards_cache" path="shared_cards/" />
     <external-files-path name="mishkah_pictures" path="Pictures" />
-    <files-path name="mishkah_files" path="." />
 </paths>

@@ -10,9 +10,11 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
+import { isCapacitorNative } from '@/lib/nativeBridge';
 import {
   getFirebaseClients,
   isFirebaseConfigured,
@@ -101,7 +103,7 @@ export interface SiteControlConfig {
 
   // Visual Atmosphere & Glass Engine Override
   forceGlassMode: 'auto' | 'clear' | 'tinted';
-  forceThemePhase: 'auto' | 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
+  forceThemePhase: 'auto' | 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha' | 'tahajjud';
   accentColorOverride: '' | 'gold' | 'emerald' | 'sky' | 'violet' | 'rose';
   enableLiquidAnimations: boolean;
 
@@ -553,7 +555,17 @@ export async function setAdminElevationPin(pin: string): Promise<void> {
   await setSetting(ADMIN_PIN_KEY, record);
 }
 
-export async function clearAdminElevationPin(): Promise<void> {
+export async function clearAdminElevationPin(currentPin?: string): Promise<{ ok: boolean; error?: string }> {
+  const existing = await getSetting<AdminVaultPinRecord | null>(ADMIN_PIN_KEY, null);
+  if (existing && existing.enabled) {
+    if (!currentPin) {
+      return { ok: false, error: 'CURRENT_PIN_REQUIRED' };
+    }
+    const verified = await verifyAdminElevationPin(currentPin);
+    if (!verified.ok) {
+      return { ok: false, error: verified.lockoutUntilMs ? 'LOCKED_OUT' : 'INVALID_CURRENT_PIN' };
+    }
+  }
   await setSetting(ADMIN_PIN_KEY, {
     enabled: false,
     saltB64: '',
@@ -562,6 +574,7 @@ export async function clearAdminElevationPin(): Promise<void> {
     lockoutUntilMs: 0,
     updatedAt: Date.now(),
   });
+  return { ok: true };
 }
 
 export async function verifyAdminElevationPin(
@@ -597,8 +610,11 @@ export async function verifyAdminElevationPin(
   };
 }
 
-export function resolveAdminApiUrl(path: string): string {
+export function resolveAdminApiUrl(path: string): string | null {
   const base = (process.env.NEXT_PUBLIC_API_BASE_URL || '').trim().replace(/\/+$/, '');
+  if (isCapacitorNative()) {
+    return base ? `${base}${path.startsWith('/') ? path : `/${path}`}` : null;
+  }
   if (!base) return path;
   return `${base}${path.startsWith('/') ? path : `/${path}`}`;
 }
@@ -794,20 +810,23 @@ export async function verifyAdminAccess(
   }
 
   const session = await ensureAdminFirebaseSession(Boolean(options?.forceRefreshToken));
-  const email = session.ok ? session.email : normalizeEmail(user.email);
-  if (!user.emailVerified && !session.emailVerified) {
-    return denied('Verified Google email required.', {
+  // Never trust localStorage cached user.email / user.emailVerified without a live Firebase Auth session
+  if (!session.ok || !session.emailVerified || !session.email) {
+    return denied(session.message || 'Active verified Firebase Google session required.', {
       hasFirebaseSession: session.ok,
-      needsReauth: !session.ok,
+      needsReauth: true,
     });
   }
 
+  const email = session.email;
   const isRoot = isRootAdminEmail(email);
 
   // 1. Try cryptographic server-side RS256 verification
-  if (session.ok && session.token) {
+  const verifyUrl = resolveAdminApiUrl('/api/admin/verify');
+  let serverReachable = false;
+  if (verifyUrl && session.token) {
     try {
-      const res = await fetch(resolveAdminApiUrl('/api/admin/verify'), {
+      const res = await fetch(verifyUrl, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${session.token}`,
@@ -815,6 +834,7 @@ export async function verifyAdminAccess(
         },
         cache: 'no-store',
       });
+      serverReachable = true;
       if (res.ok) {
         const data = (await res.json()) as {
           authorized: boolean;
@@ -844,19 +864,24 @@ export async function verifyAdminAccess(
             tokenExp: data.admin.exp ?? session.expSec,
           };
         }
-      } else if (res.status === 403 || res.status === 401) {
-        return denied('Server rejected administrative authorization.', {
-          hasFirebaseSession: session.ok,
-          tokenEmail: session.tokenEmail,
-        });
+      } else if (res.status === 403 || res.status === 401 || res.status === 429 || res.status >= 500) {
+        return denied(
+          res.status === 429
+            ? 'Rate limited by admin verification server.'
+            : 'Server rejected administrative authorization.',
+          {
+            hasFirebaseSession: true,
+            tokenEmail: session.tokenEmail,
+          }
+        );
       }
     } catch {
-      // Offline or Capacitor static build without remote API: fall through to Firestore/claims check
+      // Offline or Capacitor static build without reachable remote API: fall through to live Firebase claims/Firestore check
     }
   }
 
-  // 2. Fallback for offline/Capacitor mode or active Firebase session: Root email or Firestore admin_roles/{email}
-  if (isRoot) {
+  // 2. Offline / Capacitor fallback ONLY when verification API is unavailable/unreachable AND live Firebase token is verified
+  if (!serverReachable && isRoot) {
     return {
       isAdmin: true,
       isRoot: true,
@@ -870,19 +895,18 @@ export async function verifyAdminAccess(
       },
       serverVerified: false,
       verificationMethod: 'FIREBASE_CLAIMS_ONLY',
-      hasFirebaseSession: session.ok,
-      needsReauth: !session.ok,
-      tokenEmail: session.tokenEmail || undefined,
+      hasFirebaseSession: true,
+      needsReauth: false,
+      tokenEmail: session.tokenEmail,
       signInProvider: session.signInProvider,
-      firebaseUid: session.uid || undefined,
+      firebaseUid: session.uid,
       authTime: session.authTimeSec,
       tokenExp: session.expSec,
-      reason: session.ok ? undefined : session.message,
     };
   }
 
   const clients = getFirebaseClients();
-  if (clients && isFirebaseConfigured() && session.ok) {
+  if (!serverReachable && clients && isFirebaseConfigured()) {
     try {
       const snap = await getDoc(doc(clients.db, 'admin_roles', email));
       if (snap.exists()) {
@@ -912,22 +936,19 @@ export async function verifyAdminAccess(
     }
   }
 
-  return denied(
-    session.ok
-      ? 'Not authorized as Mishkah Admin.'
-      : session.message || 'Not authorized as Mishkah Admin.',
-    {
-      hasFirebaseSession: session.ok,
-      needsReauth: !session.ok,
-    }
-  );
+  return denied('Not authorized as Mishkah Admin.', {
+    hasFirebaseSession: true,
+    needsReauth: false,
+  });
 }
 
 export async function fetchServerAdminTelemetry(): Promise<ServerTelemetrySnapshot | null> {
+  const telemetryUrl = resolveAdminApiUrl('/api/admin/telemetry');
+  if (!telemetryUrl) return null;
   const token = await getFreshFirebaseIdToken(false);
   if (!token) return null;
   try {
-    const res = await fetch(resolveAdminApiUrl('/api/admin/telemetry'), {
+    const res = await fetch(telemetryUrl, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -1049,19 +1070,25 @@ export function evaluateMaintenanceState(
   const msUntilEnd = endAt && endAt > now ? endAt - now : null;
 
   const autoEnded = Boolean(
-    config.maintenanceAutoDisableAtEnd && endAt && now >= endAt
+    !config.maintenanceMode && config.maintenanceAutoDisableAtEnd && endAt && now >= endAt
   );
   const scheduledStarted = Boolean(startAt && now >= startAt && !autoEnded);
+  const isGracefulWaitingForStart = Boolean(
+    config.maintenanceModeType === 'graceful_countdown' &&
+      msUntilStart !== null &&
+      msUntilStart > 0
+  );
 
-  const rawActive = (config.maintenanceMode || scheduledStarted) && !autoEnded;
+  // If graceful_countdown is scheduled in the future, show pre-warning countdown instead of immediately hard-locking
+  const rawActive =
+    !isGracefulWaitingForStart &&
+    ((config.maintenanceMode && !autoEnded) || scheduledStarted);
   const isExempt = isAdminExempt || isWhitelistedEmail || isAnonExempt || !platformTargeted;
 
   const isPreWarning = Boolean(
     !rawActive &&
     !isExempt &&
-    config.maintenanceModeType === 'graceful_countdown' &&
-    msUntilStart !== null &&
-    msUntilStart > 0
+    isGracefulWaitingForStart
   );
 
   const effectiveActive = rawActive && !isExempt && !(config.maintenanceAllowOfflineBypass && ctx.offlineBypassAccepted);
@@ -1237,7 +1264,7 @@ export function sanitizeGlobalAdminConfigForFirestore(
     maintenanceTargetPlatforms: maintPlatforms.length > 0 ? maintPlatforms.slice(0, 5) : ['web', 'android', 'ios'],
     maintenanceShowCountdown: Boolean(norm.maintenanceShowCountdown),
     maintenanceShowRefreshButton: Boolean(norm.maintenanceShowRefreshButton),
-    maintenanceSupportUrl: cleanStr(norm.maintenanceSupportUrl, 500),
+    maintenanceSupportUrl: cleanStr(sanitizeExternalHttpUrl(norm.maintenanceSupportUrl), 500),
     maintenanceSupportLabelAr: cleanStr(norm.maintenanceSupportLabelAr, 120),
     maintenanceSupportLabelEn: cleanStr(norm.maintenanceSupportLabelEn, 120),
     maintenanceSupportLabelFr: cleanStr(norm.maintenanceSupportLabelFr, 120),
@@ -1247,7 +1274,7 @@ export function sanitizeGlobalAdminConfigForFirestore(
       norm.minVersionEnforceMode === 'soft_nudge' || norm.minVersionEnforceMode === 'hard_block'
         ? norm.minVersionEnforceMode
         : 'off',
-    minVersionUpdateUrl: cleanStr(norm.minVersionUpdateUrl, 500),
+    minVersionUpdateUrl: cleanStr(sanitizeExternalHttpUrl(norm.minVersionUpdateUrl), 500),
 
     broadcastEnabled: Boolean(norm.broadcastEnabled),
     broadcastId: cleanStr(norm.broadcastId || 'default-broadcast', 120),
@@ -1289,7 +1316,10 @@ export function sanitizeGlobalAdminConfigForFirestore(
       norm.broadcastCtaAction === 'external_url' || norm.broadcastCtaAction === 'open_sheet'
         ? norm.broadcastCtaAction
         : 'none',
-    broadcastCtaTarget: cleanStr(norm.broadcastCtaTarget, 500),
+    broadcastCtaTarget:
+      norm.broadcastCtaAction === 'external_url'
+        ? cleanStr(sanitizeExternalHttpUrl(norm.broadcastCtaTarget), 500)
+        : cleanStr(norm.broadcastCtaTarget, 500),
     broadcastStartAt: cleanNullableTs(norm.broadcastStartAt),
     broadcastExpiresAt: cleanNullableTs(norm.broadcastExpiresAt),
     broadcastDismissible: Boolean(norm.broadcastDismissible),
@@ -1325,11 +1355,11 @@ export function sanitizeGlobalAdminConfigForFirestore(
           : 'auto',
       forceThemePhase:
         norm.siteControl.forceThemePhase === 'fajr' ||
-        norm.siteControl.forceThemePhase === 'sunrise' ||
         norm.siteControl.forceThemePhase === 'dhuhr' ||
         norm.siteControl.forceThemePhase === 'asr' ||
         norm.siteControl.forceThemePhase === 'maghrib' ||
-        norm.siteControl.forceThemePhase === 'isha'
+        norm.siteControl.forceThemePhase === 'isha' ||
+        norm.siteControl.forceThemePhase === 'tahajjud'
           ? norm.siteControl.forceThemePhase
           : 'auto',
       accentColorOverride:
@@ -1476,18 +1506,28 @@ export async function saveBroadcastOnlyConfig(
       tokenEmail
     );
 
+  const runBroadcastTx = async (tokenEmail: string): Promise<GlobalAdminConfig> => {
+    const configRef = doc(clients.db, 'admin_config', 'global');
+    return runTransaction(clients.db, async (tx) => {
+      const snap = await tx.get(configRef);
+      const latest = snap.exists()
+        ? normalizeGlobalAdminConfig(snap.data() as Partial<GlobalAdminConfig>)
+        : DEFAULT_GLOBAL_ADMIN_CONFIG;
+      const payload = buildPayload(latest, tokenEmail);
+      tx.set(configRef, payload);
+      return payload;
+    });
+  };
+
   try {
-    const latest = await fetchGlobalAdminConfig();
     let payload: GlobalAdminConfig;
     try {
-      payload = buildPayload(latest, session.tokenEmail);
-      await setDoc(doc(clients.db, 'admin_config', 'global'), payload);
+      payload = await runBroadcastTx(session.tokenEmail);
     } catch (err) {
       if (isPermissionDeniedError(err)) {
         const refreshed = await ensureAdminFirebaseSession(true);
         if (!refreshed.ok) throw err;
-        payload = buildPayload(latest, refreshed.tokenEmail);
-        await setDoc(doc(clients.db, 'admin_config', 'global'), payload);
+        payload = await runBroadcastTx(refreshed.tokenEmail);
       } else {
         throw err;
       }
@@ -1562,12 +1602,13 @@ export async function appendAdminAuditLog(params: {
   severity: 'info' | 'warning' | 'critical';
 }): Promise<AdminAuditLogEntry> {
   const existing = await getSetting<AdminAuditLogEntry[]>(LOCAL_AUDIT_KEY, []);
-  let prevHash = existing.length > 0 ? existing[0].entryHash : '';
+  let prevHash = '';
 
   const clients = getFirebaseClients();
   const session = clients && isFirebaseConfigured() ? await ensureAdminFirebaseSession(false) : null;
 
-  if (!prevHash && clients && session?.ok) {
+  // Prefer remote Firestore chain head first so multi-admin / multi-device logs never fork permanently
+  if (clients && session?.ok) {
     try {
       const q = query(
         collection(clients.db, 'admin_audit_logs'),
@@ -1580,8 +1621,11 @@ export async function appendAdminAuditLog(params: {
         prevHash = latestRemote.entryHash || '';
       }
     } catch {
-      // Fallback to genesis hash
+      // Fall back to local chain head
     }
+  }
+  if (!prevHash && existing.length > 0) {
+    prevHash = existing[0].entryHash || '';
   }
   if (!prevHash) prevHash = GENESIS_HASH;
 
@@ -1644,7 +1688,7 @@ export async function verifyAdminAuditChain(
     }
   }
   return {
-    valid: brokenIds.length === 0,
+    valid: brokenIds.length === 0 && linkBreaks === 0,
     checked: chronological.length,
     brokenIds,
     linkBreaks,
@@ -1902,7 +1946,7 @@ export async function upsertDelegatedAdminRole(
     return { ok: false, error: 'Firebase is not configured.' };
   }
   const email = normalizeEmail(roleDoc.email);
-  if (!email || !email.includes('@')) {
+  if (!email || email.length < 5 || email.length > 160 || !/^[^@\s/]+@[^@\s/]+\.[^@\s/]{2,}$/.test(email)) {
     return { ok: false, error: 'Invalid email address.' };
   }
   if (email === ROOT_ADMIN_EMAIL) {
@@ -2011,6 +2055,15 @@ export async function deleteAdminMajlisRoom(
     return { ok: false, error: session.message || 'Firebase auth session is missing.' };
   }
   try {
+    // Delete participant subcollection docs in bounded batches before deleting room document
+    for (let i = 0; i < 10; i += 1) {
+      const pSnap = await getDocs(
+        query(collection(clients.db, 'majlis_rooms', cleanId, 'participants'), limit(50))
+      );
+      if (pSnap.empty) break;
+      await Promise.all(pSnap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+      if (pSnap.size < 50) break;
+    }
     await deleteDoc(doc(clients.db, 'majlis_rooms', cleanId));
     await appendAdminAuditLog({
       actor,
@@ -2204,7 +2257,19 @@ export async function saveAdminNote(
     updatedAt: now,
   };
   try {
-    await setDoc(doc(clients.db, 'admin_notes', id), payload);
+    const noteRef = doc(clients.db, 'admin_notes', id);
+    if (note.id) {
+      await updateDoc(noteRef, {
+        title: payload.title,
+        body: payload.body,
+        priority: payload.priority,
+        status: payload.status,
+        pinned: payload.pinned,
+        updatedAt: payload.updatedAt,
+      });
+    } else {
+      await setDoc(noteRef, payload);
+    }
     await appendAdminAuditLog({
       actor,
       action: note.id ? 'ADMIN_NOTE_UPDATED' : 'ADMIN_NOTE_CREATED',
@@ -2473,10 +2538,11 @@ export async function runAdminLatencyDiagnostics(): Promise<AdminLatencyDiagnost
   let firestoreOk = false;
 
   const token = await getFreshFirebaseIdToken(false);
-  if (token) {
+  const telemetryProbeUrl = resolveAdminApiUrl('/api/admin/telemetry');
+  if (token && telemetryProbeUrl) {
     const t0 = performance.now();
     try {
-      const res = await fetch(resolveAdminApiUrl('/api/admin/telemetry'), {
+      const res = await fetch(telemetryProbeUrl, {
         method: 'GET',
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
@@ -2658,8 +2724,8 @@ export function computeActivityTimeline(
 
 function escapeCsvCell(val: unknown): string {
   const raw = val === null || val === undefined ? '' : String(val);
-  // Neutralize CSV formula injection (=, +, -, @, tab, CR)
-  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  // Neutralize CSV formula injection (=, +, -, @, leading whitespace + formula, tab, CR, LF)
+  const safe = /^[\s]*[=+\-@]|^[\t\r\n]/.test(raw) ? `'${raw}` : raw;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
@@ -2679,7 +2745,7 @@ export function exportCsvSafe(
   a.href = url;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 export interface UpdateManifestChannelSnapshot {
@@ -2700,7 +2766,11 @@ export interface AdminUpdateManifestSnapshot {
 
 export async function fetchUpdateManifestSnapshot(): Promise<AdminUpdateManifestSnapshot> {
   try {
-    const res = await fetch('/update-manifest.json', { cache: 'no-store' });
+    const manifestUrl =
+      process.env.NEXT_PUBLIC_UPDATE_MANIFEST_URL?.trim() ||
+      resolveAdminApiUrl('/update-manifest.json') ||
+      '/update-manifest.json';
+    const res = await fetch(manifestUrl, { cache: 'no-store' });
     if (!res.ok) return { ok: false };
     const data = (await res.json()) as {
       generatedAt?: string;

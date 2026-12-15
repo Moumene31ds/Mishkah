@@ -13,51 +13,66 @@ interface BootPreloaderOverlayProps {
 
 function getStageLabel(stage: BootStageId, locale: string): string {
   const isFr = locale === 'fr';
-  const isEn = locale !== 'ar' && locale !== 'ur' && !isFr;
+  const isUr = locale === 'ur';
+  const isEn = locale !== 'ar' && !isUr && !isFr;
 
   switch (stage) {
     case 'init':
       return isFr
         ? 'Initialisation du moteur Mishkah…'
-        : isEn
-          ? 'Initializing Mishkah Engine…'
-          : 'جارٍ تشغيل محرّك مِشكاة…';
+        : isUr
+          ? 'مشکاۃ انجن شروع ہو رہا ہے…'
+          : isEn
+            ? 'Initializing Mishkah Engine…'
+            : 'جارٍ تشغيل محرّك مِشكاة…';
     case 'fonts':
       return isFr
         ? 'Préparation des polices et de l’interface…'
-        : isEn
-          ? 'Preparing typography & interface…'
-          : 'تجهيز الخطوط والواجهة…';
+        : isUr
+          ? 'فونٹس اور انٹرفیس تیار ہو رہا ہے…'
+          : isEn
+            ? 'Preparing typography & interface…'
+            : 'تجهيز الخطوط والواجهة…';
     case 'storage':
       return isFr
         ? 'Connexion au cache local et aux horaires…'
-        : isEn
-          ? 'Warming offline cache & prayer schedule…'
-          : 'تهيئة الذاكرة المحلية والمواقيت…';
+        : isUr
+          ? 'آف لائن ڈیٹا اور اوقاتِ نماز لوڈ ہو رہے ہیں…'
+          : isEn
+            ? 'Warming offline cache & prayer schedule…'
+            : 'تهيئة الذاكرة المحلية والمواقيت…';
     case 'quran':
       return isFr
         ? 'Indexation du Saint Coran (6 236 versets)…'
-        : isEn
-          ? 'Indexing Holy Quran (6,236 verses)…'
-          : 'فهرسة المصحف الشريف (6,236 آية)…';
+        : isUr
+          ? 'قرآن مجید کی فہرست سازی (6,236 آیات)…'
+          : isEn
+            ? 'Indexing Holy Quran (6,236 verses)…'
+            : 'فهرسة المصحف الشريف (6,236 آية)…';
     case 'modules':
       return isFr
         ? 'Préchargement des écrans essentiels…'
-        : isEn
-          ? 'Preloading core screens for 0ms navigation…'
-          : 'تحميل الشاشات الأساسية لتنقل فوري…';
+        : isUr
+          ? 'بنیادی اسکرینز لوڈ ہو رہی ہیں…'
+          : isEn
+            ? 'Preloading core screens for 0ms navigation…'
+            : 'تحميل الشاشات الأساسية لتنقل فوري…';
     case 'tafsir':
       return isFr
         ? 'Préparation du Tafsir Al-Muyassar…'
-        : isEn
-          ? 'Warming offline Tafsir Al-Muyassar…'
-          : 'تجهيز التفسير الميسّر محليًا…';
+        : isUr
+          ? 'تفسیر المیسر تیار ہو رہی ہے…'
+          : isEn
+            ? 'Warming offline Tafsir Al-Muyassar…'
+            : 'تجهيز التفسير الميسّر محليًا…';
     case 'ready':
       return isFr
         ? 'Prêt ! Bienvenue sur Mishkah'
-        : isEn
-          ? 'Ready! Welcome to Mishkah'
-          : 'جاهز للدخول الفوري';
+        : isUr
+          ? 'تیار ہے! مشکاۃ میں خوش آمدید'
+          : isEn
+            ? 'Ready! Welcome to Mishkah'
+            : 'جاهز للدخول الفوري';
   }
 }
 
@@ -76,7 +91,8 @@ export function BootPreloaderOverlay({
   }, []);
 
   const isFr = locale === 'fr';
-  const isEn = locale !== 'ar' && locale !== 'ur' && !isFr;
+  const isUr = locale === 'ur';
+  const isEn = locale !== 'ar' && !isUr && !isFr;
   const stageText = getStageLabel(snapshot.stage, locale);
   const pct = Math.max(0, Math.min(100, snapshot.progress));
 
@@ -86,7 +102,7 @@ export function BootPreloaderOverlay({
       role="status"
       aria-live="polite"
       aria-label={stageText}
-      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center px-6 transition-opacity duration-300 ease-out ${
+      className={`fixed inset-0 z-[140] safe-area-shell overflow-y-auto flex flex-col items-center justify-center px-6 transition-opacity duration-300 ease-out ${
         exiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
       style={{
@@ -113,10 +129,10 @@ export function BootPreloaderOverlay({
           />
         </div>
 
-        {/* Title */}
-        <h1 className="text-xl font-bold tracking-tight text-white mb-1">
-          {isFr || isEn ? 'Mishkah' : 'مِشكاة'}
-        </h1>
+        {/* Title (uses <p> instead of duplicate <h1>) */}
+        <p className="text-xl font-bold tracking-tight text-white mb-1">
+          {isUr ? 'مشکاۃ' : isFr || isEn ? 'Mishkah' : 'مِشكاة'}
+        </p>
         <p className="text-xs text-white/60 mb-6 min-h-[18px] transition-all">
           {stageText}
         </p>

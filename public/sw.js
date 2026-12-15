@@ -1,9 +1,9 @@
-/* Mishkah Offline-First Service Worker v7.0.3 (Smart Boot Preloader & Non-Blocking Quran Indexing) */
-const VERSION = 'mishkah-v7.0.3';
+/* Mishkah Offline-First Service Worker v7.1.0 (Resilient Media Cache & Smart Boot Preloader) */
+const VERSION = 'mishkah-v7.1.0';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
 const RUNTIME_QURAN = `quran-api-${VERSION}`;
-const RUNTIME_MEDIA = `media-${VERSION}`;
+const RUNTIME_MEDIA = 'mishkah-static-media-v1';
 const OFFLINE_QURAN_AUDIO_CACHE = 'mishkah-offline-quran-audio-v1';
 
 const MAX_STATIC_CACHE_ENTRIES = 120;
@@ -62,27 +62,42 @@ async function handleRangeAudioRequest(request, cachedResponse) {
   if (!rangeHeader) return cachedResponse;
 
   try {
-    const arrayBuffer = await cachedResponse.arrayBuffer();
-    const total = arrayBuffer.byteLength;
-    const match = /bytes=(\d+)-(\d*)/.exec(rangeHeader);
-    if (!match) return cachedResponse;
+    const blob = await cachedResponse.blob();
+    const total = blob.size;
+    if (total === 0) return cachedResponse;
 
-    const start = Number.parseInt(match[1], 10);
-    const end = match[2] ? Math.min(total - 1, Number.parseInt(match[2], 10)) : total - 1;
-    if (Number.isNaN(start) || start >= total || start > end) {
+    let start = 0;
+    let end = total - 1;
+    const suffixMatch = /bytes=-(\d+)/.exec(rangeHeader);
+    const stdMatch = /bytes=(\d+)-(\d*)/.exec(rangeHeader);
+    if (suffixMatch) {
+      const suffixLen = Number.parseInt(suffixMatch[1], 10);
+      if (!Number.isFinite(suffixLen) || suffixLen <= 0) {
+        return new Response('', { status: 416, headers: { 'Content-Range': `bytes */${total}` } });
+      }
+      start = Math.max(0, total - suffixLen);
+      end = total - 1;
+    } else if (stdMatch) {
+      start = Number.parseInt(stdMatch[1], 10);
+      end = stdMatch[2] ? Math.min(total - 1, Number.parseInt(stdMatch[2], 10)) : total - 1;
+    } else {
+      return cachedResponse;
+    }
+
+    if (Number.isNaN(start) || start < 0 || start >= total || start > end) {
       return new Response('', {
         status: 416,
         headers: { 'Content-Range': `bytes */${total}` },
       });
     }
 
-    const sliced = arrayBuffer.slice(start, end + 1);
+    const sliced = blob.slice(start, end + 1);
     return new Response(sliced, {
       status: 206,
       statusText: 'Partial Content',
       headers: {
         'Content-Type': cachedResponse.headers.get('Content-Type') || 'audio/mpeg',
-        'Content-Length': String(sliced.byteLength),
+        'Content-Length': String(sliced.size),
         'Content-Range': `bytes ${start}-${end}/${total}`,
         'Accept-Ranges': 'bytes',
       },
@@ -156,7 +171,13 @@ self.addEventListener('message', (event) => {
         .then((keys) =>
           Promise.all(
             keys.map((key) => {
-              if (key === OFFLINE_QURAN_AUDIO_CACHE) return Promise.resolve();
+              if (
+                key === PRECACHE_NAME ||
+                key === OFFLINE_QURAN_AUDIO_CACHE ||
+                key === RUNTIME_MEDIA
+              ) {
+                return Promise.resolve();
+              }
               return caches.delete(key);
             })
           )
@@ -199,18 +220,6 @@ self.addEventListener('activate', (event) => {
           }
         })
       )
-      .then(() =>
-        caches.open(RUNTIME_MEDIA).then((mediaCache) =>
-          Promise.allSettled(
-            OPTIONAL_ADHAN_ASSETS.map(async (url) => {
-              const hit = await mediaCache.match(url);
-              if (hit) return;
-              const res = await fetch(url).catch(() => null);
-              if (res && res.ok) await mediaCache.put(url, res);
-            })
-          )
-        )
-      )
   );
 });
 
@@ -222,6 +231,7 @@ self.addEventListener('fetch', (event) => {
 
   if (
     url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/ota/') ||
     url.pathname === '/update-manifest.json' ||
     url.pathname.startsWith('/__/auth/') ||
     url.hostname.includes('firestore.googleapis.com') ||
@@ -284,11 +294,16 @@ self.addEventListener('fetch', (event) => {
   ) {
     event.respondWith(
       (async () => {
-        const isCorsMedia = url.origin !== self.location.origin;
+        const isExternal = url.origin !== self.location.origin;
+        const isNonCorsAudioHost =
+          url.hostname.includes('archive.org') || url.hostname.includes('everyayah.com');
+        if (isNonCorsAudioHost) {
+          return fetch(request);
+        }
         const cleanReq = new Request(request.url, {
           method: 'GET',
-          mode: isCorsMedia ? 'cors' : 'same-origin',
-          credentials: isCorsMedia ? 'omit' : 'same-origin',
+          mode: isExternal ? 'cors' : 'same-origin',
+          credentials: isExternal ? 'omit' : 'same-origin',
         });
         const offlineQuranCache = await caches.open(OFFLINE_QURAN_AUDIO_CACHE);
         const precache = await caches.open(PRECACHE_NAME);
@@ -303,20 +318,11 @@ self.addEventListener('fetch', (event) => {
             : cached;
         }
         try {
-          // Fetch clean full 200 body when Range is present so Quran & Adhan MP3s cache cleanly for offline 206 playback
+          // Pass uncached Range requests directly to network to avoid buffering full files unnecessarily
           if (request.headers.has('range')) {
-            const fullRes = await fetch(cleanReq);
-            if (fullRes && fullRes.status === 200) {
-              event.waitUntil(
-                mediaCache
-                  .put(cleanReq, fullRes.clone())
-                  .then(() => trimCache(RUNTIME_MEDIA, MAX_MEDIA_CACHE_ENTRIES))
-                  .catch(() => {})
-              );
-              return handleRangeAudioRequest(request, fullRes);
-            }
+            return await fetch(request);
           }
-          const res = await fetch(isCorsMedia ? cleanReq : request);
+          const res = await fetch(isExternal ? cleanReq : request);
           if (res && res.status === 200) {
             event.waitUntil(
               mediaCache

@@ -94,8 +94,8 @@ export const SEERAH_TIMELINE: readonly SeerahMilestone[] = [
     titleFr: 'Al-Isra wal-Mi‘raj et l’institution de la Prière',
     titleEn: 'Al-Isra wal-Mi‘raj & the Gift of Prayer',
     locationAr: 'المسجد الحرام ← المسجد الأقصى ← السماوات العلا',
-    locationFr: 'La Mecque ← Jérusalem ← Cieux',
-    locationEn: 'Makkah ← Al-Aqsa ← Seven Heavens',
+    locationFr: 'La Mecque → Jérusalem → Cieux',
+    locationEn: 'Makkah → Al-Aqsa → Seven Heavens',
     summaryAr: 'تسلية ربانية كبرى بعد عام الحزن، وإمامة الأنبياء في المسجد الأقصى، وفرض الصلوات الخمس في السماء.',
     summaryFr: 'Consolation céleste après l’année du chagrin, lien sacré avec Al-Aqsa et don des cinq prières quotidiennes.',
     summaryEn: 'Divine consolation after the Year of Sorrow, uniting the prophetic legacy at Al-Aqsa and gifting the five daily prayers.',
@@ -227,6 +227,15 @@ export const SEERAH_TIMELINE: readonly SeerahMilestone[] = [
 ];
 
 export function getLocalizedSeerahItem(item: SeerahMilestone, locale: AppLocale) {
+  if (locale === 'ar' || locale === 'ur') {
+    return {
+      year: item.yearLabelAr,
+      title: item.titleAr,
+      location: item.locationAr,
+      summary: item.summaryAr,
+      lesson: item.lessonAr,
+    };
+  }
   if (locale === 'fr') {
     return {
       year: item.yearLabelFr,
@@ -236,20 +245,11 @@ export function getLocalizedSeerahItem(item: SeerahMilestone, locale: AppLocale)
       lesson: item.lessonFr,
     };
   }
-  if (locale === 'en') {
-    return {
-      year: item.yearLabelEn,
-      title: item.titleEn,
-      location: item.locationEn,
-      summary: item.summaryEn,
-      lesson: item.lessonEn,
-    };
-  }
   return {
-    year: item.yearLabelAr,
-    title: item.titleAr,
-    location: item.locationAr,
-    summary: item.summaryAr,
-    lesson: item.lessonAr,
+    year: item.yearLabelEn,
+    title: item.titleEn,
+    location: item.locationEn,
+    summary: item.summaryEn,
+    lesson: item.lessonEn,
   };
 }

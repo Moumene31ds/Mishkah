@@ -28,7 +28,7 @@ function resolvePostSalahChainStage(stepInHundred: number, locale: string) {
       stageIdx: 1,
       arabic: 'سُبْحَانَ اللَّهِ',
       translation: locale === 'fr' ? 'Gloire à Allah (Étape 1/4)' : 'Glory be to Allah (1/4)',
-      stageCurrent: stepInHundred + 1,
+      stageCurrent: stepInHundred,
       stageTarget: 33,
     };
   }
@@ -37,7 +37,7 @@ function resolvePostSalahChainStage(stepInHundred: number, locale: string) {
       stageIdx: 2,
       arabic: 'الْحَمْدُ لِلَّهِ',
       translation: locale === 'fr' ? 'Louange à Allah (Étape 2/4)' : 'All Praise to Allah (2/4)',
-      stageCurrent: stepInHundred - 33 + 1,
+      stageCurrent: stepInHundred - 33,
       stageTarget: 33,
     };
   }
@@ -46,7 +46,7 @@ function resolvePostSalahChainStage(stepInHundred: number, locale: string) {
       stageIdx: 3,
       arabic: 'اللَّهُ أَكْبَرُ',
       translation: locale === 'fr' ? 'Allah est le Plus Grand (Étape 3/4)' : 'Allah is Greatest (3/4)',
-      stageCurrent: stepInHundred - 66 + 1,
+      stageCurrent: stepInHundred - 66,
       stageTarget: 33,
     };
   }
@@ -54,7 +54,7 @@ function resolvePostSalahChainStage(stepInHundred: number, locale: string) {
     stageIdx: 4,
     arabic: 'لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ (ختم ١٠٠)',
     translation: locale === 'fr' ? 'Sceau des 100 — Unicité absolue (4/4)' : 'Seal of 100 — Tawhid (4/4)',
-    stageCurrent: 1,
+    stageCurrent: 0,
     stageTarget: 1,
   };
 }
@@ -102,22 +102,29 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
   const [chainStep, setChainStep] = useState(0);
   const [cssRipples, setCssRipples] = useState<number[]>([]);
   const [showFastingTimer, setShowFastingTimer] = useState(false);
-  const [tasbihSoundMode, setTasbihSoundMode] = useState<TasbihSoundMode>(() =>
-    audioEngine.getTasbihSoundMode()
-  );
+  // SSR-safe initial value to avoid React 19 hydration mismatches
+  const [tasbihSoundMode, setTasbihSoundMode] = useState<TasbihSoundMode>('olive_wood');
   const [soundModeNotice, setSoundModeNotice] = useState<string | null>(null);
   const soundNoticeTimerRef = useRef<number | null>(null);
+  const rippleSeqRef = useRef(0);
+  const rippleTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const lastAppliedSeqRef = useRef<number | null>(null);
 
   useEffect(() => {
+    const initialMode = audioEngine.getTasbihSoundMode();
+    setTasbihSoundMode((prev) => (prev === initialMode ? prev : initialMode));
     const unsub = audioEngine.subscribe(() => {
       const nextMode = audioEngine.getTasbihSoundMode();
       setTasbihSoundMode((prev) => (prev === nextMode ? prev : nextMode));
     });
+    const timers = rippleTimersRef.current;
     return () => {
       unsub();
       if (soundNoticeTimerRef.current !== null && typeof window !== 'undefined') {
         window.clearTimeout(soundNoticeTimerRef.current);
       }
+      timers.forEach((t) => globalThis.clearTimeout(t));
+      timers.clear();
     };
   }, []);
 
@@ -129,13 +136,14 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
 
   useEffect(() => {
     if (!externalPhraseSelection) return;
+    if (lastAppliedSeqRef.current === externalPhraseSelection.seq) return;
     const foundIdx = allPhrases.findIndex((p) => p.label === externalPhraseSelection.label);
     if (foundIdx >= 0) {
+      lastAppliedSeqRef.current = externalPhraseSelection.seq;
       setChain100Mode(false);
       setPhraseIdx(foundIdx);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [externalPhraseSelection?.seq, customPhrases.length]);
+  }, [externalPhraseSelection, allPhrases]);
 
   const chainInCycle = chainStep % 100;
   const chainStage = useMemo(
@@ -228,15 +236,13 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
   }, []);
 
   const handleCyclePhrase = useCallback(() => {
-    setChain100Mode((prevChain) => {
-      if (prevChain) {
-        setPhraseIdx(0);
-        return false;
-      }
+    if (chain100Mode) {
+      setChain100Mode(false);
+      setPhraseIdx(0);
+    } else {
       setPhraseIdx((i) => (i + 1) % allPhrases.length);
-      return false;
-    });
-  }, [allPhrases.length]);
+    }
+  }, [chain100Mode, allPhrases.length]);
 
   const handleReset = useCallback(() => {
     setChainStep(0);
@@ -252,7 +258,8 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
       const nextStep = chainStep + 1;
       const mod = nextStep % 100;
       const isStageMilestone = mod === 33 || mod === 66 || mod === 99 || mod === 0;
-      audioEngine.playMisbahaBead(chainStep, true, isStageMilestone ? 1 : 999);
+      // Pass (chainStep + 2) when not a milestone so (chainStep + 1) % target !== 0 for any step count
+      audioEngine.playMisbahaBead(chainStep, true, isStageMilestone ? 1 : chainStep + 2);
       if (mod === 0) {
         triggerCrescentMerge('#fde68a');
       }
@@ -267,11 +274,13 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
     onIncrementTasbih();
 
     if (useCssGlass) {
-      const id = Date.now();
+      const id = ++rippleSeqRef.current;
       setCssRipples((prev) => [...prev.slice(-3), id]);
-      setTimeout(() => {
+      const t = globalThis.setTimeout(() => {
+        rippleTimersRef.current.delete(t);
         setCssRipples((prev) => prev.filter((item) => item !== id));
       }, 850);
+      rippleTimersRef.current.add(t);
     }
   };
 
@@ -308,7 +317,7 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
         onPointerLeave={(e) => {
           if (e.pointerType === 'mouse') lensHoverRef.current = 0;
         }}
-        className={`mishkah-liquid-lens relative aspect-square rounded-full flex flex-col items-center justify-between touch-manipulation active:scale-[0.988] transition-[transform,colors] duration-150 ${
+        className={`mishkah-liquid-lens relative aspect-square rounded-full flex flex-col items-center justify-between touch-manipulation active:scale-[0.988] transition-[transform,background-color,border-color,color] duration-150 ${
           compactCover
             ? 'w-[min(88vw,286px)] px-5 py-4 gap-1'
             : 'w-[clamp(312px,min(90vw,412px),392px)] px-6 py-5 sm:px-7 sm:py-6 gap-1.5'

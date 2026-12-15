@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BellOff, CheckCircle2, Clock, MoonStar, VolumeX, X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
@@ -35,6 +35,17 @@ export const AdhanWakeOverlay = React.memo(function AdhanWakeOverlay({
 }: AdhanWakeOverlayProps) {
   const { L } = useI18n();
 
+  useEffect(() => {
+    if (!event) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onDismiss();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [event, onDismiss]);
+
   return (
     <AnimatePresence>
       {event && (
@@ -46,7 +57,8 @@ export const AdhanWakeOverlay = React.memo(function AdhanWakeOverlay({
           transition={{ duration: 0.25 }}
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[120] flex flex-col items-center justify-between px-6 py-10 bg-gradient-to-b from-[#040712]/97 via-[#0a1224]/96 to-[#050810]/98 backdrop-blur-md text-white select-none"
+          aria-label={event.prayerName}
+          className="fixed inset-0 z-[125] safe-area-shell overflow-y-auto flex flex-col items-center justify-between px-6 py-10 bg-gradient-to-b from-[#040712]/97 via-[#0a1224]/96 to-[#050810]/98 backdrop-blur-md text-white select-none"
         >
           {/* Top bar */}
           <div className="w-full max-w-md flex items-center justify-between">
