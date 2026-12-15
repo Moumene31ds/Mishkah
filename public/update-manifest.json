@@ -1,44 +1,44 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-15T16:30:00.000Z",
+  "generatedAt": "2026-12-15T17:35:29.030Z",
   "channels": {
     "stable": {
-      "version": "7.2.1",
-      "versionCode": 721,
+      "version": "7.2.2",
+      "versionCode": 722,
       "channel": "stable",
-      "releasedAt": "2026-12-15T16:30:00.000Z",
+      "releasedAt": "2026-12-15T17:35:27.966Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.2.1 — إصلاح الوضع الفاتح وتسريع قائمة الأدوات",
-        "fr": "Mishkah v7.2.1 — Correctif Mode Clair & Outils sans latence",
-        "en": "Mishkah v7.2.1 — Light Mode Readability & Zero-Lag Tools Menu"
+        "ar": "تحديث مِشكاة v7.2.2 — واجهة التشغيل الأول التفاعلية",
+        "fr": "Mishkah v7.2.2 — Écran d’accueil interactif au premier lancement",
+        "en": "Mishkah v7.2.2 — Interactive First-Run Welcome & Setup"
       },
       "summary": {
-        "ar": "إصلاح كامل لظهور النصوص والألوان وحقول الإدخال في الوضع الفاتح على جميع أسطح WebGL2 والزجاج، وعزل قائمة الأدوات بتحريك GPU فوري بدون أي تقطّع أو إعادة تصيير.",
-        "fr": "Correction complète de la lisibilité des textes et champs en Mode Clair sur toutes les surfaces WebGL2/verre, et refonte du menu Outils en popover GPU instantané sans latence.",
-        "en": "Full Light Mode text, accent & input contrast fix across all WebGL2 & glass surfaces, plus an isolated compositor-only floating Tools menu eliminating click lag and layout reflow."
+        "ar": "إضافة واجهة ترحيبية وتعليمية فاخرة بتقنية الزجاج السائل تظهر مرة واحدة عند التشغيل الأول لاختيار اللغة، استكشاف المزايا، اختيار الوضع الداكن أو النهاري بمعاينة فورية، وربط حساب Google أو المتابعة كزائر.",
+        "fr": "Nouvel écran de bienvenue Liquid Glass affiché uniquement au premier lancement : choix de la langue, visite interactive, sélection du mode sombre/clair en direct et connexion Google ou mode invité.",
+        "en": "Added a cinematic Liquid Glass first-run onboarding experience shown once on initial launch: live language selection, interactive feature tour, instant Dark/Light mode preview, and Google account linking or Guest continuation."
       },
       "changelog": [
         {
-          "type": "fix",
-          "ar": "إصلاح اختفاء النصوص في الوضع الفاتح عبر تغطية أسطح mishkah-surface-webgl والألوان الفاتحة (amber/emerald/sky/rose) وحقول الإدخال والتباين العالي",
-          "fr": "Correction des textes invisibles en Mode Clair sur les surfaces WebGL2, couleurs pastel, champs de saisie et contraste élevé",
-          "en": "Fixed invisible Light Mode text across WebGL2 surfaces, pastel accent classes, form inputs, and High Contrast mode"
+          "type": "feat",
+          "ar": "واجهة تشغيل أول حصرية (FirstRunOnboardingOverlay) بتصميم الزجاج السائل مع جولة تعريفية وتعليمية تفاعلية ودعم السحب باللمس",
+          "fr": "Écran de premier lancement exclusif (FirstRunOnboardingOverlay) en verre liquide avec visite interactive et navigation tactile",
+          "en": "Exclusive first-run onboarding experience (FirstRunOnboardingOverlay) with Liquid Glass visuals, interactive app tour, quick guide, and touch swipe navigation"
         },
         {
-          "type": "perf",
-          "ar": "إزالة اللاق عند الضغط على زر «أدوات» بعزله في مكون HeaderToolsControl مستقل وتحويله إلى قائمة عائمة بتحريك GPU خالص بدون إعادة تخطيط الصفحة",
-          "fr": "Suppression de la latence du bouton Outils via un composant isolé HeaderToolsControl en popover GPU sans reflow",
-          "en": "Eliminated Tools button click lag via an isolated memoized HeaderToolsControl floating popover with compositor-only GPU animation and zero layout reflow"
+          "type": "feat",
+          "ar": "اختيار فوري للغة التطبيق (6 لغات)، معاينة حية للوضع الداكن والنهاري، وخيار ربط حساب Google أو المتابعة كزائر بخصوصية محلية تامة",
+          "fr": "Sélection instantanée parmi 6 langues, aperçu en direct des modes Sombre/Clair, et choix entre connexion Google ou mode Invité",
+          "en": "Instant 6-language switcher, live Dark/Light theme atmosphere preview, and seamless Google account linking or 100% local Guest entry"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.2.1/Mishkah-v7.2.1.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.2.2/Mishkah-v7.2.2.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "10ec3c3f3f19f3544460fd95da529df55cce2d79579ad687f32f408680d5c38b",
-        "fileSizeBytes": 40551133,
+        "sha256": "7280791bd068346eeb8e9e3b903ecc377aa4303b3b301785382ab8412c1da10a",
+        "fileSizeBytes": 40576177,
         "minSdk": 24
       },
       "ios": {
@@ -47,46 +47,46 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.2.1",
+        "swVersion": "mishkah-v7.2.2",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.2.1.zip",
-        "sha256": "f8a10c21ff8a79f242b30f175d039ad5768e0a52c46393748342b5848b4a166d",
-        "fileSizeBytes": 1772297,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.2.2.zip",
+        "sha256": "018d7aaeccb1693ba8dbf3c87d67bb0c71e688dc672603f6e3033dae59611741",
+        "fileSizeBytes": 1797444,
         "minNativeVersionCode": 710
       }
     },
     "beta": {
-      "version": "7.2.1",
-      "versionCode": 721,
+      "version": "7.2.2",
+      "versionCode": 722,
       "channel": "beta",
-      "releasedAt": "2026-12-15T16:30:00.000Z",
+      "releasedAt": "2026-12-15T17:35:29.031Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v7.2.1)",
-        "fr": "Canal Bêta Mishkah (v7.2.1)",
-        "en": "Mishkah Beta Channel (v7.2.1)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.2.2)",
+        "fr": "Canal Bêta Mishkah (v7.2.2)",
+        "en": "Mishkah Beta Channel (v7.2.2)"
       },
       "summary": {
-        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v7.2.1.",
-        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v7.2.1.",
-        "en": "You are on the latest available build in the Beta channel v7.2.1."
+        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v7.2.2.",
+        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v7.2.2.",
+        "en": "You are on the latest available build in the Beta channel v7.2.2."
       },
       "changelog": [
         {
-          "type": "fix",
-          "ar": "إصلاح ظهور النصوص في الوضع الفاتح وإزالة اللاق عند الضغط على زر الأدوات (v7.2.1)",
-          "fr": "Correctif visibilité Mode Clair et menu Outils sans latence (v7.2.1)",
-          "en": "Light Mode text readability fix and zero-lag floating Tools menu (v7.2.1)"
+          "type": "feat",
+          "ar": "واجهة التشغيل الأول التفاعلية لاختيار اللغة والوضع الداكن/النهاري وربط الحساب أو الدخول كزائر (v7.2.2)",
+          "fr": "Écran de premier lancement interactif : langue, mode sombre/clair et compte Google ou invité (v7.2.2)",
+          "en": "Interactive first-run onboarding: language, live dark/light theme preview, and Google/Guest account setup (v7.2.2)"
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.2.1/Mishkah-v7.2.1.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.2.2/Mishkah-v7.2.2.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "10ec3c3f3f19f3544460fd95da529df55cce2d79579ad687f32f408680d5c38b",
-        "fileSizeBytes": 40551133,
+        "sha256": "7280791bd068346eeb8e9e3b903ecc377aa4303b3b301785382ab8412c1da10a",
+        "fileSizeBytes": 40576177,
         "minSdk": 24
       },
       "ios": {
@@ -95,13 +95,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.2.1",
+        "swVersion": "mishkah-v7.2.2",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.2.1.zip",
-        "sha256": "f8a10c21ff8a79f242b30f175d039ad5768e0a52c46393748342b5848b4a166d",
-        "fileSizeBytes": 1772297,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.2.2.zip",
+        "sha256": "018d7aaeccb1693ba8dbf3c87d67bb0c71e688dc672603f6e3033dae59611741",
+        "fileSizeBytes": 1797444,
         "minNativeVersionCode": 710
       }
     }

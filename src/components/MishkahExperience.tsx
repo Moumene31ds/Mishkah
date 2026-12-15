@@ -228,6 +228,10 @@ const GlobalBroadcastOverlay = dynamic(
   () => import('@/components/GlobalBroadcastOverlay').then((m) => m.GlobalBroadcastOverlay),
   { ssr: false }
 );
+const FirstRunOnboardingOverlay = dynamic(
+  () => import('@/components/FirstRunOnboardingOverlay').then((m) => m.FirstRunOnboardingOverlay),
+  { ssr: false }
+);
 import { getNativePlatform } from '@/lib/nativeBridge';
 import {
   DEFAULT_GLOBAL_ADMIN_CONFIG_LITE as DEFAULT_GLOBAL_ADMIN_CONFIG,
@@ -608,6 +612,7 @@ function MishkahWorkspace() {
   const [clipboardClearSec, setClipboardClearSec] = useState(0);
   const [dailyAyahCollapsed, setDailyAyahCollapsed] = useState(true);
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark');
+  const [showFirstRunOnboarding, setShowFirstRunOnboarding] = useState(false);
 
   useEffect(() => {
     const cachedUser = readCachedGoogleUserFast();
@@ -615,6 +620,7 @@ function MishkahWorkspace() {
       setGoogleUser(cachedUser);
       setIsAdminUser(isRootAdminEmail(cachedUser.email));
     }
+    let onboardingDoneLocal = false;
     try {
       if (window.localStorage.getItem('mishkah_pin_enabled_hint') === '1') {
         setAppLocked(true);
@@ -626,13 +632,29 @@ function MishkahWorkspace() {
         document.documentElement.classList.toggle('mishkah-light', saved === 'light');
         document.documentElement.style.colorScheme = saved;
       }
+      onboardingDoneLocal = window.localStorage.getItem('mishkah_onboarding_completed_v1') === '1';
+      if (!onboardingDoneLocal) {
+        setShowFirstRunOnboarding(true);
+      }
     } catch {
       // Ignore storage errors
     }
+
+    if (!onboardingDoneLocal) {
+      void getSetting<boolean>('onboardingCompletedV1', false).then((doneInDb) => {
+        if (doneInDb) {
+          setShowFirstRunOnboarding(false);
+          try {
+            window.localStorage.setItem('mishkah_onboarding_completed_v1', '1');
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      });
+    }
   }, []);
 
-  const handleToggleThemeMode = useCallback(() => {
-    const next = themeMode === 'dark' ? 'light' : 'dark';
+  const handleSelectThemeMode = useCallback((next: 'dark' | 'light') => {
     setThemeMode(next);
     try {
       window.localStorage.setItem('mishkah_theme_mode', next);
@@ -642,7 +664,11 @@ function MishkahWorkspace() {
     } catch {
       // Ignore storage errors
     }
-  }, [themeMode]);
+  }, []);
+
+  const handleToggleThemeMode = useCallback(() => {
+    handleSelectThemeMode(themeMode === 'dark' ? 'light' : 'dark');
+  }, [themeMode, handleSelectThemeMode]);
   const [liveUpdateState, setLiveUpdateState] = useState<LiveUpdateState>(() =>
     liveUpdateEngine.getState()
   );
@@ -710,6 +736,32 @@ function MishkahWorkspace() {
       setActionToast((curr) => (curr === msg ? null : curr));
     }, 3600);
   }, []);
+
+  const handleCompleteFirstRunOnboarding = useCallback(
+    (result: { mode: 'google' | 'guest' }) => {
+      setShowFirstRunOnboarding(false);
+      try {
+        window.localStorage.setItem('mishkah_onboarding_completed_v1', '1');
+      } catch {
+        // Ignore storage errors
+      }
+      void setSetting('onboardingCompletedV1', true);
+      showToast(
+        result.mode === 'google'
+          ? L(
+              'أهلاً بك في مِشكاة — تم ربط حسابك وتفعيل تجربتك بنجاح ✨',
+              'Bienvenue dans Mishkah — compte lié avec succès ✨',
+              'Welcome to Mishkah — account linked successfully ✨'
+            )
+          : L(
+              'أهلاً بك في مِشكاة — يمكنك ربط حسابك لاحقاً في أي وقت ✨',
+              'Bienvenue dans Mishkah — mode invité activé ✨',
+              'Welcome to Mishkah — guest mode active ✨'
+            )
+      );
+    },
+    [showToast, L]
+  );
 
   const persistNotifSettings = useCallback((next: NotificationSettings) => {
     setNotifSettings(next);
@@ -5615,10 +5667,22 @@ function MishkahWorkspace() {
           onResetForgottenPin={() => void handleResetForgottenPin()}
         />
       )}
+      {/* First-Run Cinematic Onboarding & Setup (shown strictly once on initial app launch) */}
+      {showFirstRunOnboarding && !isPinScreenVisible && !isMaintenanceBlocking && (
+        <FirstRunOnboardingOverlay
+          themeMode={themeMode}
+          onSelectThemeMode={handleSelectThemeMode}
+          googleUser={googleUser}
+          onGoogleUserChanged={setGoogleUser}
+          onSyncNow={syncGoogleProfileNow}
+          onComplete={handleCompleteFirstRunOnboarding}
+        />
+      )}
     </div>
 
     {/* Dismissible Floating Liquid Glass iOS Safari "Add to Home Screen" Hint Toast (above dock) */}
     {!focusMode &&
+      !showFirstRunOnboarding &&
       !isPinScreenVisible &&
       !adhanWakeEvent &&
       !windowPrivacyVeil &&
@@ -5664,6 +5728,7 @@ function MishkahWorkspace() {
 
     {/* Authentic iOS Liquid Glass Detached Bottom Dock (<nav> directly outside any transform/overflow:hidden parent) */}
     {!focusMode &&
+      !showFirstRunOnboarding &&
       !isPinScreenVisible &&
       !adhanWakeEvent &&
       !windowPrivacyVeil &&
