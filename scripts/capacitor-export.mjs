@@ -62,7 +62,7 @@ try {
 
   const res = spawnSync(
     process.platform === 'win32' ? 'npx.cmd' : 'npx',
-    ['next', 'build'],
+    ['next', 'build', '--webpack'],
     {
       cwd: root,
       stdio: 'inherit',

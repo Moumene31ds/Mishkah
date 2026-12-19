@@ -28,6 +28,7 @@ uniform vec2 uResolution;
 uniform vec2 uTilt;
 uniform float uSolarElevation; // normalized [-1.0, 1.0]
 uniform float uLunarIllumination; // [0.0, 1.0]
+uniform float uLightMode; // 0.0 = Night Cosmos, 1.0 = Luminous Daylight Pearl
 uniform vec3 uColorDeep;
 uniform vec3 uColorMid;
 uniform vec3 uColorGlow;
@@ -213,6 +214,25 @@ void main() {
       float shimmer = 0.85 + 0.15 * sin(uTime * 2.4 + float(i) * 1.7);
       col += uOrbColors[i] * (orbCore * 1.15 + orbHalo) * shimmer * orbGain;
     }
+  }
+
+  // Smoothly blend into Luminous Daylight Pearl atmosphere when Light Mode is active
+  if (uLightMode > 0.005 && uHasCustomBg < 0.5) {
+    float daySky = smoothstep(-0.6, 0.75, pShift.y);
+    float dayN1 = fbm(pShift * 1.9 + vec2(uTime * 0.025, -uTime * 0.015));
+    float dayN2 = fbm(pShift * 3.1 - vec2(uTime * 0.02, uTime * 0.022) + dayN1 * 0.7);
+    vec3 pearlBase = mix(vec3(0.88, 0.92, 0.96), vec3(0.96, 0.98, 1.0), daySky);
+    vec3 sageWash = vec3(0.76, 0.92, 0.87);
+    vec3 warmGold = vec3(0.99, 0.93, 0.80);
+    vec3 skyTint = vec3(0.82, 0.91, 0.99);
+    float distH = length(p - haloCenter);
+    vec3 dayCol = pearlBase;
+    dayCol = mix(dayCol, sageWash, smoothstep(0.32, 0.86, dayN1) * 0.34);
+    dayCol = mix(dayCol, skyTint, smoothstep(0.36, 0.90, dayN2) * 0.30);
+    dayCol = mix(dayCol, warmGold, exp(-distH * 2.1) * 0.42);
+    float dayCaustics = sacredCaustics(pShift * 1.6 + dayN1 * 0.25, uTime);
+    dayCol += vec3(1.0, 0.99, 0.95) * dayCaustics * exp(-distH * 1.9) * 0.16;
+    col = mix(col, dayCol, clamp(uLightMode, 0.0, 1.0));
   }
 
   gl_FragColor = vec4(col, 1.0);

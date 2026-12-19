@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m } from 'framer-motion';
+import { AnimatePresence, LazyMotion, MotionConfig, domMax, m } from 'framer-motion';
 import { LiveClockProvider } from '@/lib/liveClock';
+import { runThemeTransition } from '@/lib/motionSystem';
 import {
   Activity,
   BatteryCharging,
@@ -661,15 +662,22 @@ function MishkahWorkspace() {
   }, []);
 
   const handleSelectThemeMode = useCallback((next: 'dark' | 'light') => {
-    setThemeMode(next);
-    try {
-      window.localStorage.setItem('mishkah_theme_mode', next);
-      document.documentElement.setAttribute('data-theme', next);
-      document.documentElement.classList.toggle('mishkah-light', next === 'light');
-      document.documentElement.style.colorScheme = next;
-    } catch {
-      // Ignore storage errors
-    }
+    const apply = () => {
+      setThemeMode(next);
+      try {
+        window.localStorage.setItem('mishkah_theme_mode', next);
+        document.documentElement.setAttribute('data-theme', next);
+        document.documentElement.classList.toggle('mishkah-light', next === 'light');
+        document.documentElement.style.colorScheme = next;
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) {
+          metaTheme.setAttribute('content', next === 'light' ? '#eef2f7' : '#05070e');
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    };
+    runThemeTransition(apply);
   }, []);
 
   const handleToggleThemeMode = useCallback(() => {
@@ -4484,7 +4492,7 @@ function MishkahWorkspace() {
       )}
 
       {/* Isolated Scrollable App Content (cards pass visibly behind the Liquid Glass dock) */}
-      <div className="app-scroll-content">
+      <div className="app-scroll-content mishkah-surface-adaptive">
       {/* Top Navigation & Primary App Shell */}
       <div className="mishkah-top-header-safe relative z-20 w-full max-w-5xl mx-auto px-2.5 sm:px-6 flex flex-col items-center gap-2">
         {/* iOS 18 / iOS 26 Dynamic Island Pro Live Prayer, Audio & Taptic Tasbih Capsule */}
@@ -5506,6 +5514,8 @@ function MishkahWorkspace() {
           onClose={handleCloseSheet}
           googleUser={googleUser}
           onConfigUpdated={handleAdminConfigUpdated}
+          themeMode={themeMode}
+          onToggleThemeMode={handleToggleThemeMode}
         />
       )}
 
@@ -5797,7 +5807,7 @@ function MishkahWorkspace() {
 export function MishkahExperience() {
   return (
     <MotionConfig reducedMotion="user">
-      <LazyMotion features={domAnimation}>
+      <LazyMotion features={domMax}>
         <I18nProvider>
           <LiquidGlassProvider>
             <LiveClockProvider>

@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { AnimatePresence, m } from 'framer-motion';
 import { BellOff, CheckCircle2, Clock, MoonStar, VolumeX, X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
+import { useIsLightMode } from '@/lib/motionSystem';
 import type { FivePrayerKey } from '@/lib/offlineStore';
 
 export interface AdhanWakeEvent {
@@ -34,6 +35,7 @@ export const AdhanWakeOverlay = React.memo(function AdhanWakeOverlay({
   onDismiss,
 }: AdhanWakeOverlayProps) {
   const { L } = useI18n();
+  const isLight = useIsLightMode();
 
   useEffect(() => {
     if (!event) return;
@@ -58,7 +60,11 @@ export const AdhanWakeOverlay = React.memo(function AdhanWakeOverlay({
           role="dialog"
           aria-modal="true"
           aria-label={event.prayerName}
-          className="fixed inset-0 z-[125] safe-area-shell overflow-y-auto flex flex-col items-center justify-between px-6 py-10 bg-gradient-to-b from-[#040712]/97 via-[#0a1224]/96 to-[#050810]/98 backdrop-blur-md text-white select-none"
+          className={`mishkah-surface-adaptive fixed inset-0 z-[125] safe-area-shell overflow-y-auto flex flex-col items-center justify-between px-6 py-10 backdrop-blur-md select-none ${
+            isLight
+              ? 'bg-gradient-to-b from-[#fffbeb]/95 via-[#f0fdf4]/94 to-[#f1f5f9]/96 text-slate-900'
+              : 'bg-gradient-to-b from-[#040712]/97 via-[#0a1224]/96 to-[#050810]/98 text-white'
+          }`}
         >
           {/* Top bar */}
           <div className="w-full max-w-md flex items-center justify-between">

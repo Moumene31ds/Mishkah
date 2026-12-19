@@ -42,6 +42,8 @@ import {
   Sliders,
   Smartphone,
   Sparkles,
+  Sun,
+  Moon,
   Terminal,
   Trash2,
   UserCheck,
@@ -59,9 +61,16 @@ import { AdminIntelligenceStudio } from '@/components/AdminIntelligenceStudio';
 import { AdminSiteControlStudio } from '@/components/AdminSiteControlStudio';
 import {
   ActivityPulseChart,
+  CommandKpiCard,
   PlatformDonutChart,
   SecurityPostureRing,
 } from '@/components/AdminTelemetryCharts';
+import {
+  bentoItem,
+  MISHKAH_SPRINGS,
+  staggerContainer,
+  useIsLightMode,
+} from '@/lib/motionSystem';
 import { useI18n } from '@/lib/i18n';
 import {
   signInWithGooglePro,
@@ -133,6 +142,8 @@ interface AdminCommandCenterModalProps {
   onClose: () => void;
   googleUser: MishkahGoogleUser | null;
   onConfigUpdated?: (config: GlobalAdminConfig) => void;
+  themeMode?: 'dark' | 'light';
+  onToggleThemeMode?: () => void;
 }
 
 const SESSION_TIMEOUT_SEC = 15 * 60; // 15 minutes auto-lock
@@ -157,8 +168,27 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
   onClose,
   googleUser,
   onConfigUpdated,
+  themeMode,
+  onToggleThemeMode,
 }: AdminCommandCenterModalProps) {
   const { locale } = useI18n();
+  const detectedLight = useIsLightMode();
+  const isLight = themeMode ? themeMode === 'light' : detectedLight;
+  const handleToggleAdminTheme = useCallback(() => {
+    if (onToggleThemeMode) {
+      onToggleThemeMode();
+      return;
+    }
+    const next = isLight ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    document.documentElement.classList.toggle('mishkah-light', next === 'light');
+    document.documentElement.style.colorScheme = next;
+    try {
+      window.localStorage.setItem('mishkah_theme_mode', next);
+    } catch {
+      // ignore
+    }
+  }, [onToggleThemeMode, isLight]);
   const isAr = locale === 'ar';
   const isFr = locale === 'fr';
   const L = useCallback(
@@ -1481,7 +1511,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
       role="dialog"
       aria-modal="true"
       aria-label={L('مركز قيادة الإدارة', 'Centre de commande Admin', 'Admin Command Center')}
-      className="fixed inset-0 z-[105] flex items-center justify-center p-0 sm:p-4 bg-slate-950/92"
+      className="mishkah-admin-backdrop fixed inset-0 z-[105] flex items-center justify-center p-0 sm:p-4"
       dir={isAr ? 'rtl' : 'ltr'}
       onClick={() => {
         resetSessionTimer();
@@ -1494,33 +1524,34 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
       onKeyDown={resetSessionTimer}
     >
       <m.div
-        initial={{ opacity: 0, scale: 0.97, y: 14 }}
+        initial={{ opacity: 0, scale: 0.96, y: 18 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.97, y: 14 }}
-        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        exit={{ opacity: 0, scale: 0.96, y: 14 }}
+        transition={MISHKAH_SPRINGS.sheet}
         onClick={(e) => {
           e.stopPropagation();
           resetSessionTimer();
         }}
-        className="w-full max-w-7xl h-[100dvh] sm:h-[92dvh] flex flex-col"
+        className="w-full max-w-[1400px] h-[100dvh] sm:h-[93dvh] flex flex-col"
       >
-        <LiquidGlassSurface
-          radiusPx={28}
-          layerOrder={3}
-          className="relative flex flex-col h-full rounded-none sm:rounded-[28px] border-0 sm:border sm:border-amber-300/25 bg-[#040712]/96 shadow-[0_30px_110px_rgba(0,0,0,0.85)] overflow-hidden"
-        >
-          {/* Ambient Mesh Glow Layer */}
-          <div className="pointer-events-none absolute inset-0 overflow-hidden">
-            <div className="absolute -top-28 -start-20 w-80 h-80 rounded-full bg-amber-500/[0.08] blur-3xl" />
-            <div className="absolute -bottom-32 -end-20 w-96 h-96 rounded-full bg-emerald-500/[0.08] blur-3xl" />
-            <div className="absolute top-1/3 end-1/4 w-72 h-72 rounded-full bg-sky-500/[0.05] blur-3xl" />
+        <div className="mishkah-admin-shell mishkah-surface-adaptive relative flex flex-col h-full rounded-none sm:rounded-[30px] border-0 sm:border overflow-hidden">
+          {/* Architectural Precision Grid + Drifting Ambient Aurora Mesh */}
+          <div aria-hidden="true" className="mishkah-admin-grid pointer-events-none absolute inset-0" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            <div className="mishkah-aurora-blob absolute -top-32 -start-24 w-96 h-96 rounded-full bg-amber-400/[0.11] blur-3xl" />
+            <div className="mishkah-aurora-blob-slow absolute -bottom-36 -end-24 w-[28rem] h-[28rem] rounded-full bg-emerald-400/[0.12] blur-3xl" />
+            <div className="mishkah-aurora-blob absolute top-1/3 end-1/4 w-80 h-80 rounded-full bg-sky-400/[0.08] blur-3xl" />
           </div>
 
-          {/* Sovereign Command Header */}
-          <header className="relative z-10 flex items-center justify-between gap-2 px-3 sm:px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:py-3.5 border-b border-white/10 bg-gradient-to-r from-amber-500/[0.09] via-emerald-500/[0.05] to-sky-500/[0.08] shrink-0">
+          {/* Sovereign Mission-Control Header */}
+          <header className="mishkah-admin-header relative z-10 flex items-center justify-between gap-2 px-3.5 sm:px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:py-3.5 border-b shrink-0">
             <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
-              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-400/25 via-amber-300/15 to-emerald-500/25 border border-amber-300/45 flex items-center justify-center shrink-0 shadow-[0_0_28px_rgba(251,191,36,0.22)]">
+              <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-amber-400/25 via-amber-300/15 to-emerald-500/25 border border-amber-400/45 flex items-center justify-center shrink-0 shadow-[0_0_28px_rgba(251,191,36,0.22)]">
                 <Crown className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300" />
+                <span
+                  aria-hidden="true"
+                  className="mishkah-beacon-ring absolute -bottom-0.5 -end-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 text-emerald-400 ring-2 ring-slate-950/60"
+                />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
@@ -1528,7 +1559,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                     {L('مركز القيادة السيادي — مِشكاة', 'Commandement Mishkah', 'Mishkah Sovereign Command')}
                   </h2>
                   {access?.isAdmin && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-200 border border-emerald-400/40">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-200 border border-emerald-400/40">
                       <ShieldCheck className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                       {access.isRoot ? L('المالك الأعلى', 'ROOT', 'ROOT') : access.role}
                     </span>
@@ -1542,7 +1573,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                 <p className="text-[10px] sm:text-[11px] text-white/60 truncate flex items-center gap-1.5">
                   <span>{access?.email || ROOT_ADMIN_EMAIL}</span>
                   <span>•</span>
-                  <span className={access?.serverVerified ? 'text-emerald-300/90' : 'text-amber-300/90'}>
+                  <span className={access?.serverVerified ? 'text-emerald-300/90 font-semibold' : 'text-amber-300/90 font-semibold'}>
                     {access?.serverVerified
                       ? L('موثق تشفيرياً RS256', 'RS256 Vérifié', 'RS256 Verified')
                       : L('تحقق سحابي/محلي', 'Vérif. Claims', 'Claims Verified')}
@@ -1552,6 +1583,17 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* Integrated Light/Dark Mode Switcher */}
+              <button
+                type="button"
+                onClick={handleToggleAdminTheme}
+                aria-label={isLight ? L('الوضع الليلي', 'Mode sombre', 'Dark Mode') : L('الوضع النهاري', 'Mode clair', 'Light Mode')}
+                title={isLight ? L('تبديل إلى الوضع الليلي', 'Passer en mode sombre', 'Switch to Dark Mode') : L('تبديل إلى الوضع النهاري', 'Passer en mode clair', 'Switch to Light Mode')}
+                className="p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-amber-300 transition active:scale-95 touch-manipulation"
+              >
+                {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+              </button>
+
               {access?.isAdmin && stepUpUnlocked && (
                 <>
                   <button
@@ -1560,12 +1602,12 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                       setCmdOpen(true);
                       setCmdQuery('');
                     }}
-                    className="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[11px] font-semibold text-white/80 transition"
+                    className="mishkah-shine-on-hover hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[11px] font-semibold text-white/80 transition"
                     title="Ctrl+K / ⌘K"
                   >
                     <Command className="w-3.5 h-3.5 text-amber-300" />
                     <span>{L('أوامر سريعة', 'Commandes', 'Palette')}</span>
-                    <kbd className="px-1.5 py-0.5 rounded bg-black/40 border border-white/10 text-[9px] font-mono text-white/60">
+                    <kbd className="px-1.5 py-0.5 rounded bg-black/30 border border-white/10 text-[9px] font-mono text-white/60">
                       ⌘K
                     </kbd>
                   </button>
@@ -1598,7 +1640,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                     type="button"
                     onClick={() => void loadAllDashboardData()}
                     disabled={loadingData}
-                    className="p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.18] border border-white/15 text-white/85 transition touch-manipulation"
+                    className="p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.18] border border-white/15 text-white/85 transition active:scale-95 touch-manipulation"
                     title={L('تحديث فوري', 'Actualiser', 'Refresh telemetry')}
                   >
                     <RefreshCw className={`w-4 h-4 ${loadingData ? 'animate-spin' : ''}`} />
@@ -1608,7 +1650,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                     <button
                       type="button"
                       onClick={handleLockVaultNow}
-                      className="p-2 rounded-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-100 transition touch-manipulation"
+                      className="p-2 rounded-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-100 transition active:scale-95 touch-manipulation"
                       title={L('قفل فوري للوحة', 'Verrouiller', 'Lock Dashboard')}
                     >
                       <Lock className="w-4 h-4" />
@@ -1619,7 +1661,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
               <button
                 type="button"
                 onClick={onClose}
-                className="p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.18] border border-white/15 text-white/85 transition touch-manipulation"
+                className="p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.18] border border-white/15 text-white/85 transition active:scale-95 touch-manipulation"
                 aria-label={L('إغلاق', 'Fermer', 'Close')}
               >
                 <X className="w-4 h-4" />
@@ -1733,8 +1775,8 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
           ) : (
             /* Authenticated Shell: Desktop Sidebar Rail + Tablet Pills + Main Stage + Mobile Dock */
             <div className="relative z-10 flex-1 flex flex-col lg:flex-row min-h-0">
-              {/* Desktop Sidebar Command Rail */}
-              <aside className="hidden lg:flex lg:w-64 shrink-0 flex-col justify-between border-e border-white/10 bg-white/[0.02] p-4 gap-4 overflow-y-auto">
+              {/* Desktop Mission-Control Sidebar Rail with Morphing Active Pill */}
+              <aside className="mishkah-admin-rail hidden lg:flex lg:w-64 shrink-0 flex-col justify-between border-e p-4 gap-4 overflow-y-auto backdrop-blur-xl">
                 <div className="space-y-5">
                   {(['COMMAND', 'OPERATIONS', 'SECURITY'] as const).map((grp) => (
                     <div key={grp} className="space-y-1.5">
@@ -1756,17 +1798,24 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                                 key={item.id}
                                 type="button"
                                 onClick={() => setTab(item.id)}
-                                className={`relative w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-2xl text-xs font-bold transition ${
+                                className={`relative w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-2xl text-xs font-bold transition-colors ${
                                   active
-                                    ? 'bg-gradient-to-r from-amber-400/20 via-amber-300/10 to-emerald-400/15 text-amber-50 border border-amber-300/45 shadow-[0_6px_20px_rgba(251,191,36,0.12)]'
-                                    : 'text-white/65 hover:text-white hover:bg-white/[0.05] border border-transparent'
+                                    ? 'text-amber-50'
+                                    : 'text-white/65 hover:text-white hover:bg-white/[0.05]'
                                 }`}
                               >
-                                <span className="flex items-center gap-2.5 min-w-0">
-                                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-amber-300' : ''}`} />
+                                {active && (
+                                  <m.span
+                                    layoutId="admin-rail-active-pill"
+                                    transition={MISHKAH_SPRINGS.dockLens}
+                                    className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-r from-amber-400/20 via-amber-300/12 to-emerald-400/18 border border-amber-400/45 shadow-[0_8px_24px_rgba(251,191,36,0.14)]"
+                                  />
+                                )}
+                                <span className="relative z-10 flex items-center gap-2.5 min-w-0">
+                                  <Icon className={`w-4 h-4 shrink-0 transition-transform ${active ? 'text-amber-300 scale-110' : ''}`} />
                                   <span className="truncate">{item.label}</span>
                                 </span>
-                                <span className="flex items-center gap-1.5 shrink-0">
+                                <span className="relative z-10 flex items-center gap-1.5 shrink-0">
                                   {item.dot && (
                                     <span
                                       className={`w-2 h-2 rounded-full ${
@@ -1790,8 +1839,8 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                   ))}
                 </div>
 
-                {/* Sidebar Bottom Mini Identity & Version Card */}
-                <div className="rounded-2xl p-3 bg-white/[0.03] border border-white/10 space-y-2">
+                {/* Sidebar Bottom Mini Identity, Version & Posture Progress Card */}
+                <div className="mishkah-admin-card rounded-2xl p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between text-[10px] text-white/55">
                     <span>{L('الإصدار الحالي', 'Version', 'Build')}</span>
                     <span className="font-mono font-bold text-amber-200">v{APP_VERSION}</span>
@@ -1802,14 +1851,24 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                       {access.permissions.canManageConfig ? 'RW' : access.permissions.canSendBroadcasts ? 'BC' : 'RO'}
                     </span>
                   </div>
-                  <div className="pt-1 border-t border-white/10 flex items-center justify-between text-[10px]">
-                    <span className="text-white/50">{L('الأمان', 'Sécurité', 'Posture')}</span>
-                    <span className="font-black text-emerald-300">{securityPostureScore}%</span>
+                  <div className="space-y-1 pt-1.5 border-t border-white/10">
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="text-white/55">{L('الأمان', 'Sécurité', 'Posture')}</span>
+                      <span className="font-black text-emerald-300">{securityPostureScore}%</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden mishkah-scan-line">
+                      <m.div
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: securityPostureScore / 100 }}
+                        transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+                        className="h-full w-full origin-left rounded-full bg-gradient-to-r from-amber-400 to-emerald-400"
+                      />
+                    </div>
                   </div>
                 </div>
               </aside>
 
-              {/* Tablet Horizontal Navigation Pills */}
+              {/* Tablet Horizontal Navigation Pills with Morphing Indicator */}
               <div className="hidden sm:flex lg:hidden items-center gap-1.5 px-5 py-2.5 border-b border-white/10 overflow-x-auto no-scrollbar bg-white/[0.02] shrink-0">
                 {navItems.map((item) => {
                   const Icon = item.icon;
@@ -1819,17 +1878,22 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                       key={item.id}
                       type="button"
                       onClick={() => setTab(item.id)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-                        active
-                          ? 'bg-gradient-to-r from-amber-400/25 to-emerald-400/20 text-amber-100 border border-amber-300/45'
-                          : 'text-white/70 hover:text-white hover:bg-white/10 border border-transparent'
+                      className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
+                        active ? 'text-amber-100' : 'text-white/70 hover:text-white hover:bg-white/10'
                       }`}
                     >
-                      <Icon className="w-3.5 h-3.5" />
-                      <span>{item.label}</span>
+                      {active && (
+                        <m.span
+                          layoutId="admin-tablet-active-pill"
+                          transition={MISHKAH_SPRINGS.dockLens}
+                          className="pointer-events-none absolute inset-0 rounded-xl bg-gradient-to-r from-amber-400/25 to-emerald-400/20 border border-amber-300/45"
+                        />
+                      )}
+                      <Icon className="relative z-10 w-3.5 h-3.5" />
+                      <span className="relative z-10">{item.label}</span>
                       {item.dot && (
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${
+                          className={`relative z-10 w-1.5 h-1.5 rounded-full ${
                             item.dot === 'rose' ? 'bg-rose-400' : 'bg-emerald-400'
                           }`}
                         />
@@ -1917,26 +1981,26 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                   {tab === 'overview' && (
                     <m.div
                       key="overview"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.16 }}
+                      variants={staggerContainer}
+                      initial="hidden"
+                      animate="visible"
+                      exit={{ opacity: 0, y: -8 }}
                       className="space-y-5"
                     >
-                      {/* Top Hero Bento: Security Ring + 4 KPI Cards */}
-                      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5">
-                        {/* Security Posture Hero Card */}
-                        <div className="xl:col-span-5 rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-emerald-500/[0.1] via-slate-900/70 to-amber-500/[0.08] border border-emerald-400/25 flex items-center gap-4">
+                      {/* Top Mission-Control Hero Bento: Radar Shield + 4 Spotlight KPI Cards */}
+                      <m.div variants={bentoItem} className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                        {/* Zero-Trust Concentric Radar Shield Card */}
+                        <div className="mishkah-admin-card mishkah-card-lift xl:col-span-5 rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-emerald-500/[0.12] via-transparent to-amber-500/[0.10] border-emerald-400/30 flex items-center gap-4">
                           <SecurityPostureRing
                             score={securityPostureScore}
                             label={L('الأمان', 'Sécurité', 'Posture')}
                           />
-                          <div className="min-w-0 flex-1 space-y-2">
+                          <div className="min-w-0 flex-1 space-y-2.5">
                             <div>
-                              <h3 className="text-sm font-black text-white">
+                              <h3 className="text-sm sm:text-base font-black text-white">
                                 {L('درع الحماية الصفري', 'Bouclier Zero-Trust', 'Zero-Trust Security Shield')}
                               </h3>
-                              <p className="text-[11px] text-white/60">
+                              <p className="text-[11px] text-white/60 leading-relaxed">
                                 {pinState.enabled
                                   ? L('حماية قصوى: RS256 + 2FA PBKDF2 + سلسلة SHA-256', 'Protection maximale active', 'Maximum posture active')
                                   : L('فعّل رمز 2FA للوصول إلى درجة 100%', 'Activez 2FA pour atteindre 100%', 'Enable 2FA Vault PIN for 100%')}
@@ -1950,7 +2014,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                               ].map(([tag, ok]) => (
                                 <span
                                   key={String(tag)}
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${
                                     ok
                                       ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
                                       : 'bg-white/5 border-white/10 text-white/45'
@@ -1963,71 +2027,51 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                           </div>
                         </div>
 
-                        {/* 4 Compact Metric Cards */}
+                        {/* 4 Next-Gen Spotlight Bento KPI Cards with Sparklines */}
                         <div className="xl:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
-                          <div className="rounded-2xl p-3.5 bg-white/[0.03] border border-white/10 flex flex-col justify-between gap-2">
-                            <div className="flex items-center justify-between text-[11px] text-white/60">
-                              <span>{L('المستخدمون', 'Profils', 'Users')}</span>
-                              <Users className="w-4 h-4 text-sky-300" />
-                            </div>
-                            <div>
-                              <div className="text-2xl font-black text-white">{users.length}</div>
-                              <p className="text-[10px] text-emerald-300/90 font-semibold mt-0.5">
-                                {analytics.active24h} {L('نشط/24س', 'actifs/24h', 'active 24h')}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="rounded-2xl p-3.5 bg-white/[0.03] border border-white/10 flex flex-col justify-between gap-2">
-                            <div className="flex items-center justify-between text-[11px] text-white/60">
-                              <span>{L('المجالس', 'Majlis', 'Majlis')}</span>
-                              <Flame className="w-4 h-4 text-amber-300" />
-                            </div>
-                            <div>
-                              <div className="text-2xl font-black text-amber-200">{majlisRooms.length}</div>
-                              <p className="text-[10px] text-white/55 mt-0.5">
-                                {analytics.totalCompletedJuz} {L('جزء منجز', 'Juz faits', 'Juz done')}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="rounded-2xl p-3.5 bg-white/[0.03] border border-white/10 flex flex-col justify-between gap-2">
-                            <div className="flex items-center justify-between text-[11px] text-white/60">
-                              <span>{L('الخزنة المشفرة', 'Coffres AES', 'AES Vaults')}</span>
-                              <Lock className="w-4 h-4 text-emerald-300" />
-                            </div>
-                            <div>
-                              <div className="text-2xl font-black text-emerald-200">
-                                {analytics.vaultBackupsCount}
-                              </div>
-                              <p className="text-[10px] text-white/55 mt-0.5">
-                                {L('نسخة سحابية', 'sauvegardes', 'backups')}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="rounded-2xl p-3.5 bg-white/[0.03] border border-white/10 flex flex-col justify-between gap-2">
-                            <div className="flex items-center justify-between text-[11px] text-white/60">
-                              <span>{L('الخادم', 'Serveur', 'Runtime')}</span>
-                              <Cpu className="w-4 h-4 text-violet-300" />
-                            </div>
-                            <div>
-                              <div className="text-xl sm:text-2xl font-black text-violet-200">
-                                {telemetry ? `${telemetry.memory.heapUsedMb}M` : `v${APP_VERSION}`}
-                              </div>
-                              <p className="text-[10px] text-white/55 mt-0.5">
-                                {telemetry
-                                  ? `${L('تشغيل:', 'Up:', 'Up:')} ${formatDuration(telemetry.runtime.uptimeSec)}`
-                                  : L('الوضع السحابي', 'Cloud Client', 'Cloud Mode')}
-                              </p>
-                            </div>
-                          </div>
+                          <CommandKpiCard
+                            label={L('المستخدمون', 'Profils', 'Users')}
+                            value={users.length}
+                            subtitle={`${analytics.active24h} ${L('نشط/24س', 'actifs/24h', 'active 24h')}`}
+                            icon={Users}
+                            accent="sky"
+                            sparkline={activityTimeline.map((b) => b.userSyncs)}
+                          />
+                          <CommandKpiCard
+                            label={L('المجالس', 'Majlis', 'Majlis')}
+                            value={majlisRooms.length}
+                            subtitle={`${analytics.totalCompletedJuz} ${L('جزء منجز', 'Juz faits', 'Juz done')}`}
+                            icon={Flame}
+                            accent="amber"
+                            sparkline={[2, 4, 3, 6, 5, Math.max(1, majlisRooms.length)]}
+                          />
+                          <CommandKpiCard
+                            label={L('الخزنة المشفرة', 'Coffres AES', 'AES Vaults')}
+                            value={analytics.vaultBackupsCount}
+                            subtitle={L('نسخة سحابية', 'sauvegardes', 'backups')}
+                            icon={Lock}
+                            accent="emerald"
+                            sparkline={activityTimeline.map((b) => b.auditEvents)}
+                          />
+                          <CommandKpiCard
+                            label={L('الخادم', 'Serveur', 'Runtime')}
+                            value={telemetry ? `${telemetry.memory.heapUsedMb}` : `v${APP_VERSION}`}
+                            suffix={telemetry ? 'M' : ''}
+                            subtitle={
+                              telemetry
+                                ? `${L('تشغيل:', 'Up:', 'Up:')} ${formatDuration(telemetry.runtime.uptimeSec)}`
+                                : L('الوضع السحابي', 'Cloud Client', 'Cloud Mode')
+                            }
+                            icon={Cpu}
+                            accent="violet"
+                            sparkline={[18, 22, 19, 25, 24, telemetry ? telemetry.memory.heapUsedMb : 26]}
+                          />
                         </div>
-                      </div>
+                      </m.div>
 
-                      {/* Real 14-Day Activity Chart + Quick Actions */}
-                      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                        <div className="lg:col-span-2 rounded-3xl p-4 sm:p-5 bg-white/[0.03] border border-white/10 space-y-3">
+                      {/* Smooth Spline Telemetry Chart + Shimmer Executive Command Matrix */}
+                      <m.div variants={bentoItem} className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                        <div className="mishkah-admin-card lg:col-span-2 rounded-3xl p-4 sm:p-5 space-y-3.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
                               <h3 className="text-sm font-black text-white flex items-center gap-2">
@@ -2062,15 +2106,16 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                           />
                         </div>
 
-                        <div className="rounded-3xl p-4 sm:p-5 bg-white/[0.03] border border-white/10 flex flex-col justify-between gap-3">
+                        <div className="mishkah-admin-card rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-3">
                           <div className="space-y-2.5">
-                            <h3 className="text-sm font-black text-white">
+                            <h3 className="text-sm font-black text-white flex items-center gap-2">
+                              <Sparkles className="w-4 h-4 text-amber-300" />
                               {L('أوامر تنفيذية سريعة', 'Actions rapides', 'Command Actions')}
                             </h3>
                             <button
                               type="button"
                               onClick={() => setTab('config')}
-                              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-300/30 text-xs font-bold text-amber-100 transition"
+                              className="mishkah-shine-on-hover w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-xs font-bold text-amber-100 transition active:scale-[0.99]"
                             >
                               <span className="flex items-center gap-2">
                                 <Megaphone className="w-3.5 h-3.5" />
@@ -2084,7 +2129,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                                 setTab('security');
                                 void handleVerifyChainNow();
                               }}
-                              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-300/30 text-xs font-bold text-emerald-100 transition"
+                              className="mishkah-shine-on-hover w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-xs font-bold text-emerald-100 transition active:scale-[0.99]"
                             >
                               <span className="flex items-center gap-2">
                                 <FileCheck2 className="w-3.5 h-3.5" />
@@ -2098,7 +2143,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                                 setTab('system');
                                 void handleRunDiagnostics();
                               }}
-                              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-300/30 text-xs font-bold text-violet-100 transition"
+                              className="mishkah-shine-on-hover w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/30 text-xs font-bold text-violet-100 transition active:scale-[0.99]"
                             >
                               <span className="flex items-center gap-2">
                                 <Gauge className="w-3.5 h-3.5" />
@@ -2109,7 +2154,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                             <button
                               type="button"
                               onClick={handleExportForensicReport}
-                              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-300/30 text-xs font-bold text-sky-100 transition"
+                              className="mishkah-shine-on-hover w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-xs font-bold text-sky-100 transition active:scale-[0.99]"
                             >
                               <span className="flex items-center gap-2">
                                 <Download className="w-3.5 h-3.5" />
@@ -2119,7 +2164,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                             </button>
                           </div>
                         </div>
-                      </div>
+                      </m.div>
 
                       {/* Spiritual Analytics + Platform Donut + Instant Cloud Kill-Switches */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -3785,8 +3830,8 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                 </AnimatePresence>
               </main>
 
-              {/* Mobile Bottom Tab Bar (Horizontally Scrollable for all 8 tabs) */}
-              <nav className="sm:hidden shrink-0 border-t border-white/10 bg-slate-950/95 backdrop-blur-xl px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {/* Mobile Bottom Tab Bar (Light/Dark Adaptive + Morphing Indicator) */}
+              <nav className="mishkah-admin-header sm:hidden shrink-0 border-t px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 {navItems.map((item) => {
                   const Icon = item.icon;
                   const active = tab === item.id;
@@ -3797,12 +3842,19 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                       onClick={() => setTab(item.id)}
                       className={`relative flex flex-col items-center justify-center gap-0.5 min-w-[60px] px-2 py-1.5 rounded-xl text-[10px] font-bold transition touch-manipulation shrink-0 ${
                         active
-                          ? 'bg-amber-400/20 text-amber-200 border border-amber-300/40'
-                          : 'text-white/55 hover:text-white border border-transparent'
+                          ? 'text-amber-200'
+                          : 'text-white/55 hover:text-white'
                       }`}
                     >
-                      <Icon className="w-4 h-4" />
-                      <span className="truncate max-w-full">{item.mobileLabel}</span>
+                      {active && (
+                        <m.span
+                          layoutId="admin-mobile-active-pill"
+                          transition={MISHKAH_SPRINGS.dockLens}
+                          className="pointer-events-none absolute inset-0 rounded-xl bg-amber-400/20 border border-amber-300/40"
+                        />
+                      )}
+                      <Icon className="relative z-10 w-4 h-4" />
+                      <span className="relative z-10 truncate max-w-full">{item.mobileLabel}</span>
                       {item.dot && (
                         <span
                           className={`absolute top-1 end-2 w-1.5 h-1.5 rounded-full ${
@@ -3816,21 +3868,22 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
               </nav>
             </div>
           )}
-        </LiquidGlassSurface>
+        </div>
 
         {/* ==================== COMMAND PALETTE (Ctrl/Cmd+K) ==================== */}
         <AnimatePresence>
           {cmdOpen && (
             <div
-              className="fixed inset-0 z-[135] flex items-start justify-center pt-16 sm:pt-24 px-4 bg-black/75 backdrop-blur-md"
+              className="mishkah-admin-backdrop fixed inset-0 z-[135] flex items-start justify-center pt-16 sm:pt-24 px-4"
               onClick={() => setCmdOpen(false)}
             >
               <m.div
-                initial={{ opacity: 0, scale: 0.96, y: -8 }}
+                initial={{ opacity: 0, scale: 0.94, y: -12 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96, y: -8 }}
+                exit={{ opacity: 0, scale: 0.95, y: -10 }}
+                transition={MISHKAH_SPRINGS.tactile}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-lg rounded-3xl bg-slate-950/95 border border-amber-300/35 shadow-2xl overflow-hidden"
+                className="mishkah-admin-shell mishkah-surface-adaptive w-full max-w-lg rounded-3xl border shadow-2xl overflow-hidden"
               >
                 <div className="flex items-center gap-2.5 px-4 py-3 border-b border-white/10">
                   <Search className="w-4 h-4 text-amber-300 shrink-0" />

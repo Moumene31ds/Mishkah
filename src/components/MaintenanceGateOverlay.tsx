@@ -26,6 +26,7 @@ import {
 } from '@/lib/adminEngine';
 import { APP_VERSION } from '@/lib/appVersion';
 import { useI18n } from '@/lib/i18n';
+import { useIsLightMode } from '@/lib/motionSystem';
 
 interface MaintenanceGateOverlayProps {
   config: GlobalAdminConfig;
@@ -130,6 +131,7 @@ export const MaintenanceGateOverlay = React.memo(function MaintenanceGateOverlay
   previewForceHardLock = false,
 }: MaintenanceGateOverlayProps) {
   const { locale } = useI18n();
+  const isLight = useIsLightMode();
   const isAr = locale === 'ar' || locale === 'ur';
   const isFr = locale === 'fr';
   const L = (ar: string, fr: string, en: string) => (isAr ? ar : isFr ? fr : en);
@@ -218,12 +220,18 @@ export const MaintenanceGateOverlay = React.memo(function MaintenanceGateOverlay
         aria-label={title}
         className={
           previewMode
-            ? 'relative rounded-3xl overflow-hidden bg-slate-950/95 border border-white/15 p-5 text-center'
-            : 'fixed inset-0 z-[115] bg-slate-950/95 backdrop-blur-2xl flex items-center justify-center p-4 sm:p-6 safe-area-shell text-center overflow-y-auto'
+            ? `mishkah-surface-adaptive relative rounded-3xl overflow-hidden border p-5 text-center ${
+                isLight ? 'bg-slate-50/95 border-slate-200 text-slate-900' : 'bg-slate-950/95 border-white/15'
+              }`
+            : `mishkah-surface-adaptive fixed inset-0 z-[115] backdrop-blur-2xl flex items-center justify-center p-4 sm:p-6 safe-area-shell text-center overflow-y-auto ${
+                isLight ? 'bg-slate-100/92 text-slate-900' : 'bg-slate-950/95'
+              }`
         }
       >
         <div
-          className={`relative w-full max-w-lg rounded-3xl bg-gradient-to-b ${theme.glow} bg-slate-900/90 border ${theme.border} p-6 sm:p-7 space-y-5 shadow-2xl mx-auto`}
+          className={`relative w-full max-w-lg rounded-3xl bg-gradient-to-b ${theme.glow} border ${theme.border} p-6 sm:p-7 space-y-5 shadow-2xl mx-auto ${
+            isLight ? 'bg-white/95' : 'bg-slate-900/90'
+          }`}
         >
           {/* Icon + Live Pulse */}
           <div className="flex flex-col items-center gap-3">
@@ -420,7 +428,13 @@ export const MaintenanceGateOverlay = React.memo(function MaintenanceGateOverlay
     const preCountdown = state.msUntilStart !== null ? splitCountdown(state.msUntilStart) : null;
     return (
       <div className="fixed mobile-top-fixed inset-x-0 z-[73] flex justify-center px-3 pointer-events-none">
-        <div className="pointer-events-auto max-w-xl w-full rounded-2xl bg-amber-950/92 backdrop-blur-2xl border border-amber-300/45 px-3.5 py-2 flex items-center justify-between gap-3 shadow-xl text-amber-50">
+        <div
+          className={`mishkah-surface-adaptive pointer-events-auto max-w-xl w-full rounded-2xl backdrop-blur-2xl border px-3.5 py-2 flex items-center justify-between gap-3 shadow-xl ${
+            isLight
+              ? 'bg-amber-50/95 border-amber-300/80 text-amber-950'
+              : 'bg-amber-950/92 border-amber-300/45 text-amber-50'
+          }`}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             <Clock className="w-4 h-4 text-amber-300 shrink-0" />
             <div className="text-[11px] leading-snug min-w-0">

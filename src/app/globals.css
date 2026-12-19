@@ -243,99 +243,133 @@
 }
 
 /* ============================================================================
-   Light Mode Adaptive Scopes for Modals, Cards & WebGL Glass Surfaces
+   Light Mode Adaptive Scopes for Modals, Cards, Views & WebGL Glass Surfaces
    Ensures all white/pastel-on-dark text, inputs & borders stay crisp in Light Mode
    ============================================================================ */
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) {
+  color: #0f172a;
+}
+
 [data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted),
 .mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) {
-  color: #0f172a;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    0 16px 40px rgba(15, 23, 42, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 18px 44px rgba(15, 23, 42, 0.11);
 }
 
 /* Primary white & slate text inside all light surfaces (preserves solid CTA buttons) */
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(.text-white, .text-white\/95, .text-slate-50, .text-slate-100):not(.bg-rose-600):not(.bg-emerald-600):not(.bg-indigo-600):not(.bg-sky-600):not(.bg-amber-600),
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(.text-white, .text-white\/95, .text-slate-50, .text-slate-100):not(.bg-rose-600):not(.bg-emerald-600):not(.bg-indigo-600):not(.bg-sky-600):not(.bg-amber-600) {
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.text-white, .text-white\/95, .text-slate-50, .text-slate-100):not(.bg-rose-600):not(.bg-rose-500):not(.bg-emerald-600):not(.bg-emerald-500):not(.bg-indigo-600):not(.bg-sky-600):not(.bg-sky-500):not(.bg-amber-600):not(.bg-violet-600):not([data-keep-white="true"]),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.text-white, .text-white\/95, .text-slate-50, .text-slate-100):not(.bg-rose-600):not(.bg-rose-500):not(.bg-emerald-600):not(.bg-emerald-500):not(.bg-indigo-600):not(.bg-sky-600):not(.bg-sky-500):not(.bg-amber-600):not(.bg-violet-600):not([data-keep-white="true"]) {
   color: #0f172a;
 }
 
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(.text-white\/90, .text-white\/85, .text-white\/80, .text-slate-200),
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(.text-white\/90, .text-white\/85, .text-white\/80, .text-slate-200) {
+/* Preserve crisp white icons/labels nested directly inside solid saturated buttons */
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.bg-rose-600, .bg-emerald-600, .bg-indigo-600, .bg-sky-600, .bg-amber-600, .bg-violet-600, [data-keep-white="true"]) :is(.text-white, .text-white\/95, .text-white\/90),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.bg-rose-600, .bg-emerald-600, .bg-indigo-600, .bg-sky-600, .bg-amber-600, .bg-violet-600, [data-keep-white="true"]) :is(.text-white, .text-white\/95, .text-white\/90) {
+  color: #ffffff;
+}
+
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.text-white\/90, .text-white\/85, .text-white\/80, .text-slate-200),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.text-white\/90, .text-white\/85, .text-white\/80, .text-slate-200) {
   color: #1e293b;
 }
 
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(.text-white\/75, .text-white\/70, .text-white\/65, .text-white\/60, .text-slate-300, .text-slate-400),
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(.text-white\/75, .text-white\/70, .text-white\/65, .text-white\/60, .text-slate-300, .text-slate-400) {
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.text-white\/75, .text-white\/70, .text-white\/65, .text-white\/60, .text-slate-300, .text-slate-400),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.text-white\/75, .text-white\/70, .text-white\/65, .text-white\/60, .text-slate-300, .text-slate-400) {
   color: #334155;
 }
 
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(.text-white\/55, .text-white\/50, .text-white\/45, .text-white\/40, .text-white\/35, .text-white\/30, .text-white\/25),
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(.text-white\/55, .text-white\/50, .text-white\/45, .text-white\/40, .text-white\/35, .text-white\/30, .text-white\/25) {
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.text-white\/55, .text-white\/50, .text-white\/45, .text-white\/40, .text-white\/35, .text-white\/30, .text-white\/25, .text-slate-500),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.text-white\/55, .text-white\/50, .text-white\/45, .text-white\/40, .text-white\/35, .text-white\/30, .text-white\/25, .text-slate-500) {
   color: #475569;
 }
 
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) .hover\:text-white:hover,
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) .hover\:text-white:hover {
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) .hover\:text-white:hover,
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) .hover\:text-white:hover {
   color: #0f172a;
 }
 
 /* Pastel accent text mapped to high-contrast deep shades in Light Mode */
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is([class*="text-amber-50"], [class*="text-amber-100"], [class*="text-amber-200"], [class*="text-amber-300"], [class*="text-yellow-100"], [class*="text-yellow-200"], [class*="text-yellow-300"]),
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is([class*="text-amber-50"], [class*="text-amber-100"], [class*="text-amber-200"], [class*="text-amber-300"], [class*="text-yellow-100"], [class*="text-yellow-200"], [class*="text-yellow-300"]) {
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="text-amber-50"], [class*="text-amber-100"], [class*="text-amber-200"], [class*="text-amber-300"], [class*="text-yellow-100"], [class*="text-yellow-200"], [class*="text-yellow-300"]),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="text-amber-50"], [class*="text-amber-100"], [class*="text-amber-200"], [class*="text-amber-300"], [class*="text-yellow-100"], [class*="text-yellow-200"], [class*="text-yellow-300"]) {
   color: #92400e;
 }
 
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is([class*="text-emerald-50"], [class*="text-emerald-100"], [class*="text-emerald-200"], [class*="text-emerald-300"], [class*="text-teal-50"], [class*="text-teal-100"], [class*="text-teal-200"], [class*="text-teal-300"]),
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is([class*="text-emerald-50"], [class*="text-emerald-100"], [class*="text-emerald-200"], [class*="text-emerald-300"], [class*="text-teal-50"], [class*="text-teal-100"], [class*="text-teal-200"], [class*="text-teal-300"]) {
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="text-emerald-50"], [class*="text-emerald-100"], [class*="text-emerald-200"], [class*="text-emerald-300"], [class*="text-teal-50"], [class*="text-teal-100"], [class*="text-teal-200"], [class*="text-teal-300"]),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="text-emerald-50"], [class*="text-emerald-100"], [class*="text-emerald-200"], [class*="text-emerald-300"], [class*="text-teal-50"], [class*="text-teal-100"], [class*="text-teal-200"], [class*="text-teal-300"]) {
   color: #065f46;
 }
 
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is([class*="text-sky-50"], [class*="text-sky-100"], [class*="text-sky-200"], [class*="text-sky-300"], [class*="text-cyan-50"], [class*="text-cyan-100"], [class*="text-cyan-200"], [class*="text-cyan-300"], [class*="text-blue-100"], [class*="text-blue-200"], [class*="text-blue-300"]),
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is([class*="text-sky-50"], [class*="text-sky-100"], [class*="text-sky-200"], [class*="text-sky-300"], [class*="text-cyan-50"], [class*="text-cyan-100"], [class*="text-cyan-200"], [class*="text-cyan-300"], [class*="text-blue-100"], [class*="text-blue-200"], [class*="text-blue-300"]) {
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="text-sky-50"], [class*="text-sky-100"], [class*="text-sky-200"], [class*="text-sky-300"], [class*="text-cyan-50"], [class*="text-cyan-100"], [class*="text-cyan-200"], [class*="text-cyan-300"], [class*="text-blue-100"], [class*="text-blue-200"], [class*="text-blue-300"]),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="text-sky-50"], [class*="text-sky-100"], [class*="text-sky-200"], [class*="text-sky-300"], [class*="text-cyan-50"], [class*="text-cyan-100"], [class*="text-cyan-200"], [class*="text-cyan-300"], [class*="text-blue-100"], [class*="text-blue-200"], [class*="text-blue-300"]) {
   color: #075985;
 }
 
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is([class*="text-indigo-50"], [class*="text-indigo-100"], [class*="text-indigo-200"], [class*="text-indigo-300"], [class*="text-violet-50"], [class*="text-violet-100"], [class*="text-violet-200"], [class*="text-violet-300"], [class*="text-purple-100"], [class*="text-purple-200"], [class*="text-purple-300"]),
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is([class*="text-indigo-50"], [class*="text-indigo-100"], [class*="text-indigo-200"], [class*="text-indigo-300"], [class*="text-violet-50"], [class*="text-violet-100"], [class*="text-violet-200"], [class*="text-violet-300"], [class*="text-purple-100"], [class*="text-purple-200"], [class*="text-purple-300"]) {
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="text-indigo-50"], [class*="text-indigo-100"], [class*="text-indigo-200"], [class*="text-indigo-300"], [class*="text-violet-50"], [class*="text-violet-100"], [class*="text-violet-200"], [class*="text-violet-300"], [class*="text-purple-100"], [class*="text-purple-200"], [class*="text-purple-300"]),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="text-indigo-50"], [class*="text-indigo-100"], [class*="text-indigo-200"], [class*="text-indigo-300"], [class*="text-violet-50"], [class*="text-violet-100"], [class*="text-violet-200"], [class*="text-violet-300"], [class*="text-purple-100"], [class*="text-purple-200"], [class*="text-purple-300"]) {
   color: #4338ca;
 }
 
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is([class*="text-rose-50"], [class*="text-rose-100"], [class*="text-rose-200"], [class*="text-rose-300"], [class*="text-red-100"], [class*="text-red-200"], [class*="text-red-300"]),
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is([class*="text-rose-50"], [class*="text-rose-100"], [class*="text-rose-200"], [class*="text-rose-300"], [class*="text-red-100"], [class*="text-red-200"], [class*="text-red-300"]) {
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="text-rose-50"], [class*="text-rose-100"], [class*="text-rose-200"], [class*="text-rose-300"], [class*="text-red-100"], [class*="text-red-200"], [class*="text-red-300"]),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="text-rose-50"], [class*="text-rose-100"], [class*="text-rose-200"], [class*="text-rose-300"], [class*="text-red-100"], [class*="text-red-200"], [class*="text-red-300"]) {
   color: #9f1239;
 }
 
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is([class*="text-orange-100"], [class*="text-orange-200"], [class*="text-orange-300"]),
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is([class*="text-orange-100"], [class*="text-orange-200"], [class*="text-orange-300"]) {
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="text-orange-100"], [class*="text-orange-200"], [class*="text-orange-300"]),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="text-orange-100"], [class*="text-orange-200"], [class*="text-orange-300"]) {
   color: #9a3412;
 }
 
-/* Sub-surfaces, pills, inputs & borders inside all light surfaces */
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(.bg-white\/5, .bg-white\/8, .bg-white\/10, .bg-white\/15, .bg-white\/20, .bg-white\/\[0\.04\], .bg-white\/\[0\.05\], .bg-white\/\[0\.06\], .bg-white\/\[0\.08\], .bg-black\/20, .bg-black\/25, .bg-black\/30, .bg-black\/35, .bg-black\/40, .bg-black\/50, .bg-slate-900, .bg-slate-900\/90, .bg-slate-900\/85, .bg-slate-900\/80, .bg-slate-900\/70, .bg-slate-900\/60, .bg-slate-950, .bg-slate-950\/90, .bg-slate-950\/85, .bg-slate-950\/80, .bg-slate-950\/70),
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(.bg-white\/5, .bg-white\/8, .bg-white\/10, .bg-white\/15, .bg-white\/20, .bg-white\/\[0\.04\], .bg-white\/\[0\.05\], .bg-white\/\[0\.06\], .bg-white\/\[0\.08\], .bg-black\/20, .bg-black\/25, .bg-black\/30, .bg-black\/35, .bg-black\/40, .bg-black\/50, .bg-slate-900, .bg-slate-900\/90, .bg-slate-900\/85, .bg-slate-900\/80, .bg-slate-900\/70, .bg-slate-900\/60, .bg-slate-950, .bg-slate-950\/90, .bg-slate-950\/85, .bg-slate-950\/80, .bg-slate-950\/70) {
-  background-color: rgba(15, 23, 42, 0.06);
+/* Sub-surfaces, pills, inputs & borders inside all light surfaces (incl. arbitrary opacities & hex slate) */
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.bg-white\/5, .bg-white\/8, .bg-white\/10, .bg-white\/15, .bg-white\/20, .bg-white\/\[0\.02\], .bg-white\/\[0\.03\], .bg-white\/\[0\.04\], .bg-white\/\[0\.045\], .bg-white\/\[0\.05\], .bg-white\/\[0\.06\], .bg-white\/\[0\.07\], .bg-white\/\[0\.08\], .bg-white\/\[0\.1\], .bg-white\/\[0\.12\], .bg-black\/20, .bg-black\/25, .bg-black\/30, .bg-black\/35, .bg-black\/40, .bg-black\/50, .bg-black\/60, .bg-slate-800, .bg-slate-800\/80, .bg-slate-800\/90, .bg-slate-900, .bg-slate-900\/95, .bg-slate-900\/90, .bg-slate-900\/85, .bg-slate-900\/80, .bg-slate-900\/75, .bg-slate-900\/70, .bg-slate-900\/60, .bg-slate-900\/50, .bg-slate-950, .bg-slate-950\/95, .bg-slate-950\/92, .bg-slate-950\/90, .bg-slate-950\/85, .bg-slate-950\/80, .bg-slate-950\/75, .bg-slate-950\/70, .bg-slate-950\/60, .bg-slate-950\/50, [class*="bg-[#040"], [class*="bg-[#050"], [class*="bg-[#060"], [class*="bg-[#070"], [class*="bg-[#080"], [class*="bg-[#0a1"], [class*="bg-[#0b1"]),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.bg-white\/5, .bg-white\/8, .bg-white\/10, .bg-white\/15, .bg-white\/20, .bg-white\/\[0\.02\], .bg-white\/\[0\.03\], .bg-white\/\[0\.04\], .bg-white\/\[0\.045\], .bg-white\/\[0\.05\], .bg-white\/\[0\.06\], .bg-white\/\[0\.07\], .bg-white\/\[0\.08\], .bg-white\/\[0\.1\], .bg-white\/\[0\.12\], .bg-black\/20, .bg-black\/25, .bg-black\/30, .bg-black\/35, .bg-black\/40, .bg-black\/50, .bg-black\/60, .bg-slate-800, .bg-slate-800\/80, .bg-slate-800\/90, .bg-slate-900, .bg-slate-900\/95, .bg-slate-900\/90, .bg-slate-900\/85, .bg-slate-900\/80, .bg-slate-900\/75, .bg-slate-900\/70, .bg-slate-900\/60, .bg-slate-900\/50, .bg-slate-950, .bg-slate-950\/95, .bg-slate-950\/92, .bg-slate-950\/90, .bg-slate-950\/85, .bg-slate-950\/80, .bg-slate-950\/75, .bg-slate-950\/70, .bg-slate-950\/60, .bg-slate-950\/50, [class*="bg-[#040"], [class*="bg-[#050"], [class*="bg-[#060"], [class*="bg-[#070"], [class*="bg-[#080"], [class*="bg-[#0a1"], [class*="bg-[#0b1"]) {
+  background-color: rgba(15, 23, 42, 0.055);
 }
 
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(.hover\:bg-white\/15:hover, .hover\:bg-white\/18:hover, .hover\:bg-white\/20:hover, .hover\:bg-white\/25:hover, .hover\:bg-black\/50:hover),
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(.hover\:bg-white\/15:hover, .hover\:bg-white\/18:hover, .hover\:bg-white\/20:hover, .hover\:bg-white\/25:hover, .hover\:bg-black\/50:hover) {
-  background-color: rgba(15, 23, 42, 0.11);
+/* Deep tinted alert/toast backgrounds in light mode */
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="bg-emerald-950"], [class*="bg-emerald-900"]),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="bg-emerald-950"], [class*="bg-emerald-900"]) {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="bg-amber-950"], [class*="bg-amber-900"]),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="bg-amber-950"], [class*="bg-amber-900"]) {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="bg-rose-950"], [class*="bg-rose-900"]),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="bg-rose-950"], [class*="bg-rose-900"]) {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="bg-sky-950"], [class*="bg-sky-900"], [class*="bg-indigo-950"]),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is([class*="bg-sky-950"], [class*="bg-sky-900"], [class*="bg-indigo-950"]) {
+  background-color: rgba(14, 165, 233, 0.14);
 }
 
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(.border-white\/10, .border-white\/15, .border-white\/20, .border-white\/25, .border-white\/30),
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(.border-white\/10, .border-white\/15, .border-white\/20, .border-white\/25, .border-white\/30) {
-  border-color: rgba(15, 23, 42, 0.15);
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.hover\:bg-white\/10:hover, .hover\:bg-white\/15:hover, .hover\:bg-white\/18:hover, .hover\:bg-white\/20:hover, .hover\:bg-white\/25:hover, .hover\:bg-white\/\[0\.05\]:hover, .hover\:bg-white\/\[0\.08\]:hover, .hover\:bg-white\/\[0\.12\]:hover, .hover\:bg-black\/50:hover),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.hover\:bg-white\/10:hover, .hover\:bg-white\/15:hover, .hover\:bg-white\/18:hover, .hover\:bg-white\/20:hover, .hover\:bg-white\/25:hover, .hover\:bg-white\/\[0\.05\]:hover, .hover\:bg-white\/\[0\.08\]:hover, .hover\:bg-white\/\[0\.12\]:hover, .hover\:bg-black\/50:hover) {
+  background-color: rgba(15, 23, 42, 0.10);
 }
 
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) option,
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) option {
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.border-white\/5, .border-white\/8, .border-white\/10, .border-white\/12, .border-white\/15, .border-white\/20, .border-white\/25, .border-white\/30, .border-white\/\[0\.06\], .border-white\/\[0\.08\], .border-white\/\[0\.1\]),
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(.border-white\/5, .border-white\/8, .border-white\/10, .border-white\/12, .border-white\/15, .border-white\/20, .border-white\/25, .border-white\/30, .border-white\/\[0\.06\], .border-white\/\[0\.08\], .border-white\/\[0\.1\]) {
+  border-color: rgba(15, 23, 42, 0.13);
+}
+
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) option,
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) option {
   background-color: #ffffff;
   color: #0f172a;
 }
 
-[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(input, textarea)::placeholder,
-.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted) :is(input, textarea)::placeholder {
-  color: rgba(15, 23, 42, 0.48);
+[data-theme="light"] :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(input, textarea)::placeholder,
+.mishkah-light :is(.mishkah-surface-modal, .mishkah-surface-modal-tinted, .mishkah-surface-card, .mishkah-surface-card-tinted, .mishkah-surface-webgl, .mishkah-surface-webgl-tinted, .mishkah-surface-adaptive) :is(input, textarea)::placeholder {
+  color: rgba(15, 23, 42, 0.45);
+}
+
+/* Global light-mode safeguard for top-level home screen elements outside modal cards */
+[data-theme="light"] .mishkah-home-light-text,
+.mishkah-light .mishkah-home-light-text {
+  color: #0f172a;
 }
 
 /* Ultra-Fast Zero-Lag GPU Popover Entrance (Compositor-only transform + opacity, 110ms) */
@@ -391,6 +425,342 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* ============================================================================
+   Mishkah v7.5 — Ultra-Advanced GPU Animation Engine & View Transitions
+   All effects strictly animate transform / opacity / clip-path at 60/120fps.
+   ============================================================================ */
+
+/* Smooth Circular Iris Theme Transition (View Transitions API) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: mishkah-theme-iris 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes mishkah-theme-iris {
+  from {
+    clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 0%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--vt-x, 50%) var(--vt-y, 0%));
+  }
+}
+
+/* Ambient Aurora Mesh Drift */
+@keyframes mishkah-aurora-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(3%, -2%, 0) scale(1.06) rotate(4deg);
+  }
+  66% {
+    transform: translate3d(-2%, 3%, 0) scale(0.96) rotate(-3deg);
+  }
+}
+
+.mishkah-aurora-blob {
+  will-change: transform;
+  animation: mishkah-aurora-drift 18s ease-in-out infinite;
+}
+
+.mishkah-aurora-blob-slow {
+  will-change: transform;
+  animation: mishkah-aurora-drift 26s ease-in-out infinite reverse;
+}
+
+/* Shimmer Specular Sheen Sweep */
+@keyframes mishkah-shimmer-sweep {
+  0% {
+    transform: translate3d(-130%, 0, 0) skewX(-18deg);
+  }
+  100% {
+    transform: translate3d(230%, 0, 0) skewX(-18deg);
+  }
+}
+
+.mishkah-shine-on-hover {
+  position: relative;
+  overflow: hidden;
+}
+
+.mishkah-shine-on-hover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.16) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-140%, 0, 0) skewX(-18deg);
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.mishkah-shine-on-hover:hover::after {
+  opacity: 1;
+  animation: mishkah-shimmer-sweep 880ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Animated Conic Border Beam (Linear / Raycast Flagship Effect) */
+@keyframes mishkah-spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.mishkah-orbit-spin {
+  animation: mishkah-spin-slow 24s linear infinite;
+}
+
+.mishkah-orbit-spin-reverse {
+  animation: mishkah-spin-slow 34s linear infinite reverse;
+}
+
+.mishkah-radar-sweep {
+  animation: mishkah-spin-slow 4.5s linear infinite;
+}
+
+/* Gentle Breathing Celestial Halo */
+@keyframes mishkah-breathe-halo {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.85;
+  }
+}
+
+.mishkah-breathe-halo {
+  will-change: transform, opacity;
+  animation: mishkah-breathe-halo 5.2s ease-in-out infinite;
+}
+
+/* Floating Micro Levitation */
+@keyframes mishkah-float-y {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+.mishkah-float-slow {
+  animation: mishkah-float-y 6s ease-in-out infinite;
+}
+
+/* Live Beacon Ping Ring */
+@keyframes mishkah-beacon-ripple {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.mishkah-beacon-ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1.5px solid currentColor;
+  animation: mishkah-beacon-ripple 2.1s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+/* Interactive Pointer Spotlight Glow Card (driven by --mx / --my CSS vars) */
+.mishkah-spotlight {
+  position: relative;
+  overflow: hidden;
+  --mx: 50%;
+  --my: 50%;
+  --spot-op: 0;
+}
+
+.mishkah-spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: var(--spot-op, 0);
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: radial-gradient(
+    280px circle at var(--mx) var(--my),
+    rgba(251, 191, 36, 0.14),
+    rgba(52, 211, 153, 0.06) 40%,
+    transparent 70%
+  );
+  z-index: 0;
+}
+
+[data-theme="light"] .mishkah-spotlight::before,
+.mishkah-light .mishkah-spotlight::before {
+  background: radial-gradient(
+    260px circle at var(--mx) var(--my),
+    rgba(16, 185, 129, 0.13),
+    rgba(217, 119, 6, 0.06) 42%,
+    transparent 72%
+  );
+}
+
+/* Subtle Card Lift with GPU Spring Ease */
+.mishkah-card-lift {
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+
+.mishkah-card-lift:hover {
+  transform: translate3d(0, -2.5px, 0);
+}
+
+.mishkah-card-lift:active {
+  transform: translate3d(0, 0, 0) scale(0.985);
+}
+
+/* Progress Scan Shimmer Line */
+@keyframes mishkah-scan-x {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(200%, 0, 0);
+  }
+}
+
+.mishkah-scan-line {
+  position: relative;
+  overflow: hidden;
+}
+
+.mishkah-scan-line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: mishkah-scan-x 2.8s ease-in-out infinite;
+}
+
+/* ============================================================================
+   Futuristic Mission-Control Admin Cockpit Theme (Dark Obsidian + Light Pearl)
+   ============================================================================ */
+.mishkah-admin-shell {
+  background:
+    radial-gradient(ellipse 80% 50% at 15% 0%, rgba(251, 191, 36, 0.09) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 50% at 90% 10%, rgba(16, 185, 129, 0.10) 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 50% 100%, rgba(56, 189, 248, 0.07) 0%, transparent 60%),
+    linear-gradient(160deg, rgba(4, 7, 17, 0.985) 0%, rgba(7, 11, 24, 0.985) 55%, rgba(4, 9, 20, 0.99) 100%);
+  border-color: rgba(251, 191, 36, 0.22);
+  box-shadow:
+    0 32px 120px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="light"] .mishkah-admin-shell,
+.mishkah-light .mishkah-admin-shell {
+  background:
+    radial-gradient(ellipse 80% 50% at 15% 0%, rgba(245, 158, 11, 0.09) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 50% at 90% 10%, rgba(16, 185, 129, 0.10) 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 50% 100%, rgba(14, 165, 233, 0.08) 0%, transparent 60%),
+    linear-gradient(160deg, rgba(248, 250, 252, 0.99) 0%, rgba(241, 245, 249, 0.99) 55%, rgba(236, 242, 249, 0.99) 100%);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow:
+    0 28px 90px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.mishkah-admin-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, #000 35%, transparent 100%);
+}
+
+[data-theme="light"] .mishkah-admin-grid,
+.mishkah-light .mishkah-admin-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+}
+
+.mishkah-admin-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.015) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 10px 30px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+[data-theme="light"] .mishkah-admin-card,
+.mishkah-light .mishkah-admin-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.78) 100%);
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+.mishkah-admin-rail {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(2, 6, 23, 0.28) 100%);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="light"] .mishkah-admin-rail,
+.mishkah-light .mishkah-admin-rail {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(241, 245, 249, 0.84) 100%);
+  border-color: rgba(15, 23, 42, 0.10);
+}
+
+.mishkah-admin-header {
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.07) 0%, rgba(16, 185, 129, 0.05) 50%, rgba(56, 189, 248, 0.06) 100%);
+  border-color: rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+[data-theme="light"] .mishkah-admin-header,
+.mishkah-light .mishkah-admin-header {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.86) 50%, rgba(240, 253, 250, 0.85) 100%);
+  border-color: rgba(15, 23, 42, 0.10);
+}
+
+.mishkah-admin-backdrop {
+  background: rgba(2, 6, 16, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+[data-theme="light"] .mishkah-admin-backdrop,
+.mishkah-light .mishkah-admin-backdrop {
+  background: rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -548,6 +918,62 @@ input[type="range"]::-moz-range-thumb {
     inset 2px 0 8px rgba(125, 211, 252, 0.22),
     inset -2px 0 8px rgba(253, 230, 138, 0.22),
     0 26px 72px rgba(0, 0, 0, 0.58);
+}
+
+/* Light Mode Crystal Droplet Orb */
+[data-theme="light"] .mishkah-liquid-lens-webgl-clear,
+.mishkah-light .mishkah-liquid-lens-webgl-clear {
+  background: radial-gradient(circle at 38% 28%, rgba(255, 255, 255, 0.78) 0%, rgba(248, 250, 252, 0.52) 55%, rgba(226, 232, 240, 0.32) 100%);
+  border: 1.25px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.98),
+    inset 0 -3px 8px rgba(15, 23, 42, 0.06),
+    inset 3px 0 12px rgba(5, 150, 105, 0.12),
+    inset -3px 0 12px rgba(217, 119, 6, 0.12),
+    0 26px 64px rgba(15, 23, 42, 0.14),
+    0 0 42px rgba(16, 185, 129, 0.12);
+}
+
+[data-theme="light"] .mishkah-liquid-lens-webgl-tinted,
+.mishkah-light .mishkah-liquid-lens-webgl-tinted {
+  background: radial-gradient(circle at 38% 28%, rgba(255, 255, 255, 0.92) 0%, rgba(241, 245, 249, 0.80) 68%, rgba(226, 232, 240, 0.65) 100%);
+  border: 1.25px solid rgba(15, 23, 42, 0.14);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.98),
+    inset 0 -3px 8px rgba(15, 23, 42, 0.08),
+    0 24px 58px rgba(15, 23, 42, 0.16);
+}
+
+[data-theme="light"] .mishkah-liquid-lens-css-clear,
+.mishkah-light .mishkah-liquid-lens-css-clear {
+  background:
+    radial-gradient(95% 75% at 28% 18%, rgba(255, 255, 255, 0.94) 0%, transparent 56%),
+    radial-gradient(90% 70% at 75% 86%, rgba(16, 185, 129, 0.12) 0%, transparent 58%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.72) 0%, rgba(241, 245, 249, 0.54) 72%, rgba(255, 255, 255, 0.82) 100%);
+  -webkit-backdrop-filter: saturate(190%) contrast(1.04) blur(18px);
+  backdrop-filter: saturate(190%) contrast(1.04) blur(18px);
+  border: 1.35px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 1),
+    inset 0 -3px 10px rgba(15, 23, 42, 0.06),
+    inset 4px 0 12px rgba(14, 165, 233, 0.14),
+    inset -4px 0 12px rgba(245, 158, 11, 0.14),
+    0 24px 60px rgba(15, 23, 42, 0.14),
+    0 0 42px rgba(16, 185, 129, 0.10);
+}
+
+[data-theme="light"] .mishkah-liquid-lens-css-tinted,
+.mishkah-light .mishkah-liquid-lens-css-tinted {
+  background:
+    radial-gradient(95% 75% at 28% 18%, rgba(255, 255, 255, 0.98) 0%, transparent 52%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.88) 0%, rgba(241, 245, 249, 0.78) 76%, rgba(226, 232, 240, 0.68) 100%);
+  -webkit-backdrop-filter: saturate(185%) blur(20px);
+  backdrop-filter: saturate(185%) blur(20px);
+  border: 1.35px solid rgba(15, 23, 42, 0.16);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 1),
+    inset 0 -3px 8px rgba(15, 23, 42, 0.08),
+    0 26px 64px rgba(15, 23, 42, 0.16);
 }
 
 /* CSS/Lite optical fallback: jewel droplet clarity & refraction sheen WITHOUT blurry frosting */
@@ -1045,4 +1471,340 @@ input[type="range"]::-moz-range-thumb {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* ============================================================================
+   Mishkah v7.5 — Ultra-Advanced GPU Animation Engine & View Transitions
+   All effects strictly animate transform / opacity / clip-path at 60/120fps.
+   ============================================================================ */
+
+/* Smooth Circular Iris Theme Transition (View Transitions API) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: mishkah-theme-iris 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes mishkah-theme-iris {
+  from {
+    clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 0%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--vt-x, 50%) var(--vt-y, 0%));
+  }
+}
+
+/* Ambient Aurora Mesh Drift */
+@keyframes mishkah-aurora-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(3%, -2%, 0) scale(1.06) rotate(4deg);
+  }
+  66% {
+    transform: translate3d(-2%, 3%, 0) scale(0.96) rotate(-3deg);
+  }
+}
+
+.mishkah-aurora-blob {
+  will-change: transform;
+  animation: mishkah-aurora-drift 18s ease-in-out infinite;
+}
+
+.mishkah-aurora-blob-slow {
+  will-change: transform;
+  animation: mishkah-aurora-drift 26s ease-in-out infinite reverse;
+}
+
+/* Shimmer Specular Sheen Sweep */
+@keyframes mishkah-shimmer-sweep {
+  0% {
+    transform: translate3d(-130%, 0, 0) skewX(-18deg);
+  }
+  100% {
+    transform: translate3d(230%, 0, 0) skewX(-18deg);
+  }
+}
+
+.mishkah-shine-on-hover {
+  position: relative;
+  overflow: hidden;
+}
+
+.mishkah-shine-on-hover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.16) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-140%, 0, 0) skewX(-18deg);
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.mishkah-shine-on-hover:hover::after {
+  opacity: 1;
+  animation: mishkah-shimmer-sweep 880ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Animated Conic Border Beam (Linear / Raycast Flagship Effect) */
+@keyframes mishkah-spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.mishkah-orbit-spin {
+  animation: mishkah-spin-slow 24s linear infinite;
+}
+
+.mishkah-orbit-spin-reverse {
+  animation: mishkah-spin-slow 34s linear infinite reverse;
+}
+
+.mishkah-radar-sweep {
+  animation: mishkah-spin-slow 4.5s linear infinite;
+}
+
+/* Gentle Breathing Celestial Halo */
+@keyframes mishkah-breathe-halo {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.85;
+  }
+}
+
+.mishkah-breathe-halo {
+  will-change: transform, opacity;
+  animation: mishkah-breathe-halo 5.2s ease-in-out infinite;
+}
+
+/* Floating Micro Levitation */
+@keyframes mishkah-float-y {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+.mishkah-float-slow {
+  animation: mishkah-float-y 6s ease-in-out infinite;
+}
+
+/* Live Beacon Ping Ring */
+@keyframes mishkah-beacon-ripple {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.mishkah-beacon-ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1.5px solid currentColor;
+  animation: mishkah-beacon-ripple 2.1s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+/* Interactive Pointer Spotlight Glow Card (driven by --mx / --my CSS vars) */
+.mishkah-spotlight {
+  position: relative;
+  overflow: hidden;
+  --mx: 50%;
+  --my: 50%;
+  --spot-op: 0;
+}
+
+.mishkah-spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: var(--spot-op, 0);
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: radial-gradient(
+    280px circle at var(--mx) var(--my),
+    rgba(251, 191, 36, 0.14),
+    rgba(52, 211, 153, 0.06) 40%,
+    transparent 70%
+  );
+  z-index: 0;
+}
+
+[data-theme="light"] .mishkah-spotlight::before,
+.mishkah-light .mishkah-spotlight::before {
+  background: radial-gradient(
+    260px circle at var(--mx) var(--my),
+    rgba(16, 185, 129, 0.13),
+    rgba(217, 119, 6, 0.06) 42%,
+    transparent 72%
+  );
+}
+
+/* Subtle Card Lift with GPU Spring Ease */
+.mishkah-card-lift {
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+
+.mishkah-card-lift:hover {
+  transform: translate3d(0, -2.5px, 0);
+}
+
+.mishkah-card-lift:active {
+  transform: translate3d(0, 0, 0) scale(0.985);
+}
+
+/* Progress Scan Shimmer Line */
+@keyframes mishkah-scan-x {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(200%, 0, 0);
+  }
+}
+
+.mishkah-scan-line {
+  position: relative;
+  overflow: hidden;
+}
+
+.mishkah-scan-line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: mishkah-scan-x 2.8s ease-in-out infinite;
+}
+
+/* ============================================================================
+   Futuristic Mission-Control Admin Cockpit Theme (Dark Obsidian + Light Pearl)
+   ============================================================================ */
+.mishkah-admin-shell {
+  background:
+    radial-gradient(ellipse 80% 50% at 15% 0%, rgba(251, 191, 36, 0.09) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 50% at 90% 10%, rgba(16, 185, 129, 0.10) 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 50% 100%, rgba(56, 189, 248, 0.07) 0%, transparent 60%),
+    linear-gradient(160deg, rgba(4, 7, 17, 0.985) 0%, rgba(7, 11, 24, 0.985) 55%, rgba(4, 9, 20, 0.99) 100%);
+  border-color: rgba(251, 191, 36, 0.22);
+  box-shadow:
+    0 32px 120px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="light"] .mishkah-admin-shell,
+.mishkah-light .mishkah-admin-shell {
+  background:
+    radial-gradient(ellipse 80% 50% at 15% 0%, rgba(245, 158, 11, 0.09) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 50% at 90% 10%, rgba(16, 185, 129, 0.10) 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 50% 100%, rgba(14, 165, 233, 0.08) 0%, transparent 60%),
+    linear-gradient(160deg, rgba(248, 250, 252, 0.99) 0%, rgba(241, 245, 249, 0.99) 55%, rgba(236, 242, 249, 0.99) 100%);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow:
+    0 28px 90px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.mishkah-admin-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 30%, #000 35%, transparent 100%);
+}
+
+[data-theme="light"] .mishkah-admin-grid,
+.mishkah-light .mishkah-admin-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+}
+
+.mishkah-admin-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.015) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 10px 30px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+[data-theme="light"] .mishkah-admin-card,
+.mishkah-light .mishkah-admin-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.78) 100%);
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 10px 26px rgba(15, 23, 42, 0.06);
+}
+
+.mishkah-admin-rail {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(2, 6, 23, 0.28) 100%);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="light"] .mishkah-admin-rail,
+.mishkah-light .mishkah-admin-rail {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(241, 245, 249, 0.84) 100%);
+  border-color: rgba(15, 23, 42, 0.10);
+}
+
+.mishkah-admin-header {
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.07) 0%, rgba(16, 185, 129, 0.05) 50%, rgba(56, 189, 248, 0.06) 100%);
+  border-color: rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+[data-theme="light"] .mishkah-admin-header,
+.mishkah-light .mishkah-admin-header {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.86) 50%, rgba(240, 253, 250, 0.85) 100%);
+  border-color: rgba(15, 23, 42, 0.10);
+}
+
+.mishkah-admin-backdrop {
+  background: rgba(2, 6, 16, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+[data-theme="light"] .mishkah-admin-backdrop,
+.mishkah-light .mishkah-admin-backdrop {
+  background: rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }

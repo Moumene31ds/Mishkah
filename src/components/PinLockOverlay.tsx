@@ -16,6 +16,7 @@ import {
 } from '@/lib/osFeaturesEngine';
 import { audioEngine } from '@/lib/audioEngine';
 import { useI18n } from '@/lib/i18n';
+import { useIsLightMode } from '@/lib/motionSystem';
 
 interface PinLockOverlayProps {
   config: MishkahSecurityConfig;
@@ -37,6 +38,7 @@ export const PinLockOverlay = memo(function PinLockOverlay({
   onResetForgottenPin,
 }: PinLockOverlayProps) {
   const { locale } = useI18n();
+  const isLight = useIsLightMode();
   const isAr = locale === 'ar' || locale === 'ur';
   const isFr = locale === 'fr';
   const L = useCallback(
@@ -256,12 +258,19 @@ export const PinLockOverlay = memo(function PinLockOverlay({
       role="dialog"
       aria-modal="true"
       aria-label={L('قفل الأمان والخصوصية', 'Verrouillage de sécurité', 'Privacy PIN Lock')}
-      className="fixed inset-0 z-[130] overflow-y-auto flex items-start sm:items-center justify-center p-4 bg-slate-950/95 backdrop-blur-md safe-area-shell"
+      className={`mishkah-surface-adaptive fixed inset-0 z-[130] overflow-y-auto flex items-start sm:items-center justify-center p-4 backdrop-blur-xl safe-area-shell ${
+        isLight ? 'bg-slate-100/92 text-slate-900' : 'bg-slate-950/95 text-white'
+      }`}
     >
       <m.div
         initial={{ opacity: 0, scale: 0.94, y: 18 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="my-auto w-full max-w-xs rounded-[32px] bg-white/[0.06] border border-white/15 p-5 sm:p-6 text-center space-y-4 sm:space-y-5 shadow-2xl"
+        transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+        className={`my-auto w-full max-w-xs rounded-[32px] border p-5 sm:p-6 text-center space-y-4 sm:space-y-5 shadow-2xl ${
+          isLight
+            ? 'bg-white/92 border-slate-200/90 shadow-[0_24px_60px_rgba(15,23,42,0.14)]'
+            : 'bg-white/[0.06] border-white/15'
+        }`}
       >
         <div className="flex flex-col items-center gap-2">
           <div className="w-14 h-14 rounded-3xl bg-emerald-400/20 border border-emerald-300/40 flex items-center justify-center text-emerald-200 shadow-lg">

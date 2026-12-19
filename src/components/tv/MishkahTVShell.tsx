@@ -22,6 +22,7 @@ import { audioEngine } from '@/lib/audioEngine';
 import { acquireScreenWakeLock, releaseScreenWakeLock } from '@/lib/nativeBridge';
 import { getSetting, setSetting } from '@/lib/offlineStore';
 import { useI18n } from '@/lib/i18n';
+import { useIsLightMode } from '@/lib/motionSystem';
 import { TVHomeDashboard, type TVStageId } from '@/components/tv/TVHomeDashboard';
 import { TVQuranCinema } from '@/components/tv/TVQuranCinema';
 import { TVMasjidBoard } from '@/components/tv/TVMasjidBoard';
@@ -82,6 +83,7 @@ export const MishkahTVShell = React.memo(function MishkahTVShell({
   onTriggerTestAdhan,
 }: MishkahTVShellProps) {
   const { locale, dir } = useI18n();
+  const isLight = useIsLightMode();
   const isAr = locale === 'ar';
   const isFr = locale === 'fr';
   const L = (ar: string, fr: string, en: string) => (isAr ? ar : isFr ? fr : en);
@@ -186,10 +188,11 @@ export const MishkahTVShell = React.memo(function MishkahTVShell({
       ref={shellRef}
       dir={dir}
       data-tv-shell="true"
-      className={`fixed inset-0 z-40 overflow-hidden text-white select-none transition-colors duration-1000 ${getPhaseBackdropGradient(
-        schedule.phase,
-        tvSettings.trueBlackOled
-      )}`}
+      className={`fixed inset-0 z-40 overflow-hidden select-none transition-colors duration-1000 ${
+        isLight && !tvSettings.trueBlackOled
+          ? 'mishkah-surface-adaptive text-slate-900 bg-[radial-gradient(ellipse_at_top_right,#ecfdf5_0%,#f1f5f9_52%,#e2e8f0_100%)]'
+          : `text-white ${getPhaseBackdropGradient(schedule.phase, tvSettings.trueBlackOled)}`
+      }`}
     >
       {/* Subtle Ambient Celestial Glows (disabled in True Black OLED mode) */}
       {!tvSettings.trueBlackOled && (

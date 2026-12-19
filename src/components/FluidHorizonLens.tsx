@@ -15,6 +15,7 @@ import {
 } from '@/lib/prayerEngine';
 import { formatLocalizedNumber, useI18n } from '@/lib/i18n';
 import { useLiveSecond } from '@/lib/liveClock';
+import { useIsLightMode } from '@/lib/motionSystem';
 
 const TASBIH_PHRASES = [
   { id: 'subhan', label: 'سبحان الله', target: 33 },
@@ -98,6 +99,7 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
   } = useLiquidGlass();
   const useCssGlass = liteMode || webglContextLost;
   const { locale, t } = useI18n();
+  const isLight = useIsLightMode();
 
   const [phraseIdx, setPhraseIdx] = useState(0);
   const [chain100Mode, setChain100Mode] = useState(false);
@@ -333,7 +335,7 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
         onPointerLeave={(e) => {
           if (e.pointerType === 'mouse') lensHoverRef.current = 0;
         }}
-        className={`mishkah-liquid-lens relative aspect-square rounded-full flex flex-col items-center justify-between touch-manipulation active:scale-[0.988] transition-[transform,background-color,border-color,color] duration-150 ${
+        className={`mishkah-liquid-lens mishkah-surface-adaptive relative aspect-square rounded-full flex flex-col items-center justify-between touch-manipulation active:scale-[0.988] transition-[transform,background-color,border-color,color] duration-150 ${
           compactCover
             ? 'w-[min(88vw,286px)] px-5 py-4 gap-1'
             : 'w-[clamp(312px,min(90vw,412px),392px)] px-6 py-5 sm:px-7 sm:py-6 gap-1.5'
@@ -392,7 +394,7 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
                 cy="100"
                 r="95"
                 fill="none"
-                stroke="rgba(255,255,255,0.11)"
+                stroke={isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.11)'}
                 strokeWidth="1.25"
               />
               {mounted && (
@@ -402,20 +404,21 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
                     cy="100"
                     r="95"
                     fill="none"
-                    stroke={schedule.palette.accentHex}
+                    stroke={isLight ? '#059669' : schedule.palette.accentHex}
                     strokeWidth="2.1"
                     strokeLinecap="round"
                     strokeDasharray={prayerOrbitCircumference}
                     strokeDashoffset={prayerOrbitCircumference * (1 - progressRatio)}
-                    opacity="0.88"
+                    opacity="0.92"
+                    style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1)' }}
                   />
                   <circle
                     cx={prayerTipX}
                     cy={prayerTipY}
-                    r="3.2"
-                    fill="#ffffff"
-                    stroke={schedule.palette.accentHex}
-                    strokeWidth="1.4"
+                    r="3.4"
+                    fill={isLight ? '#059669' : '#ffffff'}
+                    stroke={isLight ? '#ffffff' : schedule.palette.accentHex}
+                    strokeWidth="1.6"
                   />
                 </>
               )}
@@ -426,7 +429,7 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
                 cy="100"
                 r="89"
                 fill="none"
-                stroke="rgba(255,255,255,0.06)"
+                stroke={isLight ? 'rgba(15,23,42,0.07)' : 'rgba(255,255,255,0.06)'}
                 strokeWidth="1"
               />
               <circle
@@ -434,14 +437,15 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
                 cy="100"
                 r="89"
                 fill="none"
-                stroke={chain100Mode ? '#34d399' : 'rgba(125,211,252,0.82)'}
-                strokeWidth="1.5"
+                stroke={chain100Mode ? (isLight ? '#059669' : '#34d399') : isLight ? 'rgba(217,119,6,0.82)' : 'rgba(125,211,252,0.82)'}
+                strokeWidth="1.6"
                 strokeLinecap="round"
                 strokeDasharray={tasbihOrbitCircumference}
                 strokeDashoffset={
                   tasbihOrbitCircumference * (1 - Math.max(0.02, cycleProgress))
                 }
-                opacity="0.82"
+                opacity="0.88"
+                style={{ transition: 'stroke-dashoffset 320ms cubic-bezier(0.22, 1, 0.36, 1)' }}
               />
             </g>
           </svg>

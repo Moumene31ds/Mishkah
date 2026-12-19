@@ -2355,7 +2355,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
               ? 'bg-black p-2 border border-white/10'
               : mushafTheme === 'sepia'
                 ? 'bg-[#2a2117]/95 p-2 border border-amber-200/25'
-                : ''
+                : 'mishkah-surface-adaptive'
           }`}
         >
           {/* Offline Thematic Quran Explorer + All 15 Sajdah Verses */}

@@ -149,6 +149,23 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
   } = useLiquidGlass();
 
   const [mounted, setMounted] = useState(false);
+  const [isLightTheme, setIsLightTheme] = useState(false);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const check = () =>
+      setIsLightTheme(
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+          document.documentElement.classList.contains('mishkah-light')
+      );
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'class'],
+    });
+    return () => observer.disconnect();
+  }, []);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Keep latest reactive props in refs so the single WebGL2 lifecycle never tears down on prop updates
@@ -325,6 +342,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       uTilt: gl.getUniformLocation(cosmosProg, 'uTilt'),
       uSolarElevation: gl.getUniformLocation(cosmosProg, 'uSolarElevation'),
       uLunarIllumination: gl.getUniformLocation(cosmosProg, 'uLunarIllumination'),
+      uLightMode: gl.getUniformLocation(cosmosProg, 'uLightMode'),
       uColorDeep: gl.getUniformLocation(cosmosProg, 'uColorDeep'),
       uColorMid: gl.getUniformLocation(cosmosProg, 'uColorMid'),
       uColorGlow: gl.getUniformLocation(cosmosProg, 'uColorGlow'),
@@ -397,6 +415,12 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     let smoothedTinted = latestRef.current.glassMode === 'tinted' ? 1 : 0;
     let smoothedFluid = atmosphereRef.current.fluidLevel;
     let smoothedHover = 0;
+    let smoothedLight =
+      typeof document !== 'undefined' &&
+      (document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.documentElement.classList.contains('mishkah-light'))
+        ? 1
+        : 0;
 
     const resize = () => {
       const vw = Math.max(1, window.innerWidth);
@@ -456,7 +480,17 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       const hasTiltDelta =
         Math.abs(tilt.targetX - tilt.currentX) > 0.02 || Math.abs(tilt.targetY - tilt.currentY) > 0.02;
       const hasActiveRipple = ripplesRef.current.length > 0;
-      const isInteractive = hasActiveRipple || hasTiltDelta || lensHoverRef.current > 0.05 || crescentPulseRef.current > 0.02;
+      const targetLight =
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.documentElement.classList.contains('mishkah-light')
+          ? 1
+          : 0;
+      const isInteractive =
+        hasActiveRipple ||
+        hasTiltDelta ||
+        lensHoverRef.current > 0.05 ||
+        crescentPulseRef.current > 0.02 ||
+        Math.abs(targetLight - smoothedLight) > 0.01;
       const minGapMs = isInteractive ? 16 : 42; // 60fps interactive, 24fps idle
 
       if (lastDrawMs > 0 && nowMs - lastDrawMs < minGapMs) {
@@ -496,6 +530,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       smoothedTinted += (targetTinted - smoothedTinted) * Math.min(1, dt * 7);
       smoothedFluid += (atmosphereRef.current.fluidLevel - smoothedFluid) * Math.min(1, dt * 6);
       smoothedHover += (lensHoverRef.current - smoothedHover) * Math.min(1, dt * 8);
+      smoothedLight += (targetLight - smoothedLight) * Math.min(1, dt * 5.5);
       if (crescentPulseRef.current > 0.001) {
         crescentPulseRef.current = Math.max(0, crescentPulseRef.current - dt * 0.75);
       }
@@ -559,6 +594,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       gl.uniform2f(uCosmos.uTilt, tilt.currentX, tilt.currentY);
       gl.uniform1f(uCosmos.uSolarElevation, atmosphereRef.current.solarElevationNorm);
       gl.uniform1f(uCosmos.uLunarIllumination, atmosphereRef.current.lunarIlluminationNorm);
+      gl.uniform1f(uCosmos.uLightMode, smoothedLight);
       gl.uniform3fv(uCosmos.uColorDeep, pal.colorDeep);
       gl.uniform3fv(uCosmos.uColorMid, pal.colorMid);
       gl.uniform3fv(uCosmos.uColorGlow, pal.colorGlow);
@@ -733,6 +769,14 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
   ]);
 
   const circadianGradient = useMemo(() => {
+    if (isLightTheme) {
+      return `
+        radial-gradient(circle at 18% 12%, rgba(251, 191, 36, 0.22) 0%, transparent 48%),
+        radial-gradient(circle at 84% 18%, rgba(16, 185, 129, 0.20) 0%, transparent 50%),
+        radial-gradient(circle at 50% 82%, rgba(56, 189, 248, 0.18) 0%, transparent 56%),
+        linear-gradient(168deg, #f8fafc 0%, #eef4f8 52%, #e6eef5 100%)
+      `;
+    }
     const [r1, g1, b1] = palette.colorDeep.map((v) => Math.round(v * 255));
     const [r2, g2, b2] = palette.colorMid.map((v) => Math.round(v * 255));
     const [r3, g3, b3] = palette.colorGlow.map((v) => Math.round(v * 255));
@@ -741,7 +785,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       radial-gradient(circle at 20% 80%, rgba(${r2}, ${g2}, ${b2}, 0.48) 0%, transparent 62%),
       linear-gradient(170deg, rgb(${r2}, ${g2}, ${b2}) 0%, rgb(${r1}, ${g1}, ${b1}) 78%)
     `;
-  }, [palette.colorDeep, palette.colorMid, palette.colorGlow]);
+  }, [isLightTheme, palette.colorDeep, palette.colorMid, palette.colorGlow]);
 
   const showNativePhotoBackdrop =
     mounted && backgroundConfig.mode !== 'circadian' && Boolean(resolvedBackgroundUrl);

@@ -1,5 +1,5 @@
-export const APP_VERSION = '7.4.0';
-export const APP_VERSION_CODE = 740;
+export const APP_VERSION = '7.5.0';
+export const APP_VERSION_CODE = 750;
 export const APP_RELEASE_DATE = '2026-12-19T11:15:00Z';
 export const APP_DEFAULT_CHANNEL = 'stable' as const;
 export const APP_PACKAGE_ID = 'app.mishkah.spiritual';

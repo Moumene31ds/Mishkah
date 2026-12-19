@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback } from 'react';
+import { m } from 'framer-motion';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import {
@@ -11,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { audioEngine } from '@/lib/audioEngine';
+import { MISHKAH_SPRINGS } from '@/lib/motionSystem';
 
 export type DockTabId = 'home' | 'quran' | 'qibla' | 'majlis' | 'worship';
 
@@ -158,11 +160,31 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
             }}
             onTouchStart={() => handlePreload(id)}
             onClick={() => handleSelect(id)}
-            className="mishkah-dock-tab"
+            className="mishkah-dock-tab !bg-transparent !shadow-none"
           >
-            <span className="relative inline-flex items-center justify-center">
+            {isActive && (
+              <m.span
+                layoutId="mishkah-dock-active-lens"
+                aria-hidden="true"
+                transition={MISHKAH_SPRINGS.dockLens}
+                className="pointer-events-none absolute inset-x-0.5 inset-y-1 rounded-full"
+                style={{
+                  background: 'var(--lg-active-lens)',
+                  boxShadow:
+                    'inset 0 0.75px 0 var(--lg-active-lens-ring), 0 4px 14px rgba(0, 0, 0, 0.14)',
+                }}
+              />
+            )}
+            <m.span
+              animate={{
+                scale: isActive ? 1.12 : 1,
+                y: isActive ? -1.5 : 0,
+              }}
+              transition={MISHKAH_SPRINGS.tactile}
+              className="relative z-10 inline-flex items-center justify-center"
+            >
               <Icon
-                strokeWidth={1.9}
+                strokeWidth={isActive ? 2.2 : 1.85}
                 className="mishkah-dock-tab-icon"
               />
               {showLiveBadge && (
@@ -174,8 +196,16 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-300" />
                 </span>
               )}
-            </span>
-            <span className="mishkah-dock-tab-label">{getLabel(id)}</span>
+            </m.span>
+            <span className="relative z-10 mishkah-dock-tab-label">{getLabel(id)}</span>
+            {isActive && (
+              <m.span
+                layoutId="mishkah-dock-active-dot"
+                aria-hidden="true"
+                transition={MISHKAH_SPRINGS.dockLens}
+                className="pointer-events-none absolute bottom-1 w-1 h-1 rounded-full bg-current opacity-85"
+              />
+            )}
           </button>
         );
       })}

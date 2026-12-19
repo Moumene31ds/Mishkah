@@ -1,50 +1,50 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-15T20:58:00.000Z",
+  "generatedAt": "2026-12-19T14:38:30.000Z",
   "channels": {
     "stable": {
-      "version": "7.3.0",
-      "versionCode": 730,
+      "version": "7.5.0",
+      "versionCode": 750,
       "channel": "stable",
-      "releasedAt": "2026-12-15T20:58:00.000Z",
+      "releasedAt": "2026-12-19T14:38:30.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.3.0 — نسخة التلفزيونات الذكية ومحرك التعرّف الذكي على الشاشات",
-        "fr": "Mishkah v7.3.0 — Édition Smart TV & Moteur d’Intelligence Écran",
-        "en": "Mishkah v7.3.0 — Smart TV Edition & Adaptive Screen Intelligence Engine"
+        "ar": "تحديث مِشكاة v7.5.0 — الوضع النهاري الكامل، أنيميشن فائق، ولوحة إدارة جديدة كلياً",
+        "fr": "Mishkah v7.5.0 — Mode Clair complet, Animations avancées & Centre Admin repensé",
+        "en": "Mishkah v7.5.0 — Complete Light Mode, Advanced Animations & Redesigned Admin Cockpit"
       },
       "summary": {
-        "ar": "إطلاق نسخة مخصّصة وعصرية للتلفزيونات الذكية (Android TV / Google TV / Tizen / WebOS / Fire TV) بتحكم كامل عبر الريموت كنترول، سينما القرآن، لوحة المسجد والبيت، حماية OLED، مع نظام ذكاء تكيفي متعدد الإشارات يختار التصميم الأمثل لكل شاشة تلقائياً.",
-        "fr": "Lancement de l’édition Smart TV (Android TV, Google TV, Tizen, WebOS, Fire TV) avec navigation télécommande D-Pad, Cinéma Coran, Écran Mosquée, protection OLED et moteur d’intelligence écran adaptatif.",
-        "en": "Introducing the dedicated Smart TV Edition (Android TV, Google TV, Tizen, WebOS, Fire TV) with full D-Pad remote navigation, Quran Cinema, Masjid Board, OLED burn-in protection, and a 7-layer Screen Intelligence Engine that adapts the layout to every display."
+        "ar": "تفعيل الوضع النهاري المتكامل عبر جميع الصفحات وشادر WebGL2 السماوي، مع محرّك حركة GPU متقدم بسرعة 60/120fps، وإعادة تصميم لوحة قيادة الإدارة كلياً بتقنيات Mission-Control الحديثة.",
+        "fr": "Mode clair intégral sur toutes les pages et le shader WebGL2, moteur d’animations GPU 60/120fps, et refonte complète du tableau de bord administrateur façon cockpit.",
+        "en": "Full Light Mode support across every page and the WebGL2 sky shader, a 60/120fps GPU motion system, and a completely redesigned Mission-Control Admin Command Center."
       },
       "changelog": [
         {
           "type": "feat",
-          "ar": "نسخة التلفزيونات الذكية العصرية (Mishkah Smart TV Edition) بتصميم 10-Foot الزجاج السائل وملاحة مكانية كاملة بالريموت كنترول (Spatial D-Pad)",
-          "fr": "Édition Smart TV 10-Foot en verre liquide avec navigation spatiale complète à la télécommande (D-Pad)",
-          "en": "Dedicated 10-Foot Liquid Glass Smart TV Edition with full 4-way Spatial D-Pad remote control navigation"
+          "ar": "دعم كامل للوضع النهاري في جميع الصفحات والنوافذ (الخصوصية، الأذان، قفل PIN، الجزيرة التفاعلية، المصحف، الحفظ، ونسخة TV) مع سماء WebGL2 نهارية لؤلؤية.",
+          "fr": "Mode clair complet sur toutes les pages et modales avec un ciel WebGL2 nacré et un contraste élevé.",
+          "en": "Complete Light Mode across all pages, overlays, and views with a pearl-daylight WebGL2 shader."
         },
         {
           "type": "feat",
-          "ar": "محرك التعرّف الذكي على الشاشات بـ 7 طبقات استشعار لتعيين التصميم المثالي تلقائياً (تلفزيون ذكي، سطح مكتب، جهاز لوحي، قابل للطي، أو هاتف)",
-          "fr": "Moteur d’intelligence écran à 7 couches détectant automatiquement le format optimal (Smart TV, Bureau, Tablette, Pliable, Mobile)",
-          "en": "7-layer Adaptive Screen Intelligence Engine automatically selecting the optimal layout for Smart TV, Desktop, Tablet, Foldable, and Mobile"
+          "ar": "محرّك أنيميشن متقدم (motionSystem) بانتقال دائري View Transitions بين الليل والنهار، إضاءة مؤشر تفاعلية، عدسات تنقل متحركة layoutId، وعدّادات حية.",
+          "fr": "Nouveau moteur d’animations GPU : transitions circulaires de thème, projecteur curseur, lentilles de navigation layoutId et compteurs animés.",
+          "en": "Advanced GPU motion system with circular View Transitions theme morph, pointer spotlight cards, layoutId morphing dock lens, and animated counters."
         },
         {
           "type": "feat",
-          "ar": "سينما القرآن بالتجويد الملوّن والتفسير، لوحة المسجد والبيت بمؤقت الإقامة وشاشة الأذان، واحة السكينة والأذكار، وحماية OLED مع دعم Android TV الأصلي (Leanback)",
-          "fr": "Cinéma Coran avec Tajwid & Tafsir, Écran Mosquée avec Iqamah, Sakinah & Adhkar, protection OLED et support natif Android TV (Leanback)",
-          "en": "Quran Cinema with Tajweed & Tafsir, Masjid & Home Board with Iqamah timer, Sakinah & Adhkar theater, OLED Pixel Shift, and native Android TV Leanback support"
+          "ar": "إعادة تصميم لوحة الإدارة كلياً (Mission-Control Cockpit) بدرع راداري دوّار، منحنيات بيزيه تفاعلية، بطاقات Bento KPI، ودعم كامل للوضع النهاري.",
+          "fr": "Refonte intégrale du centre d’administration avec bouclier radar, courbes de Bézier interactives, cartes Bento KPI et support mode clair.",
+          "en": "Complete Admin Command Center redesign featuring a concentric radar shield, smooth spline telemetry charts, Bento KPI cards, and full Light Mode."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.3.0/Mishkah-v7.3.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.5.0/Mishkah-v7.5.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "a8c6df8f81258246ab8e5bff0f8b665fa9e518ce37fcc7737fe71e9528806422",
-        "fileSizeBytes": 40603949,
+        "sha256": "e3c1676c610621a2439e372425adf54df3ce8569c9e81675eb6267b9d62bb8e3",
+        "fileSizeBytes": 40613268,
         "minSdk": 24
       },
       "ios": {
@@ -53,46 +53,46 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.3.0",
+        "swVersion": "mishkah-v7.5.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.3.0.zip",
-        "sha256": "5fb4e4d200470f7273f6eeb691f9d779fcbfe6a03b4290db5e8654a3877b721e",
-        "fileSizeBytes": 1823731,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.5.0.zip",
+        "sha256": "1abe8fbceb14f48a12c2a5ca20b4f7432aa7991fc00dc3b061a0496ae0ddf6a9",
+        "fileSizeBytes": 1832317,
         "minNativeVersionCode": 710
       }
     },
     "beta": {
-      "version": "7.3.0",
-      "versionCode": 730,
+      "version": "7.5.0",
+      "versionCode": 750,
       "channel": "beta",
-      "releasedAt": "2026-12-15T20:58:00.000Z",
+      "releasedAt": "2026-12-19T14:38:30.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v7.3.0)",
-        "fr": "Canal Bêta Mishkah (v7.3.0)",
-        "en": "Mishkah Beta Channel (v7.3.0)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.5.0)",
+        "fr": "Canal Bêta Mishkah (v7.5.0)",
+        "en": "Mishkah Beta Channel (v7.5.0)"
       },
       "summary": {
-        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v7.3.0 — نسخة التلفزيونات الذكية ومحرك التعرّف الذكي على الشاشات.",
-        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v7.3.0 — Édition Smart TV & Intelligence Écran.",
-        "en": "You are on the latest available build in the Beta channel v7.3.0 — Smart TV Edition & Screen Intelligence Engine."
+        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v7.5.0 — الوضع النهاري الكامل، أنيميشن فائق، ولوحة إدارة جديدة كلياً.",
+        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v7.5.0.",
+        "en": "You are on the latest available build in the Beta channel v7.5.0."
       },
       "changelog": [
         {
           "type": "feat",
-          "ar": "نسخة التلفزيونات الذكية العصرية (10-Foot UI + ملاحة ريموت مكانية + سينما القرآن + لوحة المسجد + حماية OLED) ومحرك التعرّف الذكي على الشاشات (v7.3.0)",
-          "fr": "Édition Smart TV 10-Foot (télécommande D-Pad, Cinéma Coran, Écran Mosquée, protection OLED) et moteur d’intelligence écran (v7.3.0)",
-          "en": "Smart TV 10-Foot Edition (Spatial D-Pad, Quran Cinema, Masjid Board, OLED shift) and Adaptive Screen Intelligence Engine (v7.3.0)"
+          "ar": "الوضع النهاري الكامل لجميع الصفحات، محرّك أنيميشن GPU متقدم، وإعادة تصميم لوحة الإدارة كلياً (v7.5.0).",
+          "fr": "Mode clair complet, moteur d’animations GPU avancé et refonte complète du centre Admin (v7.5.0).",
+          "en": "Complete Light Mode, advanced GPU motion system, and full Admin Command Center redesign (v7.5.0)."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.3.0/Mishkah-v7.3.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.5.0/Mishkah-v7.5.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "a8c6df8f81258246ab8e5bff0f8b665fa9e518ce37fcc7737fe71e9528806422",
-        "fileSizeBytes": 40603949,
+        "sha256": "e3c1676c610621a2439e372425adf54df3ce8569c9e81675eb6267b9d62bb8e3",
+        "fileSizeBytes": 40613268,
         "minSdk": 24
       },
       "ios": {
@@ -101,13 +101,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.3.0",
+        "swVersion": "mishkah-v7.5.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.3.0.zip",
-        "sha256": "5fb4e4d200470f7273f6eeb691f9d779fcbfe6a03b4290db5e8654a3877b721e",
-        "fileSizeBytes": 1823731,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.5.0.zip",
+        "sha256": "1abe8fbceb14f48a12c2a5ca20b4f7432aa7991fc00dc3b061a0496ae0ddf6a9",
+        "fileSizeBytes": 1832317,
         "minNativeVersionCode": 710
       }
     }

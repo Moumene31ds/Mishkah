@@ -40,6 +40,7 @@ import {
   updateIOSFloatingIslandTelemetry,
 } from '@/lib/iosSafariEngine';
 import { formatLocalizedNumber, useI18n } from '@/lib/i18n';
+import { useIsLightMode } from '@/lib/motionSystem';
 import type { FivePrayerKey } from '@/lib/offlineStore';
 
 interface IOSDynamicIslandBarProps {
@@ -96,6 +97,7 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
   onDismissLiveAlert,
 }: IOSDynamicIslandBarProps) {
   const { locale } = useI18n();
+  const isLight = useIsLightMode();
   const [expanded, setExpanded] = useState(false);
   const [liveAudio, setLiveAudio] = useState(() => audioEngine.getState());
   const [pipActive, setPipActive] = useState(() => isIOSFloatingIslandActive());
@@ -261,10 +263,18 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
           }
           swipeStartYRef.current = null;
         }}
-        className={`ios-dynamic-island relative w-full transition-[transform,opacity,border-color] duration-200 ease-out bg-black border overflow-hidden shadow-[0_14px_40px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.22)] ${
+        className={`ios-dynamic-island mishkah-surface-adaptive relative w-full transition-[transform,opacity,border-color,background-color,box-shadow] duration-250 ease-out border overflow-hidden ${
+          isLight
+            ? 'bg-white/88 text-slate-900 shadow-[0_14px_34px_rgba(15,23,42,0.14),inset_0_1px_0_rgba(255,255,255,1)]'
+            : 'bg-black text-white shadow-[0_14px_40px_rgba(0,0,0,0.82),inset_0_1px_0_rgba(255,255,255,0.22)]'
+        } ${
           expanded
-            ? 'max-w-[432px] rounded-[32px] border-amber-300/35'
-            : 'max-w-[392px] rounded-[999px] border-white/[0.18]'
+            ? isLight
+              ? 'max-w-[432px] rounded-[32px] border-emerald-500/35'
+              : 'max-w-[432px] rounded-[32px] border-amber-300/35'
+            : isLight
+              ? 'max-w-[392px] rounded-[999px] border-slate-300/60'
+              : 'max-w-[392px] rounded-[999px] border-white/[0.18]'
         }`}
       >
         {/* Compact Dynamic Island Hardware-Matched Capsule */}

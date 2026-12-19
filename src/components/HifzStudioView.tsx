@@ -259,7 +259,7 @@ export const HifzStudioView = React.memo(function HifzStudioView({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="mishkah-surface-adaptive space-y-4">
       {/* Top KPI & Sub-navigation Banner */}
       <div className="p-4 rounded-3xl bg-gradient-to-br from-emerald-950/55 via-slate-900/70 to-indigo-950/45 border border-emerald-300/30 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

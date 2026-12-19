@@ -23,6 +23,7 @@ import {
   type TargetPlatform,
 } from '@/lib/adminEngine';
 import { useI18n } from '@/lib/i18n';
+import { useIsLightMode } from '@/lib/motionSystem';
 
 const DISMISSED_STORAGE_KEY = 'mishkah_dismissed_broadcast_ids_v1';
 
@@ -111,6 +112,7 @@ export const GlobalBroadcastOverlay = React.memo(function GlobalBroadcastOverlay
   sessionResetKey = 0,
 }: GlobalBroadcastOverlayProps) {
   const { locale } = useI18n();
+  const isLight = useIsLightMode();
   const isAr = locale === 'ar' || locale === 'ur';
   const isFr = locale === 'fr';
   const L = (ar: string, fr: string, en: string) => (isAr ? ar : isFr ? fr : en);
@@ -235,7 +237,11 @@ export const GlobalBroadcastOverlay = React.memo(function GlobalBroadcastOverlay
 
   const cardContent = (
     <div
-      className={`relative pointer-events-auto w-full backdrop-blur-2xl border shadow-2xl ${sevStyle.container} ${
+      className={`mishkah-surface-adaptive relative pointer-events-auto w-full backdrop-blur-2xl border shadow-2xl ${
+        isLight
+          ? 'bg-white/94 border-slate-200/90 text-slate-900 shadow-[0_20px_50px_rgba(15,23,42,0.16)]'
+          : sevStyle.container
+      } ${
         styleMode === 'modal_card'
           ? 'max-w-md rounded-3xl p-5 space-y-4'
           : styleMode === 'top_ticker'

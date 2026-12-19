@@ -105,7 +105,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var l=localStorage.getItem('mishkah_app_locale');if(l==='fr'||l==='en'||l==='tr'||l==='id'){document.documentElement.lang=l;document.documentElement.dir='ltr';}else if(l==='ur'||l==='ar'){document.documentElement.lang=l;document.documentElement.dir='rtl';}var th=localStorage.getItem('mishkah_theme_mode');if(th==='light'){document.documentElement.setAttribute('data-theme','light');document.documentElement.classList.add('mishkah-light');document.documentElement.style.colorScheme='light';}}catch(e){}`,
+            __html: `try{var l=localStorage.getItem('mishkah_app_locale');if(l==='fr'||l==='en'||l==='tr'||l==='id'){document.documentElement.lang=l;document.documentElement.dir='ltr';}else if(l==='ur'||l==='ar'){document.documentElement.lang=l;document.documentElement.dir='rtl';}var th=localStorage.getItem('mishkah_theme_mode');if(th==='light'){document.documentElement.setAttribute('data-theme','light');document.documentElement.classList.add('mishkah-light');document.documentElement.style.colorScheme='light';var mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.setAttribute('content','#eef2f7');}}catch(e){}`,
           }}
         />
       </head>
