@@ -4,6 +4,8 @@ out/
 .capacitor_api_stash/
 android/
 ios-native/
+expo-ios/
+promo-video/
 *.apk
 *.aab
 *.jks
