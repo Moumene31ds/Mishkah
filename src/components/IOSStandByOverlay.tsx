@@ -24,6 +24,7 @@ import {
 import { formatLocalizedNumber, useI18n } from '@/lib/i18n';
 import {
   formatClockAr,
+  formatCountdown,
   formatLocalizedHijriDate,
   getLocalizedPrayerName,
   type PrayerScheduleSnapshot,
@@ -123,6 +124,11 @@ export const IOSStandByOverlay = React.memo(function IOSStandByOverlay({
   const nextPrayerLabel = getLocalizedPrayerName(validPrayerKey, locale);
   const clockHm = formatClockAr(now, schedule.coordinates.timeZone);
   const hijriStr = formatLocalizedHijriDate(schedule.hijri, locale);
+  const liveCountdownText =
+    schedule.nextPrayer.time instanceof Date && Number.isFinite(schedule.nextPrayer.time.getTime())
+      ? formatCountdown(Math.max(0, schedule.nextPrayer.time.getTime() - now.getTime()))
+      : schedule.nextPrayer.formattedCountdown;
+
   const progressPct = Math.max(
     4,
     Math.min(100, Math.round((schedule.nextPrayer.progressRatio || 0) * 100))
@@ -244,7 +250,7 @@ export const IOSStandByOverlay = React.memo(function IOSStandByOverlay({
                 dir="ltr"
                 className={`font-mono text-3xl sm:text-4xl font-black tabular-nums ${palette.primary}`}
               >
-                -{schedule.nextPrayer.formattedCountdown}
+                -{liveCountdownText}
               </div>
             </div>
 
@@ -310,6 +316,7 @@ export const IOSStandByOverlay = React.memo(function IOSStandByOverlay({
                   if (nextVal % 33 === 0) {
                     void triggerNativeMilestoneHaptic();
                   } else {
+                    void triggerNativeHapticTap(false);
                     audioEngine.playCrystalDroplet(tasbihCount, true, 33);
                   }
                   onIncrementTasbih();

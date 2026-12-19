@@ -12,10 +12,22 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = process.cwd();
-const RAW_DIR = path.join(ROOT, 'android', 'app', 'src', 'main', 'res', 'raw');
+const SOURCE_DIRS = [
+  path.join(ROOT, 'android', 'app', 'src', 'main', 'res', 'raw'),
+  path.join(ROOT, 'public', 'audio', 'adhan'),
+  path.join(ROOT, 'public', 'audio', 'tones'),
+];
 const OUT_DIR = path.join(ROOT, 'ios-native', 'sounds');
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
+
+function normalizeIOSName(fileName) {
+  return fileName
+    .replace(/\.(mp3|wav|m4a)$/i, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
 
 function hasBinary(bin) {
   try {
@@ -51,19 +63,26 @@ if (!useFfmpeg && !useAfconvert) {
   process.exit(1);
 }
 
-if (!fs.existsSync(RAW_DIR)) {
-  console.error(`❌ Source audio directory not found: ${RAW_DIR}`);
+const sources = [];
+const seenNames = new Set();
+for (const dir of SOURCE_DIRS) {
+  if (!fs.existsSync(dir)) continue;
+  for (const file of fs.readdirSync(dir)) {
+    if (!/\.(mp3|wav|m4a)$/i.test(file)) continue;
+    const baseName = normalizeIOSName(file);
+    if (!baseName || seenNames.has(baseName)) continue;
+    seenNames.add(baseName);
+    sources.push({ srcPath: path.join(dir, file), file, baseName });
+  }
+}
+
+if (sources.length === 0) {
+  console.error('❌ No source audio files found in android/raw or public/audio.');
   process.exit(1);
 }
 
-const files = fs
-  .readdirSync(RAW_DIR)
-  .filter((f) => /\.(mp3|wav|m4a)$/i.test(f));
-
 let converted = 0;
-for (const file of files) {
-  const srcPath = path.join(RAW_DIR, file);
-  const baseName = file.replace(/\.(mp3|wav|m4a)$/i, '');
+for (const { srcPath, file, baseName } of sources) {
   const outPath = path.join(OUT_DIR, `${baseName}.caf`);
 
   try {
@@ -92,4 +111,4 @@ for (const file of files) {
   }
 }
 
-console.log(`\nDone: converted ${converted}/${files.length} audio files to ${OUT_DIR}`);
+console.log(`\nDone: converted ${converted}/${sources.length} audio files to ${OUT_DIR}`);

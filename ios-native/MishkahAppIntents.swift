@@ -31,8 +31,9 @@ public struct IncrementTasbihWidgetIntent: LiveActivityIntent {
 
     public func perform() async throws -> some IntentResult {
         let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
-        let next = ud.integer(forKey: "mishkah_tasbihCount") + 1
-        let pendingDelta = ud.integer(forKey: "mishkah_widget_tasbih_delta") + 1
+        let current = max(0, ud.integer(forKey: "mishkah_tasbihCount"))
+        let next = min(9_999_999, current + 1)
+        let pendingDelta = max(0, ud.integer(forKey: "mishkah_widget_tasbih_delta")) + 1
         ud.set(next, forKey: "mishkah_tasbihCount")
         ud.set(pendingDelta, forKey: "mishkah_widget_tasbih_delta")
         WidgetCenter.shared.reloadTimelines(ofKind: "MishkahInteractiveTasbihWidget")
@@ -59,6 +60,8 @@ public struct LogCurrentPrayerLiveIntent: LiveActivityIntent {
     public func perform() async throws -> some IntentResult {
         let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
         ud.set(true, forKey: "mishkah_widget_logged_prayer")
+        ud.set(Date().timeIntervalSince1970 * 1000.0, forKey: "mishkah_widget_logged_prayer_at_ms")
+        WidgetCenter.shared.reloadTimelines(ofKind: "MishkahPrayerHomeWidget")
 
         if #available(iOS 16.2, *) {
             for activity in Activity<MishkahPrayerAttributes>.activities {
@@ -82,6 +85,7 @@ public struct ResetTasbihWidgetIntent: AppIntent {
         let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
         ud.set(0, forKey: "mishkah_tasbihCount")
         ud.set(0, forKey: "mishkah_widget_tasbih_delta")
+        ud.set(true, forKey: "mishkah_widget_tasbih_reset")
         WidgetCenter.shared.reloadTimelines(ofKind: "MishkahInteractiveTasbihWidget")
         return .result()
     }
@@ -108,6 +112,7 @@ public struct ToggleMosqueQuietControlIntent: SetValueIntent {
         let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
         let untilMs: Double = value ? (Date().timeIntervalSince1970 + 30 * 60) * 1000.0 : 0
         ud.set(untilMs, forKey: "mishkah_mosque_quiet_until_ms")
+        ud.set(true, forKey: "mishkah_mosque_quiet_dirty")
         ControlCenter.shared.reloadControls(ofKind: "app.mishkah.control.mosqueQuiet")
         return .result()
     }
@@ -173,6 +178,21 @@ public struct OpenMishkahStandByIntent: AppIntent {
 }
 
 @available(iOS 16.0, *)
+public struct OpenMishkahAthkarIntent: AppIntent {
+    public static let title: LocalizedStringResource = "فتح الأذكار في مِشكاة"
+    public static let description = IntentDescription("يفتح أذكار الصباح والمساء والمسبحة التفاعلية مباشرة.")
+    public static let openAppWhenRun: Bool = true
+
+    public init() {}
+
+    public func perform() async throws -> some IntentResult {
+        let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
+        ud.set("worship", forKey: "mishkah_pending_sheet")
+        return .result()
+    }
+}
+
+@available(iOS 16.0, *)
 public struct OpenMishkahMajlisIntent: AppIntent {
     public static let title: LocalizedStringResource = "فتح مجلس الختمة في مِشكاة"
     public static let openAppWhenRun: Bool = true
@@ -227,6 +247,15 @@ public struct MishkahAppShortcuts: AppShortcutsProvider {
             systemImageName: "safari.fill"
         )
         AppShortcut(
+            intent: OpenMishkahAthkarIntent(),
+            phrases: [
+                "افتح الأذكار في \(.applicationName)",
+                "Open Athkar in \(.applicationName)"
+            ],
+            shortTitle: "الأذكار والمسبحة",
+            systemImageName: "sparkles"
+        )
+        AppShortcut(
             intent: OpenMishkahStandByIntent(),
             phrases: [
                 "شغل وضع الاستعداد الليلي في \(.applicationName)",
@@ -234,6 +263,15 @@ public struct MishkahAppShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "استعداد ليلي",
             systemImageName: "bed.double.fill"
+        )
+        AppShortcut(
+            intent: OpenMishkahMajlisIntent(),
+            phrases: [
+                "افتح مجلس الختمة في \(.applicationName)",
+                "Open Khatmah Majlis in \(.applicationName)"
+            ],
+            shortTitle: "مجلس الختمة",
+            systemImageName: "person.3.fill"
         )
     }
 }

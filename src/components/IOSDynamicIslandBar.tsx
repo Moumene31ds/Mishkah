@@ -172,7 +172,7 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
         : L('الصلاة القادمة', 'Prochaine prière', 'Next Prayer'),
       prayerName: fastingActive ? fastingShortLabel : nextPrayerLabel,
       prayerClock: nextPrayerClock,
-      targetEpochMs: schedule.nextPrayer.time.getTime(),
+      targetEpochMs: activeTargetTime.getTime(),
       progressRatio,
       tasbihCount,
       statusSubline: audioSubline,
@@ -183,6 +183,7 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
     schedule.coordinates.timeZone,
     schedule.hijri,
     schedule.nextPrayer.time,
+    activeTargetTime,
     fastingActive,
     fastingShortLabel,
     nextPrayerLabel,
@@ -229,10 +230,12 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
     await toggleIOSFloatingLiveIslandPiP({
       city: schedule.coordinates.cityAr,
       hijri: hijriStr,
-      headingLabel: L('الصلاة القادمة', 'Prochaine prière', 'Next Prayer'),
-      prayerName: nextPrayerLabel,
+      headingLabel: fastingActive
+        ? fastingShortLabel
+        : L('الصلاة القادمة', 'Prochaine prière', 'Next Prayer'),
+      prayerName: fastingActive ? fastingShortLabel : nextPrayerLabel,
       prayerClock: nextPrayerClock,
-      targetEpochMs: schedule.nextPrayer.time.getTime(),
+      targetEpochMs: activeTargetTime.getTime(),
       progressRatio,
       tasbihCount,
     });
@@ -335,13 +338,12 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
                 <span className="font-mono text-[11px] font-extrabold text-emerald-300 tabular-nums tracking-tight">
                   -{mounted
                     ? (() => {
-                        if (fastingActive) {
-                          return schedule.ramadanFasting.formattedCountdown;
-                        }
-                        const target = schedule.nextPrayer.time;
+                        const target = activeTargetTime;
                         return target instanceof Date && Number.isFinite(target.getTime())
                           ? formatCountdown(Math.max(0, target.getTime() - liveNowMs))
-                          : schedule.nextPrayer.formattedCountdown;
+                          : fastingActive
+                            ? schedule.ramadanFasting.formattedCountdown
+                            : schedule.nextPrayer.formattedCountdown;
                       })()
                     : '--:--:--'}
                 </span>
@@ -596,7 +598,7 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
                 </button>
               )}
 
-              {onQuickLogPrayer && validPrayerKey !== 'sunrise' && (
+              {onQuickLogPrayer && (
                 <button
                   type="button"
                   onClick={() => {
@@ -610,7 +612,11 @@ export const IOSDynamicIslandBar = React.memo(function IOSDynamicIslandBar({
                   }`}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                  <span>{isCurrentPrayerLogged ? L('مسجّلة ✓', 'Notée ✓', 'Logged ✓') : L('صليتُ', 'Priée', 'Prayed')}</span>
+                  <span>
+                    {isCurrentPrayerLogged
+                      ? L('مسجّلة ✓', 'Notée ✓', 'Logged ✓')
+                      : `${L('صليتُ', 'Priée', 'Prayed')} ${getLocalizedPrayerName(trackablePrayerKey, locale)}`}
+                  </span>
                 </button>
               )}
 

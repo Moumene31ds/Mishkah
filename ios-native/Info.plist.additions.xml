@@ -10,9 +10,19 @@
     <key>NSFaceIDUsageDescription</key>
     <string>يستخدم مِشكاة Face ID لفتح درع الخصوصية وحماية سجلات العبادة والزكاة.</string>
 
-    <!-- Location, AR Qibla Camera & Tajweed Microphone -->
+    <!-- 120Hz ProMotion Display Unlock (iPhone 13/14/15/16/17 Pro) -->
+    <key>CADisableMinimumFrameDurationOnPhone</key>
+    <true/>
+
+    <!-- Location, Motion/Compass, Calendars, AR Qibla Camera & Tajweed Microphone -->
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>لحساب مواقيت الصلاة الفلكية واتجاه القبلة بدقة عالية لموقعك.</string>
+    <key>NSMotionUsageDescription</key>
+    <string>لتحسين دقة بوصلة القبلة والمستشعر المغناطيسي في اتجاه الكعبة المشرفة.</string>
+    <key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+    <string>لإضافة مواقيت الصلاة وأذكار الصباح والمساء إلى تقويم آبل.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>لمزامنة مواقيت الصلاة والجمعة وصيام السنة مع تقويم آبل دون تكرار.</string>
     <key>NSCameraUsageDescription</key>
     <string>لعرض عدسة القبلة بالواقع المعزز (AR Qibla Lens).</string>
     <key>NSMicrophoneUsageDescription</key>
@@ -89,6 +99,14 @@
             <string>رفيق العبادة</string>
             <key>UIApplicationShortcutItemIconSymbolName</key>
             <string>sparkles</string>
+        </dict>
+        <dict>
+            <key>UIApplicationShortcutItemType</key>
+            <string>standby</string>
+            <key>UIApplicationShortcutItemTitle</key>
+            <string>الاستعداد الليلي StandBy</string>
+            <key>UIApplicationShortcutItemIconSymbolName</key>
+            <string>bed.double.fill</string>
         </dict>
     </array>
 </dict>

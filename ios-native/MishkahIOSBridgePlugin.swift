@@ -41,6 +41,7 @@ public final class MishkahIOSNativeBridge: NSObject,
     private var pathMonitor: NWPathMonitor?
     private var isNetworkReachable: Bool = true
     private var edgeBackRecognizer: UIScreenEdgePanGestureRecognizer?
+    private var currentAppLangTag: String = "ar"
 
     // Pending Sign in with Apple request state
     private var pendingAppleAuthRequestId: String?
@@ -73,18 +74,20 @@ public final class MishkahIOSNativeBridge: NSObject,
         let initialTextScale = currentDynamicTypeScale()
 
         let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
-        let pendingSheet = sanitizeJSString(ud.string(forKey: "mishkah_pending_sheet") ?? "")
-        let pendingAction = sanitizeJSString(ud.string(forKey: "mishkah_pending_action") ?? "")
+        currentAppLangTag = ud.string(forKey: "mishkah_app_locale") ?? "ar"
+        let pendingSheet = ud.string(forKey: "mishkah_pending_sheet") ?? ""
+        let pendingAction = ud.string(forKey: "mishkah_pending_action") ?? ""
         if !pendingSheet.isEmpty || !pendingAction.isEmpty {
             ud.removeObject(forKey: "mishkah_pending_sheet")
             ud.removeObject(forKey: "mishkah_pending_action")
         }
 
-        let initialWidgetSyncJson = consumeWidgetActionsSnapshotJson()
+        let initialWidgetSyncLiteral = jsonStringLiteral(consumeWidgetActionsSnapshotJson())
+        let initialDeepLinkLiteral = jsonStringLiteral(encodeJsonObject(["sheet": pendingSheet, "action": pendingAction]))
 
         let bootstrapJS = """
-        window.__mishkahPendingIOSDeepLinkJson = '{"sheet":"\(pendingSheet)","action":"\(pendingAction)"}';
-        window.__mishkahPendingIOSWidgetSyncJson = '\(initialWidgetSyncJson)';
+        window.__mishkahPendingIOSDeepLinkJson = \(initialDeepLinkLiteral);
+        window.__mishkahPendingIOSWidgetSyncJson = \(initialWidgetSyncLiteral);
         window.__mishkahIOSSafeInsets = \(initialInsetsJson);
         window.__mishkahIOSOnline = \(isNetworkReachable ? "true" : "false");
         try {
@@ -376,7 +379,7 @@ public final class MishkahIOSNativeBridge: NSObject,
             webView.removeGestureRecognizer(existing)
         }
         let gesture = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(handleEdgeBackPan(_:)))
-        let isRTL = UIApplication.shared.userInterfaceLayoutDirection == .rightToLeft
+        let isRTL = currentAppLangTag.hasPrefix("ar") || currentAppLangTag.hasPrefix("ur")
         gesture.edges = isRTL ? .right : .left
         gesture.delegate = self
         webView.addGestureRecognizer(gesture)
@@ -403,33 +406,44 @@ public final class MishkahIOSNativeBridge: NSObject,
         _ gestureRecognizer: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
     ) -> Bool {
-        true
+        // Avoid interfering with horizontal carousels or other edge gestures; allow vertical scrolling alongside
+        if let pan = otherGestureRecognizer as? UIPanGestureRecognizer {
+            let v = pan.velocity(in: pan.view)
+            return abs(v.y) > abs(v.x)
+        }
+        return false
     }
 
     // MARK: - Widget Actions Sync & Live Activity Tokens
 
     private func consumeWidgetActionsSnapshotJson() -> String {
         let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
-        let delta = ud.integer(forKey: "mishkah_widget_tasbih_delta")
+        let delta = max(0, ud.integer(forKey: "mishkah_widget_tasbih_delta"))
+        let tasbihReset = ud.bool(forKey: "mishkah_widget_tasbih_reset")
         let logged = ud.bool(forKey: "mishkah_widget_logged_prayer")
+        let quietDirty = ud.bool(forKey: "mishkah_mosque_quiet_dirty")
         let quietUntil = ud.double(forKey: "mishkah_mosque_quiet_until_ms")
 
-        if delta == 0 && !logged && quietUntil <= 0 {
+        if delta == 0 && !tasbihReset && !logged && !quietDirty {
             return ""
         }
         ud.set(0, forKey: "mishkah_widget_tasbih_delta")
+        ud.set(false, forKey: "mishkah_widget_tasbih_reset")
         ud.set(false, forKey: "mishkah_widget_logged_prayer")
+        ud.set(false, forKey: "mishkah_mosque_quiet_dirty")
 
         var payload: [String: Any] = [:]
-        if delta > 0 { payload["tasbihDelta"] = delta }
-        if logged { payload["loggedPrayerNow"] = true }
-        if quietUntil > 0 { payload["mosqueQuietUntilMs"] = Int64(quietUntil) }
-
-        guard let data = try? JSONSerialization.data(withJSONObject: payload),
-              let str = String(data: data, encoding: .utf8) else {
-            return ""
+        if tasbihReset {
+            payload["tasbihCount"] = 0
+        } else if delta > 0 {
+            payload["tasbihDelta"] = delta
         }
-        return str.replacingOccurrences(of: "'", with: "")
+        if logged { payload["loggedPrayerNow"] = true }
+        if quietDirty {
+            payload["mosqueQuietUntilMs"] = quietUntil.isFinite && quietUntil > 0 ? Int64(quietUntil) : 0
+        }
+
+        return encodeJsonObject(payload)
     }
 
     private func observePushToStartLiveActivityToken() {
@@ -468,7 +482,20 @@ public final class MishkahIOSNativeBridge: NSObject,
 
     private func prepareCoreHaptics() {
         guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
-        hapticEngine = try? CHHapticEngine()
+        let engine = try? CHHapticEngine()
+        engine?.resetHandler = { [weak self] in
+            Task { @MainActor [weak self] in
+                try? self?.hapticEngine?.start()
+            }
+        }
+        engine?.stoppedHandler = { [weak self] reason in
+            if reason == .audioSessionInterrupt || reason == .applicationSuspended || reason == .idleTimeout {
+                Task { @MainActor [weak self] in
+                    try? self?.hapticEngine?.start()
+                }
+            }
+        }
+        hapticEngine = engine
         try? hapticEngine?.start()
     }
 
@@ -563,6 +590,8 @@ public final class MishkahIOSNativeBridge: NSObject,
     }
 
     nonisolated public func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        // Ignore uncalibrated/invalid heading updates (-1) that cause wild Qibla rotation
+        guard newHeading.headingAccuracy >= 0 else { return }
         let heading = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
         let isTrueNorth = newHeading.trueHeading >= 0
         let accuracy = newHeading.headingAccuracy
@@ -634,9 +663,20 @@ public final class MishkahIOSNativeBridge: NSObject,
         syncSafeAreaInsetsToJS()
         syncDynamicTypeToJS()
 
+        let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
+        let pendingSheet = ud.string(forKey: "mishkah_pending_sheet") ?? ""
+        let pendingAction = ud.string(forKey: "mishkah_pending_action") ?? ""
+        if !pendingSheet.isEmpty || !pendingAction.isEmpty {
+            ud.removeObject(forKey: "mishkah_pending_sheet")
+            ud.removeObject(forKey: "mishkah_pending_action")
+            let deepLiteral = jsonStringLiteral(encodeJsonObject(["sheet": pendingSheet, "action": pendingAction]))
+            let deepJS = "window.__mishkahPendingIOSDeepLinkJson = \(deepLiteral); window.dispatchEvent(new CustomEvent('mishkah-native-deeplink', { detail: { sheet: \(jsonStringLiteral(pendingSheet)), action: \(jsonStringLiteral(pendingAction)) } }));"
+            webView?.evaluateJavaScript(deepJS, completionHandler: nil)
+        }
+
         let syncJson = consumeWidgetActionsSnapshotJson()
         if !syncJson.isEmpty {
-            let js = "window.__mishkahPendingIOSWidgetSyncJson = '\(syncJson)'; window.dispatchEvent(new CustomEvent('mishkah-ios-widget-sync'));"
+            let js = "window.__mishkahPendingIOSWidgetSyncJson = \(jsonStringLiteral(syncJson)); window.dispatchEvent(new CustomEvent('mishkah-ios-widget-sync'));"
             webView?.evaluateJavaScript(js, completionHandler: nil)
         }
     }
@@ -668,6 +708,7 @@ public final class MishkahIOSNativeBridge: NSObject,
             UIApplication.shared.isIdleTimerDisabled = (body["enabled"] as? Bool) ?? false
         case "setAppLanguage":
             let langTag = body["langTag"] as? String ?? "ar"
+            currentAppLangTag = langTag
             let ud = UserDefaults(suiteName: MishkahSharedStore.suiteName) ?? .standard
             ud.set(langTag, forKey: "mishkah_app_locale")
             UserDefaults.standard.set([langTag], forKey: "AppleLanguages")
@@ -785,7 +826,12 @@ public final class MishkahIOSNativeBridge: NSObject,
             intentIdentifiers: [],
             options: [.customDismissAction]
         )
-        center.setNotificationCategories([category])
+        // Merge with existing categories instead of overwriting Expo/Capacitor categories
+        center.getNotificationCategories { existing in
+            var merged = existing.filter { $0.identifier != "MISHKAH_PRAYER_ACTIONS" }
+            merged.insert(category)
+            center.setNotificationCategories(merged)
+        }
 
         let content = UNMutableNotificationContent()
         content.title = title
@@ -847,11 +893,13 @@ public final class MishkahIOSNativeBridge: NSObject,
             case "MOSQUE_QUIET":
                 let untilMs = (Date().timeIntervalSince1970 + 30 * 60) * 1000
                 ud.set(untilMs, forKey: "mishkah_mosque_quiet_until_ms")
+                ud.set(true, forKey: "mishkah_mosque_quiet_dirty")
                 WidgetCenter.shared.reloadAllTimelines()
             case "SNOOZE_5M":
+                let baseKey = prayerKey.replacingOccurrences(of: "_snooze", with: "")
                 let snoozeEpochMs = (Date().timeIntervalSince1970 + 5 * 60) * 1000
                 self.scheduleTimeSensitivePrayerNotification(
-                    prayerKey: "\(prayerKey)_snooze",
+                    prayerKey: "\(baseKey)_snooze",
                     triggerEpochMs: snoozeEpochMs,
                     title: originalTitle,
                     body: originalBody,
@@ -863,7 +911,7 @@ public final class MishkahIOSNativeBridge: NSObject,
 
             let syncJson = self.consumeWidgetActionsSnapshotJson()
             if !syncJson.isEmpty {
-                let js = "window.__mishkahPendingIOSWidgetSyncJson = '\(syncJson)'; window.dispatchEvent(new CustomEvent('mishkah-ios-widget-sync'));"
+                let js = "window.__mishkahPendingIOSWidgetSyncJson = \(self.jsonStringLiteral(syncJson)); window.dispatchEvent(new CustomEvent('mishkah-ios-widget-sync'));"
                 self.webView?.evaluateJavaScript(js, completionHandler: nil)
             }
         }
@@ -907,12 +955,14 @@ public final class MishkahIOSNativeBridge: NSObject,
             return
         }
 
+        guard nextEpochMs.isFinite && nextEpochMs > 0 else { return }
+        let safeNextDate = Date(timeIntervalSince1970: nextEpochMs / 1000.0)
         let state = MishkahPrayerAttributes.ContentState(
             city: city,
             hijri: hijri,
             nextName: nextName,
             nextTime: nextTime,
-            nextDate: Date(timeIntervalSince1970: nextEpochMs / 1000.0),
+            nextDate: safeNextDate,
             progress: progress,
             tasbihCount: tasbihCount,
             isPrayerLogged: isPrayerLogged,
@@ -1153,12 +1203,41 @@ public final class MishkahIOSNativeBridge: NSObject,
 
     // MARK: - Helpers
 
+    private func encodeJsonObject(_ dict: [String: Any]) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: dict),
+              let str = String(data: data, encoding: .utf8) else {
+            return "{}"
+        }
+        return str
+    }
+
+    private func jsonStringLiteral(_ input: String) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: [input]),
+              let arr = String(data: data, encoding: .utf8),
+              arr.count >= 2 else {
+            return "\"\""
+        }
+        return String(arr.dropFirst().dropLast())
+    }
+
     private func sanitizeJSString(_ input: String) -> String {
         input
             .replacingOccurrences(of: "\\", with: "")
             .replacingOccurrences(of: "'", with: "")
             .replacingOccurrences(of: "\"", with: "")
+            .replacingOccurrences(of: "\r", with: " ")
             .replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\u{2028}", with: " ")
+            .replacingOccurrences(of: "\u{2029}", with: " ")
+    }
+
+    public func detach() {
+        liveActivityTokenTask?.cancel()
+        pushToStartTokenTask?.cancel()
+        pathMonitor?.cancel()
+        stopTrueNorthCompass()
+        stopBundledSoundPreview()
+        NotificationCenter.default.removeObserver(self)
     }
 
     private func activeKeyWindow() -> UIWindow? {

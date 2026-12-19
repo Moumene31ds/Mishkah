@@ -1126,7 +1126,27 @@ export function openAppleCalendarPrayerSync(
   const blobUrl = URL.createObjectURL(blob);
 
   if (env.isIOS) {
-    // Navigating to a text/calendar Blob/Data URL in iOS Safari opens Apple Calendar's native import sheet directly!
+    // Prefer native iOS Share Sheet inside Standalone PWA (blob anchor downloads often stall in standalone WebKit)
+    if (env.isStandalone && env.supportsFileShare) {
+      try {
+        const icsFile = new File([icsContent], `mishkah-prayers-${options.days}d.ics`, {
+          type: 'text/calendar;charset=utf-8',
+        });
+        if (navigator.canShare?.({ files: [icsFile] })) {
+          void navigator
+            .share({
+              files: [icsFile],
+              title: `Mishkah Prayer Times (${options.days}d)`,
+            })
+            .catch(() => {});
+          window.setTimeout(() => URL.revokeObjectURL(blobUrl), 15_000);
+          return { eventCount };
+        }
+      } catch {
+        // Fall through to direct anchor import below
+      }
+    }
+    // Navigating to a text/calendar Blob URL in iOS Safari opens Apple Calendar's native import sheet directly!
     const a = document.createElement('a');
     a.href = blobUrl;
     a.rel = 'noopener';
@@ -1399,14 +1419,20 @@ export function generateIOSScriptableWidgetScript(
 // Mishkah v7.1 Native iOS Home & Lock Screen Offline Prayer Widget (${safeCityComment})
 
 const CITY = ${JSON.stringify(schedule.coordinates.cityAr)};
-const TZ = ${JSON.stringify(schedule.coordinates.timeZone)};
+const TZ = ${JSON.stringify(schedule.coordinates.timeZone || '')};
 const APP_URL = ${JSON.stringify(originUrl)};
 const NAMES = ${JSON.stringify(names)};
 const EXPIRED_LABEL = ${JSON.stringify(expiredLabel)};
 const DAYS = ${JSON.stringify(compactDays)};
 
 function fmtHm(ms) {
-  return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TZ });
+  const opts = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+  if (TZ) opts.timeZone = TZ;
+  try {
+    return new Date(ms).toLocaleTimeString([], opts);
+  } catch {
+    return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  }
 }
 
 const now = Date.now();
@@ -1600,9 +1626,11 @@ function drawFloatingIslandFrame() {
   const w = pipCanvas.width;
   const h = pipCanvas.height;
   const tel = latestPipTelemetry;
-  const remMs = Math.max(0, tel.targetEpochMs - Date.now());
+  const targetMs = Number.isFinite(tel.targetEpochMs) ? tel.targetEpochMs : Date.now();
+  const remMs = Math.max(0, targetMs - Date.now());
   const countdownStr = formatPipCountdown(remMs);
-  const prog = Math.max(0.03, Math.min(1, tel.progressRatio || 0));
+  const rawProg = Number.isFinite(tel.progressRatio) ? tel.progressRatio : 0;
+  const prog = Math.max(0.03, Math.min(1, rawProg));
 
   // Pitch-black OLED Dynamic Island Obsidian Backdrop
   ctx.fillStyle = '#03050a';

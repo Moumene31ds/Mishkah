@@ -21,19 +21,28 @@ public enum MishkahSharedStore {
 
     public static func load() -> Snapshot {
         let ud = UserDefaults(suiteName: suiteName) ?? .standard
-        let epoch = ud.double(forKey: "mishkah_nextEpochMs") / 1000.0
-        let quietUntil = ud.double(forKey: "mishkah_mosque_quiet_until_ms") / 1000.0
+        let rawEpochMs = ud.double(forKey: "mishkah_nextEpochMs")
+        let epochSec = (rawEpochMs.isFinite && rawEpochMs > 0) ? (rawEpochMs / 1000.0) : 0
+        let rawQuietMs = ud.double(forKey: "mishkah_mosque_quiet_until_ms")
+        let quietUntilSec = (rawQuietMs.isFinite && rawQuietMs > 0) ? (rawQuietMs / 1000.0) : 0
+        let safePage = min(604, max(1, ud.integer(forKey: "mishkah_khatmahPage")))
+
         return Snapshot(
             city: ud.string(forKey: "mishkah_city") ?? "مِشكاة",
             hijri: ud.string(forKey: "mishkah_hijri") ?? "",
             nextName: ud.string(forKey: "mishkah_nextName") ?? "--",
             nextTime: ud.string(forKey: "mishkah_nextTime") ?? "--:--",
             strip: ud.string(forKey: "mishkah_strip") ?? "",
-            nextDate: epoch > 0 ? Date(timeIntervalSince1970: epoch) : Date().addingTimeInterval(3600),
-            tasbihCount: ud.integer(forKey: "mishkah_tasbihCount"),
-            khatmahPage: max(1, ud.integer(forKey: "mishkah_khatmahPage")),
-            mosqueQuietActive: quietUntil > Date().timeIntervalSince1970
+            nextDate: epochSec > 0 ? Date(timeIntervalSince1970: epochSec) : Date().addingTimeInterval(3600),
+            tasbihCount: max(0, ud.integer(forKey: "mishkah_tasbihCount")),
+            khatmahPage: safePage,
+            mosqueQuietActive: quietUntilSec > Date().timeIntervalSince1970
         )
+    }
+
+    public static func safeCountdownRange(to target: Date, now: Date = Date()) -> ClosedRange<Date> {
+        let end = target > now ? target : now
+        return now...end
     }
 }
 
@@ -54,9 +63,17 @@ struct MishkahPrayerProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<MishkahPrayerEntry>) -> Void) {
+        let now = Date()
         let snap = MishkahSharedStore.load()
-        let entry = MishkahPrayerEntry(date: Date(), snapshot: snap)
-        let refresh = max(Date().addingTimeInterval(900), snap.nextDate.addingTimeInterval(30))
+        let entry = MishkahPrayerEntry(date: now, snapshot: snap)
+
+        // Refresh immediately after the upcoming prayer enters (instead of waiting 15+ min past it!)
+        let refresh: Date
+        if snap.nextDate > now {
+            refresh = min(now.addingTimeInterval(3600), snap.nextDate.addingTimeInterval(5))
+        } else {
+            refresh = now.addingTimeInterval(900)
+        }
         completion(Timeline(entries: [entry], policy: .after(refresh)))
     }
 }
@@ -70,10 +87,16 @@ struct MishkahPrayerWidgetView: View {
         renderingMode == .fullColor
     }
 
+    private var countdownRange: ClosedRange<Date> {
+        MishkahSharedStore.safeCountdownRange(to: entry.snapshot.nextDate, now: entry.date)
+    }
+
     var body: some View {
         switch family {
         case .accessoryInline:
             Text("\(entry.snapshot.nextName) · \(entry.snapshot.nextTime)")
+                .containerBackground(for: .widget) { Color.clear }
+                .widgetURL(URL(string: "mishkah://open?sheet=none"))
         case .accessoryCircular:
             VStack(spacing: 1) {
                 Image(systemName: "moon.stars.fill")
@@ -82,6 +105,8 @@ struct MishkahPrayerWidgetView: View {
                 Text(entry.snapshot.nextTime)
                     .font(.caption2.monospacedDigit().bold())
             }
+            .containerBackground(for: .widget) { Color.clear }
+            .widgetURL(URL(string: "mishkah://open?sheet=none"))
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.snapshot.nextName)
@@ -89,10 +114,12 @@ struct MishkahPrayerWidgetView: View {
                     .widgetAccentable()
                 Text(entry.snapshot.nextTime)
                     .font(.caption.monospacedDigit())
-                Text(timerInterval: Date()...max(Date(), entry.snapshot.nextDate), countsDown: true)
+                Text(timerInterval: countdownRange, countsDown: true)
                     .font(.caption2.monospacedDigit())
                     .widgetAccentable()
             }
+            .containerBackground(for: .widget) { Color.clear }
+            .widgetURL(URL(string: "mishkah://open?sheet=none"))
         default:
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
@@ -120,7 +147,7 @@ struct MishkahPrayerWidgetView: View {
                             .widgetAccentable()
                     }
                     Spacer()
-                    Text(timerInterval: Date()...max(Date(), entry.snapshot.nextDate), countsDown: true)
+                    Text(timerInterval: countdownRange, countsDown: true)
                         .font(.subheadline.monospacedDigit().bold())
                         .foregroundStyle(isFullColor ? Color(red: 0.43, green: 0.91, blue: 0.72) : .primary)
                         .widgetAccentable()
@@ -223,6 +250,8 @@ struct MishkahTasbihWidgetView: View {
                 }
             }
             .buttonStyle(.plain)
+            .containerBackground(for: .widget) { Color.clear }
+            .widgetURL(URL(string: "mishkah://open?sheet=none"))
         default:
             VStack(spacing: 8) {
                 HStack {
@@ -269,6 +298,7 @@ struct MishkahTasbihWidgetView: View {
                     Color.clear
                 }
             }
+            .widgetURL(URL(string: "mishkah://open?sheet=none"))
         }
     }
 }
@@ -308,6 +338,7 @@ struct MishkahKhatmahWidgetView: View {
                 .widgetAccentable()
         }
         .gaugeStyle(.accessoryCircular)
+        .containerBackground(for: .widget) { Color.clear }
         .widgetURL(URL(string: "mishkah://open?sheet=quran"))
     }
 }

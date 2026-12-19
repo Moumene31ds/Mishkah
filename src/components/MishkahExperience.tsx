@@ -3247,11 +3247,16 @@ function MishkahWorkspace() {
         void setSetting('tasbihCount', synced.tasbihCount);
       }
       if (synced.loggedPrayerNow) {
-        const curKey = scheduleRef.current?.nextPrayer.key;
+        // Log the CURRENT prayer phase (already entered), NOT the upcoming nextPrayer!
+        const phase = scheduleRef.current?.phase;
         const pk: FivePrayerKey =
-          curKey && ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(curKey)
-            ? (curKey as FivePrayerKey)
-            : 'dhuhr';
+          phase === 'fajr' ||
+          phase === 'dhuhr' ||
+          phase === 'asr' ||
+          phase === 'maghrib' ||
+          phase === 'isha'
+            ? phase
+            : 'isha';
         void setPrayerLogStatus(pk, 'ontime').then(setTodayPrayerLog);
       }
       if (typeof synced.mosqueQuietUntilMs === 'number') {

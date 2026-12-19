@@ -5,11 +5,13 @@ import WidgetKit
 // MARK: - watchOS 10 / 11 Companion App & Watch Face Complications for Apple Watch
 
 #if os(watchOS)
+@available(watchOS 10.0, *)
 public struct MishkahWatchAppView: View {
     @AppStorage("mishkah_tasbihCount", store: UserDefaults(suiteName: "group.app.mishkah.spiritual"))
     private var tasbihCount: Int = 0
 
     @State private var crownValue: Double = 0
+    @State private var lastCrownStep: Int = 0
 
     private var snap: MishkahSharedStore.Snapshot {
         MishkahSharedStore.load()
@@ -33,7 +35,7 @@ public struct MishkahWatchAppView: View {
                     .font(.headline.monospacedDigit())
                     .foregroundStyle(Color(red: 0.99, green: 0.90, blue: 0.54))
 
-                Text(timerInterval: Date()...max(Date(), snap.nextDate), countsDown: true)
+                Text(timerInterval: MishkahSharedStore.safeCountdownRange(to: snap.nextDate), countsDown: true)
                     .font(.footnote.monospacedDigit().bold())
                     .foregroundStyle(Color(red: 0.43, green: 0.91, blue: 0.72))
             }
@@ -49,7 +51,7 @@ public struct MishkahWatchAppView: View {
                 Button {
                     incrementBead()
                 } label: {
-                    Text("\(tasbihCount)")
+                    Text("\(max(0, tasbihCount))")
                         .font(.system(size: 34, weight: .black, design: .monospaced))
                         .foregroundStyle(Color(red: 0.99, green: 0.90, blue: 0.54))
                         .frame(maxWidth: .infinity, minHeight: 68)
@@ -59,6 +61,8 @@ public struct MishkahWatchAppView: View {
 
                 Button("تصفير", role: .destructive) {
                     tasbihCount = 0
+                    crownValue = 0
+                    lastCrownStep = 0
                     WKInterfaceDevice.current().play(.click)
                 }
                 .font(.caption2)
@@ -72,8 +76,14 @@ public struct MishkahWatchAppView: View {
                 sensitivity: .medium,
                 isContinuous: true
             )
-            .onChange(of: Int(crownValue)) { _, _ in
-                incrementBead()
+            .onChange(of: Int(crownValue.rounded(.down))) { _, newStep in
+                if newStep > lastCrownStep {
+                    let delta = min(10, newStep - lastCrownStep)
+                    for _ in 0..<delta {
+                        incrementBead()
+                    }
+                }
+                lastCrownStep = newStep
             }
             .containerBackground(Color(red: 0.03, green: 0.07, blue: 0.10).gradient, for: .tabView)
         }
@@ -81,7 +91,7 @@ public struct MishkahWatchAppView: View {
     }
 
     private func incrementBead() {
-        tasbihCount += 1
+        tasbihCount = max(0, tasbihCount) + 1
         if tasbihCount % 33 == 0 {
             WKInterfaceDevice.current().play(.success)
         } else {
@@ -90,6 +100,7 @@ public struct MishkahWatchAppView: View {
     }
 }
 
+@available(watchOS 10.0, *)
 public struct MishkahWatchComplication: Widget {
     public let kind = "MishkahWatchComplication"
 
