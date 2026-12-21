@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1600" viewBox="0 0 900 1600" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8ec0eb"/>
+      <stop offset="52%" stop-color="#dcecf8"/>
+      <stop offset="100%" stop-color="#faf0dc"/>
+    </linearGradient>
+    <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7edd7"/>
+      <stop offset="100%" stop-color="#d9c39b"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ece5d5"/>
+      <stop offset="100%" stop-color="#c9bea8"/>
+    </linearGradient>
+    <linearGradient id="mosaic" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b45309"/>
+      <stop offset="50%" stop-color="#065f46"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="1600" fill="url(#sky)"/>
+  <g opacity="0.08" fill="none" stroke="#b45309" stroke-width="1.4">
+    <polygon points="450.0,295.0 476.5,361.2 532.5,317.1 522.3,387.7 592.9,377.5 548.8,433.5 615.0,460.0 548.8,486.5 592.9,542.5 522.3,532.3 532.5,602.9 476.5,558.8 450.0,625.0 423.5,558.8 367.5,602.9 377.7,532.3 307.1,542.5 351.2,486.5 285.0,460.0 351.2,433.5 307.1,377.5 377.7,387.7 367.5,317.1 423.5,361.2"/>
+    <circle cx="450" cy="460" r="135.3"/>
+    <circle cx="450" cy="460" r="189.7" stroke-dasharray="4 7"/>
+  </g>
+  <g>
+    <rect x="92.2" y="928.2" width="55.7" height="156.8" fill="url(#stone)"/>
+    <rect x="98.9" y="761.6" width="42.2" height="186.2" fill="url(#stone)"/>
+    <rect x="103.7" y="595.0" width="32.6" height="176.4" fill="url(#stone)"/>
+    <rect x="88.3" y="761.6" width="63.4" height="8" rx="3" fill="#b89b6e"/>
+    <rect x="85.4" y="908.6" width="69.1" height="9" rx="3" fill="#b89b6e"/>
+    <path d="M101.8,595.0 Q120.0,526.4 138.2,595.0 Z" fill="#b89b6e"/>
+    <line x1="120.0" y1="526.4" x2="120.0" y2="500.4" stroke="#f59e0b" stroke-width="2.4"/>
+    <circle cx="120.0" cy="506.4" r="4.5" fill="#f59e0b"/>
+    <circle cx="120.0" cy="495.4" r="3.2" fill="#f59e0b"/>
+    
+  </g>
+  <g>
+    <rect x="761.8" y="944.2" width="46.4" height="140.8" fill="url(#stone)"/>
+    <rect x="767.4" y="794.6" width="35.2" height="167.2" fill="url(#stone)"/>
+    <rect x="771.4" y="645.0" width="27.2" height="158.4" fill="url(#stone)"/>
+    <rect x="758.6" y="794.6" width="52.8" height="8" rx="3" fill="#a68a5e"/>
+    <rect x="756.2" y="926.6" width="57.6" height="9" rx="3" fill="#a68a5e"/>
+    <path d="M769.8,645.0 Q785.0,583.4 800.2,645.0 Z" fill="#a68a5e"/>
+    <line x1="785.0" y1="583.4" x2="785.0" y2="557.4" stroke="#f59e0b" stroke-width="2.4"/>
+    <circle cx="785.0" cy="563.4" r="4.5" fill="#f59e0b"/>
+    <circle cx="785.0" cy="552.4" r="3.2" fill="#f59e0b"/>
+    
+  </g>
+  <path d="M320 910 Q450 720 580 910 Z" fill="#9ca3af"/>
+  <path d="M342 910 Q450 745 558 910 Z" fill="#cbd5e1" opacity="0.6"/>
+  <line x1="450" y1="726" x2="450" y2="680" stroke="#b45309" stroke-width="3.2"/>
+  <circle cx="450" cy="676" r="6" fill="#d97706"/>
+  <rect x="85" y="905" width="730" height="235" fill="url(#stone)"/>
+  <polygon points="270,905 450,795 630,905" fill="url(#mosaic)" opacity="0.88"/>
+  <polygon points="296,905 450,816 604,905" fill="none" stroke="#fde68a" stroke-width="2" opacity="0.75"/>
+  <g fill="#5c4b37" opacity="0.65">
+    <path d="M125 1140 V1040 Q162 990 199 1040 V1140 Z"/>
+    <path d="M235 1140 V1040 Q272 990 309 1040 V1140 Z"/>
+    <path d="M352 1140 V982 Q450 885 548 982 V1140 Z"/>
+    <path d="M590 1140 V1040 Q627 990 664 1040 V1140 Z"/>
+    <path d="M700 1140 V1040 Q737 990 774 1040 V1140 Z"/>
+  </g>
+  <rect x="0" y="1140" width="900" height="460" fill="url(#floor)"/>
+  <g stroke="#ffffff" stroke-opacity="0.48" stroke-width="1.5">
+    <line x1="450" y1="1140" x2="0" y2="1600"/>
+    <line x1="450" y1="1140" x2="230" y2="1600"/>
+    <line x1="450" y1="1140" x2="670" y2="1600"/>
+    <line x1="450" y1="1140" x2="900" y2="1600"/>
+    <line x1="0" y1="1265" x2="900" y2="1265"/>
+    <line x1="0" y1="1420" x2="900" y2="1420"/>
+  </g>
+</svg>

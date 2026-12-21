@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1600" viewBox="0 0 900 1600" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1f1207"/>
+      <stop offset="48%" stop-color="#4d2b11"/>
+      <stop offset="100%" stop-color="#140b05"/>
+    </linearGradient>
+    <radialGradient id="noor" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.72"/>
+      <stop offset="32%" stop-color="#d97706" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#140b05" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="900" height="1600" fill="url(#bg)"/>
+  <rect width="900" height="1600" fill="url(#noor)"/>
+  <g opacity="0.14" fill="none" stroke="#fde68a" stroke-width="1.4">
+    <polygon points="450.0,419.8 482.2,524.3 552.0,440.1 541.8,549.0 638.5,497.9 587.4,594.6 696.3,584.4 612.1,654.2 716.6,686.4 612.1,718.6 696.3,788.4 587.4,778.2 638.5,874.9 541.8,823.8 552.0,932.7 482.2,848.5 450.0,953.0 417.8,848.5 348.0,932.7 358.2,823.8 261.5,874.9 312.6,778.2 203.7,788.4 287.9,718.6 183.4,686.4 287.9,654.2 203.7,584.4 312.6,594.6 261.5,497.9 358.2,549.0 348.0,440.1 417.8,524.3"/>
+    <circle cx="450.0" cy="686.4" r="218.6"/>
+    <circle cx="450.0" cy="686.4" r="306.6" stroke-dasharray="4 7"/>
+  </g>
+  <path d="M140 1480 V534 Q140 240 450 240 Q760 240 760 534 V1480" fill="none" stroke="#f59e0b" stroke-width="10" opacity="0.55"/>
+  <path d="M177 1480 V534 Q177 272 450 272 Q723 272 723 534 V1480" fill="none" stroke="#fde68a" stroke-width="2.5" opacity="0.7"/>
+  <g>
+    <line x1="450.0" y1="0.0" x2="450.0" y2="350.0" stroke="#fde68a" stroke-width="1.9" opacity="0.8"/>
+    <circle cx="450.0" cy="373.1" r="67.0" fill="#fbbf24" opacity="0.14"/>
+    <circle cx="450.0" cy="373.1" r="39.3" fill="#fde68a" opacity="0.22"/>
+    <polygon points="435.0,358.3 450.0,350.0 465.0,358.3" fill="#b45309"/>
+    <rect x="436.9" y="358.3" width="26.2" height="29.6" rx="6.8" fill="#fef3c7" stroke="#b45309" stroke-width="2.1"/>
+    <polygon points="439.1,387.9 450.0,396.2 460.9,387.9" fill="#92400e"/>
+  </g>
+  <rect x="0" y="1480" width="900" height="120" fill="#120904"/>
+</svg>

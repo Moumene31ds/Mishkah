@@ -821,7 +821,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
   const vignetteVal = backgroundConfig.vignette ?? 0.18;
   const focalX = backgroundConfig.focalX ?? 50;
   const focalY = backgroundConfig.focalY ?? 50;
-  const fitMode = backgroundConfig.fitMode ?? 'cover';
+  const fitMode = backgroundConfig.fitMode ?? 'smart';
   const animatedOverlay = backgroundConfig.animatedOverlay ?? 'none';
   const scrimRgb = resolveScrimColorRgb(backgroundConfig.scrimTone, isLightTheme);
 

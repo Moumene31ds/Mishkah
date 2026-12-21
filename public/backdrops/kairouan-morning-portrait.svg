@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1600" viewBox="0 0 900 1600" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9bc9ef"/>
+      <stop offset="56%" stop-color="#f3efe3"/>
+      <stop offset="100%" stop-color="#f6e3be"/>
+    </linearGradient>
+    <linearGradient id="lime" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ede0c8"/>
+      <stop offset="60%" stop-color="#faf4e8"/>
+      <stop offset="100%" stop-color="#d4bfa0"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="1600" fill="url(#sky)"/>
+  <g>
+    <rect x="315" y="795" width="270" height="350" fill="url(#lime)" stroke="#c7b090"/>
+    <rect x="355" y="630" width="190" height="165" fill="url(#lime)" stroke="#c7b090"/>
+    <rect x="392" y="535" width="116" height="95" fill="url(#lime)" stroke="#c7b090"/>
+    <path d="M392 535 Q450 478 508 535 Z" fill="#efe4cf" stroke="#c7b090"/>
+    <line x1="450" y1="482" x2="450" y2="446" stroke="#b45309" stroke-width="3"/>
+    <circle cx="450" cy="450" r="5" fill="#d97706"/>
+  </g>
+  <rect x="0" y="1025" width="900" height="125" fill="#f3e9d6"/>
+  <g fill="#7a6852" opacity="0.45">
+    <path d="M32 1150 V1075 Q56 1046 80 1075 V1150 Z"/><path d="M122 1150 V1075 Q146 1046 170 1075 V1150 Z"/><path d="M212 1150 V1075 Q236 1046 260 1075 V1150 Z"/><path d="M636 1150 V1075 Q660 1046 684 1075 V1150 Z"/><path d="M726 1150 V1075 Q750 1046 774 1075 V1150 Z"/><path d="M816 1150 V1075 Q840 1046 864 1075 V1150 Z"/>
+  </g>
+  <rect x="0" y="1150" width="900" height="450" fill="#e8dbc4"/>
+  <polygon points="450,1150 130,1600 770,1600" fill="#fffaf0" opacity="0.38"/>
+</svg>

@@ -29,7 +29,7 @@ import {
   setSetting,
   type CustomBackgroundConfig,
 } from '@/lib/offlineStore';
-import { getSacredTemplateById } from '@/data/sacredBackdrops';
+import { getSacredTemplateById, resolveAdaptiveTemplateMedia } from '@/data/sacredBackdrops';
 import type { MajlisParticipant } from '@/lib/firebaseMajlis';
 
 export type GlassLegibilityMode = 'clear' | 'tinted';
@@ -113,8 +113,10 @@ interface LiquidGlassContextValue {
   gyroGranted: boolean;
   requestGyroPermission: () => Promise<boolean>;
   backgroundConfig: CustomBackgroundConfig;
-  /** Live object URL (for untouched binary Blob) or preset/legacy data URL */
+  /** Live object URL (for untouched binary Blob) or orientation-adaptive preset URL */
   resolvedBackgroundUrl: string | null;
+  viewportOrientation: 'portrait' | 'landscape';
+  viewportSize: { width: number; height: number };
   uploadOriginalBackground: (file: File) => Promise<{
     width: number;
     height: number;
@@ -190,6 +192,10 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
     DEFAULT_CUSTOM_BG_CONFIG
   );
   const [resolvedBackgroundUrl, setResolvedBackgroundUrl] = useState<string | null>(null);
+  const [viewportSize, setViewportSize] = useState<{ width: number; height: number }>({
+    width: 1280,
+    height: 800,
+  });
   const activeObjectUrlRef = useRef<string | null>(null);
   const bgRevisionRef = useRef(0);
   const revokeTimersRef = useRef<Map<ReturnType<typeof setTimeout>, string>>(new Map());
@@ -357,6 +363,51 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
     };
   }, [swapActiveObjectUrl]);
 
+  // Smooth desktop pointer tracking + live viewport size/orientation tracking
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncViewport = () => {
+      setViewportSize((prev) =>
+        prev.width === window.innerWidth && prev.height === window.innerHeight
+          ? prev
+          : { width: window.innerWidth, height: window.innerHeight }
+      );
+    };
+    syncViewport();
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+    const onResize = () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(syncViewport, 120);
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('orientationchange', onResize, { passive: true });
+    return () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, []);
+
+  const viewportOrientation: 'portrait' | 'landscape' =
+    viewportSize.width / Math.max(1, viewportSize.height) < 0.85 ? 'portrait' : 'landscape';
+
+  const effectiveBackgroundUrl = useMemo<string | null>(() => {
+    if (backgroundConfig.mode === 'circadian') return null;
+    if (backgroundConfig.mode === 'preset') {
+      const tpl = getSacredTemplateById(backgroundConfig.presetId);
+      if (tpl) {
+        return resolveAdaptiveTemplateMedia(
+          tpl,
+          viewportSize.width,
+          viewportSize.height,
+          backgroundConfig.autoAdaptScreen ?? true
+        ).url;
+      }
+      return resolvedBackgroundUrl ?? backgroundConfig.imageDataUrl;
+    }
+    return resolvedBackgroundUrl;
+  }, [backgroundConfig.mode, backgroundConfig.presetId, backgroundConfig.autoAdaptScreen, backgroundConfig.imageDataUrl, resolvedBackgroundUrl, viewportSize.width, viewportSize.height]);
+
   // Smooth desktop pointer tracking (strictly ignore touch drags so mobile scrolling never jerks tilt)
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -494,6 +545,7 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
         scrimTone: 'auto',
         colorPreset: 'original',
         fitMode: 'cover',
+        autoAdaptScreen: true,
         focalX: 50,
         focalY: 50,
         parallaxStrength: 0.25,
@@ -763,7 +815,9 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
       gyroGranted,
       requestGyroPermission,
       backgroundConfig,
-      resolvedBackgroundUrl,
+      resolvedBackgroundUrl: effectiveBackgroundUrl,
+      viewportOrientation,
+      viewportSize,
       uploadOriginalBackground,
       updateBackgroundConfig,
       resetBackgroundConfig,
@@ -790,7 +844,9 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
       gyroGranted,
       requestGyroPermission,
       backgroundConfig,
-      resolvedBackgroundUrl,
+      effectiveBackgroundUrl,
+      viewportOrientation,
+      viewportSize,
       uploadOriginalBackground,
       updateBackgroundConfig,
       resetBackgroundConfig,

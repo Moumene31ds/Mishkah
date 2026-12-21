@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1600" viewBox="0 0 900 1600" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f0fdf4"/>
+      <stop offset="52%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e5e7eb"/>
+    </linearGradient>
+    <radialGradient id="dayGlow" cx="50%" cy="32%" r="60%">
+      <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#ecfdf5" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="900" height="1600" fill="url(#wall)"/>
+  <rect width="900" height="1600" fill="url(#dayGlow)"/>
+  <g opacity="0.08" fill="none" stroke="#059669" stroke-width="1.4">
+    <polygon points="450.0,208.0 473.1,265.8 522.0,227.3 513.1,288.9 574.7,280.0 536.2,328.9 594.0,352.0 536.2,375.1 574.7,424.0 513.1,415.1 522.0,476.7 473.1,438.2 450.0,496.0 426.9,438.2 378.0,476.7 386.9,415.1 325.3,424.0 363.8,375.1 306.0,352.0 363.8,328.9 325.3,280.0 386.9,288.9 378.0,227.3 426.9,265.8"/>
+    <circle cx="450.0" cy="352.0" r="118.1"/>
+    <circle cx="450.0" cy="352.0" r="165.6" stroke-dasharray="4 7"/>
+  </g>
+  <g><path d="M75 1248 V664 Q175 544 275 664 V1248" fill="none" stroke="#d1d5db" stroke-width="18"/><path d="M75 1248 V664 Q175 544 275 664 V1248" fill="none" stroke="#065f46" stroke-width="4" stroke-dasharray="14 14" opacity="0.5"/></g><g><path d="M350 1248 V664 Q450 544 550 664 V1248" fill="none" stroke="#d1d5db" stroke-width="18"/><path d="M350 1248 V664 Q450 544 550 664 V1248" fill="none" stroke="#065f46" stroke-width="4" stroke-dasharray="14 14" opacity="0.5"/></g><g><path d="M625 1248 V664 Q725 544 825 664 V1248" fill="none" stroke="#d1d5db" stroke-width="18"/><path d="M625 1248 V664 Q725 544 825 664 V1248" fill="none" stroke="#065f46" stroke-width="4" stroke-dasharray="14 14" opacity="0.5"/></g>
+  <rect x="0" y="1248" width="900" height="352" fill="#e6e1d6"/>
+  <line x1="0" y1="1248" x2="900" y2="1248" stroke="#059669" stroke-width="3" opacity="0.35"/>
+</svg>

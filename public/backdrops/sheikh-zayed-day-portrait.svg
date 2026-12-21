@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1600" viewBox="0 0 900 1600" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#74bef0"/>
+      <stop offset="56%" stop-color="#d8eefc"/>
+      <stop offset="100%" stop-color="#f7fbff"/>
+    </linearGradient>
+    <linearGradient id="pool" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="48%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#075985"/>
+    </linearGradient>
+    <linearGradient id="dome" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="65%" stop-color="#f1f5f9"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="1600" fill="url(#sky)"/>
+  <g opacity="0.06" fill="none" stroke="#0284c7" stroke-width="1.4">
+    <polygon points="450.0,240.0 474.1,300.2 525.0,260.1 515.8,324.2 579.9,315.0 539.8,365.9 600.0,390.0 539.8,414.1 579.9,465.0 515.8,455.8 525.0,519.9 474.1,479.8 450.0,540.0 425.9,479.8 375.0,519.9 384.2,455.8 320.1,465.0 360.2,414.1 300.0,390.0 360.2,365.9 320.1,315.0 384.2,324.2 375.0,260.1 425.9,300.2"/>
+    <circle cx="450" cy="390" r="123.0"/>
+    <circle cx="450" cy="390" r="172.5" stroke-dasharray="4 7"/>
+  </g>
+  <g fill="#ffffff" opacity="0.58">
+    <ellipse cx="220" cy="280" rx="210" ry="22"/>
+    <ellipse cx="690" cy="330" rx="220" ry="24"/>
+  </g>
+  <g>
+    <rect x="64.1" y="934.6" width="41.8" height="150.4" fill="#ffffff"/>
+    <rect x="69.2" y="774.8" width="31.7" height="178.6" fill="#ffffff"/>
+    <rect x="72.8" y="615.0" width="24.5" height="169.2" fill="#ffffff"/>
+    <rect x="61.2" y="774.8" width="47.5" height="8" rx="3" fill="#e2e8f0"/>
+    <rect x="59.1" y="915.8" width="51.8" height="9" rx="3" fill="#e2e8f0"/>
+    <path d="M71.3,615.0 Q85.0,549.2 98.7,615.0 Z" fill="#e2e8f0"/>
+    <line x1="85.0" y1="549.2" x2="85.0" y2="523.2" stroke="#eab308" stroke-width="2.4"/>
+    <circle cx="85.0" cy="529.2" r="4.5" fill="#eab308"/>
+    <circle cx="85.0" cy="518.2" r="3.2" fill="#eab308"/>
+    
+  </g>
+  <g>
+    <rect x="794.1" y="934.6" width="41.8" height="150.4" fill="#ffffff"/>
+    <rect x="799.2" y="774.8" width="31.7" height="178.6" fill="#ffffff"/>
+    <rect x="802.8" y="615.0" width="24.5" height="169.2" fill="#ffffff"/>
+    <rect x="791.2" y="774.8" width="47.5" height="8" rx="3" fill="#e2e8f0"/>
+    <rect x="789.1" y="915.8" width="51.8" height="9" rx="3" fill="#e2e8f0"/>
+    <path d="M801.3,615.0 Q815.0,549.2 828.7,615.0 Z" fill="#e2e8f0"/>
+    <line x1="815.0" y1="549.2" x2="815.0" y2="523.2" stroke="#eab308" stroke-width="2.4"/>
+    <circle cx="815.0" cy="529.2" r="4.5" fill="#eab308"/>
+    <circle cx="815.0" cy="518.2" r="3.2" fill="#eab308"/>
+    
+  </g>
+  <g>
+    <path d="M165 1030 Q240 915 315 1030 Z" fill="url(#dome)"/>
+    <path d="M300 1030 Q450 760 600 1030 Z" fill="url(#dome)"/>
+    <path d="M585 1030 Q660 915 735 1030 Z" fill="url(#dome)"/>
+    <line x1="450" y1="772" x2="450" y2="712" stroke="#eab308" stroke-width="3.4"/>
+    <circle cx="450" cy="732" r="8" fill="#facc15"/>
+    <circle cx="450" cy="708" r="5" fill="#facc15"/>
+  </g>
+  <rect x="95" y="1018" width="710" height="92" fill="#f8fafc"/>
+  <g fill="#0284c7" opacity="0.22">
+    <path d="M125 1110 V1054 Q149 1026 173 1054 V1110 Z"/><path d="M199 1110 V1054 Q223 1026 247 1054 V1110 Z"/><path d="M273 1110 V1054 Q297 1026 321 1054 V1110 Z"/><path d="M347 1110 V1054 Q371 1026 395 1054 V1110 Z"/><path d="M421 1110 V1054 Q445 1026 469 1054 V1110 Z"/><path d="M495 1110 V1054 Q519 1026 543 1054 V1110 Z"/><path d="M569 1110 V1054 Q593 1026 617 1054 V1110 Z"/><path d="M643 1110 V1054 Q667 1026 691 1054 V1110 Z"/><path d="M717 1110 V1054 Q741 1026 765 1054 V1110 Z"/>
+  </g>
+  <rect x="0" y="1110" width="900" height="490" fill="url(#pool)"/>
+  <g opacity="0.34" fill="#ffffff" transform="translate(0, 2220) scale(1, -1)">
+    <path d="M165 1030 Q240 915 315 1030 Z"/>
+    <path d="M300 1030 Q450 760 600 1030 Z"/>
+    <path d="M585 1030 Q660 915 735 1030 Z"/>
+    <rect x="95" y="1018" width="710" height="92"/>
+  </g>
+  <g stroke="#ffffff" stroke-opacity="0.24" stroke-width="1.5">
+    <line x1="120" y1="1240" x2="780" y2="1240"/>
+    <line x1="210" y1="1380" x2="690" y2="1380"/>
+  </g>
+</svg>

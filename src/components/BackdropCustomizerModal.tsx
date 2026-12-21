@@ -9,15 +9,18 @@ import {
   Heart,
   ImagePlus,
   Layers,
+  Monitor,
   Moon,
   Palette,
   Play,
   RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
+  Smartphone,
   Sparkles,
   Sun,
   Sunrise,
+  Tablet,
   Trash2,
   UploadCloud,
   Wand2,
@@ -30,6 +33,7 @@ import {
   COLOR_GRADING_PRESETS,
   getLocalizedSacredTemplate,
   getSacredTemplateById,
+  resolveAdaptiveTemplateMedia,
   resolveScrimColorRgb,
   SACRED_BACKDROP_TEMPLATES,
   SACRED_CATEGORIES,
@@ -54,6 +58,7 @@ interface BackdropCustomizerModalProps {
 }
 
 type StudioTab = 'gallery' | 'grading' | 'motion' | 'upload';
+type PreviewDevice = 'auto' | 'phone' | 'tablet' | 'desktop';
 
 const IMAGE_FILE_EXT_RE = /\.(jpe?g|png|webp|avif|gif|bmp|heic|heif|svg)$/i;
 
@@ -89,6 +94,8 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
   const {
     backgroundConfig,
     resolvedBackgroundUrl,
+    viewportOrientation,
+    viewportSize,
     uploadOriginalBackground,
     updateBackgroundConfig,
     resetBackgroundConfig,
@@ -99,6 +106,7 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
   const [selectedCategory, setSelectedCategory] = useState<SacredBackdropCategory>('all');
   const [moodFilter, setMoodFilter] = useState<'all' | SacredBackdropMood>('all');
   const [previewLight, setPreviewLight] = useState<boolean>(false);
+  const [previewDevice, setPreviewDevice] = useState<PreviewDevice>('auto');
   const [compareOriginal, setCompareOriginal] = useState(false);
   const [focalPicking, setFocalPicking] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -379,6 +387,40 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
   const pvFocalX = backgroundConfig.focalX ?? 50;
   const pvFocalY = backgroundConfig.focalY ?? 50;
 
+  const autoAdaptEnabled = backgroundConfig.autoAdaptScreen ?? true;
+  const simDims =
+    previewDevice === 'phone'
+      ? { w: 390, h: 844 }
+      : previewDevice === 'tablet'
+        ? { w: 820, h: 1080 }
+        : previewDevice === 'desktop'
+          ? { w: 1440, h: 810 }
+          : { w: viewportSize.width, h: viewportSize.height };
+
+  const previewMedia =
+    activeTemplate && backgroundConfig.mode === 'preset'
+      ? resolveAdaptiveTemplateMedia(activeTemplate, simDims.w, simDims.h, autoAdaptEnabled)
+      : null;
+
+  const effectivePreviewUrl = previewMedia ? previewMedia.url : resolvedBackgroundUrl;
+  const effectivePreviewAspectLabel =
+    previewDevice === 'phone'
+      ? '9:16'
+      : previewDevice === 'tablet'
+        ? '3:4'
+        : previewDevice === 'desktop'
+          ? '16:9'
+          : viewportOrientation === 'portrait'
+            ? '9:16'
+            : '16:9';
+
+  const previewFrameClass =
+    previewDevice === 'phone'
+      ? 'h-48 sm:h-52 aspect-[9/16] mx-auto'
+      : previewDevice === 'tablet'
+        ? 'h-44 sm:h-48 aspect-[4/3] mx-auto'
+        : 'h-36 sm:h-44 w-full';
+
   const previewFilter = [
     pvBlur > 0 ? `blur(${pvBlur}px)` : '',
     Math.abs(pvBrightness - 1) > 0.01 ? `brightness(${pvBrightness.toFixed(2)})` : '',
@@ -435,9 +477,9 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                 </h2>
                 <p className="text-[11px] sm:text-xs text-white/70 leading-snug truncate">
                   {L(
-                    '٢٣ قالباً للمقدسات الدينية · معالجة لونية احترافية · اقتران تلقائي لليل والنهار',
-                    '23 modèles sacrés · Étalonnage optique · Paires Jour/Nuit',
-                    '23 sacred templates · Optical color grading · Auto Day/Night pairs'
+                    '٢٩ قالباً للمقدسات (9:16 للهاتف + 16:9 للشاشات) · معالجة لونية احترافية',
+                    '29 modèles sacrés (9:16 + 16:9) · Étalonnage optique · Paires Jour/Nuit',
+                    '29 sacred templates (9:16 + 16:9) · Color grading · Auto Day/Night'
                   )}
                 </p>
               </div>
@@ -470,31 +512,32 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
 
           {/* Live Interactive Preview Stage (Pinned Top) */}
           <div className="px-4 sm:px-5 pt-3 shrink-0">
-            <div
-              onClick={handleFocalPick}
-              data-keep-white="true"
-              className={`relative h-36 sm:h-44 w-full rounded-2xl overflow-hidden border border-white/20 shadow-lg select-none ${
-                focalPicking ? 'cursor-crosshair ring-2 ring-amber-400' : ''
-              }`}
-              style={{
-                background: previewLight
-                  ? 'linear-gradient(155deg, #f8fafc 0%, #e0f2fe 50%, #ecfdf5 100%)'
-                  : 'linear-gradient(155deg, #060a18 0%, #101d3b 52%, #041918 100%)',
-              }}
-            >
-              {backgroundConfig.mode !== 'circadian' && resolvedBackgroundUrl && (
-                <>
-                  <img
-                    src={resolvedBackgroundUrl}
-                    alt=""
-                    className={`w-full h-full transition-[filter,object-position] duration-200 ${
-                      backgroundConfig.fitMode === 'contain' ? 'object-contain' : 'object-cover'
-                    }`}
-                    style={{
-                      filter: previewFilter || undefined,
-                      objectPosition: `${pvFocalX}% ${pvFocalY}%`,
-                    }}
-                  />
+            <div className="w-full flex items-center justify-center rounded-2xl bg-black/15 p-1">
+              <div
+                onClick={handleFocalPick}
+                data-keep-white="true"
+                className={`relative rounded-2xl overflow-hidden border border-white/20 shadow-lg select-none transition-all duration-300 ${previewFrameClass} ${
+                  focalPicking ? 'cursor-crosshair ring-2 ring-amber-400' : ''
+                }`}
+                style={{
+                  background: previewLight
+                    ? 'linear-gradient(155deg, #f8fafc 0%, #e0f2fe 50%, #ecfdf5 100%)'
+                    : 'linear-gradient(155deg, #060a18 0%, #101d3b 52%, #041918 100%)',
+                }}
+              >
+                {backgroundConfig.mode !== 'circadian' && effectivePreviewUrl && (
+                  <>
+                    <img
+                      src={effectivePreviewUrl}
+                      alt=""
+                      className={`w-full h-full transition-[filter,object-position] duration-200 ${
+                        backgroundConfig.fitMode === 'contain' ? 'object-contain' : 'object-cover'
+                      }`}
+                      style={{
+                        filter: previewFilter || undefined,
+                        objectPosition: `${pvFocalX}% ${pvFocalY}%`,
+                      }}
+                    />
                   {pvDim > 0.005 && (
                     <div
                       className="absolute inset-0"
@@ -661,6 +704,41 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                   </span>
                 </div>
               )}
+            </div>
+            </div>
+
+            {/* Screen Form-Factor Preview Bar */}
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/12 p-0.5">
+                {(
+                  [
+                    { id: 'auto', label: L('تلقائي', 'Auto', 'Auto'), Icon: Sparkles },
+                    { id: 'phone', label: L('هاتف', 'Mobile', 'Phone'), Icon: Smartphone },
+                    { id: 'tablet', label: L('لوحي', 'Tablette', 'Tablet'), Icon: Tablet },
+                    { id: 'desktop', label: L('حاسوب', 'Écran', 'Wide'), Icon: Monitor },
+                  ] as const
+                ).map(({ id, label, Icon }) => {
+                  const active = previewDevice === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setPreviewDevice(id)}
+                      className={`px-2 py-1 rounded-full text-[10px] font-bold inline-flex items-center gap-1 transition touch-manipulation ${
+                        active
+                          ? 'bg-emerald-500/25 border border-emerald-300/50 text-emerald-100'
+                          : 'border border-transparent text-white/65 hover:text-white'
+                      }`}
+                    >
+                      <Icon className="w-3 h-3 shrink-0" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="text-[10px] font-mono text-white/65 px-2 py-0.5 rounded-full bg-white/5 border border-white/10" dir="ltr">
+                {autoAdaptEnabled ? L('تكيّف ذكي • ', 'Auto • ', 'Smart Fit • ') : ''}{effectivePreviewAspectLabel}
+              </span>
             </div>
 
             {/* Toast Feedback */}
@@ -917,6 +995,14 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                                     ? L('تحفة معمارية', 'Art 4K', '4K Plate')
                                     : L('طيفي', 'Spectral', 'Spectral')}
                               </span>
+                              {tpl.portraitImageUrl && (
+                                <span
+                                  className="px-1.5 py-0.5 rounded-full text-[8.5px] font-mono font-extrabold backdrop-blur-md"
+                                  style={{ background: 'rgba(56,189,248,0.75)', color: '#082f49' }}
+                                >
+                                  9:16 + 16:9
+                                </span>
+                              )}
                             </div>
 
                             <button
@@ -1182,32 +1268,63 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                   </label>
                 </div>
 
-                {/* Framing / Fit Mode & Save Look */}
-                <div className="flex flex-wrap items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-white/5 border border-white/15">
-                  <div className="flex items-center gap-1.5">
-                    {(['cover', 'contain'] as const).map((fm) => (
-                      <button
-                        key={fm}
-                        type="button"
-                        onClick={() => patchBg({ fitMode: fm })}
-                        className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition ${
-                          (backgroundConfig.fitMode || 'cover') === fm
-                            ? 'bg-sky-400/25 border-sky-300/55 text-sky-100'
-                            : 'bg-white/5 border-white/15 text-white/75'
-                        }`}
-                      >
-                        {fm === 'cover' ? L('ملء الشاشة', 'Remplir', 'Cover') : L('احتواء كامل', 'Contenir', 'Contain')}
-                      </button>
-                    ))}
+                {/* Framing / Fit Mode & Screen Adaptation & Save Look */}
+                <div className="space-y-3 p-3.5 rounded-2xl bg-white/5 border border-white/15">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-extrabold text-white">
+                        {L('التكيّف التلقائي مع حجم واتجاه الشاشة', 'Adaptation automatique à l’écran', 'Auto-Adapt to Screen Orientation')}
+                      </div>
+                      <div className="text-[10px] text-white/60">
+                        {L(
+                          'يختار نسخة 9:16 للهواتف و16:9 للأجهزة اللوحية والحاسوب والتلفزيون تلقائياً',
+                          'Bascule entre 9:16 (mobile) et 16:9 (grand écran) automatiquement',
+                          'Automatically picks 9:16 portrait on phones and 16:9 on wide screens'
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => patchBg({ autoAdaptScreen: !autoAdaptEnabled })}
+                      className={`px-3.5 py-1.5 rounded-full text-[11px] font-extrabold border transition shrink-0 ${
+                        autoAdaptEnabled
+                          ? 'bg-emerald-500/25 border-emerald-300/55 text-emerald-100'
+                          : 'bg-white/10 border-white/20 text-white/75'
+                      }`}
+                    >
+                      {autoAdaptEnabled ? L('مفعّل', 'Actif', 'On') : L('متوقف', 'Off', 'Off')}
+                    </button>
                   </div>
 
-                  <div className="flex items-center gap-1.5 flex-1 min-w-[200px] justify-end">
-                    <input
-                      type="text"
-                      value={lookName}
-                      onChange={(e) => setLookName(e.target.value)}
-                      placeholder={L('اسم المظهر لحفظه…', 'Nom du style…', 'Save look as…')}
-                      className="flex-1 max-w-[190px] rounded-xl bg-black/25 border border-white/20 px-3 py-1.5 text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-amber-300"
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-white/10">
+                    <div className="flex items-center gap-1.5">
+                      {(['smart', 'cover', 'contain'] as const).map((fm) => (
+                        <button
+                          key={fm}
+                          type="button"
+                          onClick={() => patchBg({ fitMode: fm })}
+                          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition ${
+                            (backgroundConfig.fitMode || 'smart') === fm
+                              ? 'bg-sky-400/25 border-sky-300/55 text-sky-100'
+                              : 'bg-white/5 border-white/15 text-white/75'
+                          }`}
+                        >
+                          {fm === 'smart'
+                            ? L('ذكي متكيّف', 'Intelligent', 'Smart Fit')
+                            : fm === 'cover'
+                              ? L('ملء الشاشة', 'Remplir', 'Cover')
+                              : L('احتواء كامل', 'Contenir', 'Contain')}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-1 min-w-[200px] justify-end">
+                      <input
+                        type="text"
+                        value={lookName}
+                        onChange={(e) => setLookName(e.target.value)}
+                        placeholder={L('اسم المظهر لحفظه…', 'Nom du style…', 'Save look as…')}
+                        className="flex-1 max-w-[190px] rounded-xl bg-black/25 border border-white/20 px-3 py-1.5 text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-amber-300"
                     />
                     <button
                       type="button"
@@ -1217,6 +1334,7 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                       <Bookmark className="w-3.5 h-3.5" />
                       <span>{L('حفظ', 'Sauver', 'Save')}</span>
                     </button>
+                    </div>
                   </div>
                 </div>
               </div>

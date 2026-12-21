@@ -104,7 +104,8 @@ export interface CustomBackgroundConfig {
   vignette?: number; // 0 .. 0.85
   scrimTone?: BackdropScrimTone;
   colorPreset?: BackdropColorPreset;
-  fitMode?: 'cover' | 'contain';
+  fitMode?: 'smart' | 'cover' | 'contain';
+  autoAdaptScreen?: boolean;
   focalX?: number; // 0 .. 100
   focalY?: number; // 0 .. 100
   parallaxStrength?: number; // 0 .. 1
@@ -169,7 +170,8 @@ export const DEFAULT_CUSTOM_BG_CONFIG: CustomBackgroundConfig = {
   vignette: 0.18,
   scrimTone: 'auto',
   colorPreset: 'original',
-  fitMode: 'cover',
+  fitMode: 'smart',
+  autoAdaptScreen: true,
   focalX: 50,
   focalY: 50,
   parallaxStrength: 0.35,

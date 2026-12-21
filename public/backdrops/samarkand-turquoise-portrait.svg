@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1600" viewBox="0 0 900 1600" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="56%" stop-color="#bae6fd"/>
+      <stop offset="100%" stop-color="#fef3c7"/>
+    </linearGradient>
+    <linearGradient id="turqDome" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#5eead4"/>
+      <stop offset="45%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#115e59"/>
+    </linearGradient>
+    <linearGradient id="sandstone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e5c89b"/>
+      <stop offset="100%" stop-color="#b58d5b"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="1600" fill="url(#sky)"/>
+  <g opacity="0.08" fill="none" stroke="#0f766e" stroke-width="1.4">
+    <polygon points="450.0,255.0 479.7,329.2 542.5,279.8 531.1,358.9 610.2,347.5 560.8,410.3 635.0,440.0 560.8,469.7 610.2,532.5 531.1,521.1 542.5,600.2 479.7,550.8 450.0,625.0 420.3,550.8 357.5,600.2 368.9,521.1 289.8,532.5 339.2,469.7 265.0,440.0 339.2,410.3 289.8,347.5 368.9,358.9 357.5,279.8 420.3,329.2"/>
+    <circle cx="450" cy="440" r="151.7"/>
+    <circle cx="450" cy="440" r="212.7" stroke-dasharray="4 7"/>
+  </g>
+  <g>
+    <rect x="87.6" y="1061.2" width="48.7" height="148.8" fill="url(#sandstone)"/>
+    <rect x="93.5" y="903.1" width="37.0" height="176.7" fill="url(#sandstone)"/>
+    <rect x="97.7" y="745.0" width="28.6" height="167.4" fill="url(#sandstone)"/>
+    <rect x="84.3" y="903.1" width="55.4" height="8" rx="3" fill="#0f766e"/>
+    <rect x="81.8" y="1042.6" width="60.5" height="9" rx="3" fill="#0f766e"/>
+    <path d="M96.0,745.0 Q112.0,679.9 128.0,745.0 Z" fill="#0f766e"/>
+    <line x1="112.0" y1="679.9" x2="112.0" y2="653.9" stroke="#f59e0b" stroke-width="2.4"/>
+    <circle cx="112.0" cy="659.9" r="4.5" fill="#f59e0b"/>
+    <circle cx="112.0" cy="648.9" r="3.2" fill="#f59e0b"/>
+    
+  </g>
+  <g>
+    <rect x="763.6" y="1061.2" width="48.7" height="148.8" fill="url(#sandstone)"/>
+    <rect x="769.5" y="903.1" width="37.0" height="176.7" fill="url(#sandstone)"/>
+    <rect x="773.7" y="745.0" width="28.6" height="167.4" fill="url(#sandstone)"/>
+    <rect x="760.3" y="903.1" width="55.4" height="8" rx="3" fill="#0f766e"/>
+    <rect x="757.8" y="1042.6" width="60.5" height="9" rx="3" fill="#0f766e"/>
+    <path d="M772.0,745.0 Q788.0,679.9 804.0,745.0 Z" fill="#0f766e"/>
+    <line x1="788.0" y1="679.9" x2="788.0" y2="653.9" stroke="#f59e0b" stroke-width="2.4"/>
+    <circle cx="788.0" cy="659.9" r="4.5" fill="#f59e0b"/>
+    <circle cx="788.0" cy="648.9" r="3.2" fill="#f59e0b"/>
+    
+  </g>
+  <path d="M295 960 Q450 675 605 960 Z" fill="url(#turqDome)"/>
+  <g stroke="#99f6e4" stroke-opacity="0.38" stroke-width="2.4" fill="none">
+    <path d="M386 708 Q331.6 835 312.4 960"/><path d="M418 708 Q390.8 835 381.2 960"/><path d="M450 708 Q450.0 835 450.0 960"/><path d="M482 708 Q509.2 835 518.8 960"/><path d="M514 708 Q568.4 835 587.6 960"/>
+  </g>
+  <rect x="240" y="925" width="420" height="310" fill="url(#sandstone)"/>
+  <path d="M312 1235 V1035 Q450 915 588 1035 V1235 Z" fill="#0b3a4a" opacity="0.82"/>
+  <rect x="0" y="1235" width="900" height="365" fill="#d8c3a5"/>
+</svg>
