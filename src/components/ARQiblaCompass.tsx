@@ -511,7 +511,10 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
 
             {viewMode === 'dial' ? (
               /* 2D Sacred Golden Compass Dial (Instant, Zero Camera Permission, Works Indoors & Dark Rooms) */
-              <div className="relative h-[min(42dvh,300px)] min-h-[245px] sm:h-[340px] rounded-3xl overflow-hidden border border-white/20 bg-gradient-to-b from-slate-950 via-emerald-950/35 to-slate-950 flex flex-col items-center justify-center p-4">
+              <div
+                data-keep-white="true"
+                className="relative h-[min(42dvh,300px)] min-h-[245px] sm:h-[340px] rounded-3xl overflow-hidden border border-white/20 bg-gradient-to-b from-slate-950 via-emerald-950/35 to-slate-950 flex flex-col items-center justify-center p-4"
+              >
                 {/* Top fixed Lubber Line pointer */}
                 <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center">
                   <div
@@ -612,7 +615,10 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
               </div>
             ) : (
               /* Live Camera / Cosmic AR Viewport */
-              <div className="relative h-[min(40dvh,290px)] min-h-[230px] sm:h-[360px] rounded-3xl overflow-hidden border border-white/20 bg-gradient-to-b from-slate-900 via-indigo-950/80 to-slate-950">
+              <div
+                data-keep-white="true"
+                className="relative h-[min(40dvh,290px)] min-h-[230px] sm:h-[360px] rounded-3xl overflow-hidden border border-white/20 bg-gradient-to-b from-slate-900 via-indigo-950/80 to-slate-950"
+              >
                 <video
                   ref={videoRef}
                   playsInline

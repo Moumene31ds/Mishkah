@@ -13,6 +13,7 @@ import {
   useLiquidGlass,
   type RegisteredPanel,
 } from '@/components/LiquidGlassProvider';
+import { resolveScrimColorRgb } from '@/data/sacredBackdrops';
 
 const MAX_UI_PANELS = 14;
 const MAX_CUSTOM_BG_DIM = 1024; // Matches Pass-1 FBO needs; saves ~80MB VRAM vs 4K upload
@@ -358,6 +359,14 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       uBgDim: gl.getUniformLocation(cosmosProg, 'uBgDim'),
       uBgBlur: gl.getUniformLocation(cosmosProg, 'uBgBlur'),
       uBgAtmoMix: gl.getUniformLocation(cosmosProg, 'uBgAtmoMix'),
+      uBgBrightness: gl.getUniformLocation(cosmosProg, 'uBgBrightness'),
+      uBgContrast: gl.getUniformLocation(cosmosProg, 'uBgContrast'),
+      uBgSaturation: gl.getUniformLocation(cosmosProg, 'uBgSaturation'),
+      uBgWarmth: gl.getUniformLocation(cosmosProg, 'uBgWarmth'),
+      uBgVignette: gl.getUniformLocation(cosmosProg, 'uBgVignette'),
+      uBgFocal: gl.getUniformLocation(cosmosProg, 'uBgFocal'),
+      uBgParallax: gl.getUniformLocation(cosmosProg, 'uBgParallax'),
+      uBgScrimColor: gl.getUniformLocation(cosmosProg, 'uBgScrimColor'),
     };
 
     const uBackdrop = {
@@ -375,6 +384,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       uTilt: gl.getUniformLocation(lensProg, 'uTilt'),
       uFluidLevel: gl.getUniformLocation(lensProg, 'uFluidLevel'),
       uTintedMode: gl.getUniformLocation(lensProg, 'uTintedMode'),
+      uLightMode: gl.getUniformLocation(lensProg, 'uLightMode'),
       uChromatic: gl.getUniformLocation(lensProg, 'uChromatic'),
       uHover: gl.getUniformLocation(lensProg, 'uHover'),
       uAccentColor: gl.getUniformLocation(lensProg, 'uAccentColor'),
@@ -391,6 +401,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       uRadiusPx: gl.getUniformLocation(uiGlassProg, 'uRadiusPx'),
       uTilt: gl.getUniformLocation(uiGlassProg, 'uTilt'),
       uTintedMode: gl.getUniformLocation(uiGlassProg, 'uTintedMode'),
+      uLightMode: gl.getUniformLocation(uiGlassProg, 'uLightMode'),
       uHover: gl.getUniformLocation(uiGlassProg, 'uHover'),
       uAccentColor: gl.getUniformLocation(uiGlassProg, 'uAccentColor'),
       uOpacity: gl.getUniformLocation(uiGlassProg, 'uOpacity'),
@@ -609,6 +620,15 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       gl.uniform1f(uCosmos.uBgDim, bgCfg.dim);
       gl.uniform1f(uCosmos.uBgBlur, bgCfg.blur);
       gl.uniform1f(uCosmos.uBgAtmoMix, bgCfg.atmosphereMix);
+      gl.uniform1f(uCosmos.uBgBrightness, bgCfg.brightness ?? 1);
+      gl.uniform1f(uCosmos.uBgContrast, bgCfg.contrast ?? 1);
+      gl.uniform1f(uCosmos.uBgSaturation, bgCfg.saturation ?? 1);
+      gl.uniform1f(uCosmos.uBgWarmth, bgCfg.warmth ?? 0);
+      gl.uniform1f(uCosmos.uBgVignette, bgCfg.vignette ?? 0.18);
+      gl.uniform2f(uCosmos.uBgFocal, (bgCfg.focalX ?? 50) / 100, 1 - (bgCfg.focalY ?? 50) / 100);
+      gl.uniform1f(uCosmos.uBgParallax, bgCfg.parallaxStrength ?? 0.35);
+      const scrimRgb = resolveScrimColorRgb(bgCfg.scrimTone, smoothedLight > 0.5);
+      gl.uniform3f(uCosmos.uBgScrimColor, scrimRgb[0] / 255, scrimRgb[1] / 255, scrimRgb[2] / 255);
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
@@ -652,6 +672,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
           gl.uniform2f(uLens.uTilt, tilt.currentX, tilt.currentY);
           gl.uniform1f(uLens.uFluidLevel, smoothedFluid);
           gl.uniform1f(uLens.uTintedMode, smoothedTinted);
+          gl.uniform1f(uLens.uLightMode, smoothedLight);
           gl.uniform1f(uLens.uChromatic, 0.36);
           gl.uniform1f(uLens.uHover, smoothedHover);
           gl.uniform3fv(uLens.uAccentColor, pal.colorAccent);
@@ -675,6 +696,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
         gl.uniform2f(uUi.uResolution, vw, vh);
         gl.uniform2f(uUi.uTilt, tilt.currentX, tilt.currentY);
         gl.uniform1f(uUi.uTintedMode, smoothedTinted);
+        gl.uniform1f(uUi.uLightMode, smoothedLight);
         gl.uniform3fv(uUi.uAccentColor, pal.colorAccent);
 
         const count = Math.min(MAX_UI_PANELS, sortedPanels.length);
@@ -792,6 +814,26 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
 
   const blurPx =
     backgroundConfig.blur > 0 ? Number((backgroundConfig.blur * 16).toFixed(1)) : 0;
+  const brightnessVal = backgroundConfig.brightness ?? 1;
+  const contrastVal = backgroundConfig.contrast ?? 1;
+  const saturationVal = backgroundConfig.saturation ?? 1;
+  const warmthVal = backgroundConfig.warmth ?? 0;
+  const vignetteVal = backgroundConfig.vignette ?? 0.18;
+  const focalX = backgroundConfig.focalX ?? 50;
+  const focalY = backgroundConfig.focalY ?? 50;
+  const fitMode = backgroundConfig.fitMode ?? 'cover';
+  const animatedOverlay = backgroundConfig.animatedOverlay ?? 'none';
+  const scrimRgb = resolveScrimColorRgb(backgroundConfig.scrimTone, isLightTheme);
+
+  const filterParts: string[] = [];
+  if (blurPx > 0) filterParts.push(`blur(${blurPx}px)`);
+  if (Math.abs(brightnessVal - 1) > 0.01) filterParts.push(`brightness(${brightnessVal.toFixed(2)})`);
+  if (Math.abs(contrastVal - 1) > 0.01) filterParts.push(`contrast(${contrastVal.toFixed(2)})`);
+  if (Math.abs(saturationVal - 1) > 0.01) filterParts.push(`saturate(${saturationVal.toFixed(2)})`);
+  if (warmthVal > 0.02) filterParts.push(`sepia(${(warmthVal * 0.28).toFixed(2)})`);
+  if (warmthVal < -0.02) filterParts.push(`hue-rotate(${(warmthVal * 18).toFixed(1)}deg)`);
+  const imageFilter = filterParts.length > 0 ? filterParts.join(' ') : undefined;
+  const scaleAmt = (1 + backgroundConfig.blur * 0.06 + (backgroundConfig.kenBurns ? 0.04 : 0)).toFixed(3);
 
   const nativeBackdropLayer = (
     <div
@@ -806,27 +848,36 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
             alt=""
             decoding="async"
             fetchPriority="high"
-            className="w-full h-full object-cover select-none"
-            style={
-              blurPx > 0
-                ? {
-                    filter: `blur(${blurPx}px)`,
-                    transform: `scale(${(1 + backgroundConfig.blur * 0.06).toFixed(3)})`,
-                  }
-                : undefined
-            }
+            className={`w-full h-full select-none transition-[filter,object-position] duration-300 ${
+              fitMode === 'contain' ? 'object-contain' : 'object-cover'
+            } ${backgroundConfig.kenBurns ? 'mishkah-ken-burns' : ''}`}
+            style={{
+              filter: imageFilter,
+              objectPosition: `${focalX}% ${focalY}%`,
+              transform: !backgroundConfig.kenBurns && Number(scaleAmt) > 1.001 ? `scale(${scaleAmt})` : undefined,
+            }}
           />
           {backgroundConfig.dim > 0.005 && (
             <div
+              className="absolute inset-0 transition-colors duration-300"
+              style={{
+                backgroundColor: `rgba(${scrimRgb[0]}, ${scrimRgb[1]}, ${scrimRgb[2]}, ${Math.min(0.84, Math.max(0, backgroundConfig.dim))})`,
+              }}
+            />
+          )}
+          {vignetteVal > 0.01 && (
+            <div
               className="absolute inset-0 transition-opacity duration-300"
               style={{
-                backgroundColor: `rgba(5, 7, 14, ${Math.min(0.8, Math.max(0, backgroundConfig.dim))})`,
+                background: `radial-gradient(ellipse at ${focalX}% ${focalY}%, transparent 32%, rgba(${Math.round(scrimRgb[0] * 0.45)}, ${Math.round(scrimRgb[1] * 0.45)}, ${Math.round(scrimRgb[2] * 0.45)}, ${Math.min(0.82, vignetteVal)}) 100%)`,
               }}
             />
           )}
           {backgroundConfig.atmosphereMix > 0.005 && (
             <div
-              className="absolute inset-0 transition-opacity duration-500 mix-blend-screen"
+              className={`absolute inset-0 transition-opacity duration-500 ${
+                isLightTheme ? 'mix-blend-soft-light' : 'mix-blend-screen'
+              }`}
               style={{
                 background: circadianGradient,
                 opacity: Math.min(0.75, backgroundConfig.atmosphereMix * 0.72),
@@ -834,6 +885,20 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
             />
           )}
         </>
+      )}
+
+      {/* Subtle GPU-Composited Animated Spiritual Overlays */}
+      {showNativePhotoBackdrop && animatedOverlay === 'stars' && (
+        <div className="absolute inset-0 mishkah-overlay-stars opacity-75" />
+      )}
+      {showNativePhotoBackdrop && animatedOverlay === 'gold-dust' && (
+        <div className="absolute inset-0 mishkah-overlay-gold-dust opacity-70" />
+      )}
+      {showNativePhotoBackdrop && animatedOverlay === 'aurora' && (
+        <div className="absolute inset-0 mishkah-overlay-aurora opacity-65" />
+      )}
+      {showNativePhotoBackdrop && animatedOverlay === 'light-rays' && (
+        <div className="absolute inset-0 mishkah-overlay-rays opacity-55" />
       )}
     </div>
   );

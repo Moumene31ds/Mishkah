@@ -197,8 +197,8 @@ export const MishkahTVShell = React.memo(function MishkahTVShell({
       {/* Subtle Ambient Celestial Glows (disabled in True Black OLED mode) */}
       {!tvSettings.trueBlackOled && (
         <>
-          <div className="pointer-events-none absolute -top-40 start-1/4 w-[38rem] h-[38rem] rounded-full bg-amber-400/[0.07] blur-[120px]" />
-          <div className="pointer-events-none absolute -bottom-44 end-1/4 w-[42rem] h-[42rem] rounded-full bg-emerald-400/[0.08] blur-[130px]" />
+          <div className="pointer-events-none absolute -top-40 start-1/4 w-[38rem] h-[38rem] rounded-full bg-amber-400/[0.08] blur-[120px]" />
+          <div className="pointer-events-none absolute -bottom-44 end-1/4 w-[42rem] h-[42rem] rounded-full bg-emerald-400/[0.09] blur-[130px]" />
         </>
       )}
 
@@ -212,7 +212,13 @@ export const MishkahTVShell = React.memo(function MishkahTVShell({
         className="relative z-10 w-full h-full flex gap-5 lg:gap-6"
       >
         {/* Apple tvOS-style Floating Liquid Glass Navigation Rail */}
-        <aside className="w-[84px] xl:w-[232px] shrink-0 rounded-[32px] border border-white/15 bg-white/[0.06] backdrop-blur-2xl p-3.5 flex flex-col justify-between shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
+        <aside
+          className={`w-[84px] xl:w-[232px] shrink-0 rounded-[32px] border backdrop-blur-2xl p-3.5 flex flex-col justify-between ${
+            isLight && !tvSettings.trueBlackOled
+              ? 'border-slate-900/12 bg-white/80 shadow-[0_24px_60px_rgba(15,23,42,0.10)]'
+              : 'border-white/15 bg-white/[0.06] shadow-[0_24px_80px_rgba(0,0,0,0.45)]'
+          }`}
+        >
           <div className="flex flex-col gap-2">
             {/* Brand Emblem */}
             <div className="flex items-center gap-3 px-2.5 py-3 mb-2 border-b border-white/10">

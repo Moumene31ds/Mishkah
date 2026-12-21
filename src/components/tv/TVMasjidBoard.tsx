@@ -106,7 +106,7 @@ export const TVMasjidBoard = React.memo(function TVMasjidBoard({
       )}
 
       {/* Architectural Masjid Header */}
-      <div className="rounded-[36px] border border-amber-200/20 bg-black/50 backdrop-blur-2xl px-8 py-7 flex flex-wrap items-center justify-between gap-6 shadow-[0_28px_90px_rgba(0,0,0,0.55)]">
+      <div className="rounded-[36px] border border-amber-200/20 bg-white/[0.06] backdrop-blur-2xl px-8 py-7 flex flex-wrap items-center justify-between gap-6 shadow-[0_28px_90px_rgba(0,0,0,0.35)]">
         <div>
           <div className="text-amber-300 font-bold text-lg tracking-wide flex items-center gap-2">
             <Sparkles className="w-5 h-5" />

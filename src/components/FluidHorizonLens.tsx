@@ -574,6 +574,7 @@ const TopPhaseBlock = React.memo(function TopPhaseBlock({
   compactCover: boolean;
 }) {
   const { locale, t } = useI18n();
+  const isLight = useIsLightMode();
   const localizedPhrase = t.lens.tasbihPhrases.find((p) => p.id === activePhraseId);
   const rounds = Math.floor(tasbihCount / Math.max(1, activePhraseTarget));
   const nextPrayerName = getLocalizedPrayerName(schedule.nextPrayer.key, locale);
@@ -634,7 +635,13 @@ const TopPhaseBlock = React.memo(function TopPhaseBlock({
     <>
       {/* 1. Top Telemetry (Inscribed Circular Chord): Circadian Phase + Lunar Illumination + Hijri Date */}
       <div className="relative z-10 flex flex-col items-center gap-1 text-center pointer-events-none w-full max-w-[78%] pt-0.5">
-        <div className="inline-flex items-center justify-center flex-wrap gap-1 px-2.5 py-0.5 rounded-full bg-black/50 border border-white/25 text-[10.5px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,0.45)]">
+        <div
+          className={`inline-flex items-center justify-center flex-wrap gap-1 px-2.5 py-0.5 rounded-full border text-[10.5px] font-bold transition-colors ${
+            isLight
+              ? 'bg-white/82 border-slate-900/12 text-slate-900 shadow-sm'
+              : 'bg-black/50 border-white/25 text-white shadow-[0_4px_14px_rgba(0,0,0,0.45)]'
+          }`}
+        >
           <span
             className="w-1.5 h-1.5 rounded-full animate-pulse shrink-0"
             style={{ backgroundColor: schedule.palette.accentHex }}
@@ -644,13 +651,19 @@ const TopPhaseBlock = React.memo(function TopPhaseBlock({
               ? getLocalizedPhaseLabel(schedule.phase, locale, schedule.palette.labelAr)
               : t.lens.astronomicalLabel}
           </span>
-          <span className="text-white/55">•</span>
-          <span className="font-mono text-[10px] text-amber-200" dir="ltr">
+          <span className={isLight ? 'text-slate-400' : 'text-white/55'}>•</span>
+          <span className={`font-mono text-[10px] ${isLight ? 'text-amber-700' : 'text-amber-200'}`} dir="ltr">
             {mounted ? `${schedule.moon.illuminationPct}%` : '--%'} ☾
           </span>
         </div>
 
-        <p className="text-[11px] sm:text-xs font-bold text-white tracking-wide [text-shadow:0_1px_4px_rgba(0,0,0,0.95),0_2px_12px_rgba(0,0,0,0.85)] px-1 leading-snug">
+        <p
+          className={`text-[11px] sm:text-xs font-bold tracking-wide px-1 leading-snug ${
+            isLight
+              ? 'text-slate-800'
+              : 'text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.95),0_2px_12px_rgba(0,0,0,0.85)]'
+          }`}
+        >
           {mounted
             ? formatLocalizedHijriDate(schedule.hijri, locale)
             : t.lens.resolving}
@@ -660,13 +673,23 @@ const TopPhaseBlock = React.memo(function TopPhaseBlock({
       {/* 2. Center Astronomical Prayer Countdown + Exact Entry Time + Elapsed % */}
       <div className="relative z-10 flex flex-col items-center text-center my-auto pointer-events-none w-full max-w-[90%]">
         <div className="inline-flex items-center justify-center flex-wrap gap-1.5 mb-0.5">
-          <span className="text-xs sm:text-sm font-extrabold text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.95),0_2px_14px_rgba(0,0,0,0.85)]">
+          <span
+            className={`text-xs sm:text-sm font-extrabold ${
+              isLight
+                ? 'text-slate-900'
+                : 'text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.95),0_2px_14px_rgba(0,0,0,0.85)]'
+            }`}
+          >
             {mounted ? countdownHeading : t.lens.computing}
           </span>
           {mounted && !isShowingFasting && (
             <span
               dir="ltr"
-              className="px-2 py-0.5 rounded-full bg-black/48 border border-amber-300/35 font-mono text-[10px] font-bold text-amber-200 shadow-sm"
+              className={`px-2 py-0.5 rounded-full border font-mono text-[10px] font-bold shadow-sm ${
+                isLight
+                  ? 'bg-amber-50/90 border-amber-400/50 text-amber-800'
+                  : 'bg-black/48 border-amber-300/35 text-amber-200'
+              }`}
             >
               {nextPrayerClock} · {progressPct}%
             </span>
@@ -675,7 +698,11 @@ const TopPhaseBlock = React.memo(function TopPhaseBlock({
 
         <div
           dir="ltr"
-          className={`font-mono tabular-nums leading-none font-extrabold tracking-tight text-white [text-shadow:0_2px_10px_rgba(0,0,0,0.95),0_4px_24px_rgba(0,0,0,0.85)] ${
+          className={`font-mono tabular-nums leading-none font-extrabold tracking-tight ${
+            isLight
+              ? 'text-slate-950'
+              : 'text-white [text-shadow:0_2px_10px_rgba(0,0,0,0.95),0_4px_24px_rgba(0,0,0,0.85)]'
+          } ${
             compactCover
               ? 'text-[1.7rem]'
               : 'text-[clamp(1.75rem,6.2vw,2.55rem)]'
@@ -689,7 +716,11 @@ const TopPhaseBlock = React.memo(function TopPhaseBlock({
             type="button"
             data-no-tasbih="true"
             onClick={() => setShowFastingTimer((v) => !v)}
-            className="pointer-events-auto mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 min-h-[26px] rounded-full bg-amber-500/25 hover:bg-amber-500/35 border border-amber-300/45 text-[10px] font-bold text-amber-100 shadow-md transition"
+            className={`pointer-events-auto mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 min-h-[26px] rounded-full border text-[10px] font-bold shadow-md transition ${
+              isLight
+                ? 'bg-amber-100/90 hover:bg-amber-200 border-amber-500/45 text-amber-900'
+                : 'bg-amber-500/25 hover:bg-amber-500/35 border-amber-300/45 text-amber-100'
+            }`}
           >
             <Sparkles className="w-3 h-3 shrink-0" />
             <span>
@@ -708,13 +739,17 @@ const TopPhaseBlock = React.memo(function TopPhaseBlock({
             type="button"
             data-no-tasbih="true"
             onClick={onCyclePhrase}
-            className="pointer-events-auto inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold text-amber-100 hover:text-white bg-black/50 hover:bg-black/65 border border-white/25 transition max-w-[205px] sm:max-w-[240px] min-h-[28px] py-1 px-2.5 rounded-2xl shadow-sm touch-manipulation"
+            className={`pointer-events-auto inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold border transition max-w-[205px] sm:max-w-[240px] min-h-[28px] py-1 px-2.5 rounded-2xl shadow-sm touch-manipulation ${
+              isLight
+                ? 'text-amber-900 bg-white/88 hover:bg-white border-slate-900/14'
+                : 'text-amber-100 hover:text-white bg-black/50 hover:bg-black/65 border-white/25'
+            }`}
             title={t.lens.switchPhraseTitle}
           >
             <span className="whitespace-normal text-center leading-tight break-words">
               {displayArabic}
             </span>
-            <RefreshCw className="w-3 h-3 text-amber-300 shrink-0" />
+            <RefreshCw className={`w-3 h-3 shrink-0 ${isLight ? 'text-amber-600' : 'text-amber-300'}`} />
           </button>
 
           <button
@@ -723,8 +758,12 @@ const TopPhaseBlock = React.memo(function TopPhaseBlock({
             onClick={onToggleChain100}
             className={`pointer-events-auto px-2 py-0.5 min-h-[28px] rounded-full text-[10px] font-extrabold border transition shrink-0 touch-manipulation ${
               chain100Mode
-                ? 'bg-emerald-500/40 border-emerald-300/70 text-emerald-50 shadow-sm'
-                : 'bg-black/48 hover:bg-black/62 border-white/25 text-white'
+                ? isLight
+                  ? 'bg-emerald-600 border-emerald-700 text-white shadow-sm'
+                  : 'bg-emerald-500/40 border-emerald-300/70 text-emerald-50 shadow-sm'
+                : isLight
+                  ? 'bg-white/85 hover:bg-white border-slate-900/14 text-slate-800'
+                  : 'bg-black/48 hover:bg-black/62 border-white/25 text-white'
             }`}
             title={
               locale === 'fr'
@@ -739,29 +778,57 @@ const TopPhaseBlock = React.memo(function TopPhaseBlock({
         </div>
 
         {soundModeNotice ? (
-          <span className="px-2 py-0.5 rounded-full bg-amber-500/30 border border-amber-300/50 text-[10px] font-bold text-amber-50 text-center max-w-[90%] leading-tight shadow-sm">
+          <span
+            className={`px-2 py-0.5 rounded-full border text-[10px] font-bold text-center max-w-[90%] leading-tight shadow-sm ${
+              isLight
+                ? 'bg-amber-100 border-amber-400/60 text-amber-900'
+                : 'bg-amber-500/30 border-amber-300/50 text-amber-50'
+            }`}
+          >
             {soundModeNotice}
           </span>
         ) : displaySubTranslation ? (
-          <span className="text-[10px] font-semibold text-emerald-100 text-center max-w-[90%] leading-tight [text-shadow:0_1px_4px_rgba(0,0,0,0.95)] px-1">
+          <span
+            className={`text-[10px] font-semibold text-center max-w-[90%] leading-tight px-1 ${
+              isLight
+                ? 'text-emerald-800'
+                : 'text-emerald-100 [text-shadow:0_1px_4px_rgba(0,0,0,0.95)]'
+            }`}
+          >
             {displaySubTranslation}
           </span>
         ) : null}
 
         <div className="flex items-center gap-1.5 flex-wrap justify-center max-w-[94%]">
-          <span className="text-[10.5px] font-bold text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.95)]">
+          <span
+            className={`text-[10.5px] font-bold ${
+              isLight
+                ? 'text-slate-800'
+                : 'text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.95)]'
+            }`}
+          >
             {mounted && dailyTasbihTotal > 0
               ? `${t.lens.todayTotal} ${formatLocalizedNumber(dailyTasbihTotal, locale)}`
               : t.lens.tapToTasbih}
           </span>
           <span
             dir="ltr"
-            className="font-mono tabular-nums px-2 py-0.5 rounded-full bg-black/55 border border-white/25 text-[11px] font-extrabold text-white shadow-sm"
+            className={`font-mono tabular-nums px-2 py-0.5 rounded-full border text-[11px] font-extrabold shadow-sm ${
+              isLight
+                ? 'bg-white/90 border-slate-900/14 text-slate-900'
+                : 'bg-black/55 border-white/25 text-white'
+            }`}
           >
             {cycleCount} / {activePhraseTarget}
           </span>
           {rounds > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-amber-400/30 border border-amber-300/55 text-[10px] font-extrabold text-amber-100">
+            <span
+              className={`px-1.5 py-0.5 rounded-full border text-[10px] font-extrabold ${
+                isLight
+                  ? 'bg-amber-100 border-amber-400/60 text-amber-900'
+                  : 'bg-amber-400/30 border-amber-300/55 text-amber-100'
+              }`}
+            >
               {rounds}×
             </span>
           )}
@@ -773,10 +840,16 @@ const TopPhaseBlock = React.memo(function TopPhaseBlock({
             aria-label={soundModeTitle}
             className={`pointer-events-auto w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full active:scale-90 border transition touch-manipulation ${
               tasbihSoundMode === 'silent'
-                ? 'bg-slate-900/70 border-white/20 text-white/65 hover:text-white'
+                ? isLight
+                  ? 'bg-slate-200/85 border-slate-300 text-slate-600 hover:text-slate-900'
+                  : 'bg-slate-900/70 border-white/20 text-white/65 hover:text-white'
                 : tasbihSoundMode === 'aqiq_stone'
-                  ? 'bg-amber-500/30 border-amber-300/55 text-amber-100 hover:bg-amber-500/40'
-                  : 'bg-black/52 hover:bg-black/70 border-white/25 text-emerald-200'
+                  ? isLight
+                    ? 'bg-amber-100 border-amber-400/60 text-amber-800 hover:bg-amber-200'
+                    : 'bg-amber-500/30 border-amber-300/55 text-amber-100 hover:bg-amber-500/40'
+                  : isLight
+                    ? 'bg-white/88 hover:bg-white border-slate-900/14 text-emerald-700'
+                    : 'bg-black/52 hover:bg-black/70 border-white/25 text-emerald-200'
             }`}
           >
             {tasbihSoundMode === 'silent' ? (
@@ -792,7 +865,11 @@ const TopPhaseBlock = React.memo(function TopPhaseBlock({
             data-no-tasbih="true"
             onClick={onResetTasbih}
             aria-label={t.lens.resetTasbihAria}
-            className="pointer-events-auto w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full bg-black/52 hover:bg-black/70 active:scale-90 text-white border border-white/25 transition touch-manipulation"
+            className={`pointer-events-auto w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full active:scale-90 border transition touch-manipulation ${
+              isLight
+                ? 'bg-white/88 hover:bg-white text-slate-800 border-slate-900/14'
+                : 'bg-black/52 hover:bg-black/70 text-white border-white/25'
+            }`}
           >
             <RotateCcw className="w-3 h-3" />
           </button>

@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9cc6ec"/>
+      <stop offset="55%" stop-color="#ddecf8"/>
+      <stop offset="100%" stop-color="#faf0dc"/>
+    </linearGradient>
+    <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7edd7"/>
+      <stop offset="100%" stop-color="#d9c39b"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ece5d5"/>
+      <stop offset="100%" stop-color="#c9bea8"/>
+    </linearGradient>
+    <linearGradient id="mosaic" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b45309"/>
+      <stop offset="50%" stop-color="#065f46"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <g opacity="0.08" fill="none" stroke="#b45309" stroke-width="1.4">
+    <polygon points="800.0,130.0 820.9,182.1 865.0,147.4 857.0,203.0 912.6,195.0 877.9,239.1 930.0,260.0 877.9,280.9 912.6,325.0 857.0,317.0 865.0,372.6 820.9,337.9 800.0,390.0 779.1,337.9 735.0,372.6 743.0,317.0 687.4,325.0 722.1,280.9 670.0,260.0 722.1,239.1 687.4,195.0 743.0,203.0 735.0,147.4 779.1,182.1"/>
+    <circle cx="800" cy="260" r="106.6"/>
+    <circle cx="800" cy="260" r="149.5" stroke-dasharray="4 7"/>
+  </g>
+  <!-- Historic Minaret of the Bride & Jesus Minaret -->
+  <g>
+    <rect x="231.4" y="475.0" width="67.3" height="120.0" fill="url(#stone)"/>
+    <rect x="239.5" y="347.5" width="51.0" height="142.5" fill="url(#stone)"/>
+    <rect x="245.3" y="220.0" width="39.4" height="135.0" fill="url(#stone)"/>
+    <rect x="226.7" y="347.5" width="76.6" height="8" rx="3" fill="#b89b6e"/>
+    <rect x="223.2" y="460.0" width="83.5" height="9" rx="3" fill="#b89b6e"/>
+    <path d="M243.0,220.0 Q265.0,167.5 287.0,220.0 Z" fill="#b89b6e"/>
+    <line x1="265.0" y1="167.5" x2="265.0" y2="141.5" stroke="#f59e0b" stroke-width="2.4"/>
+    <circle cx="265.0" cy="147.5" r="4.5" fill="#f59e0b"/>
+    <circle cx="265.0" cy="136.5" r="3.2" fill="#f59e0b"/>
+    
+  </g>
+  <g>
+    <rect x="1340.6" y="489.4" width="48.7" height="105.6" fill="url(#stone)"/>
+    <rect x="1346.5" y="377.2" width="37.0" height="125.4" fill="url(#stone)"/>
+    <rect x="1350.7" y="265.0" width="28.6" height="118.8" fill="url(#stone)"/>
+    <rect x="1337.3" y="377.2" width="55.4" height="8" rx="3" fill="#a68a5e"/>
+    <rect x="1334.8" y="476.2" width="60.5" height="9" rx="3" fill="#a68a5e"/>
+    <path d="M1349.0,265.0 Q1365.0,218.8 1381.0,265.0 Z" fill="#a68a5e"/>
+    <line x1="1365.0" y1="218.8" x2="1365.0" y2="192.8" stroke="#f59e0b" stroke-width="2.4"/>
+    <circle cx="1365.0" cy="198.8" r="4.5" fill="#f59e0b"/>
+    <circle cx="1365.0" cy="187.8" r="3.2" fill="#f59e0b"/>
+    
+  </g>
+  <!-- Iconic Dome of the Eagle -->
+  <path d="M685 450 Q800 285 915 450 Z" fill="#9ca3af"/>
+  <path d="M705 450 Q800 308 895 450 Z" fill="#cbd5e1" opacity="0.6"/>
+  <line x1="800" y1="292" x2="800" y2="255" stroke="#b45309" stroke-width="3"/>
+  <circle cx="800" cy="252" r="5" fill="#d97706"/>
+  <!-- Grand Triple-Arch Prayer Hall Facade with Golden Mosaic Gable -->
+  <rect x="290" y="445" width="1020" height="190" fill="url(#stone)"/>
+  <polygon points="620,445 800,340 980,445" fill="url(#mosaic)" opacity="0.88"/>
+  <polygon points="645,445 800,360 955,445" fill="none" stroke="#fde68a" stroke-width="2" opacity="0.75"/>
+  <!-- Arched colonnade -->
+  <g fill="#5c4b37" opacity="0.65">
+    <path d="M320 635 V555 Q352 508 384 555 V635 Z"/><path d="M415 635 V555 Q447 508 479 555 V635 Z"/><path d="M510 635 V555 Q542 508 574 555 V635 Z"/><path d="M605 635 V555 Q637 508 669 555 V635 Z"/>
+    <path d="M712 635 V505 Q800 422 888 505 V635 Z"/>
+    <path d="M960 635 V555 Q992 508 1024 555 V635 Z"/><path d="M1055 635 V555 Q1087 508 1119 555 V635 Z"/><path d="M1150 635 V555 Q1182 508 1214 555 V635 Z"/><path d="M1245 635 V555 Q1277 508 1309 555 V635 Z"/>
+  </g>
+  <!-- Polished marble courtyard -->
+  <rect x="0" y="635" width="1600" height="265" fill="url(#floor)"/>
+  <g stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5">
+    <line x1="800" y1="635" x2="0" y2="900"/>
+    <line x1="800" y1="635" x2="360" y2="900"/>
+    <line x1="800" y1="635" x2="1240" y2="900"/>
+    <line x1="800" y1="635" x2="1600" y2="900"/>
+    <line x1="0" y1="710" x2="1600" y2="710"/>
+    <line x1="0" y1="800" x2="1600" y2="800"/>
+  </g>
+</svg>

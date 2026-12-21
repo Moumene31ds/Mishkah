@@ -48,6 +48,14 @@ uniform float uBgAspect;
 uniform float uBgDim;
 uniform float uBgBlur;
 uniform float uBgAtmoMix;
+uniform float uBgBrightness;
+uniform float uBgContrast;
+uniform float uBgSaturation;
+uniform float uBgWarmth;
+uniform float uBgVignette;
+uniform vec2 uBgFocal;
+uniform float uBgParallax;
+uniform vec3 uBgScrimColor;
 
 // Hash & smooth value noise
 float hash21(vec2 p) {
@@ -160,7 +168,12 @@ void main() {
     } else {
       coverScale.x = screenAsp / max(uBgAspect, 0.001);
     }
-    vec2 baseUv = (uv - 0.5) * coverScale + 0.5;
+    vec2 focal = clamp(uBgFocal, vec2(0.0), vec2(1.0));
+    vec2 baseUv = focal + (uv - focal) * coverScale;
+    float pAmt = clamp(uBgParallax, 0.0, 1.0) * 0.032;
+    if (pAmt > 0.0005) {
+      baseUv = focal + (baseUv - focal) * (1.0 - pAmt * 2.2) + uTilt * pAmt;
+    }
     float blurRad = uBgBlur * 0.013;
 
     vec3 imgCol;
@@ -179,9 +192,26 @@ void main() {
       imgCol = texture2D(uCustomBg, clamp(baseUv, 0.0005, 0.9995)).rgb;
     }
 
-    // Apply user-chosen dimming cleanly (0% dim = 100% unaltered original luminance)
-    float dimFactor = clamp(uBgDim, 0.0, 0.8);
-    imgCol *= (1.0 - dimFactor);
+    // Color grading pipeline (brightness, contrast, saturation, warmth)
+    imgCol *= max(0.35, uBgBrightness);
+    imgCol = (imgCol - 0.5) * max(0.5, uBgContrast) + 0.5;
+    float luma = dot(imgCol, vec3(0.299, 0.587, 0.114));
+    imgCol = mix(vec3(luma), imgCol, max(0.0, uBgSaturation));
+    imgCol.r += uBgWarmth * 0.06;
+    imgCol.g += uBgWarmth * 0.02;
+    imgCol.b -= uBgWarmth * 0.06;
+    imgCol = clamp(imgCol, 0.0, 1.0);
+
+    // Scrim dimming overlay tinted to match user's chosen scrim tone (dark / light / emerald / gold / indigo)
+    float dimFactor = clamp(uBgDim, 0.0, 0.85);
+    imgCol = mix(imgCol, uBgScrimColor, dimFactor);
+
+    // Cinematic edge vignette
+    float vigAmt = clamp(uBgVignette, 0.0, 0.85);
+    if (vigAmt > 0.005) {
+      float edgeDist = smoothstep(0.32, 1.15, length(p));
+      imgCol = mix(imgCol, uBgScrimColor * 0.45, edgeDist * vigAmt);
+    }
 
     // Optional circadian atmosphere tint (0% mix = 100% true original photo colors)
     float atmoMix = clamp(uBgAtmoMix, 0.0, 0.9);
@@ -276,6 +306,7 @@ uniform float uRadiusPx;       // squircle corner radius in CSS pixels
 uniform vec2 uTilt;            // gyro/pointer [-1..1]
 uniform float uFluidLevel;     // [0..1] prayer/tasbih fluid fill
 uniform float uTintedMode;     // 0.0 = Crystal Clear Liquid Glass, 1.0 = Smoked Sapphire Optical Glass
+uniform float uLightMode;      // 0.0 = Dark Obsidian Optics, 1.0 = Pearl Daylight Optics
 uniform float uChromatic;      // chromatic dispersion strength
 uniform float uHover;          // hover/press energy
 uniform vec3 uAccentColor;
@@ -401,12 +432,19 @@ void main() {
   glassBody += mix(uAccentColor, vec3(1.0), 0.58) * meniscusLine * 0.56;
 
   // Luminance-Adaptive Optical Depth: keeps pure crystal clarity on dark cosmos,
-  // while gently shielding white typography over ultra-bright backgrounds (ZERO frosty milkiness!)
-  float brightShield = smoothstep(0.32, 0.85, bgLuma) * (1.0 - bevelFactor * 0.7);
+  // while gracefully shifting to luminous pearl glass in Light Mode!
+  float lm = clamp(uLightMode, 0.0, 1.0);
+  float brightShield = smoothstep(0.32, 0.85, bgLuma) * (1.0 - bevelFactor * 0.7) * (1.0 - lm);
   glassBody = mix(glassBody, glassBody * 0.60 + vec3(0.02, 0.035, 0.075) * 0.25, brightShield * 0.55);
 
-  // Clear vs Smoked Tinted Liquid Glass mode
-  vec3 tintedOptical = mix(glassBody * 0.64, vec3(0.025, 0.045, 0.095), 0.36);
+  // Light Mode Pearl Glass Veil (keeps refracted colors crisp behind high-contrast dark slate ink)
+  vec3 lightPearlBody = mix(glassBody, vec3(0.96, 0.98, 1.0), 0.44);
+  glassBody = mix(glassBody, lightPearlBody, lm);
+
+  // Clear vs Smoked Tinted Liquid Glass mode (dark obsidian in Dark Mode, frosted alabaster in Light Mode)
+  vec3 tintedDark = mix(glassBody * 0.64, vec3(0.025, 0.045, 0.095), 0.36);
+  vec3 tintedLight = mix(glassBody, vec3(0.98, 0.99, 1.0), 0.64);
+  vec3 tintedOptical = mix(tintedDark, tintedLight, lm);
   glassBody = mix(glassBody, tintedOptical, clamp(uTintedMode, 0.0, 1.0));
 
   // Total-Internal-Reflection Fresnel & Dual Specular Caustic Arcs
@@ -485,6 +523,7 @@ uniform vec2 uPixelSize;    // card width, height in CSS pixels
 uniform float uRadiusPx;    // corner radius in CSS pixels
 uniform vec2 uTilt;
 uniform float uTintedMode;  // 0.0 Clear .. 1.0 Tinted
+uniform float uLightMode;   // 0.0 Dark .. 1.0 Light Pearl
 uniform float uHover;
 uniform vec3 uAccentColor;
 uniform float uOpacity;
@@ -534,9 +573,14 @@ void main() {
   refracted.g = texture2D(uBgTexture, clamp(vScreenUv + offset, 0.002, 0.998)).g;
   refracted.b = texture2D(uBgTexture, clamp(vScreenUv + offset * (1.0 + disp * 0.45), 0.002, 0.998)).b;
 
-  // Clear vs Tinted legibility adaptation
-  vec3 clearGlass = refracted * 1.08 + vec3(0.03, 0.04, 0.07);
-  vec3 tintedGlass = mix(refracted * 0.42, vec3(0.03, 0.045, 0.095), 0.56);
+  // Clear vs Tinted legibility adaptation (fully dual-mode: Dark Obsidian & Light Pearl)
+  float lm = clamp(uLightMode, 0.0, 1.0);
+  vec3 clearDark = refracted * 1.08 + vec3(0.03, 0.04, 0.07);
+  vec3 tintedDark = mix(refracted * 0.42, vec3(0.03, 0.045, 0.095), 0.56);
+  vec3 clearLight = mix(refracted * 1.04, vec3(0.97, 0.985, 1.0), 0.58);
+  vec3 tintedLight = mix(refracted, vec3(0.985, 0.99, 1.0), 0.78);
+  vec3 clearGlass = mix(clearDark, clearLight, lm);
+  vec3 tintedGlass = mix(tintedDark, tintedLight, lm);
   vec3 col = mix(clearGlass, tintedGlass, clamp(uTintedMode, 0.0, 1.0));
 
   // Directional Fresnel edge specular responding to gyro/mouse

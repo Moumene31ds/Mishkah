@@ -29,6 +29,7 @@ import {
   setSetting,
   type CustomBackgroundConfig,
 } from '@/lib/offlineStore';
+import { getSacredTemplateById } from '@/data/sacredBackdrops';
 import type { MajlisParticipant } from '@/lib/firebaseMajlis';
 
 export type GlassLegibilityMode = 'clear' | 'tinted';
@@ -470,6 +471,7 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
 
       const persisted = await saveCustomBackgroundBlob(rawBlob);
       const nextConfig: CustomBackgroundConfig = {
+        ...DEFAULT_CUSTOM_BG_CONFIG,
         mode: 'image',
         presetId: undefined,
         imageDataUrl: null,
@@ -484,6 +486,21 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
         dim: 0,
         blur: 0,
         atmosphereMix: 0,
+        brightness: 1,
+        contrast: 1,
+        saturation: 1,
+        warmth: 0,
+        vignette: 0,
+        scrimTone: 'auto',
+        colorPreset: 'original',
+        fitMode: 'cover',
+        focalX: 50,
+        focalY: 50,
+        parallaxStrength: 0.25,
+        kenBurns: false,
+        animatedOverlay: 'none',
+        autoDayNightPair: false,
+        slideshowEnabled: false,
       };
 
       swapActiveObjectUrl(objectUrl);
@@ -527,6 +544,73 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
     void clearCustomBackgroundBlob();
     void saveCustomBackgroundConfig(DEFAULT_CUSTOM_BG_CONFIG);
   }, [swapActiveObjectUrl]);
+
+  // Automatic Sacred Day/Night Pair Sync with Theme Mode (Dark <-> Light)
+  useEffect(() => {
+    if (typeof document === 'undefined' || !backgroundConfig.autoDayNightPair) return;
+    if (backgroundConfig.mode === 'image') return;
+
+    const applyPairedTheme = () => {
+      const isLightNow =
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.documentElement.classList.contains('mishkah-light');
+      const targetId = isLightNow
+        ? backgroundConfig.pairedLightPresetId
+        : backgroundConfig.pairedDarkPresetId;
+      if (!targetId || targetId === backgroundConfig.presetId) return;
+      const tpl = getSacredTemplateById(targetId);
+      if (!tpl) return;
+      updateBackgroundConfig({
+        ...backgroundConfig,
+        mode: 'preset',
+        presetId: tpl.id,
+        imageDataUrl: tpl.imageUrl,
+        hasOriginalBlob: false,
+        aspect: tpl.aspect,
+        dim: tpl.recommendedDim,
+        blur: tpl.recommendedBlur,
+        atmosphereMix: tpl.recommendedAtmoMix,
+        scrimTone: 'auto',
+      });
+    };
+
+    applyPairedTheme();
+    const observer = new MutationObserver(applyPairedTheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'class'],
+    });
+    return () => observer.disconnect();
+  }, [backgroundConfig, updateBackgroundConfig]);
+
+  // Automatic Sacred Sites Slideshow Rotation
+  useEffect(() => {
+    if (!backgroundConfig.slideshowEnabled) return;
+    const pool = backgroundConfig.slideshowPresetIds?.filter(Boolean) ?? [];
+    if (pool.length < 2) return;
+    const intervalMs = Math.max(30, Math.min(600, backgroundConfig.slideshowIntervalSec ?? 120)) * 1000;
+
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      const currIdx = pool.indexOf(backgroundConfig.presetId || '');
+      const nextId = pool[(currIdx + 1) % pool.length];
+      const tpl = getSacredTemplateById(nextId);
+      if (!tpl) return;
+      updateBackgroundConfig({
+        ...backgroundConfig,
+        mode: 'preset',
+        presetId: tpl.id,
+        imageDataUrl: tpl.imageUrl,
+        hasOriginalBlob: false,
+        aspect: tpl.aspect,
+        dim: tpl.recommendedDim,
+        blur: tpl.recommendedBlur,
+        atmosphereMix: tpl.recommendedAtmoMix,
+      });
+    }, intervalMs);
+
+    return () => window.clearInterval(timer);
+  }, [backgroundConfig, updateBackgroundConfig]);
 
   const toggleFocusMode = useCallback(() => {
     setFocusMode((prev) => !prev);

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#93c5fd"/>
+      <stop offset="55%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#f0fdf4"/>
+    </linearGradient>
+    <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#065f46"/>
+    </linearGradient>
+    <linearGradient id="marbleFloor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <g opacity="0.08" fill="none" stroke="#059669" stroke-width="1.4">
+    <polygon points="800.0,100.0 826.1,147.0 877.8,132.2 863.0,183.9 910.0,210.0 863.0,236.1 877.8,287.8 826.1,273.0 800.0,320.0 773.9,273.0 722.2,287.8 737.0,236.1 690.0,210.0 737.0,183.9 722.2,132.2 773.9,147.0"/>
+    <circle cx="800" cy="210" r="90.2"/>
+    <circle cx="800" cy="210" r="126.5" stroke-dasharray="4 7"/>
+  </g>
+  <!-- Iconic green-tiled pyramidal roofs -->
+  <polygon points="180,505 560,365 940,505" fill="url(#roof)"/>
+  <polygon points="660,505 1040,365 1420,505" fill="url(#roof)" opacity="0.92"/>
+  <rect x="180" y="505" width="1240" height="175" fill="#fefefe" stroke="#e2e8f0"/>
+  <!-- Zellij emerald band -->
+  <rect x="180" y="505" width="1240" height="18" fill="#047857" opacity="0.88"/>
+  <!-- Horseshoe carved plaster arcades -->
+  <g fill="#065f46" opacity="0.22">
+    <path d="M220 680 V582 Q252 538 284 582 V680 Z"/><path d="M335 680 V582 Q367 538 399 582 V680 Z"/><path d="M450 680 V582 Q482 538 514 582 V680 Z"/><path d="M565 680 V582 Q597 538 629 582 V680 Z"/><path d="M680 680 V582 Q712 538 744 582 V680 Z"/><path d="M795 680 V582 Q827 538 859 582 V680 Z"/><path d="M910 680 V582 Q942 538 974 582 V680 Z"/><path d="M1025 680 V582 Q1057 538 1089 582 V680 Z"/><path d="M1140 680 V582 Q1172 538 1204 582 V680 Z"/><path d="M1255 680 V582 Q1287 538 1319 582 V680 Z"/>
+  </g>
+  <!-- White marble floor & central ablution fountain -->
+  <rect x="0" y="680" width="1600" height="220" fill="url(#marbleFloor)"/>
+  <ellipse cx="800" cy="775" rx="140" ry="26" fill="#0ea5e9" opacity="0.25" stroke="#047857" stroke-width="2"/>
+  <rect x="782" y="725" width="36" height="44" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+  <ellipse cx="800" cy="725" rx="34" ry="8" fill="#bae6fd"/>
+</svg>

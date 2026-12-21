@@ -50,6 +50,37 @@ export interface AppSettingRecord {
   value: unknown;
 }
 
+export type BackdropScrimTone = 'auto' | 'dark' | 'light' | 'emerald' | 'gold' | 'indigo';
+export type BackdropAnimatedOverlay = 'none' | 'stars' | 'gold-dust' | 'aurora' | 'light-rays';
+export type BackdropColorPreset =
+  | 'original'
+  | 'golden-hour'
+  | 'emerald-noor'
+  | 'royal-indigo'
+  | 'warm-parchment'
+  | 'noir-sacred'
+  | 'crystal-dawn';
+
+export interface SavedBackdropLook {
+  id: string;
+  name: string;
+  createdAt: number;
+  presetId?: string;
+  dim: number;
+  blur: number;
+  atmosphereMix: number;
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  warmth: number;
+  vignette: number;
+  scrimTone: BackdropScrimTone;
+  colorPreset: BackdropColorPreset;
+  animatedOverlay: BackdropAnimatedOverlay;
+  parallaxStrength: number;
+  kenBurns: boolean;
+}
+
 export interface CustomBackgroundConfig {
   mode: 'circadian' | 'preset' | 'image';
   presetId?: string;
@@ -65,6 +96,31 @@ export interface CustomBackgroundConfig {
   dim: number; // 0 .. 0.78
   blur: number; // 0 .. 1.0
   atmosphereMix: number; // 0 .. 0.85
+  /** Advanced v7.6 Backdrop Studio Controls */
+  brightness?: number; // 0.45 .. 1.55 (default 1)
+  contrast?: number; // 0.6 .. 1.45 (default 1)
+  saturation?: number; // 0 .. 1.75 (default 1)
+  warmth?: number; // -1 .. 1 (cool .. warm gold)
+  vignette?: number; // 0 .. 0.85
+  scrimTone?: BackdropScrimTone;
+  colorPreset?: BackdropColorPreset;
+  fitMode?: 'cover' | 'contain';
+  focalX?: number; // 0 .. 100
+  focalY?: number; // 0 .. 100
+  parallaxStrength?: number; // 0 .. 1
+  kenBurns?: boolean;
+  animatedOverlay?: BackdropAnimatedOverlay;
+  /** Automatic Sacred Day/Night Pair switching synced with Theme Mode */
+  autoDayNightPair?: boolean;
+  pairedLightPresetId?: string;
+  pairedDarkPresetId?: string;
+  /** Automatic Sacred Sites Slideshow */
+  slideshowEnabled?: boolean;
+  slideshowIntervalSec?: number; // 30 .. 600
+  slideshowPresetIds?: string[];
+  /** Saved favorites & custom graded looks */
+  favoritePresetIds?: string[];
+  savedLooks?: SavedBackdropLook[];
 }
 
 export interface SavedTadabburRecord {
@@ -106,6 +162,27 @@ export const DEFAULT_CUSTOM_BG_CONFIG: CustomBackgroundConfig = {
   dim: 0.26,
   blur: 0.12,
   atmosphereMix: 0.35,
+  brightness: 1,
+  contrast: 1,
+  saturation: 1,
+  warmth: 0,
+  vignette: 0.18,
+  scrimTone: 'auto',
+  colorPreset: 'original',
+  fitMode: 'cover',
+  focalX: 50,
+  focalY: 50,
+  parallaxStrength: 0.35,
+  kenBurns: false,
+  animatedOverlay: 'none',
+  autoDayNightPair: false,
+  pairedLightPresetId: 'kaaba-day',
+  pairedDarkPresetId: 'kaaba-night',
+  slideshowEnabled: false,
+  slideshowIntervalSec: 120,
+  slideshowPresetIds: ['kaaba-night', 'nabawi-night', 'aqsa-night', 'sheikh-zayed-night'],
+  favoritePresetIds: [],
+  savedLooks: [],
 };
 
 class MishkahOfflineDB extends Dexie {

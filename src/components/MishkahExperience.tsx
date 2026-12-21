@@ -5579,7 +5579,11 @@ function MishkahWorkspace() {
               initial={{ opacity: 0, y: 18, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 14, scale: 0.96 }}
-              className="pointer-events-auto max-w-md w-full rounded-full bg-slate-950/92 backdrop-blur-2xl border border-amber-300/45 shadow-[0_12px_36px_rgba(0,0,0,0.55)] px-3 py-2 flex items-center justify-between gap-2.5"
+              className={`pointer-events-auto max-w-md w-full rounded-full backdrop-blur-2xl border px-3 py-2 flex items-center justify-between gap-2.5 ${
+                themeMode === 'light'
+                  ? 'mishkah-surface-adaptive bg-white/94 border-amber-500/45 shadow-[0_12px_36px_rgba(15,23,42,0.16)]'
+                  : 'bg-slate-950/92 border-amber-300/45 shadow-[0_12px_36px_rgba(0,0,0,0.55)]'
+              }`}
             >
               <button
                 type="button"
@@ -5639,7 +5643,13 @@ function MishkahWorkspace() {
       {/* Instant Clipboard Auto-Wipe Security Indicator */}
       {clipboardClearSec > 0 && !isPinScreenVisible && (
         <div className="fixed bottom-20 inset-x-0 z-[75] flex justify-center px-3 pointer-events-none">
-          <div className="pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/90 border border-amber-300/45 shadow-xl text-[11px] font-bold text-amber-100">
+          <div
+            className={`pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-full border shadow-xl text-[11px] font-bold ${
+              themeMode === 'light'
+                ? 'mishkah-surface-adaptive bg-white/94 border-amber-500/45 text-amber-900'
+                : 'bg-slate-950/90 border-amber-300/45 text-amber-100'
+            }`}
+          >
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
             <span>
               {L(
@@ -5666,7 +5676,11 @@ function MishkahWorkspace() {
       {windowPrivacyVeil && !isPinScreenVisible && (
         <div
           onClick={() => setWindowPrivacyVeil(false)}
-          className="fixed inset-0 z-[95] bg-[#040711]/96 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center gap-3 cursor-pointer"
+          className={`fixed inset-0 z-[95] backdrop-blur-md flex flex-col items-center justify-center p-6 text-center gap-3 cursor-pointer ${
+            themeMode === 'light'
+              ? 'mishkah-surface-adaptive bg-slate-100/96 text-slate-900'
+              : 'bg-[#040711]/96 text-white'
+          }`}
         >
           <div className="w-14 h-14 rounded-3xl bg-emerald-500/20 border border-emerald-300/45 flex items-center justify-center text-emerald-200">
             <ShieldCheck className="w-7 h-7" />

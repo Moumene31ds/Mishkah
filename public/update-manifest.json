@@ -1,50 +1,56 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-19T14:38:30.000Z",
+  "generatedAt": "2026-12-21T21:30:29.655Z",
   "channels": {
     "stable": {
-      "version": "7.5.0",
-      "versionCode": 750,
+      "version": "7.6.0",
+      "versionCode": 760,
       "channel": "stable",
-      "releasedAt": "2026-12-19T14:38:30.000Z",
+      "releasedAt": "2026-12-21T21:30:28.947Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.5.0 — الوضع النهاري الكامل، أنيميشن فائق، ولوحة إدارة جديدة كلياً",
-        "fr": "Mishkah v7.5.0 — Mode Clair complet, Animations avancées & Centre Admin repensé",
-        "en": "Mishkah v7.5.0 — Complete Light Mode, Advanced Animations & Redesigned Admin Cockpit"
+        "ar": "تحديث مِشكاة v7.6.0 — استوديو الخلفيات المتقدم و٢٣ قالباً للمقدسات الدينية",
+        "fr": "Mishkah v7.6.0 — Studio Fonds avancé & 23 modèles de lieux sacrés",
+        "en": "Mishkah v7.6.0 — Advanced Backdrop Studio & 23 Sacred Site Templates"
       },
       "summary": {
-        "ar": "تفعيل الوضع النهاري المتكامل عبر جميع الصفحات وشادر WebGL2 السماوي، مع محرّك حركة GPU متقدم بسرعة 60/120fps، وإعادة تصميم لوحة قيادة الإدارة كلياً بتقنيات Mission-Control الحديثة.",
-        "fr": "Mode clair intégral sur toutes les pages et le shader WebGL2, moteur d’animations GPU 60/120fps, et refonte complète du tableau de bord administrateur façon cockpit.",
-        "en": "Full Light Mode support across every page and the WebGL2 sky shader, a 60/120fps GPU motion system, and a completely redesigned Mission-Control Admin Command Center."
+        "ar": "ضبط فائق الدقة للوضعين الليلي والنهاري عبر جميع الصفحات ومظلّلات WebGL2، مع استوديو تخصيص خلفيات متقدم ومعالجة لونية سينمائية و٢٣ قالباً للمقدسات الإسلامية.",
+        "fr": "Précision accrue des modes clair et sombre sur toutes les pages et shaders WebGL2, studio de fonds avancé avec étalonnage optique et 23 modèles de sanctuaires.",
+        "en": "Refined dual-mode dark/light precision across every screen and WebGL2 shaders, an advanced Sacred Backdrop Studio with color grading, and 23 sacred site templates."
       },
       "changelog": [
         {
           "type": "feat",
-          "ar": "دعم كامل للوضع النهاري في جميع الصفحات والنوافذ (الخصوصية، الأذان، قفل PIN، الجزيرة التفاعلية، المصحف، الحفظ، ونسخة TV) مع سماء WebGL2 نهارية لؤلؤية.",
-          "fr": "Mode clair complet sur toutes les pages et modales avec un ciel WebGL2 nacré et un contraste élevé.",
-          "en": "Complete Light Mode across all pages, overlays, and views with a pearl-daylight WebGL2 shader."
+          "ar": "استوديو تخصيص الخلفية المتقدم: معاينة حية ليلية/نهارية، مقارنة قبل/بعد، تحديد نقطة التركيز، ٧ فلاتر لونية سينمائية، ٦ ألوان للتعتيم، حركة Ken Burns، وطبقات أجواء متحركة.",
+          "fr": "Studio de fonds avancé : aperçu jour/nuit, comparateur avant/après, point focal, 7 filtres optiques, 6 teintes de voile, Ken Burns et couches atmosphériques.",
+          "en": "Advanced Backdrop Studio: live day/night preview, before/after compare, focal point picker, 7 color presets, 6 scrim tones, Ken Burns motion, and animated overlays."
         },
         {
           "type": "feat",
-          "ar": "محرّك أنيميشن متقدم (motionSystem) بانتقال دائري View Transitions بين الليل والنهار، إضاءة مؤشر تفاعلية، عدسات تنقل متحركة layoutId، وعدّادات حية.",
-          "fr": "Nouveau moteur d’animations GPU : transitions circulaires de thème, projecteur curseur, lentilles de navigation layoutId et compteurs animés.",
-          "en": "Advanced GPU motion system with circular View Transitions theme morph, pointer spotlight cards, layoutId morphing dock lens, and animated counters."
+          "ar": "٢٣ قالباً للمقدسات الدينية: ٧ صور فوتوغرافية HD للكعبة والمسجد النبوي والأقصى + ١٢ لوحة معمارية SVG عالية الدقة لقباء وعرفات وحراء ودمشق وقرطبة والشيخ زايد والأزهر وسمرقند وفاس والقيروان.",
+          "fr": "23 modèles sacrés : 7 photos HD (Kaaba, Nabawi, Al-Aqsa) et 12 planches architecturales vectorielles des grandes mosquées du monde islamique.",
+          "en": "23 sacred site templates: 7 HD photos (Kaaba, Nabawi, Al-Aqsa) and 12 crisp architectural vector plates of iconic Islamic sanctuaries."
         },
         {
           "type": "feat",
-          "ar": "إعادة تصميم لوحة الإدارة كلياً (Mission-Control Cockpit) بدرع راداري دوّار، منحنيات بيزيه تفاعلية، بطاقات Bento KPI، ودعم كامل للوضع النهاري.",
-          "fr": "Refonte intégrale du centre d’administration avec bouclier radar, courbes de Bézier interactives, cartes Bento KPI et support mode clair.",
-          "en": "Complete Admin Command Center redesign featuring a concentric radar shield, smooth spline telemetry charts, Bento KPI cards, and full Light Mode."
+          "ar": "اقتران تلقائي بين قوالب الليل والنهار متزامن مع مظهر التطبيق، عرض تلقائي (Slideshow)، وحفظ حتى ١٢ مظهراً مخصصاً في مكتبتك.",
+          "fr": "Paires jour/nuit synchronisées avec le thème, diaporama automatique et bibliothèque de 12 styles personnalisés.",
+          "en": "Auto Day/Night paired sacred sites synced with app theme, automatic slideshow, and a library for up to 12 saved custom looks."
+        },
+        {
+          "type": "fix",
+          "ar": "مراجعة دقيقة للوضعين الليلي والنهاري في جميع الصفحات والمكونات (العدسة المركزية، وضع StandBy النهاري اللؤلؤي، الإضاءة الجانبية، بوابة الصيانة، التلفزيون الذكي، وشادرات WebGL2).",
+          "fr": "Perfectionnement du contraste clair/sombre sur la lentille centrale, StandBy diurne, éclairage latéral, mode TV et shaders WebGL2.",
+          "en": "High-precision dark/light mode polish across the horizon lens, daylight StandBy mode, edge lighting, maintenance gate, Smart TV, and WebGL2 shaders."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.5.0/Mishkah-v7.5.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.6.0/Mishkah-v7.6.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "e3c1676c610621a2439e372425adf54df3ce8569c9e81675eb6267b9d62bb8e3",
-        "fileSizeBytes": 40613268,
+        "sha256": "25b47b19ae3f598b0670e7e83289055f5734746138f1d7fb78c5585ef8df9015",
+        "fileSizeBytes": 41540009,
         "minSdk": 24
       },
       "ios": {
@@ -53,46 +59,46 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.5.0",
+        "swVersion": "mishkah-v7.6.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.5.0.zip",
-        "sha256": "1abe8fbceb14f48a12c2a5ca20b4f7432aa7991fc00dc3b061a0496ae0ddf6a9",
-        "fileSizeBytes": 1832317,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.6.0.zip",
+        "sha256": "275c15b214eb58f48138d1ebe950eec675b8bb5592c128bf44e66eea0296ea0c",
+        "fileSizeBytes": 2758357,
         "minNativeVersionCode": 710
       }
     },
     "beta": {
-      "version": "7.5.0",
-      "versionCode": 750,
+      "version": "7.6.0",
+      "versionCode": 760,
       "channel": "beta",
-      "releasedAt": "2026-12-19T14:38:30.000Z",
+      "releasedAt": "2026-12-21T21:30:29.656Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v7.5.0)",
-        "fr": "Canal Bêta Mishkah (v7.5.0)",
-        "en": "Mishkah Beta Channel (v7.5.0)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.6.0)",
+        "fr": "Canal Bêta Mishkah (v7.6.0)",
+        "en": "Mishkah Beta Channel (v7.6.0)"
       },
       "summary": {
-        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v7.5.0 — الوضع النهاري الكامل، أنيميشن فائق، ولوحة إدارة جديدة كلياً.",
-        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v7.5.0.",
-        "en": "You are on the latest available build in the Beta channel v7.5.0."
+        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v7.6.0 — استوديو الخلفيات المتقدم و٢٣ قالباً للمقدسات الدينية ودقة الوضعين الليلي والنهاري.",
+        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v7.6.0.",
+        "en": "You are on the latest available build in the Beta channel v7.6.0."
       },
       "changelog": [
         {
           "type": "feat",
-          "ar": "الوضع النهاري الكامل لجميع الصفحات، محرّك أنيميشن GPU متقدم، وإعادة تصميم لوحة الإدارة كلياً (v7.5.0).",
-          "fr": "Mode clair complet, moteur d’animations GPU avancé et refonte complète du centre Admin (v7.5.0).",
-          "en": "Complete Light Mode, advanced GPU motion system, and full Admin Command Center redesign (v7.5.0)."
+          "ar": "استوديو الخلفيات المتقدم، ٢٣ قالباً للمقدسات الدينية، اقتران تلقائي لليل والنهار، وضبط فائق الدقة للوضعين الليلي والنهاري (v7.6.0).",
+          "fr": "Studio de fonds avancé, 23 modèles sacrés, paires jour/nuit et mode clair/sombre haute précision (v7.6.0).",
+          "en": "Advanced Backdrop Studio, 23 sacred templates, Day/Night pairs, and refined dual-mode precision (v7.6.0)."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.5.0/Mishkah-v7.5.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.6.0/Mishkah-v7.6.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "e3c1676c610621a2439e372425adf54df3ce8569c9e81675eb6267b9d62bb8e3",
-        "fileSizeBytes": 40613268,
+        "sha256": "25b47b19ae3f598b0670e7e83289055f5734746138f1d7fb78c5585ef8df9015",
+        "fileSizeBytes": 41540009,
         "minSdk": 24
       },
       "ios": {
@@ -101,13 +107,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.5.0",
+        "swVersion": "mishkah-v7.6.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.5.0.zip",
-        "sha256": "1abe8fbceb14f48a12c2a5ca20b4f7432aa7991fc00dc3b061a0496ae0ddf6a9",
-        "fileSizeBytes": 1832317,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.6.0.zip",
+        "sha256": "275c15b214eb58f48138d1ebe950eec675b8bb5592c128bf44e66eea0296ea0c",
+        "fileSizeBytes": 2758357,
         "minNativeVersionCode": 710
       }
     }

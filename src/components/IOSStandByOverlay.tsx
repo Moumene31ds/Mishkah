@@ -30,7 +30,7 @@ import {
   type PrayerScheduleSnapshot,
 } from '@/lib/prayerEngine';
 
-export type StandByColorTheme = 'red' | 'amber' | 'emerald';
+export type StandByColorTheme = 'red' | 'amber' | 'emerald' | 'daylight';
 
 interface IOSStandByOverlayProps {
   open: boolean;
@@ -93,6 +93,17 @@ export const IOSStandByOverlay = React.memo(function IOSStandByOverlay({
           barGrad: 'from-[#ff453a] to-[#ff9f0a]',
           glow: 'shadow-[0_0_60px_rgba(255,69,58,0.16)]',
         }
+      : theme === 'daylight'
+        ? {
+            primary: 'text-slate-900',
+            secondary: 'text-emerald-800',
+            muted: 'text-slate-600',
+            border: 'border-slate-900/12',
+            cardBg: 'bg-white/90',
+            pillActive: 'bg-emerald-600 border-emerald-700 text-white',
+            barGrad: 'from-emerald-500 to-amber-500',
+            glow: 'shadow-[0_18px_50px_rgba(15,23,42,0.12)]',
+          }
       : theme === 'amber'
         ? {
             primary: 'text-amber-200',
@@ -154,7 +165,11 @@ export const IOSStandByOverlay = React.memo(function IOSStandByOverlay({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.35 }}
-        className="fixed inset-0 z-[70] bg-black flex flex-col justify-between p-4 sm:p-7 select-none overflow-y-auto"
+        className={`fixed inset-0 z-[70] flex flex-col justify-between p-4 sm:p-7 select-none overflow-y-auto transition-colors duration-300 ${
+          theme === 'daylight'
+            ? 'bg-gradient-to-br from-[#f8fafc] via-[#ecfdf5] to-[#fffbeb] text-slate-900'
+            : 'bg-black text-white'
+        }`}
         style={{
           paddingTop: 'max(16px, env(safe-area-inset-top))',
           paddingBottom: 'max(16px, env(safe-area-inset-bottom))',
@@ -178,6 +193,7 @@ export const IOSStandByOverlay = React.memo(function IOSStandByOverlay({
                 { id: 'red', label: L('طيف ليلي أحمر', 'Nuit Rouge', 'Night Red') },
                 { id: 'amber', label: L('ذهبي', 'Or', 'Amber') },
                 { id: 'emerald', label: L('زمردي', 'Émeraude', 'Emerald') },
+                { id: 'daylight', label: L('نهاري لؤلؤي', 'Jour Perle', 'Daylight') },
               ] as const
             ).map((item) => (
               <button
@@ -190,7 +206,9 @@ export const IOSStandByOverlay = React.memo(function IOSStandByOverlay({
                 className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition touch-manipulation ${
                   theme === item.id
                     ? palette.pillActive
-                    : 'bg-white/5 border-white/10 text-white/45 hover:text-white/80'
+                    : theme === 'daylight'
+                      ? 'bg-slate-900/6 border-slate-900/12 text-slate-700 hover:bg-slate-900/12'
+                      : 'bg-white/5 border-white/10 text-white/45 hover:text-white/80'
                 }`}
               >
                 {item.label}
@@ -204,7 +222,11 @@ export const IOSStandByOverlay = React.memo(function IOSStandByOverlay({
                 onClose();
               }}
               aria-label={L('إغلاق وضع الاستعداد', 'Quitter StandBy', 'Exit StandBy')}
-              className="w-9 h-9 rounded-full bg-white/8 hover:bg-white/15 border border-white/15 flex items-center justify-center text-white/70 hover:text-white transition touch-manipulation ms-1"
+              className={`w-9 h-9 rounded-full border flex items-center justify-center transition touch-manipulation ms-1 ${
+                theme === 'daylight'
+                  ? 'bg-slate-900/6 hover:bg-slate-900/12 border-slate-900/14 text-slate-700 hover:text-slate-950'
+                  : 'bg-white/8 hover:bg-white/15 border-white/15 text-white/70 hover:text-white'
+              }`}
             >
               <X className="w-4 h-4" />
             </button>
@@ -255,7 +277,11 @@ export const IOSStandByOverlay = React.memo(function IOSStandByOverlay({
             </div>
 
             {/* StandBy Progress Track */}
-            <div className="h-2 w-full rounded-full bg-white/8 overflow-hidden">
+                <div
+                  className={`h-2 w-full rounded-full overflow-hidden ${
+                    theme === 'daylight' ? 'bg-slate-900/10' : 'bg-white/8'
+                  }`}
+                >
               <div
                 className={`h-full bg-gradient-to-r ${palette.barGrad} transition-all duration-700`}
                 style={{ width: `${progressPct}%` }}
@@ -271,7 +297,11 @@ export const IOSStandByOverlay = React.memo(function IOSStandByOverlay({
                   <div
                     key={pk}
                     className={`p-2 rounded-2xl border text-center ${
-                      isNext ? palette.pillActive : 'bg-white/[0.02] border-white/10 text-white/50'
+                      isNext
+                        ? palette.pillActive
+                        : theme === 'daylight'
+                          ? 'bg-slate-900/5 border-slate-900/10 text-slate-600'
+                          : 'bg-white/[0.02] border-white/10 text-white/50'
                     }`}
                   >
                     <div className="text-[10px] font-bold truncate">
@@ -303,7 +333,11 @@ export const IOSStandByOverlay = React.memo(function IOSStandByOverlay({
                     onResetTasbih();
                   }}
                   aria-label={L('تصفير المسبحة', 'Réinitialiser', 'Reset Tasbih')}
-                  className="p-1.5 rounded-full bg-white/5 hover:bg-white/15 text-white/55 hover:text-white transition"
+                  className={`p-1.5 rounded-full transition ${
+                    theme === 'daylight'
+                      ? 'bg-slate-900/6 hover:bg-slate-900/12 text-slate-600 hover:text-slate-900'
+                      : 'bg-white/5 hover:bg-white/15 text-white/55 hover:text-white'
+                  }`}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                 </button>
@@ -321,7 +355,9 @@ export const IOSStandByOverlay = React.memo(function IOSStandByOverlay({
                   }
                   onIncrementTasbih();
                 }}
-                className={`w-full py-5 rounded-3xl border ${palette.border} bg-white/[0.03] active:scale-[0.98] transition flex flex-col items-center justify-center gap-1 touch-manipulation`}
+                className={`w-full py-5 rounded-3xl border active:scale-[0.98] transition flex flex-col items-center justify-center gap-1 touch-manipulation ${
+                  palette.border
+                } ${theme === 'daylight' ? 'bg-slate-900/[0.035]' : 'bg-white/[0.03]'}`}
               >
                 <span
                   dir="ltr"

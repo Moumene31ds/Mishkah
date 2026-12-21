@@ -248,7 +248,7 @@ export const TVQuranCinema = React.memo(function TVQuranCinema() {
       </div>
 
       {/* Center Stage: Giant Luminous Ayah Theater */}
-      <div className="flex-1 rounded-[36px] border border-emerald-300/20 bg-gradient-to-b from-black/55 via-[#06121b]/75 to-black/60 backdrop-blur-2xl px-8 lg:px-14 py-8 flex flex-col items-center justify-center text-center shadow-[0_30px_100px_rgba(0,0,0,0.6)] relative overflow-hidden">
+      <div className="flex-1 rounded-[36px] border border-emerald-300/20 bg-white/[0.06] backdrop-blur-2xl px-8 lg:px-14 py-8 flex flex-col items-center justify-center text-center shadow-[0_30px_100px_rgba(0,0,0,0.45)] relative overflow-hidden">
         <div className="pointer-events-none absolute inset-x-1/4 top-0 h-32 bg-emerald-400/10 blur-3xl rounded-full" />
 
         {loadingVerses ? (

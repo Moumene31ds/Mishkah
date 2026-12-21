@@ -192,7 +192,7 @@ export const TVHomeDashboard = React.memo(function TVHomeDashboard({
         </div>
 
         {/* Next Prayer Glowing Countdown Card */}
-        <div className="col-span-12 xl:col-span-5 rounded-[32px] border border-amber-300/25 bg-gradient-to-br from-amber-500/[0.12] via-white/[0.06] to-emerald-500/[0.10] backdrop-blur-2xl p-6 lg:p-8 flex items-center justify-between gap-6 shadow-[0_24px_80px_rgba(0,0,0,0.45)] relative overflow-hidden">
+        <div className="col-span-12 xl:col-span-5 rounded-[32px] border border-amber-300/25 bg-white/[0.06] backdrop-blur-2xl p-6 lg:p-8 flex items-center justify-between gap-6 shadow-[0_24px_80px_rgba(0,0,0,0.35)] relative overflow-hidden">
           <div className="flex flex-col justify-between h-full gap-4">
             <div>
               <div className="text-sm lg:text-base font-bold uppercase tracking-wider text-amber-200/80 flex items-center gap-2">
@@ -313,7 +313,7 @@ export const TVHomeDashboard = React.memo(function TVHomeDashboard({
           data-tv-focusable="true"
           data-tv-autofocus="true"
           onClick={() => onNavigateStage('quran')}
-          className="mishkah-tv-focusable rounded-3xl p-5 border border-emerald-300/25 bg-gradient-to-br from-emerald-500/20 to-teal-900/20 text-start flex items-center gap-4"
+          className="mishkah-tv-focusable rounded-3xl p-5 border border-emerald-300/25 bg-white/[0.06] text-start flex items-center gap-4"
         >
           <div className="w-14 h-14 rounded-2xl bg-emerald-400/20 border border-emerald-300/35 flex items-center justify-center shrink-0">
             {isQuranPlaying ? (
@@ -338,7 +338,7 @@ export const TVHomeDashboard = React.memo(function TVHomeDashboard({
           type="button"
           data-tv-focusable="true"
           onClick={() => onNavigateStage('masjid')}
-          className="mishkah-tv-focusable rounded-3xl p-5 border border-amber-300/25 bg-gradient-to-br from-amber-500/20 to-orange-950/20 text-start flex items-center gap-4"
+          className="mishkah-tv-focusable rounded-3xl p-5 border border-amber-300/25 bg-white/[0.06] text-start flex items-center gap-4"
         >
           <div className="w-14 h-14 rounded-2xl bg-amber-400/20 border border-amber-300/35 flex items-center justify-center shrink-0">
             <Building2 className="w-7 h-7 text-amber-200" />
@@ -357,7 +357,7 @@ export const TVHomeDashboard = React.memo(function TVHomeDashboard({
           type="button"
           data-tv-focusable="true"
           onClick={() => onNavigateStage('sakinah')}
-          className="mishkah-tv-focusable rounded-3xl p-5 border border-sky-300/25 bg-gradient-to-br from-sky-500/20 to-indigo-950/20 text-start flex items-center gap-4"
+          className="mishkah-tv-focusable rounded-3xl p-5 border border-sky-300/25 bg-white/[0.06] text-start flex items-center gap-4"
         >
           <div className="w-14 h-14 rounded-2xl bg-sky-400/20 border border-sky-300/35 flex items-center justify-center shrink-0">
             <Waves className="w-7 h-7 text-sky-200" />

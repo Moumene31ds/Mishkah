@@ -378,9 +378,15 @@ export const MaintenanceGateOverlay = React.memo(function MaintenanceGateOverlay
         role="alertdialog"
         aria-modal="true"
         aria-label={L('تحديث إجباري مطلوب', 'Mise à jour obligatoire', 'Required App Update')}
-        className="fixed inset-0 z-[115] bg-slate-950/95 backdrop-blur-2xl flex items-center justify-center p-6 safe-area-shell overflow-y-auto text-center"
+        className={`fixed inset-0 z-[115] backdrop-blur-2xl flex items-center justify-center p-6 safe-area-shell overflow-y-auto text-center ${
+          isLight ? 'mishkah-surface-adaptive bg-slate-100/94 text-slate-900' : 'bg-slate-950/95 text-white'
+        }`}
       >
-        <div className="max-w-md w-full rounded-3xl bg-slate-900/95 border border-rose-400/40 p-6 space-y-4 shadow-2xl">
+        <div
+          className={`max-w-md w-full rounded-3xl border border-rose-400/40 p-6 space-y-4 shadow-2xl ${
+            isLight ? 'bg-white/96' : 'bg-slate-900/95'
+          }`}
+        >
           <div className="w-14 h-14 rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center mx-auto">
             <ShieldAlert className="w-7 h-7 text-rose-300" />
           </div>

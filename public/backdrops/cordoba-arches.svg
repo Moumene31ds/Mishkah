@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e100c"/>
+      <stop offset="45%" stop-color="#4a2216"/>
+      <stop offset="100%" stop-color="#120907"/>
+    </linearGradient>
+    <radialGradient id="beam" cx="50%" cy="32%" r="58%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.52"/>
+      <stop offset="45%" stop-color="#d97706" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3c2218"/>
+      <stop offset="100%" stop-color="#0f0705"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <rect width="1600" height="900" fill="url(#beam)"/>
+  <!-- Perspective sunbeams filtering through clerestory -->
+  <g fill="#fef3c7" opacity="0.09">
+    <polygon points="520,0 640,0 940,900 720,900"/>
+    <polygon points="940,0 1060,0 640,900 440,900"/>
+  </g>
+  <!-- Repeating double horseshoe arches in receding depth -->
+  <g opacity="0.35"><path d="M385.0,455.0 A115.0,115.0 0 0,1 615.0,455.0" fill="none" stroke="#991b1b" stroke-width="16.0" stroke-dasharray="18 14"/><path d="M394.2,388.3 A105.8,105.8 0 0,1 605.8,388.3" fill="none" stroke="#f5e6c8" stroke-width="11.5" stroke-dasharray="15 13"/><rect x="377.0" y="455.0" width="16" height="195.0" fill="#c8a982"/><rect x="607.0" y="455.0" width="16" height="195.0" fill="#c8a982"/><path d="M685.0,455.0 A115.0,115.0 0 0,1 915.0,455.0" fill="none" stroke="#991b1b" stroke-width="16.0" stroke-dasharray="18 14"/><path d="M694.2,388.3 A105.8,105.8 0 0,1 905.8,388.3" fill="none" stroke="#f5e6c8" stroke-width="11.5" stroke-dasharray="15 13"/><rect x="677.0" y="455.0" width="16" height="195.0" fill="#c8a982"/><rect x="907.0" y="455.0" width="16" height="195.0" fill="#c8a982"/><path d="M985.0,455.0 A115.0,115.0 0 0,1 1215.0,455.0" fill="none" stroke="#991b1b" stroke-width="16.0" stroke-dasharray="18 14"/><path d="M994.2,388.3 A105.8,105.8 0 0,1 1205.8,388.3" fill="none" stroke="#f5e6c8" stroke-width="11.5" stroke-dasharray="15 13"/><rect x="977.0" y="455.0" width="16" height="195.0" fill="#c8a982"/><rect x="1207.0" y="455.0" width="16" height="195.0" fill="#c8a982"/></g><g opacity="0.58"><path d="M195.0,430.0 A165.0,165.0 0 0,1 525.0,430.0" fill="none" stroke="#b91c1c" stroke-width="22.0" stroke-dasharray="18 14"/><path d="M208.2,334.3 A151.8,151.8 0 0,1 511.8,334.3" fill="none" stroke="#f5e6c8" stroke-width="15.8" stroke-dasharray="15 13"/><rect x="187.0" y="430.0" width="16" height="270.0" fill="#c8a982"/><rect x="517.0" y="430.0" width="16" height="270.0" fill="#c8a982"/><path d="M635.0,430.0 A165.0,165.0 0 0,1 965.0,430.0" fill="none" stroke="#b91c1c" stroke-width="22.0" stroke-dasharray="18 14"/><path d="M648.2,334.3 A151.8,151.8 0 0,1 951.8,334.3" fill="none" stroke="#f5e6c8" stroke-width="15.8" stroke-dasharray="15 13"/><rect x="627.0" y="430.0" width="16" height="270.0" fill="#c8a982"/><rect x="957.0" y="430.0" width="16" height="270.0" fill="#c8a982"/><path d="M1075.0,430.0 A165.0,165.0 0 0,1 1405.0,430.0" fill="none" stroke="#b91c1c" stroke-width="22.0" stroke-dasharray="18 14"/><path d="M1088.2,334.3 A151.8,151.8 0 0,1 1391.8,334.3" fill="none" stroke="#f5e6c8" stroke-width="15.8" stroke-dasharray="15 13"/><rect x="1067.0" y="430.0" width="16" height="270.0" fill="#c8a982"/><rect x="1397.0" y="430.0" width="16" height="270.0" fill="#c8a982"/></g><g opacity="0.90"><path d="M-15.0,390.0 A235.0,235.0 0 0,1 455.0,390.0" fill="none" stroke="#991b1b" stroke-width="30.0" stroke-dasharray="18 14"/><path d="M3.8,253.7 A216.2,216.2 0 0,1 436.2,253.7" fill="none" stroke="#f5e6c8" stroke-width="21.6" stroke-dasharray="15 13"/><rect x="-23.0" y="390.0" width="16" height="370.0" fill="#c8a982"/><rect x="447.0" y="390.0" width="16" height="370.0" fill="#c8a982"/><path d="M565.0,390.0 A235.0,235.0 0 0,1 1035.0,390.0" fill="none" stroke="#991b1b" stroke-width="30.0" stroke-dasharray="18 14"/><path d="M583.8,253.7 A216.2,216.2 0 0,1 1016.2,253.7" fill="none" stroke="#f5e6c8" stroke-width="21.6" stroke-dasharray="15 13"/><rect x="557.0" y="390.0" width="16" height="370.0" fill="#c8a982"/><rect x="1027.0" y="390.0" width="16" height="370.0" fill="#c8a982"/><path d="M1145.0,390.0 A235.0,235.0 0 0,1 1615.0,390.0" fill="none" stroke="#991b1b" stroke-width="30.0" stroke-dasharray="18 14"/><path d="M1163.8,253.7 A216.2,216.2 0 0,1 1596.2,253.7" fill="none" stroke="#f5e6c8" stroke-width="21.6" stroke-dasharray="15 13"/><rect x="1137.0" y="390.0" width="16" height="370.0" fill="#c8a982"/><rect x="1607.0" y="390.0" width="16" height="370.0" fill="#c8a982"/></g>
+  <!-- Mihrab glowing lantern -->
+  <circle cx="800" cy="495" r="9" fill="#fef3c7" opacity="0.9"/>
+  <circle cx="800" cy="495" r="55" fill="#fbbf24" opacity="0.22"/>
+  <rect x="0" y="750" width="1600" height="150" fill="url(#floor)"/>
+  <ellipse cx="800" cy="805" rx="340" ry="38" fill="#fbbf24" opacity="0.1"/>
+</svg>

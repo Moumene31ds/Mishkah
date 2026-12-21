@@ -4,6 +4,7 @@ import React from 'react';
 import { AnimatePresence, m } from 'framer-motion';
 import { BellRing, MoonStar } from 'lucide-react';
 import type { SamsungEdgeColorMode, SamsungEdgeStyle } from '@/lib/notifications';
+import { useIsLightMode } from '@/lib/motionSystem';
 
 export interface EdgeLightingEventPayload {
   id: string;
@@ -61,6 +62,7 @@ export const SamsungEdgeLightingOverlay = React.memo(function SamsungEdgeLightin
   circadianAccentHex,
   showBriefPill = true,
 }: SamsungEdgeLightingOverlayProps) {
+  const isLight = useIsLightMode();
   const resolvedHex = resolvePrimaryColor(
     colorMode,
     activeEvent?.accentHex || circadianAccentHex
@@ -123,8 +125,20 @@ export const SamsungEdgeLightingOverlay = React.memo(function SamsungEdgeLightin
               transition={{ type: 'spring', stiffness: 420, damping: 28 }}
               className="fixed mobile-top-fixed inset-x-0 flex justify-center px-4"
             >
-              <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-black/85 backdrop-blur-2xl border border-white/30 shadow-[0_14px_40px_rgba(0,0,0,0.75)] max-w-[92vw]">
-                <span className="w-6 h-6 rounded-full bg-amber-400/20 border border-amber-300/50 flex items-center justify-center text-amber-200 shrink-0">
+              <div
+                className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-full backdrop-blur-2xl border max-w-[92vw] ${
+                  isLight
+                    ? 'bg-white/92 border-slate-900/14 shadow-[0_14px_38px_rgba(15,23,42,0.16)]'
+                    : 'bg-black/85 border-white/30 shadow-[0_14px_40px_rgba(0,0,0,0.75)]'
+                }`}
+              >
+                <span
+                  className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 ${
+                    isLight
+                      ? 'bg-amber-100 border-amber-400/50 text-amber-700'
+                      : 'bg-amber-400/20 border-amber-300/50 text-amber-200'
+                  }`}
+                >
                   {styleMode === 'crescent' ? (
                     <MoonStar className="w-3.5 h-3.5 animate-pulse" />
                   ) : (
@@ -132,11 +146,11 @@ export const SamsungEdgeLightingOverlay = React.memo(function SamsungEdgeLightin
                   )}
                 </span>
                 <div className="min-w-0">
-                  <div className="text-xs font-extrabold text-white truncate">
+                  <div className={`text-xs font-extrabold truncate ${isLight ? 'text-slate-900' : 'text-white'}`}>
                     {activeEvent.title}
                   </div>
                   {activeEvent.subtitle && (
-                    <div className="text-[10px] text-amber-100/80 truncate">
+                    <div className={`text-[10px] truncate ${isLight ? 'text-amber-800' : 'text-amber-100/80'}`}>
                       {activeEvent.subtitle}
                     </div>
                   )}
