@@ -1,53 +1,53 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-22T16:31:31.011Z",
+  "generatedAt": "2026-12-22T20:06:48.586Z",
   "channels": {
     "stable": {
-      "version": "7.9.0",
-      "versionCode": 790,
+      "version": "7.10.0",
+      "versionCode": 7100,
       "channel": "stable",
-      "releasedAt": "2026-12-22T16:31:30.331Z",
+      "releasedAt": "2026-12-22T20:06:48.128Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.9.0 — نبض الإشعارات الفائق، إعادة تصميم المساعد الذكي، إصلاح دخول الإدارة، وبوصلة القبلة الفلكية",
-        "fr": "Mishkah v7.9.0 — Alertes Ultra, Studio IA repensé, Fix Admin & Boussole Astrolabe",
-        "en": "Mishkah v7.9.0 — Ultra Notifications, Redesigned AI Studio, Admin Fix & Celestial Compass"
+        "ar": "تحديث مِشكاة v7.10.0 — إصلاح تصميم لوحة الإدارة، مركز الإصدارات وOTA، وتحديثات قيادية شاملة",
+        "fr": "Mishkah v7.10.0 — Correction design Admin, Centre Releases & OTA, et outils avancés",
+        "en": "Mishkah v7.10.0 — Admin Cockpit Design Fix, Release & OTA Center, Bulk Users & Audit Inspector"
       },
       "summary": {
-        "ar": "أقوى تطوير لنظام الإشعارات (مؤشر موثوقية دائري، تذكيرات مخصّصة، محاكي وسجل تنبيهات، هدوء مؤقت لغير الفرائض)، إعادة تصميم معمارية كاملة للمساعد الذكي بمحادثات متعددة وربط مباشر بالمصحف، إصلاح شامل لبوابة الدخول إلى لوحة الإدارة، وتصميم فلكي عصري مذهل لبوصلة القبلة والواقع المعزز.",
-        "fr": "Refonte majeure des alertes (score de fiabilité, rappels personnalisés, simulateur & journal), nouvelle architecture IA multi-fils liée au Coran, correction complète de la connexion Admin et boussole Qibla astrolabe futuriste.",
-        "en": "Major upgrade to Smart Notifications (reliability gauge, custom reminders, simulator, history log & pause non-obligatory), redesigned multi-thread AI Studio with direct Mushaf jumps, complete Admin login fix, and a stunning Celestial Astrolabe Qibla Compass & AR HUD."
+        "ar": "إصلاح جذري لتصميم لوحة القيادة الإدارية وإعادة تفعيل أنماط الزجاج والظلال والحركات للوضعين الداكن والفاتح، إضافة مركز الإصدارات وOTA، شريط جانبي قابل للطي مع ملء الشاشة واختصارات، شريط الحالة الحية وأدلة الطوارئ، التحديد الجماعي للمستخدمين، وفاحص التدقيق الجنائي.",
+        "fr": "Correction complète du design du Centre Admin (modes sombre/clair et animations GPU), nouveau Centre Releases & OTA, menu latéral rétractable, mode plein écran, raccourcis clavier, playbooks d’urgence, sélection multiple des utilisateurs et inspecteur d’audit SHA-256.",
+        "en": "Root-cause fix for the Admin Cockpit CSS & Light/Dark styling, new Release & OTA Command Center, collapsible sidebar with fullscreen & keyboard shortcuts, live ops status strip with emergency playbooks, user engagement tiers & bulk actions, and expandable SHA-256 forensic audit inspector."
       },
       "changelog": [
         {
-          "type": "feature",
-          "ar": "ترقية نبض مِشكاة Ultra v2: مؤشر موثوقية دائري، عداد حي للتنبيه القادم، أزرار هدوء مؤقت لغير الفرائض، منشئ تذكيرات مخصّصة، محاكي تنبيهات تفاعلي، سجل تاريخي، وأوضاع تصعيد الصوت.",
-          "fr": "Pouls de Mishkah Ultra v2 : score de fiabilité circulaire, compte à rebours, pause rapide, rappels personnalisés, simulateur, journal et modes d'escalade.",
-          "en": "Mishkah Pulse Ultra v2: circular reliability gauge, live next-alert countdown, pause non-obligatory alerts, custom reminder builder, interactive simulator, history log, and escalation modes."
-        },
-        {
-          "type": "feature",
-          "ar": "إعادة تصميم معمارية المساعد الذكي (Mishkah AI Studio): محادثات متعددة محفوظة، تبديل التخصصات العلمية، أوضاع فرعية (محادثة / بوصلة القلب / قوالب سريعة)، ربط مباشر لآيات الإجابة بالمصحف، أسئلة متابعة ذكية، وإملاء صوتي اختياري.",
-          "fr": "Nouveau Studio IA Mishkah : fils multiples sauvegardés, cartes spécialistes, sous-modes (Dialogue / Boussole du cœur / Outils), ouverture directe des versets, suggestions de suivi et dictée vocale.",
-          "en": "Redesigned Mishkah AI Studio: persistent multi-thread conversations, specialist cards, sub-modes (Chat / Heart Compass / Quick Tools), 1-tap verse jumps to Mushaf, follow-up suggestions, and optional voice dictation."
-        },
-        {
           "type": "fix",
-          "ar": "إصلاح جذري لمشكلة الدخول إلى لوحة الإدارة: تحسين سياسة CORS لنطاقات Vercel وCapacitor، إعادة محاولة تلقائية لتحديث التوكن عند 401، fallback موثق لجلسة Firebase الحية، وبوابة دخول تفاعلية واضحة داخل اللوحة.",
-          "fr": "Correction définitive de la connexion Admin : support CORS Vercel/Capacitor, rafraîchissement automatique du jeton 401, repli Firebase vérifié et portail de reconnexion Google interactif.",
-          "en": "Fixed Admin dashboard login: improved Vercel & Capacitor CORS matching, automatic 401 token refresh retry, verified Firebase fallback, and an interactive Google Sign-In Gate inside the modal."
+          "ar": "إصلاح جذري لتصميم لوحة الإدارة: استعادة أنماط Mission-Control والزجاج والحركات للوضعين الداكن والفاتح، إصلاح درج تفاصيل المستخدم في الوضع النهاري، اتجاه شريط التقدم RTL، وموضع إشعارات التنبيه.",
+          "fr": "Correction complète du design Admin : restauration des styles Mission-Control et animations GPU, tiroir profil adapté au mode clair, barre RTL et toast ancré.",
+          "en": "Fixed Admin Cockpit design: restored Mission-Control Obsidian/Pearl CSS and GPU motion styles, Light Mode User Inspector drawer, RTL progress origin, and anchored toast notifications."
         },
         {
           "type": "feature",
-          "ar": "بوصلة القبلة الفلكية الجديدة: قرص أسطرلاب SVG فائق الدقة بـ ٧٢ تدرجاً، قوس محاذاة حي، ٣ سمات فاخرة (أوبسيديان / زمردي / سماوي)، ميزان استواء فقاعي، وشريط سمت أفقي مع مؤشرات تحديد الهدف في وضع AR.",
-          "fr": "Nouvelle boussole Qibla astrolabe SVG : 72 graduations, arc de déviation dynamique, 3 thèmes (Or / Émeraude / Azur), niveau à bulle et ruban d'azimut AR.",
-          "en": "Stunning Celestial Astrolabe Qibla Compass: 72-tick precision SVG dial, dynamic sweep arc, 3 luxury skins (Gold / Emerald / Azure), live tilt bubble, and AR azimuth tape with target brackets."
+          "ar": "مركز الإصدارات وOTA الجديد: فحص قنوات Stable وBeta، التحكم السريع ببوابة الإصدار الإلزامي مع معاينة حية، قائمة جاهزية ما قبل الإطلاق، ومولّد إعلان إصدار ثلاثي اللغات.",
+          "fr": "Nouveau Centre Releases & OTA : inspecteur Stable/Beta, contrôleur de version minimale avec aperçu, checklist pré-release et générateur d’annonce trilingue.",
+          "en": "New Release & OTA Command Center: live Stable/Beta manifest inspector, version gate quick controller with preview, pre-release readiness checklist, and 1-click trilingual release announcement generator."
+        },
+        {
+          "type": "feature",
+          "ar": "تحسينات قيادة متقدمة: شريط جانبي قابل للطي، وضع ملء الشاشة، اختصارات لوحة المفاتيح (R / F / 1-0 / ⌘K)، شريط تحذير التعديلات غير المحفوظة، شريط الحالة الحية، وأدلة الطوارئ الفورية.",
+          "fr": "Ergonomie avancée : menu latéral rétractable, plein écran, raccourcis clavier (R / F / 1-0 / ⌘K), bandeau de modifications non enregistrées, statut en direct et playbooks d’urgence.",
+          "en": "Upgraded cockpit UX: collapsible sidebar rail, fullscreen mode, keyboard shortcuts (R / F / 1-0 / ⌘K), sticky unsaved-changes bar, live ops status strip, and 1-click emergency playbooks."
+        },
+        {
+          "type": "feature",
+          "ar": "ترقية إدارة المستخدمين والتدقيق الأمني: تصنيف التفاعل (Power / Active / Dormant) وتحديد متعدد مع تصدير CSV وقائمة VIP الجماعية، بالإضافة إلى فلاتر زمنية وفاحص جنائي قابل للتوسيع لسلسلة SHA-256.",
+          "fr": "Utilisateurs & Audit enrichis : niveaux d’engagement, sélection groupée (CSV / VIP), filtres temporels et inspecteur forensique SHA-256 extensible.",
+          "en": "Enhanced Users & Security Audit: engagement tier cohorts, bulk selection (CSV export, copy emails, batch VIP whitelist), time-range audit filters, and expandable SHA-256 forensic entry inspector."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.9.0/Mishkah-v7.9.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.10.0/Mishkah-v7.10.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
         "sha256": "",
         "fileSizeBytes": 0,
@@ -59,43 +59,43 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.9.0",
+        "swVersion": "mishkah-v7.10.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.9.0.zip",
-        "sha256": "186ea0c3662bca0f0a68422722da1eec5b154462676c0b3b3ee8daa15f18e05d",
-        "fileSizeBytes": 2074494,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.10.0.zip",
+        "sha256": "2f3868b313e1c0e8243083101a646fa5cd1a6ef27d5b0414d53cdfc5a4f6c565",
+        "fileSizeBytes": 2087347,
         "minNativeVersionCode": 710
       }
     },
     "beta": {
-      "version": "7.9.0",
-      "versionCode": 790,
+      "version": "7.10.0",
+      "versionCode": 7100,
       "channel": "beta",
-      "releasedAt": "2026-12-22T16:31:31.011Z",
+      "releasedAt": "2026-12-22T20:06:48.586Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v7.9.0)",
-        "fr": "Canal Bêta Mishkah (v7.9.0)",
-        "en": "Mishkah Beta Channel (v7.9.0)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.10.0)",
+        "fr": "Canal Bêta Mishkah (v7.10.0)",
+        "en": "Mishkah Beta Channel (v7.10.0)"
       },
       "summary": {
-        "ar": "أحدث إصدار تجريبي v7.9.0 — نبض الإشعارات الفائق، استوديو المساعد الذكي، إصلاح دخول الإدارة، وبوصلة القبلة الفلكية.",
-        "fr": "Dernière version Bêta v7.9.0 — Alertes Ultra, Studio IA repensé, Fix Admin & Boussole Astrolabe.",
-        "en": "Latest Beta build v7.9.0 — Ultra Notifications, redesigned AI Studio, Admin login fix & Celestial Compass."
+        "ar": "أحدث إصدار تجريبي v7.10.0 — إصلاح تصميم لوحة الإدارة، مركز الإصدارات وOTA، التحديد الجماعي للمستخدمين وفاحص التدقيق.",
+        "fr": "Dernière version Bêta v7.10.0 — Correction design Admin, Centre Releases & OTA, sélection groupée et inspecteur SHA-256.",
+        "en": "Latest Beta build v7.10.0 — Admin Cockpit design fix, Release & OTA Center, bulk users & forensic audit inspector."
       },
       "changelog": [
         {
           "type": "feature",
-          "ar": "جميع ترقيات الإصدار v7.9.0: نبض الإشعارات الفائق، استوديو الذكاء الاصطناعي، إصلاح دخول لوحة الإدارة، والبوصلة الفلكية.",
-          "fr": "Toutes les nouveautés v7.9.0 : alertes Ultra, Studio IA, correctif Admin et boussole astrolabe.",
-          "en": "All v7.9.0 upgrades: Ultra Notifications, redesigned AI Studio, Admin login fix, and Celestial Compass."
+          "ar": "جميع ترقيات الإصدار v7.10.0: إصلاح أنماط لوحة الإدارة، مركز الإصدارات وOTA، شريط جانبي قابل للطي، ملء الشاشة، وأدوات الإدارة الجماعية.",
+          "fr": "Toutes les nouveautés v7.10.0 : correctif design Admin, Centre Releases & OTA, menu rétractable, plein écran et outils groupés.",
+          "en": "All v7.10.0 upgrades: Admin Cockpit CSS fix, Release & OTA Center, collapsible sidebar, fullscreen, and bulk admin tools."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.9.0/Mishkah-v7.9.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.10.0/Mishkah-v7.10.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
         "sha256": "",
         "fileSizeBytes": 0,
@@ -107,13 +107,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.9.0",
+        "swVersion": "mishkah-v7.10.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.9.0.zip",
-        "sha256": "186ea0c3662bca0f0a68422722da1eec5b154462676c0b3b3ee8daa15f18e05d",
-        "fileSizeBytes": 2074494,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.10.0.zip",
+        "sha256": "2f3868b313e1c0e8243083101a646fa5cd1a6ef27d5b0414d53cdfc5a4f6c565",
+        "fileSizeBytes": 2087347,
         "minNativeVersionCode": 710
       }
     }

@@ -4,12 +4,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { m, AnimatePresence } from 'framer-motion';
 import {
   Activity,
+  AlertTriangle,
   Award,
   BarChart3,
   BookOpen,
   Check,
   CheckCircle2,
+  CheckSquare,
+  ChevronDown,
+  ChevronUp,
   ClipboardList,
+  Clock,
   Command,
   Copy,
   Cpu,
@@ -25,7 +30,11 @@ import {
   HardDrive,
   KeyRound,
   Lock,
+  Maximize2,
   Megaphone,
+  Minimize2,
+  PanelLeftClose,
+  PanelLeftOpen,
   PauseCircle,
   Pin,
   PlayCircle,
@@ -33,6 +42,7 @@ import {
   Radar,
   Radio,
   RefreshCw,
+  Rocket,
   RotateCcw,
   Search,
   Server,
@@ -42,10 +52,12 @@ import {
   Sliders,
   Smartphone,
   Sparkles,
+  Square,
   Sun,
   Moon,
   Terminal,
   Trash2,
+  Undo2,
   UserCheck,
   UserMinus,
   Users,
@@ -59,6 +71,7 @@ import {
 } from '@/components/AdminPolicyBroadcastStudio';
 import { AdminIntelligenceStudio } from '@/components/AdminIntelligenceStudio';
 import { AdminSiteControlStudio } from '@/components/AdminSiteControlStudio';
+import { AdminReleaseCenterStudio } from '@/components/AdminReleaseCenterStudio';
 import {
   ActivityPulseChart,
   CommandKpiCard,
@@ -129,7 +142,20 @@ import {
 import { APP_VERSION, APP_VERSION_CODE, compareSemver } from '@/lib/appVersion';
 import { isCapacitorNative, getNativePlatform } from '@/lib/nativeBridge';
 
-type AdminTab = 'overview' | 'site' | 'intelligence' | 'analytics' | 'users' | 'config' | 'ops' | 'rbac' | 'security' | 'system';
+type AdminTab = 'overview' | 'site' | 'intelligence' | 'analytics' | 'users' | 'config' | 'releases' | 'ops' | 'rbac' | 'security' | 'system';
+
+const SIDEBAR_COLLAPSED_KEY = 'mishkah_admin_sidebar_collapsed';
+
+function classifyUserEngagement(u: CloudUserProfileDoc): 'power' | 'active' | 'dormant' {
+  const tasbih = u.spiritualStats?.totalTasbih ?? 0;
+  const streak = u.spiritualStats?.streakDays ?? 0;
+  const cycle = u.spiritualStats?.khatmahCycle ?? 1;
+  const updatedAt = u.updatedAt ?? 0;
+  const ageDays = updatedAt ? (Date.now() - updatedAt) / (24 * 60 * 60 * 1000) : 999;
+  if (tasbih >= 500 || streak >= 7 || cycle >= 2) return 'power';
+  if (ageDays <= 7) return 'active';
+  return 'dormant';
+}
 
 interface AdminCommandCenterModalProps {
   open: boolean;
@@ -233,11 +259,19 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
   // Users
   const [users, setUsers] = useState<CloudUserProfileDoc[]>([]);
   const [userSearch, setUserSearch] = useState('');
-  const [userFilter, setUserFilter] = useState<'all' | '24h' | '7d' | 'android' | 'ios' | 'web'>('all');
+  const [userFilter, setUserFilter] = useState<'all' | '24h' | '7d' | 'power' | 'dormant' | 'android' | 'ios' | 'web'>('all');
   const [userSort, setUserSort] = useState<'recent' | 'tasbih' | 'khatmah'>('recent');
   const [selectedUser, setSelectedUser] = useState<CloudUserProfileDoc | null>(null);
   const [selectedUserDevices, setSelectedUserDevices] = useState<SyncedDeviceRecord[]>([]);
   const [loadingUserDevices, setLoadingUserDevices] = useState(false);
+  const [selectedUserUids, setSelectedUserUids] = useState<string[]>([]);
+  const [bulkMode, setBulkMode] = useState(false);
+
+  // Mission-control layout UX
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [refreshingManifest, setRefreshingManifest] = useState(false);
 
   // Snapshots, Operational Notes, Analytics & Firestore Permissions Health
   const [configSnapshots, setConfigSnapshots] = useState<AdminConfigSnapshot[]>([]);
@@ -264,6 +298,8 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogEntry[]>([]);
   const [auditSearch, setAuditSearch] = useState('');
   const [auditSeverityFilter, setAuditSeverityFilter] = useState<'all' | 'info' | 'warning' | 'critical'>('all');
+  const [auditTimeRange, setAuditTimeRange] = useState<'all' | '24h' | '7d' | '30d'>('all');
+  const [expandedAuditId, setExpandedAuditId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<AdminLatencyDiagnostics | null>(null);
   const [runningDiag, setRunningDiag] = useState(false);
@@ -366,12 +402,51 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
 
         const chainCheck = await verifyAdminAuditChain(logRes.items);
         setChainVerifyResult(chainCheck);
+        setLastSyncedAt(Date.now());
       } finally {
         setLoadingData(false);
       }
     },
     []
   );
+
+  // Restore sidebar collapse preference on mount
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
+      if (saved === '1') setSidebarCollapsed(true);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const handleRefreshManifestOnly = useCallback(async () => {
+    setRefreshingManifest(true);
+    try {
+      const man = await fetchUpdateManifestSnapshot();
+      setManifestSnap(man);
+      showQuickToast({
+        type: man.ok ? 'success' : 'error',
+        text: man.ok
+          ? L('تم تحديث قنوات التحديثات بنجاح ✓', 'Manifest actualisé ✓', 'Update manifest refreshed ✓')
+          : L('تعذّر جلب ملف التحديثات.', 'Manifest inaccessible.', 'Failed to fetch update manifest.'),
+      });
+    } finally {
+      setRefreshingManifest(false);
+    }
+  }, [L, showQuickToast]);
 
   // Verify Zero-Trust Admin Access + Step-Up PIN State on open
   useEffect(() => {
@@ -464,9 +539,21 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     }
   }, [open, access?.isAdmin, stepUpUnlocked, sessionSecLeft, pinState.enabled, onClose]);
 
-  // Keyboard shortcuts: Ctrl/Cmd+K for Command Palette, Escape for stacked dismissal
+  // Keyboard shortcuts: Ctrl/Cmd+K for Command Palette, Escape for stacked dismissal, R/F/1-0 quick actions
   useEffect(() => {
     if (!open) return;
+    const TAB_SHORTCUTS: AdminTab[] = [
+      'overview',
+      'site',
+      'intelligence',
+      'analytics',
+      'users',
+      'config',
+      'releases',
+      'ops',
+      'rbac',
+      'security',
+    ];
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         if (access?.isAdmin && stepUpUnlocked) {
@@ -486,11 +573,37 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
         } else {
           onClose();
         }
+        return;
+      }
+      if (!access?.isAdmin || !stepUpUnlocked || cmdOpen || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === 'r') {
+        e.preventDefault();
+        void loadAllDashboardData();
+      } else if (key === 'f') {
+        e.preventDefault();
+        setIsFullscreen((v) => !v);
+      } else if (key >= '1' && key <= '9') {
+        const idx = Number(key) - 1;
+        if (TAB_SHORTCUTS[idx]) {
+          e.preventDefault();
+          setTab(TAB_SHORTCUTS[idx]);
+        }
+      } else if (key === '0') {
+        e.preventDefault();
+        setTab('security');
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, access?.isAdmin, stepUpUnlocked, cmdOpen, selectedUser, onClose]);
+  }, [open, access?.isAdmin, stepUpUnlocked, cmdOpen, selectedUser, onClose, loadAllDashboardData]);
 
   const hasUnsavedChanges = useMemo(
     () => JSON.stringify(globalConfig) !== savedConfigSnapshot,
@@ -877,6 +990,83 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     );
   };
 
+  const handleDiscardConfigChanges = () => {
+    try {
+      const reverted = JSON.parse(savedConfigSnapshot) as GlobalAdminConfig;
+      setGlobalConfig(reverted);
+      showQuickToast({
+        type: 'success',
+        text: L('تم التراجع عن التغييرات غير المحفوظة', 'Modifications annulées', 'Unsaved changes discarded'),
+      });
+    } catch {
+      // ignore parse errors
+    }
+  };
+
+  const toggleUserSelection = (uid: string) => {
+    setSelectedUserUids((prev) =>
+      prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]
+    );
+  };
+
+  const handleExportSelectedUsersCsv = (rowsToExport: CloudUserProfileDoc[]) => {
+    exportCsvSafe(
+      ['UID', 'DisplayName', 'Email', 'EngagementTier', 'Provider', 'Device', 'KhatmahCycle', 'KhatmahPage', 'TotalTasbih', 'StreakDays', 'HasVaultBackup', 'LastSyncISO'],
+      rowsToExport.map((u) => [
+        u.uid,
+        u.displayName,
+        u.email || '',
+        classifyUserEngagement(u),
+        u.provider,
+        u.lastDeviceLabel || '',
+        u.spiritualStats?.khatmahCycle ?? 1,
+        u.spiritualStats?.khatmahPage ?? 1,
+        u.spiritualStats?.totalTasbih ?? 0,
+        u.spiritualStats?.streakDays ?? 0,
+        u.encryptedVault?.payloadJson ? 'YES' : 'NO',
+        u.updatedAt ? new Date(u.updatedAt).toISOString() : '',
+      ]),
+      `mishkah-users-selected-${Date.now()}.csv`
+    );
+  };
+
+  const handleBulkWhitelistSelected = async (selectedList: CloudUserProfileDoc[]) => {
+    if (!googleUser || !access?.permissions.canManageConfig) return;
+    const emails = Array.from(
+      new Set(
+        selectedList
+          .map((u) => (u.email || '').trim().toLowerCase())
+          .filter(Boolean)
+      )
+    );
+    if (emails.length === 0) {
+      showQuickToast({
+        type: 'error',
+        text: L('لا توجد عناوين بريد للمستخدمين المحددين', 'Aucun e-mail trouvé', 'No emails found in selection'),
+      });
+      return;
+    }
+    await handleQuickToggleConfig(
+      (c) => ({
+        ...c,
+        maintenanceAllowedEmails: Array.from(new Set([...(c.maintenanceAllowedEmails || []), ...emails])),
+      }),
+      L(
+        `تمت إضافة ${emails.length} حساب لقائمة VIP ✓`,
+        `${emails.length} comptes ajoutés à la whitelist ✓`,
+        `Added ${emails.length} emails to VIP whitelist ✓`
+      )
+    );
+    await appendAdminAuditLog({
+      actor: googleUser,
+      action: 'BULK_VIP_WHITELIST',
+      target: 'maintenanceAllowedEmails',
+      detail: `Added ${emails.length} emails via bulk user selection`,
+      severity: 'info',
+    });
+    await refreshAuditAndChain();
+  };
+
   const handleRunDiagnostics = async () => {
     setRunningDiag(true);
     try {
@@ -1132,6 +1322,8 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
       }
       if (userFilter === '24h') return Boolean(u.updatedAt && now - u.updatedAt <= dayMs);
       if (userFilter === '7d') return Boolean(u.updatedAt && now - u.updatedAt <= weekMs);
+      if (userFilter === 'power') return classifyUserEngagement(u) === 'power';
+      if (userFilter === 'dormant') return classifyUserEngagement(u) === 'dormant';
       const dev = `${u.lastDeviceLabel || ''} ${u.provider || ''}`.toLowerCase();
       if (userFilter === 'android') return dev.includes('android') || dev.includes('apk');
       if (userFilter === 'ios') return dev.includes('ios') || dev.includes('iphone') || dev.includes('ipad');
@@ -1150,10 +1342,47 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     });
   }, [users, userSearch, userFilter, userSort]);
 
+  const userCohortStats = useMemo(() => {
+    let powerCount = 0;
+    let dormantCount = 0;
+    let vaultCount = 0;
+    for (const u of users) {
+      const tier = classifyUserEngagement(u);
+      if (tier === 'power') powerCount += 1;
+      if (tier === 'dormant') dormantCount += 1;
+      if (u.encryptedVault?.payloadJson) vaultCount += 1;
+    }
+    const vaultPct = users.length > 0 ? Math.round((vaultCount / users.length) * 100) : 0;
+    return { powerCount, dormantCount, vaultCount, vaultPct };
+  }, [users]);
+
+  const selectedUsersList = useMemo(
+    () => users.filter((u) => selectedUserUids.includes(u.uid)),
+    [users, selectedUserUids]
+  );
+
+  const auditSeverityCounts = useMemo(() => {
+    const counts = { all: auditLogs.length, info: 0, warning: 0, critical: 0 };
+    for (const log of auditLogs) {
+      counts[log.severity] += 1;
+    }
+    return counts;
+  }, [auditLogs]);
+
   const filteredAuditLogs = useMemo(() => {
     const q = auditSearch.trim().toLowerCase();
+    const now = Date.now();
+    const rangeMs =
+      auditTimeRange === '24h'
+        ? 24 * 60 * 60 * 1000
+        : auditTimeRange === '7d'
+          ? 7 * 24 * 60 * 60 * 1000
+          : auditTimeRange === '30d'
+            ? 30 * 24 * 60 * 60 * 1000
+            : null;
     return auditLogs.filter((log) => {
       if (auditSeverityFilter !== 'all' && log.severity !== auditSeverityFilter) return false;
+      if (rangeMs !== null && now - log.ts > rangeMs) return false;
       if (!q) return true;
       return (
         log.action.toLowerCase().includes(q) ||
@@ -1162,7 +1391,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
         log.actorEmail.toLowerCase().includes(q)
       );
     });
-  }, [auditLogs, auditSearch, auditSeverityFilter]);
+  }, [auditLogs, auditSearch, auditSeverityFilter, auditTimeRange]);
 
   const navItems = useMemo(
     () => [
@@ -1210,6 +1439,14 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
         label: L('السياسات والبث', 'Config & Annonces', 'Studio & Config'),
         mobileLabel: L('التحكم', 'Config', 'Studio'),
         dot: globalConfig.maintenanceMode ? 'rose' : globalConfig.broadcastEnabled ? 'emerald' : undefined,
+        group: 'OPERATIONS',
+      },
+      {
+        id: 'releases' as const,
+        icon: Rocket,
+        label: L('مركز الإصدارات وOTA', 'Releases & OTA', 'Release Center'),
+        mobileLabel: L('الإصدارات', 'OTA', 'Releases'),
+        badge: `v${APP_VERSION}`,
         group: 'OPERATIONS',
       },
       {
@@ -1333,21 +1570,72 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
           setCmdOpen(false);
         },
       },
+      {
+        id: 'act-fullscreen',
+        label: isFullscreen
+          ? L('إلغاء وضع ملء الشاشة', 'Quitter plein écran', 'Exit Fullscreen')
+          : L('تفعيل وضع ملء الشاشة', 'Mode plein écran', 'Toggle Fullscreen'),
+        hint: 'F',
+        icon: isFullscreen ? Minimize2 : Maximize2,
+        run: () => {
+          setIsFullscreen((v) => !v);
+          setCmdOpen(false);
+        },
+      },
+      {
+        id: 'act-sidebar',
+        label: sidebarCollapsed
+          ? L('توسيع الشريط الجانبي', 'Développer le menu', 'Expand Sidebar Rail')
+          : L('طي الشريط الجانبي', 'Réduire le menu', 'Collapse Sidebar Rail'),
+        hint: 'UI',
+        icon: sidebarCollapsed ? PanelLeftOpen : PanelLeftClose,
+        run: () => {
+          toggleSidebarCollapsed();
+          setCmdOpen(false);
+        },
+      },
+      {
+        id: 'act-theme',
+        label: isLight
+          ? L('التبديل إلى الوضع الليلي', 'Passer en mode sombre', 'Switch to Dark Mode')
+          : L('التبديل إلى الوضع النهاري', 'Passer en mode clair', 'Switch to Light Mode'),
+        hint: 'Theme',
+        icon: isLight ? Moon : Sun,
+        run: () => {
+          handleToggleAdminTheme();
+          setCmdOpen(false);
+        },
+      },
     ];
 
     if (access?.permissions.canManageConfig) {
-      actions.push({
-        id: 'act-maint',
-        label: globalConfig.maintenanceMode
-          ? L('إيقاف وضع الصيانة فوراً', 'Désactiver maintenance', 'Disable Maintenance Mode')
-          : L('تفعيل وضع الصيانة فوراً', 'Activer maintenance', 'Enable Maintenance Mode'),
-        hint: 'Kill-Switch',
-        icon: ShieldAlert,
-        run: () => {
-          void handleQuickToggleConfig((c) => ({ ...c, maintenanceMode: !c.maintenanceMode }));
-          setCmdOpen(false);
+      actions.push(
+        {
+          id: 'act-maint',
+          label: globalConfig.maintenanceMode
+            ? L('إيقاف وضع الصيانة فوراً', 'Désactiver maintenance', 'Disable Maintenance Mode')
+            : L('تفعيل وضع الصيانة فوراً', 'Activer maintenance', 'Enable Maintenance Mode'),
+          hint: 'Kill-Switch',
+          icon: ShieldAlert,
+          run: () => {
+            void handleQuickToggleConfig((c) => ({ ...c, maintenanceMode: !c.maintenanceMode }));
+            setCmdOpen(false);
+          },
         },
-      });
+        {
+          id: 'act-all-clear',
+          label: L('استعادة طبيعية (إيقاف الصيانة والبث)', 'Tout rétablir (Maintenance & Annonce OFF)', 'All-Clear Restore (Disable Maint & Broadcast)'),
+          hint: 'Playbook',
+          icon: CheckCircle2,
+          run: () => {
+            void handleQuickToggleConfig(
+              (c) => ({ ...c, maintenanceMode: false, broadcastEnabled: false }),
+              L('تمت استعادة الحالة الطبيعية بنجاح ✓', 'Statut normal rétabli ✓', 'All-clear restore completed ✓')
+            );
+            setCmdOpen(false);
+          },
+        }
+      );
     }
 
     if (q) {
@@ -1372,7 +1660,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     return q
       ? actions.filter((a) => a.label.toLowerCase().includes(q) || a.hint.toLowerCase().includes(q))
       : actions;
-  }, [cmdQuery, navItems, access?.permissions.canManageConfig, globalConfig.maintenanceMode, users, L]);
+  }, [cmdQuery, navItems, access?.permissions.canManageConfig, globalConfig.maintenanceMode, users, L, isFullscreen, sidebarCollapsed, isLight, toggleSidebarCollapsed, handleToggleAdminTheme]);
 
   if (!open) return null;
 
@@ -1381,7 +1669,9 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
       role="dialog"
       aria-modal="true"
       aria-label={L('مركز قيادة الإدارة', 'Centre de commande Admin', 'Admin Command Center')}
-      className="mishkah-admin-backdrop fixed inset-0 z-[105] flex items-center justify-center p-0 sm:p-4"
+      className={`mishkah-admin-backdrop fixed inset-0 z-[105] flex items-center justify-center ${
+        isFullscreen ? 'p-0' : 'p-0 sm:p-4'
+      }`}
       dir={isAr ? 'rtl' : 'ltr'}
       onClick={() => {
         resetSessionTimer();
@@ -1402,9 +1692,15 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
           e.stopPropagation();
           resetSessionTimer();
         }}
-        className="w-full max-w-[1400px] h-[100dvh] sm:h-[93dvh] flex flex-col"
+        className={`w-full flex flex-col transition-all duration-200 ${
+          isFullscreen ? 'max-w-none h-[100dvh]' : 'max-w-[1400px] h-[100dvh] sm:h-[93dvh]'
+        }`}
       >
-        <div className="mishkah-admin-shell mishkah-surface-adaptive relative flex flex-col h-full rounded-none sm:rounded-[30px] border-0 sm:border overflow-hidden">
+        <div
+          className={`mishkah-admin-shell mishkah-surface-adaptive relative flex flex-col h-full overflow-hidden ${
+            isFullscreen ? 'rounded-none border-0' : 'rounded-none sm:rounded-[30px] border-0 sm:border'
+          }`}
+        >
           {/* Architectural Precision Grid + Drifting Ambient Aurora Mesh */}
           <div aria-hidden="true" className="mishkah-admin-grid pointer-events-none absolute inset-0" />
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -1466,6 +1762,20 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
 
               {access?.isAdmin && stepUpUnlocked && (
                 <>
+                  {/* Mobile/Tablet Command Palette Trigger */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCmdOpen(true);
+                      setCmdQuery('');
+                    }}
+                    className="md:hidden p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-amber-300 transition active:scale-95 touch-manipulation"
+                    aria-label={L('أوامر سريعة', 'Commandes rapides', 'Command Palette')}
+                    title={L('أوامر سريعة', 'Commandes', 'Palette')}
+                  >
+                    <Search className="w-4 h-4" />
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -1480,6 +1790,21 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                     <kbd className="px-1.5 py-0.5 rounded bg-black/30 border border-white/10 text-[9px] font-mono text-white/60">
                       ⌘K
                     </kbd>
+                  </button>
+
+                  {/* Fullscreen Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => setIsFullscreen((v) => !v)}
+                    className="hidden sm:inline-flex p-2 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-white/85 transition active:scale-95 touch-manipulation"
+                    title={
+                      isFullscreen
+                        ? L('إلغاء ملء الشاشة (F)', 'Quitter plein écran (F)', 'Exit Fullscreen (F)')
+                        : L('ملء الشاشة (F)', 'Plein écran (F)', 'Fullscreen (F)')
+                    }
+                    aria-label={L('ملء الشاشة', 'Plein écran', 'Toggle Fullscreen')}
+                  >
+                    {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                   </button>
 
                   <div
@@ -1539,20 +1864,20 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
             </div>
           </header>
 
-          {/* Floating Feedback Toast */}
+          {/* Floating Feedback Toast (anchored cleanly inside modal shell) */}
           <AnimatePresence>
             {quickToast && (
               <m.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
-                className="fixed top-20 inset-x-0 z-[140] flex justify-center px-4 pointer-events-none"
+                className="absolute top-16 sm:top-[4.5rem] inset-x-0 z-[140] flex justify-center px-4 pointer-events-none"
               >
                 <div
                   className={`px-4 py-2 rounded-2xl border backdrop-blur-2xl text-xs font-bold shadow-2xl ${
                     quickToast.type === 'error'
-                      ? 'bg-rose-950/90 border-rose-400/50 text-rose-100'
-                      : 'bg-emerald-950/90 border-emerald-400/50 text-emerald-100'
+                      ? 'bg-rose-950/95 border-rose-400/60 text-rose-100'
+                      : 'bg-emerald-950/95 border-emerald-400/60 text-emerald-100'
                   }`}
                 >
                   {quickToast.text}
@@ -1703,18 +2028,49 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
           ) : (
             /* Authenticated Shell: Desktop Sidebar Rail + Tablet Pills + Main Stage + Mobile Dock */
             <div className="relative z-10 flex-1 flex flex-col lg:flex-row min-h-0">
-              {/* Desktop Mission-Control Sidebar Rail with Morphing Active Pill */}
-              <aside className="mishkah-admin-rail hidden lg:flex lg:w-64 shrink-0 flex-col justify-between border-e p-4 gap-4 overflow-y-auto backdrop-blur-xl">
-                <div className="space-y-5">
+              {/* Desktop Mission-Control Collapsible Sidebar Rail with Morphing Active Pill */}
+              <aside
+                className={`mishkah-admin-rail hidden lg:flex shrink-0 flex-col justify-between border-e gap-4 overflow-y-auto backdrop-blur-xl transition-all duration-200 ${
+                  sidebarCollapsed ? 'lg:w-[76px] p-2.5' : 'lg:w-64 p-4'
+                }`}
+              >
+                <div className="space-y-4">
+                  <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'justify-between px-1'}`}>
+                    {!sidebarCollapsed && (
+                      <span className="text-[10px] font-black tracking-widest text-white/40 uppercase">
+                        {L('التنقل', 'NAVIGATION', 'NAVIGATION')}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={toggleSidebarCollapsed}
+                      className="p-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-white/70 hover:text-white transition"
+                      title={
+                        sidebarCollapsed
+                          ? L('توسيع القائمة', 'Développer', 'Expand rail')
+                          : L('طي القائمة', 'Réduire', 'Collapse rail')
+                      }
+                      aria-label={L('تبديل عرض الشريط الجانبي', 'Basculer le menu', 'Toggle sidebar rail')}
+                    >
+                      {sidebarCollapsed ? (
+                        <PanelLeftOpen className="w-3.5 h-3.5" />
+                      ) : (
+                        <PanelLeftClose className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </div>
+
                   {(['COMMAND', 'OPERATIONS', 'SECURITY'] as const).map((grp) => (
                     <div key={grp} className="space-y-1.5">
-                      <p className="px-2.5 text-[10px] font-black tracking-widest text-white/40 uppercase">
-                        {grp === 'COMMAND'
-                          ? L('القيادة', 'COMMANDEMENT', 'COMMAND')
-                          : grp === 'OPERATIONS'
-                            ? L('العمليات', 'OPÉRATIONS', 'OPERATIONS')
-                            : L('الأمان والنظام', 'SÉCURITÉ', 'SECURITY')}
-                      </p>
+                      {!sidebarCollapsed && (
+                        <p className="px-2.5 text-[10px] font-black tracking-widest text-white/40 uppercase">
+                          {grp === 'COMMAND'
+                            ? L('القيادة', 'COMMANDEMENT', 'COMMAND')
+                            : grp === 'OPERATIONS'
+                              ? L('العمليات', 'OPÉRATIONS', 'OPERATIONS')
+                              : L('الأمان والنظام', 'SÉCURITÉ', 'SECURITY')}
+                        </p>
+                      )}
                       <div className="space-y-1">
                         {navItems
                           .filter((item) => item.group === grp)
@@ -1726,7 +2082,10 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                                 key={item.id}
                                 type="button"
                                 onClick={() => setTab(item.id)}
-                                className={`relative w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-2xl text-xs font-bold transition-colors ${
+                                title={sidebarCollapsed ? item.label : undefined}
+                                className={`relative w-full flex items-center ${
+                                  sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'justify-between gap-2.5 px-3 py-2.5'
+                                } rounded-2xl text-xs font-bold transition-colors ${
                                   active
                                     ? 'text-amber-50'
                                     : 'text-white/65 hover:text-white hover:bg-white/[0.05]'
@@ -1741,24 +2100,35 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                                 )}
                                 <span className="relative z-10 flex items-center gap-2.5 min-w-0">
                                   <Icon className={`w-4 h-4 shrink-0 transition-transform ${active ? 'text-amber-300 scale-110' : ''}`} />
-                                  <span className="truncate">{item.label}</span>
+                                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                                 </span>
-                                <span className="relative z-10 flex items-center gap-1.5 shrink-0">
-                                  {item.dot && (
-                                    <span
-                                      className={`w-2 h-2 rounded-full ${
-                                        item.dot === 'rose'
-                                          ? 'bg-rose-400 animate-pulse'
-                                          : 'bg-emerald-400 animate-pulse'
-                                      }`}
-                                    />
-                                  )}
-                                  {item.badge && (
-                                    <span className="px-1.5 py-0.5 rounded-md bg-white/10 text-[10px] font-mono text-white/80">
-                                      {item.badge}
-                                    </span>
-                                  )}
-                                </span>
+                                {!sidebarCollapsed && (
+                                  <span className="relative z-10 flex items-center gap-1.5 shrink-0">
+                                    {item.dot && (
+                                      <span
+                                        className={`w-2 h-2 rounded-full ${
+                                          item.dot === 'rose'
+                                            ? 'bg-rose-400 animate-pulse'
+                                            : 'bg-emerald-400 animate-pulse'
+                                        }`}
+                                      />
+                                    )}
+                                    {item.badge && (
+                                      <span className="px-1.5 py-0.5 rounded-md bg-white/10 text-[10px] font-mono text-white/80">
+                                        {item.badge}
+                                      </span>
+                                    )}
+                                  </span>
+                                )}
+                                {sidebarCollapsed && item.dot && (
+                                  <span
+                                    className={`absolute top-1.5 end-1.5 z-10 w-1.5 h-1.5 rounded-full ${
+                                      item.dot === 'rose'
+                                        ? 'bg-rose-400 animate-pulse'
+                                        : 'bg-emerald-400 animate-pulse'
+                                    }`}
+                                  />
+                                )}
                               </button>
                             );
                           })}
@@ -1768,32 +2138,42 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                 </div>
 
                 {/* Sidebar Bottom Mini Identity, Version & Posture Progress Card */}
-                <div className="mishkah-admin-card rounded-2xl p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between text-[10px] text-white/55">
-                    <span>{L('الإصدار الحالي', 'Version', 'Build')}</span>
-                    <span className="font-mono font-bold text-amber-200">v{APP_VERSION}</span>
+                {sidebarCollapsed ? (
+                  <div
+                    className="mishkah-admin-card rounded-2xl p-2 flex flex-col items-center gap-1 text-center"
+                    title={`${L('الأمان', 'Sécurité', 'Posture')}: ${securityPostureScore}% • v${APP_VERSION}`}
+                  >
+                    <span className="text-[11px] font-black text-emerald-300">{securityPostureScore}%</span>
+                    <span className="text-[9px] font-mono text-amber-200">v{APP_VERSION}</span>
                   </div>
-                  <div className="flex items-center justify-between text-[10px] text-white/55">
-                    <span>{L('صلاحية التعديل', 'Config', 'Config Access')}</span>
-                    <span className={access.permissions.canManageConfig ? 'text-emerald-300 font-bold' : 'text-white/60'}>
-                      {access.permissions.canManageConfig ? 'RW' : access.permissions.canSendBroadcasts ? 'BC' : 'RO'}
-                    </span>
-                  </div>
-                  <div className="space-y-1 pt-1.5 border-t border-white/10">
-                    <div className="flex items-center justify-between text-[10px]">
-                      <span className="text-white/55">{L('الأمان', 'Sécurité', 'Posture')}</span>
-                      <span className="font-black text-emerald-300">{securityPostureScore}%</span>
+                ) : (
+                  <div className="mishkah-admin-card rounded-2xl p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between text-[10px] text-white/55">
+                      <span>{L('الإصدار الحالي', 'Version', 'Build')}</span>
+                      <span className="font-mono font-bold text-amber-200">v{APP_VERSION}</span>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden mishkah-scan-line">
-                      <m.div
-                        initial={{ scaleX: 0 }}
-                        animate={{ scaleX: securityPostureScore / 100 }}
-                        transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-                        className="h-full w-full origin-left rounded-full bg-gradient-to-r from-amber-400 to-emerald-400"
-                      />
+                    <div className="flex items-center justify-between text-[10px] text-white/55">
+                      <span>{L('صلاحية التعديل', 'Config', 'Config Access')}</span>
+                      <span className={access.permissions.canManageConfig ? 'text-emerald-300 font-bold' : 'text-white/60'}>
+                        {access.permissions.canManageConfig ? 'RW' : access.permissions.canSendBroadcasts ? 'BC' : 'RO'}
+                      </span>
+                    </div>
+                    <div className="space-y-1 pt-1.5 border-t border-white/10">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="text-white/55">{L('الأمان', 'Sécurité', 'Posture')}</span>
+                        <span className="font-black text-emerald-300">{securityPostureScore}%</span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden mishkah-scan-line">
+                        <m.div
+                          initial={{ scaleX: 0 }}
+                          animate={{ scaleX: securityPostureScore / 100 }}
+                          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+                          className="h-full w-full ltr:origin-left rtl:origin-right rounded-full bg-gradient-to-r from-amber-400 to-emerald-400"
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
               </aside>
 
               {/* Tablet Horizontal Navigation Pills with Morphing Indicator */}
@@ -1833,6 +2213,53 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
 
               {/* Scrollable Content Stage */}
               <main className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-5">
+                {/* Sticky Unsaved Config Changes Banner */}
+                <AnimatePresence>
+                  {hasUnsavedChanges && (
+                    <m.div
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      className="sticky top-0 z-20 rounded-2xl p-3 bg-amber-500/20 border border-amber-400/50 backdrop-blur-xl flex flex-wrap items-center justify-between gap-2.5 shadow-lg"
+                    >
+                      <div className="flex items-center gap-2 text-xs font-bold text-amber-100 min-w-0">
+                        <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+                        <span className="truncate">
+                          {L(
+                            'لديك تعديلات غير محفوظة على إعدادات النظام السحابية',
+                            'Modifications non publiées en attente',
+                            'You have unsaved cloud configuration changes'
+                          )}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={handleDiscardConfigChanges}
+                          disabled={configSaving}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-white disabled:opacity-50 transition"
+                        >
+                          <Undo2 className="w-3.5 h-3.5" />
+                          {L('تراجع', 'Annuler', 'Discard')}
+                        </button>
+                        {(access.permissions.canManageConfig || access.permissions.canSendBroadcasts) && (
+                          <button
+                            type="button"
+                            onClick={() => void handleSaveConfig()}
+                            disabled={configSaving}
+                            className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 text-[11px] font-black hover:brightness-110 disabled:opacity-50 transition"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {configSaving
+                              ? L('جاري الحفظ...', 'Sauvegarde...', 'Saving...')
+                              : L('حفظ ونشر الآن', 'Publier', 'Save Changes')}
+                          </button>
+                        )}
+                      </div>
+                    </m.div>
+                  )}
+                </AnimatePresence>
+
                 {/* Firebase Auth Session & Firestore Permission Doctor Banner */}
                 {(access.needsReauth || collectionErrors.some((e) => e.permissionDenied)) && (
                   <div className="rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-rose-500/20 via-amber-500/15 to-rose-500/10 border border-rose-400/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1915,6 +2342,68 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                       exit={{ opacity: 0, y: -8 }}
                       className="space-y-5"
                     >
+                      {/* Live Operations Status Strip */}
+                      <m.div
+                        variants={bentoItem}
+                        className="mishkah-admin-card rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                      >
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                          <span className="inline-flex items-center gap-1.5 font-bold text-white/75">
+                            <Clock className="w-3.5 h-3.5 text-sky-300" />
+                            <span>{L('آخر مزامنة:', 'Synchro :', 'Last sync:')}</span>
+                            <span className="font-mono text-white">
+                              {lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString() : '—'}
+                            </span>
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-bold border ${
+                              collectionErrors.some((e) => e.permissionDenied)
+                                ? 'bg-rose-500/15 border-rose-400/35 text-rose-200'
+                                : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                            }`}
+                          >
+                            {collectionErrors.some((e) => e.permissionDenied)
+                              ? L('Firestore: تنبيه صلاحيات', 'Firestore : Alerte', 'Firestore: Denied')
+                              : L('Firestore: متصل', 'Firestore : OK', 'Firestore: Healthy')}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-bold border ${
+                              chainVerifyResult?.valid
+                                ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                                : 'bg-amber-500/15 border-amber-400/35 text-amber-200'
+                            }`}
+                          >
+                            {chainVerifyResult?.valid
+                              ? L('SHA-256: سليم', 'SHA-256 : Valide', 'Audit Chain: OK')
+                              : L('SHA-256: قيد الفحص', 'SHA-256 : Check', 'Audit Chain: Check')}
+                          </span>
+                          {globalConfig.maintenanceMode && (
+                            <span className="px-2 py-0.5 rounded-full font-black bg-rose-500/20 border border-rose-400/45 text-rose-200 animate-pulse">
+                              {L('الصيانة مفعّلة', 'MAINTENANCE ON', 'MAINTENANCE ON')}
+                            </span>
+                          )}
+                          {globalConfig.broadcastEnabled && (
+                            <span className="px-2 py-0.5 rounded-full font-black bg-emerald-500/20 border border-emerald-400/45 text-emerald-200">
+                              {L('بث نشط', 'ANNONCE ACTIVE', 'BROADCAST LIVE')}
+                            </span>
+                          )}
+                          {hasUnsavedChanges && (
+                            <span className="px-2 py-0.5 rounded-full font-black bg-amber-500/20 border border-amber-400/45 text-amber-200">
+                              {L('تغييرات معلّقة', 'Non publié', 'Pending Edits')}
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void loadAllDashboardData()}
+                          disabled={loadingData}
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-200 hover:underline disabled:opacity-50"
+                        >
+                          <RefreshCw className={`w-3 h-3 ${loadingData ? 'animate-spin' : ''}`} />
+                          {L('تحديث (R)', 'Actualiser (R)', 'Refresh (R)')}
+                        </button>
+                      </m.div>
+
                       {/* Top Mission-Control Hero Bento: Radar Shield + 4 Spotlight KPI Cards */}
                       <m.div variants={bentoItem} className="grid grid-cols-1 xl:grid-cols-12 gap-4">
                         {/* Zero-Trust Concentric Radar Shield Card */}
@@ -2223,6 +2712,114 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                           )}
                         </div>
                       </div>
+
+                      {/* Quick Emergency Playbooks (for Config Admins) */}
+                      {access.permissions.canManageConfig && (
+                        <m.div variants={bentoItem} className="mishkah-admin-card rounded-3xl p-4 sm:p-5 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="text-sm font-black text-white flex items-center gap-2">
+                              <ShieldAlert className="w-4 h-4 text-rose-300" />
+                              {L('أدلة الطوارئ والتدخل السريع', 'Playbooks d’urgence', 'Quick Emergency Playbooks')}
+                            </h3>
+                            <span className="text-[10px] font-mono text-white/50">
+                              {L('تنفيذ فوري وموثق بسجل SHA-256', 'Action immédiate journalisée', 'Instant logged execution')}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                            <button
+                              type="button"
+                              disabled={configSaving}
+                              onClick={() =>
+                                void handleQuickToggleConfig(
+                                  (c) => ({
+                                    ...c,
+                                    maintenanceMode: true,
+                                    maintenanceModeType: 'full_lock',
+                                  }),
+                                  L('تم تفعيل قفل الصيانة الطارئ ✓', 'Maintenance d’urgence activée ✓', 'Emergency maintenance lock enabled ✓')
+                                )
+                              }
+                              className="mishkah-shine-on-hover text-start p-3 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 space-y-1 transition disabled:opacity-50"
+                            >
+                              <div className="flex items-center justify-between">
+                                <Lock className="w-4 h-4 text-rose-300" />
+                                <span className="text-[9px] font-mono font-black text-rose-200">LOCK</span>
+                              </div>
+                              <p className="text-xs font-black text-rose-100">
+                                {L('قفل الصيانة الطارئ', 'Verrou Maintenance', 'Emergency Lock')}
+                              </p>
+                              <p className="text-[10px] text-white/60">
+                                {L('إيقاف مؤقت كامل للزوار', 'Blocage complet immédiat', 'Full lock for non-admins')}
+                              </p>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={configSaving}
+                              onClick={() =>
+                                void handleQuickToggleConfig(
+                                  (c) => ({
+                                    ...c,
+                                    maintenanceMode: false,
+                                    broadcastEnabled: false,
+                                  }),
+                                  L('تمت استعادة الحالة الطبيعية بنجاح ✓', 'Statut normal rétabli ✓', 'All-clear restore completed ✓')
+                                )
+                              }
+                              className="mishkah-shine-on-hover text-start p-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 space-y-1 transition disabled:opacity-50"
+                            >
+                              <div className="flex items-center justify-between">
+                                <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+                                <span className="text-[9px] font-mono font-black text-emerald-200">CLEAR</span>
+                              </div>
+                              <p className="text-xs font-black text-emerald-100">
+                                {L('استعادة الحالة الطبيعية', 'Tout rétablir', 'All-Clear Restore')}
+                              </p>
+                              <p className="text-[10px] text-white/60">
+                                {L('إيقاف الصيانة وإغلاق البث', 'Désactive maint. & annonce', 'Disable maint & broadcast')}
+                              </p>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleSaveSnapshot(
+                                  `Quick Snapshot ${new Date().toLocaleString()}`
+                                )
+                              }
+                              className="mishkah-shine-on-hover text-start p-3 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 space-y-1 transition"
+                            >
+                              <div className="flex items-center justify-between">
+                                <Database className="w-4 h-4 text-amber-300" />
+                                <span className="text-[9px] font-mono font-black text-amber-200">SNAP</span>
+                              </div>
+                              <p className="text-xs font-black text-amber-100">
+                                {L('لقطة احتياطية فورية', 'Snapshot instantané', 'Instant Snapshot')}
+                              </p>
+                              <p className="text-[10px] text-white/60">
+                                {L('حفظ نسخة استعادة للإعدادات', 'Sauvegarde config cloud', 'Save cloud config backup')}
+                              </p>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setTab('releases')}
+                              className="mishkah-shine-on-hover text-start p-3 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 space-y-1 transition"
+                            >
+                              <div className="flex items-center justify-between">
+                                <Rocket className="w-4 h-4 text-sky-300" />
+                                <span className="text-[9px] font-mono font-black text-sky-200">v{APP_VERSION}</span>
+                              </div>
+                              <p className="text-xs font-black text-sky-100">
+                                {L('مركز الإصدارات وOTA', 'Centre Releases', 'Open Release Center')}
+                              </p>
+                              <p className="text-[10px] text-white/60">
+                                {L('فحص القنوات وبوابة الإصدار', 'Canaux OTA & version gate', 'OTA channels & gate')}
+                              </p>
+                            </button>
+                          </div>
+                        </m.div>
+                      )}
                     </m.div>
                   )}
 
@@ -2277,32 +2874,152 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                             </div>
                           </div>
 
-                          {/* Filter Pills */}
-                          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-                            {(
-                              [
-                                ['all', L('الكل', 'Tous', 'All')],
-                                ['24h', L('نشط 24س', 'Actif 24h', '24h Active')],
-                                ['7d', L('نشط 7أ', 'Actif 7j', '7d Active')],
-                                ['android', 'Android'],
-                                ['ios', 'iOS'],
-                                ['web', 'Web'],
-                              ] as const
-                            ).map(([id, label]) => (
-                              <button
-                                key={id}
-                                type="button"
-                                onClick={() => setUserFilter(id)}
-                                className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition ${
-                                  userFilter === id
-                                    ? 'bg-amber-400/20 border-amber-300/50 text-amber-100'
-                                    : 'bg-white/5 border-white/10 text-white/60 hover:text-white'
-                                }`}
-                              >
-                                {label}
-                              </button>
-                            ))}
+                          {/* User Cohort Summary Strip */}
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => setUserFilter('all')}
+                              className={`text-start mishkah-admin-card rounded-2xl p-3 border transition ${
+                                userFilter === 'all' ? 'border-amber-400/50' : ''
+                              }`}
+                            >
+                              <p className="text-[10px] font-bold text-white/55">{L('إجمالي الحسابات', 'Total', 'Total Users')}</p>
+                              <p className="text-xl font-black text-white mt-0.5 tabular-nums">{users.length}</p>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setUserFilter('24h')}
+                              className={`text-start mishkah-admin-card rounded-2xl p-3 border transition ${
+                                userFilter === '24h' ? 'border-emerald-400/50' : ''
+                              }`}
+                            >
+                              <p className="text-[10px] font-bold text-white/55">{L('نشط 24 ساعة', 'Actif 24h', 'Active 24h')}</p>
+                              <p className="text-xl font-black text-emerald-300 mt-0.5 tabular-nums">{analytics.active24h}</p>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setUserFilter('power')}
+                              className={`text-start mishkah-admin-card rounded-2xl p-3 border transition ${
+                                userFilter === 'power' ? 'border-amber-400/50' : ''
+                              }`}
+                            >
+                              <p className="text-[10px] font-bold text-white/55">{L('مستخدمون متميزون', 'Power Users', 'Power Users')}</p>
+                              <p className="text-xl font-black text-amber-300 mt-0.5 tabular-nums">{userCohortStats.powerCount}</p>
+                            </button>
+                            <div className="mishkah-admin-card rounded-2xl p-3">
+                              <p className="text-[10px] font-bold text-white/55">{L('نسبة النسخ المشفر', 'Backup AES', 'Vault Backup')}</p>
+                              <p className="text-xl font-black text-sky-300 mt-0.5 tabular-nums">{userCohortStats.vaultPct}%</p>
+                            </div>
                           </div>
+
+                          {/* Filter Pills + Bulk Mode Toggle */}
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                              {(
+                                [
+                                  ['all', L('الكل', 'Tous', 'All')],
+                                  ['24h', L('نشط 24س', 'Actif 24h', '24h Active')],
+                                  ['7d', L('نشط 7أ', 'Actif 7j', '7d Active')],
+                                  ['power', L('متميزون', 'Actifs+', 'Power')],
+                                  ['dormant', L('خاملون', 'Inactifs', 'Dormant')],
+                                  ['android', 'Android'],
+                                  ['ios', 'iOS'],
+                                  ['web', 'Web'],
+                                ] as const
+                              ).map(([id, label]) => (
+                                <button
+                                  key={id}
+                                  type="button"
+                                  onClick={() => setUserFilter(id)}
+                                  className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap border transition ${
+                                    userFilter === id
+                                      ? 'bg-amber-400/20 border-amber-300/50 text-amber-100'
+                                      : 'bg-white/5 border-white/10 text-white/60 hover:text-white'
+                                  }`}
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBulkMode((v) => !v);
+                                if (bulkMode) setSelectedUserUids([]);
+                              }}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border transition shrink-0 ${
+                                bulkMode
+                                  ? 'bg-sky-500/20 border-sky-400/45 text-sky-100'
+                                  : 'bg-white/5 border-white/10 text-white/70 hover:text-white'
+                              }`}
+                            >
+                              <CheckSquare className="w-3.5 h-3.5" />
+                              {bulkMode ? L('إنهاء التحديد', 'Terminer', 'Exit Bulk') : L('تحديد متعدد', 'Sélection', 'Bulk Select')}
+                            </button>
+                          </div>
+
+                          {/* Bulk Selection Action Bar */}
+                          {(bulkMode || selectedUserUids.length > 0) && (
+                            <div className="rounded-2xl p-3 bg-sky-500/12 border border-sky-400/35 flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-black text-sky-100">
+                                  {L(`تم تحديد ${selectedUsersList.length} حساب`, `${selectedUsersList.length} sélectionnés`, `${selectedUsersList.length} selected`)}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedUserUids(filteredUsers.map((u) => u.uid))}
+                                  className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white"
+                                >
+                                  {L('تحديد الكل', 'Tout cocher', 'Select All Filtered')}
+                                </button>
+                                {selectedUserUids.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedUserUids([])}
+                                    className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white/80"
+                                  >
+                                    {L('مسح التحديد', 'Effacer', 'Clear')}
+                                  </button>
+                                )}
+                              </div>
+                              {selectedUsersList.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleExportSelectedUsersCsv(selectedUsersList)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-[11px] font-bold text-emerald-100"
+                                  >
+                                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                                    CSV
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const emails = Array.from(
+                                        new Set(selectedUsersList.map((u) => (u.email || '').trim()).filter(Boolean))
+                                      ).join(', ');
+                                      void handleCopyText(emails, 'bulk-emails');
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-white"
+                                  >
+                                    {copiedId === 'bulk-emails' ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+                                    {L('نسخ الإيميلات', 'Copier e-mails', 'Copy Emails')}
+                                  </button>
+                                  {access.permissions.canManageConfig && (
+                                    <button
+                                      type="button"
+                                      disabled={configSaving}
+                                      onClick={() => void handleBulkWhitelistSelected(selectedUsersList)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-[11px] font-bold text-amber-100 disabled:opacity-50"
+                                    >
+                                      <UserCheck className="w-3.5 h-3.5" />
+                                      {L('إضافة لقائمة VIP', 'VIP Whitelist', 'Batch VIP Whitelist')}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
 
                           {filteredUsers.length === 0 ? (
                             <div className="rounded-2xl p-6 bg-white/[0.03] border border-white/10 text-center text-xs text-white/60">
@@ -2310,50 +3027,78 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                             </div>
                           ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                              {filteredUsers.map((u) => (
-                                <button
-                                  key={u.uid}
-                                  type="button"
-                                  onClick={() => setSelectedUser(u)}
-                                  className="text-start rounded-2xl p-3.5 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-amber-300/35 flex items-center justify-between gap-3 transition touch-manipulation"
-                                >
-                                  <div className="flex items-center gap-3 min-w-0">
-                                    {u.photoURL ? (
-                                      <img
-                                        src={u.photoURL}
-                                        alt={u.displayName}
-                                        referrerPolicy="no-referrer"
-                                        className="w-10 h-10 rounded-full object-cover border border-white/25 shrink-0"
-                                      />
-                                    ) : (
-                                      <div className="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-200 font-black text-xs flex items-center justify-center shrink-0">
-                                        {(u.displayName || 'M').slice(0, 1).toUpperCase()}
+                              {filteredUsers.map((u) => {
+                                const tier = classifyUserEngagement(u);
+                                const isSelected = selectedUserUids.includes(u.uid);
+                                return (
+                                  <button
+                                    key={u.uid}
+                                    type="button"
+                                    onClick={() => (bulkMode ? toggleUserSelection(u.uid) : setSelectedUser(u))}
+                                    className={`text-start rounded-2xl p-3.5 border flex items-center justify-between gap-3 transition touch-manipulation ${
+                                      isSelected
+                                        ? 'bg-sky-500/15 border-sky-400/50'
+                                        : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/10 hover:border-amber-300/35'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-3 min-w-0">
+                                      {bulkMode && (
+                                        <span className="shrink-0 text-sky-300">
+                                          {isSelected ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 opacity-50" />}
+                                        </span>
+                                      )}
+                                      {u.photoURL ? (
+                                        <img
+                                          src={u.photoURL}
+                                          alt={u.displayName}
+                                          referrerPolicy="no-referrer"
+                                          className="w-10 h-10 rounded-full object-cover border border-white/25 shrink-0"
+                                        />
+                                      ) : (
+                                        <div className="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-200 font-black text-xs flex items-center justify-center shrink-0">
+                                          {(u.displayName || 'M').slice(0, 1).toUpperCase()}
+                                        </div>
+                                      )}
+                                      <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <p className="text-xs font-bold text-white truncate">{u.displayName}</p>
+                                          {u.encryptedVault?.payloadJson && (
+                                            <Lock className="w-3 h-3 text-emerald-300 shrink-0" />
+                                          )}
+                                          <span
+                                            className={`px-1.5 py-0.2 rounded text-[9px] font-black uppercase border ${
+                                              tier === 'power'
+                                                ? 'bg-amber-400/15 border-amber-300/35 text-amber-200'
+                                                : tier === 'active'
+                                                  ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-200'
+                                                  : 'bg-white/5 border-white/10 text-white/45'
+                                            }`}
+                                          >
+                                            {tier === 'power'
+                                              ? L('متميز', 'Power', 'Power')
+                                              : tier === 'active'
+                                                ? L('نشط', 'Actif', 'Active')
+                                                : L('خامل', 'Inactif', 'Dormant')}
+                                          </span>
+                                        </div>
+                                        <p className="text-[11px] text-white/60 truncate">{u.email || u.uid}</p>
+                                        <p className="text-[10px] text-white/45 truncate">
+                                          {u.lastDeviceLabel || u.provider} •{' '}
+                                          {u.updatedAt ? new Date(u.updatedAt).toLocaleDateString() : ''}
+                                        </p>
                                       </div>
-                                    )}
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5">
-                                        <p className="text-xs font-bold text-white truncate">{u.displayName}</p>
-                                        {u.encryptedVault?.payloadJson && (
-                                          <Lock className="w-3 h-3 text-emerald-300 shrink-0" />
-                                        )}
-                                      </div>
-                                      <p className="text-[11px] text-white/60 truncate">{u.email || u.uid}</p>
-                                      <p className="text-[10px] text-white/45 truncate">
-                                        {u.lastDeviceLabel || u.provider} •{' '}
-                                        {u.updatedAt ? new Date(u.updatedAt).toLocaleDateString() : ''}
+                                    </div>
+                                    <div className="text-end shrink-0">
+                                      <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/15 text-amber-200 border border-amber-300/30">
+                                        {L('ختمة', 'Cycle', 'Cycle')} {u.spiritualStats?.khatmahCycle ?? 1}
+                                      </span>
+                                      <p className="text-[10px] text-white/55 mt-1">
+                                        {u.spiritualStats?.totalTasbih ?? 0} {L('تسبيحة', 'tasbih', 'tasbih')}
                                       </p>
                                     </div>
-                                  </div>
-                                  <div className="text-end shrink-0">
-                                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/15 text-amber-200 border border-amber-300/30">
-                                      {L('ختمة', 'Cycle', 'Cycle')} {u.spiritualStats?.khatmahCycle ?? 1}
-                                    </span>
-                                    <p className="text-[10px] text-white/55 mt-1">
-                                      {u.spiritualStats?.totalTasbih ?? 0} {L('تسبيحة', 'tasbih', 'tasbih')}
-                                    </p>
-                                  </div>
-                                </button>
-                              ))}
+                                  </button>
+                                );
+                              })}
                             </div>
                           )}
                         </>
@@ -2559,6 +3304,27 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                         onJumpToTab={(targetTab) => setTab(targetTab)}
                       />
                     </m.div>
+                  )}
+
+                  {/* ==================== TAB 1C: RELEASE & OTA COMMAND CENTER ==================== */}
+                  {tab === 'releases' && (
+                    <AdminReleaseCenterStudio
+                      L={L}
+                      globalConfig={globalConfig}
+                      setGlobalConfig={setGlobalConfig}
+                      manifestSnap={manifestSnap}
+                      chainValid={chainVerifyResult ? chainVerifyResult.valid : null}
+                      hasFirebaseSession={Boolean(access.hasFirebaseSession)}
+                      hasUnsavedChanges={hasUnsavedChanges}
+                      canManageConfig={access.permissions.canManageConfig}
+                      canSendBroadcasts={access.permissions.canSendBroadcasts}
+                      configSaving={configSaving}
+                      refreshing={refreshingManifest}
+                      onRefreshManifest={handleRefreshManifestOnly}
+                      onSaveFullConfig={handleSaveConfig}
+                      onQuickApplyConfig={handleQuickToggleConfig}
+                      onJumpToConfigStudio={() => setTab('config')}
+                    />
                   )}
 
                   {/* ==================== TAB 3: REMOTE CONFIG & BROADCASTS ==================== */}
@@ -3286,27 +4052,58 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                           </div>
                         </div>
 
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                          <input
-                            type="search"
-                            value={auditSearch}
-                            onChange={(e) => setAuditSearch(e.target.value)}
-                            placeholder={L('تصفية السجل بالحدث أو البريد...', 'Filtrer les logs...', 'Filter logs by action, actor, target...')}
-                            className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950/80 border border-white/15 text-xs text-white placeholder:text-white/40"
-                          />
-                          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-                            {(['all', 'info', 'warning', 'critical'] as const).map((sev) => (
+                        <div className="flex flex-col gap-2">
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <input
+                              type="search"
+                              value={auditSearch}
+                              onChange={(e) => setAuditSearch(e.target.value)}
+                              placeholder={L('تصفية السجل بالحدث أو البريد...', 'Filtrer les logs...', 'Filter logs by action, actor, target...')}
+                              className="flex-1 px-3 py-1.5 rounded-xl bg-slate-950/80 border border-white/15 text-xs text-white placeholder:text-white/40"
+                            />
+                            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                              {(['all', 'info', 'warning', 'critical'] as const).map((sev) => (
+                                <button
+                                  key={sev}
+                                  type="button"
+                                  onClick={() => setAuditSeverityFilter(sev)}
+                                  className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border flex items-center gap-1 shrink-0 ${
+                                    auditSeverityFilter === sev
+                                      ? 'bg-amber-400/20 border-amber-300/50 text-amber-100'
+                                      : 'bg-white/5 border-white/10 text-white/60'
+                                  }`}
+                                >
+                                  <span>{sev}</span>
+                                  <span className="font-mono opacity-80">{auditSeverityCounts[sev]}</span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Time Range Filter Pills */}
+                          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                            <span className="text-[10px] font-bold text-white/45 shrink-0">
+                              {L('المدة:', 'Période :', 'Range:')}
+                            </span>
+                            {(
+                              [
+                                ['all', L('الكل', 'Tout', 'All')],
+                                ['24h', L('آخر 24س', '24h', '24h')],
+                                ['7d', L('آخر 7 أيام', '7j', '7d')],
+                                ['30d', L('آخر 30 يوماً', '30j', '30d')],
+                              ] as const
+                            ).map(([id, label]) => (
                               <button
-                                key={sev}
+                                key={id}
                                 type="button"
-                                onClick={() => setAuditSeverityFilter(sev)}
-                                className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border ${
-                                  auditSeverityFilter === sev
-                                    ? 'bg-amber-400/20 border-amber-300/50 text-amber-100'
-                                    : 'bg-white/5 border-white/10 text-white/60'
+                                onClick={() => setAuditTimeRange(id)}
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border shrink-0 transition ${
+                                  auditTimeRange === id
+                                    ? 'bg-sky-500/20 border-sky-400/45 text-sky-100'
+                                    : 'bg-white/5 border-white/10 text-white/55 hover:text-white'
                                 }`}
                               >
-                                {sev}
+                                {label}
                               </button>
                             ))}
                           </div>
@@ -3317,36 +4114,97 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                             {L('لا تملك صلاحية قراءة سجل التدقيق.', 'Permission requise pour lire l’audit.', 'Permission required to view audit logs.')}
                           </p>
                         ) : (
-                          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                            {filteredAuditLogs.map((log) => (
-                              <div
-                                key={log.id}
-                                className="rounded-xl p-3 bg-slate-950/70 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                              >
-                                <div className="space-y-0.5 min-w-0">
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <span
-                                      className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase ${
-                                        log.severity === 'critical'
-                                          ? 'bg-rose-500/25 text-rose-200'
-                                          : log.severity === 'warning'
-                                            ? 'bg-amber-500/25 text-amber-200'
-                                            : 'bg-sky-500/20 text-sky-200'
-                                      }`}
-                                    >
-                                      {log.action}
-                                    </span>
-                                    <span className="text-white/85 font-semibold truncate">{log.target}</span>
-                                    <span className="text-[10px] text-white/45 truncate">• {log.actorEmail}</span>
-                                  </div>
-                                  <p className="text-[11px] text-white/65 break-words">{log.detail}</p>
+                          <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                            {filteredAuditLogs.map((log) => {
+                              const expanded = expandedAuditId === log.id;
+                              return (
+                                <div
+                                  key={log.id}
+                                  className="rounded-xl bg-slate-950/70 border border-white/10 overflow-hidden transition"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => setExpandedAuditId(expanded ? null : log.id)}
+                                    className="w-full text-start p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-white/[0.04] transition"
+                                  >
+                                    <div className="space-y-0.5 min-w-0">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span
+                                          className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase ${
+                                            log.severity === 'critical'
+                                              ? 'bg-rose-500/25 text-rose-200'
+                                              : log.severity === 'warning'
+                                                ? 'bg-amber-500/25 text-amber-200'
+                                                : 'bg-sky-500/20 text-sky-200'
+                                          }`}
+                                        >
+                                          {log.action}
+                                        </span>
+                                        <span className="text-white/85 font-semibold truncate">{log.target}</span>
+                                        <span className="text-[10px] text-white/45 truncate">• {log.actorEmail}</span>
+                                      </div>
+                                      <p className="text-[11px] text-white/65 break-words">{log.detail}</p>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <div className="text-end font-mono text-[10px] text-white/45">
+                                        <p>{new Date(log.ts).toLocaleString()}</p>
+                                        <p className="text-emerald-300/80">#{log.entryHash.slice(0, 12)}…</p>
+                                      </div>
+                                      {expanded ? (
+                                        <ChevronUp className="w-4 h-4 text-white/50" />
+                                      ) : (
+                                        <ChevronDown className="w-4 h-4 text-white/50" />
+                                      )}
+                                    </div>
+                                  </button>
+
+                                  {expanded && (
+                                    <div className="px-3 pb-3 pt-2 border-t border-white/10 space-y-2 text-[10px] font-mono bg-black/20">
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                        <div>
+                                          <span className="text-white/45">ID: </span>
+                                          <span className="text-white/85 break-all">{log.id}</span>
+                                        </div>
+                                        <div>
+                                          <span className="text-white/45">ISO: </span>
+                                          <span className="text-white/85">{new Date(log.ts).toISOString()}</span>
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                          <span className="text-white/45">Actor UID: </span>
+                                          <span className="text-white/85 break-all">{log.actorUid}</span>
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                          <span className="text-white/45">prevHash: </span>
+                                          <span className="text-amber-200/90 break-all">{log.prevHash}</span>
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                          <span className="text-white/45">entryHash: </span>
+                                          <span className="text-emerald-300 break-all">{log.entryHash}</span>
+                                        </div>
+                                      </div>
+                                      <div className="flex justify-end">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            void handleCopyText(JSON.stringify(log, null, 2), `audit-${log.id}`)
+                                          }
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 font-sans font-bold text-[10px] text-white"
+                                        >
+                                          {copiedId === `audit-${log.id}` ? (
+                                            <Check className="w-3 h-3 text-emerald-300" />
+                                          ) : (
+                                            <Copy className="w-3 h-3" />
+                                          )}
+                                          {copiedId === `audit-${log.id}`
+                                            ? L('تم النسخ', 'Copié', 'Copied')
+                                            : L('نسخ JSON', 'Copier JSON', 'Copy JSON')}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
-                                <div className="text-end shrink-0 font-mono text-[10px] text-white/45">
-                                  <p>{new Date(log.ts).toLocaleString()}</p>
-                                  <p className="text-emerald-300/80">#{log.entryHash.slice(0, 12)}…</p>
-                                </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -3730,11 +4588,11 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
         {/* ==================== USER INSPECTOR DRAWER ==================== */}
         {selectedUser && (
           <div
-            className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm"
+            className="mishkah-admin-backdrop fixed inset-0 z-[130] flex items-end sm:items-center justify-center p-0 sm:p-4"
             onClick={() => setSelectedUser(null)}
           >
             <div
-              className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-slate-950 border border-amber-300/35 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 shadow-2xl max-h-[88dvh] overflow-y-auto"
+              className="mishkah-admin-shell mishkah-surface-adaptive w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 shadow-2xl max-h-[88dvh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-3">
