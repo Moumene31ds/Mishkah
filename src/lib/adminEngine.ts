@@ -66,6 +66,7 @@ export interface AdminAccessStatus {
   authTime?: number;
   tokenExp?: number;
   reason?: string;
+  errorCode?: string;
 }
 
 export type MaintenanceModeType = 'full_lock' | 'graceful_countdown' | 'read_only_banner';
@@ -799,39 +800,45 @@ export async function verifyAdminAccess(
     ...extra,
   });
 
-  if (!user || user.isAnonymous) {
-    return denied('Google Sign-In required.');
-  }
-
-  const session = await ensureAdminFirebaseSession(Boolean(options?.forceRefreshToken));
-  // Never trust localStorage cached user.email / user.emailVerified without a live Firebase Auth session
+  // Always inspect live Firebase Auth session first even if cached `user` prop is null/stale
+  let session = await ensureAdminFirebaseSession(Boolean(options?.forceRefreshToken));
   if (!session.ok || !session.emailVerified || !session.email) {
-    return denied(session.message || 'Active verified Firebase Google session required.', {
-      hasFirebaseSession: session.ok,
-      needsReauth: true,
-    });
+    return denied(
+      session.message ||
+        (!user || user.isAnonymous
+          ? 'Google Sign-In required.'
+          : 'Active verified Firebase Google session required.'),
+      {
+        hasFirebaseSession: session.ok,
+        needsReauth: true,
+        errorCode: session.code || (!user || user.isAnonymous ? 'NO_FIREBASE_USER' : 'SESSION_INVALID'),
+      }
+    );
   }
 
   const email = session.email;
   const isRoot = isRootAdminEmail(email);
 
-  // 1. Try cryptographic server-side RS256 verification
+  // 1. Try cryptographic server-side RS256 verification (with 1 automatic token refresh retry on 401)
   const verifyUrl = resolveAdminApiUrl('/api/admin/verify');
   let serverReachable = false;
   if (verifyUrl && session.token) {
-    try {
-      const res = await fetch(verifyUrl, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${session.token}`,
-          'Content-Type': 'application/json',
-        },
-        cache: 'no-store',
-      });
-      serverReachable = true;
-      if (res.ok) {
-        const data = (await res.json()) as {
-          authorized: boolean;
+    let attemptedRetry = false;
+    while (true) {
+      try {
+        const res = await fetch(verifyUrl, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${session.token}`,
+            'Content-Type': 'application/json',
+          },
+          cache: 'no-store',
+        });
+
+        let data: {
+          authorized?: boolean;
+          code?: string;
+          message?: string;
           admin?: {
             role: AdminRoleName;
             isRoot: boolean;
@@ -839,8 +846,22 @@ export async function verifyAdminAccess(
             exp?: number;
             permissions: AdminPermissions;
           };
-        };
-        if (data.authorized && data.admin) {
+        } = {};
+        try {
+          data = (await res.json()) as typeof data;
+        } catch {
+          data = {};
+        }
+
+        if (res.status === 404 || res.status >= 500) {
+          // Server endpoint missing (static build) or misconfigured/transient error: fall back cleanly
+          serverReachable = false;
+          break;
+        }
+
+        serverReachable = true;
+
+        if (res.ok && data.authorized && data.admin) {
           return {
             isAdmin: true,
             isRoot: data.admin.isRoot,
@@ -858,19 +879,38 @@ export async function verifyAdminAccess(
             tokenExp: data.admin.exp ?? session.expSec,
           };
         }
-      } else if (res.status === 403 || res.status === 401 || res.status === 429 || res.status >= 500) {
-        return denied(
-          res.status === 429
-            ? 'Rate limited by admin verification server.'
-            : 'Server rejected administrative authorization.',
-          {
-            hasFirebaseSession: true,
-            tokenEmail: session.tokenEmail,
+
+        if (res.status === 401 && !options?.forceRefreshToken && !attemptedRetry) {
+          attemptedRetry = true;
+          const refreshed = await ensureAdminFirebaseSession(true);
+          if (refreshed.ok && refreshed.token) {
+            session = refreshed;
+            continue;
           }
-        );
+        }
+
+        if (res.status === 401 || res.status === 403 || res.status === 429) {
+          return denied(
+            data.message ||
+              (res.status === 429
+                ? 'Rate limited by admin verification server.'
+                : 'Server rejected administrative authorization.'),
+            {
+              hasFirebaseSession: true,
+              needsReauth: res.status === 401 || data.code === 'EMAIL_UNVERIFIED',
+              errorCode: data.code || `HTTP_${res.status}`,
+              tokenEmail: session.tokenEmail,
+              signInProvider: session.signInProvider,
+              firebaseUid: session.uid,
+            }
+          );
+        }
+        break;
+      } catch {
+        // Offline or Capacitor static build without reachable remote API: fall through to live Firebase claims/Firestore check
+        serverReachable = false;
+        break;
       }
-    } catch {
-      // Offline or Capacitor static build without reachable remote API: fall through to live Firebase claims/Firestore check
     }
   }
 

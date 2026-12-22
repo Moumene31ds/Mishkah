@@ -8,7 +8,9 @@ import {
 } from '@/lib/prayerEngine';
 import type { AppLocale } from '@/data/translations';
 import {
+  getSetting,
   inferGoldenSpiritualHour,
+  setSetting,
   type FivePrayerKey,
   type HabitLearningProfile,
 } from '@/lib/offlineStore';
@@ -123,6 +125,27 @@ export type VibrationProfileId =
 export type SamsungEdgeStyle = 'eclipse' | 'prism' | 'crescent' | 'fireflies' | 'spotlight';
 export type SamsungEdgeColorMode = 'circadian' | 'gold' | 'emerald' | 'cyan';
 export type AlarmStreamMode = 'notification' | 'alarm_bypass_silent';
+export type NotificationEscalationMode = 'instant' | 'gentle_ramp' | 'fajr_persistent';
+
+export interface CustomSmartReminder {
+  id: string;
+  title: string;
+  timeHHMM: string;
+  daysOfWeek: number[];
+  soundMode: 'crystal_chime' | 'vibrate_only' | 'silent';
+  deepLinkUrl: string;
+  enabled: boolean;
+}
+
+export interface NotificationLogEntry {
+  id: string;
+  ts: number;
+  category: SmartAlertCategory;
+  title: string;
+  outcome: 'delivered' | 'prayed' | 'snoozed' | 'tested';
+  prayerKey?: FivePrayerKey;
+}
+
 export type NotificationPresetProfileId =
   | 'balanced'
   | 'ramadan'
@@ -201,6 +224,9 @@ export interface NotificationSettings {
   salawatHourlyAlert: boolean;
   fullScreenWakeModal: boolean;
   activePresetId?: NotificationPresetProfileId;
+  customReminders?: CustomSmartReminder[];
+  pauseNonObligatoryUntilMs?: number | null;
+  escalationMode?: NotificationEscalationMode;
   samsung: SamsungAdvancedSettings;
   iphone: IPhoneAdvancedSettings;
 }
@@ -270,6 +296,9 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   salawatHourlyAlert: false,
   fullScreenWakeModal: true,
   activePresetId: 'balanced',
+  customReminders: [],
+  pauseNonObligatoryUntilMs: null,
+  escalationMode: 'gentle_ramp',
   samsung: DEFAULT_SAMSUNG_SETTINGS,
   iphone: DEFAULT_IPHONE_SETTINGS,
 };
@@ -281,6 +310,9 @@ export function mergeNotificationSettings(
     return {
       ...DEFAULT_NOTIFICATION_SETTINGS,
       perPrayer: { ...DEFAULT_PER_PRAYER_RULES },
+      customReminders: [],
+      pauseNonObligatoryUntilMs: null,
+      escalationMode: 'gentle_ramp',
       samsung: { ...DEFAULT_SAMSUNG_SETTINGS },
       iphone: { ...DEFAULT_IPHONE_SETTINGS },
     };
@@ -296,6 +328,12 @@ export function mergeNotificationSettings(
     ...DEFAULT_NOTIFICATION_SETTINGS,
     ...saved,
     perPrayer: mergedPerPrayer,
+    customReminders: Array.isArray(saved.customReminders) ? saved.customReminders : [],
+    pauseNonObligatoryUntilMs:
+      typeof saved.pauseNonObligatoryUntilMs === 'number'
+        ? saved.pauseNonObligatoryUntilMs
+        : null,
+    escalationMode: saved.escalationMode || 'gentle_ramp',
     samsung: { ...DEFAULT_SAMSUNG_SETTINGS, ...(saved.samsung || {}) },
     iphone: { ...DEFAULT_IPHONE_SETTINGS, ...(saved.iphone || {}) },
   };
@@ -420,7 +458,8 @@ export type SmartAlertCategory =
   | 'qadr'
   | 'habit_wird'
   | 'salawat'
-  | 'snooze';
+  | 'snooze'
+  | 'custom';
 
 export interface ScheduledSmartAlert {
   id: number;
@@ -1316,11 +1355,69 @@ export function buildSmartAlertTimeline(params: {
         }
       });
     }
+
+    // 15. User-defined Custom Recurring Reminders (honoring weekdays & quiet hours)
+    if (Array.isArray(settings.customReminders) && settings.customReminders.length > 0 && rowIdx >= 1 && dayIdx <= 3) {
+      const dhuhrDate = new Date(row.dhuhr);
+      const dhuhrHour = getHourInTimeZone(dhuhrDate, tz);
+      const dhuhrMin = getMinuteInTimeZone(dhuhrDate, tz);
+      for (const rem of settings.customReminders) {
+        if (!rem.enabled || !rem.title.trim()) continue;
+        if (Array.isArray(rem.daysOfWeek) && rem.daysOfWeek.length > 0 && !rem.daysOfWeek.includes(weekday)) {
+          continue;
+        }
+        const match = /^(\d{1,2}):(\d{2})$/.exec(rem.timeHHMM || '');
+        if (!match) continue;
+        const targetH = Math.min(23, Math.max(0, Number.parseInt(match[1], 10)));
+        const targetM = Math.min(59, Math.max(0, Number.parseInt(match[2], 10)));
+        const fireMs =
+          row.dhuhr +
+          (targetH - dhuhrHour) * 3600_000 +
+          (targetM - dhuhrMin) * 60_000;
+        const fireDate = new Date(fireMs);
+        if (fireMs > nowMs && !isWithinQuietHours(fireDate, settings, tz)) {
+          alerts.push({
+            id: nextId(),
+            fireAt: fireDate,
+            category: 'custom',
+            title: rem.title.trim(),
+            body:
+              locale === 'fr'
+                ? 'Rappel spirituel personnalisé — Mishkah Pulse.'
+                : locale === 'en'
+                  ? 'Your custom spiritual reminder — Mishkah Pulse.'
+                  : 'تذكيرك الروحاني المخصّص — نبض مِشكاة الذكي.',
+            channelId:
+              rem.soundMode === 'silent'
+                ? SILENT_CHANNEL_ID
+                : rem.soundMode === 'vibrate_only'
+                  ? VIBRATE_CHANNEL_ID
+                  : customToneMeta.channelId,
+            soundMode:
+              rem.soundMode === 'silent'
+                ? 'silent'
+                : rem.soundMode === 'vibrate_only'
+                  ? 'vibrate_only'
+                  : 'gentle_chime',
+            deepLinkUrl: rem.deepLinkUrl || '/',
+            dateKey: row.dateKey,
+            eventKey: `${row.dateKey}-custom-${rem.id}`,
+          });
+        }
+      }
+    }
   }
+
+  // Respect temporary "Pause Non-Obligatory Alerts" window while NEVER silencing obligatory Adhans
+  const pauseUntilMs = settings.pauseNonObligatoryUntilMs;
+  const filteredAlerts =
+    typeof pauseUntilMs === 'number' && pauseUntilMs > nowMs
+      ? alerts.filter((a) => a.category === 'adhan' || a.fireAt.getTime() >= pauseUntilMs)
+      : alerts;
 
   // Priority-partitioned cap (max 60 slots): guarantee ALL 7-day obligatory Adhans + Suhoor/Iftar/Tahajjud/Qadr/Jumuah
   // before filling remaining slots chronologically with secondary reminders.
-  const sorted = alerts.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
+  const sorted = filteredAlerts.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
   const obligatory = sorted.filter((a) => a.category === 'adhan');
   const highPriority = sorted.filter(
     (a) =>
@@ -2121,6 +2218,13 @@ export async function sendTestSmartNotification(
           },
         ],
       });
+      void appendNotificationHistoryLog({
+        id: `test-${Date.now()}`,
+        ts: Date.now(),
+        category: useAdhanChannel ? 'adhan' : 'pre_adhan',
+        title,
+        outcome: 'tested',
+      });
       return {
         ok: true,
         message:
@@ -2145,6 +2249,15 @@ export async function sendTestSmartNotification(
     },
     locale
   );
+  if (fired) {
+    void appendNotificationHistoryLog({
+      id: `test-${Date.now()}`,
+      ts: Date.now(),
+      category: useAdhanChannel ? 'adhan' : 'pre_adhan',
+      title,
+      outcome: 'tested',
+    });
+  }
   return {
     ok: fired,
     message: fired
@@ -2158,6 +2271,205 @@ export async function sendTestSmartNotification(
         : locale === 'en'
           ? 'Grant browser notification permission first.'
           : 'يرجى منح إذن الإشعارات أولاً لتجربة التنبيه الخارجي.',
+  };
+}
+
+const NOTIFICATION_LOG_KEY = 'mishkah_notification_log_v1';
+
+export async function getNotificationHistoryLog(): Promise<NotificationLogEntry[]> {
+  try {
+    const items = await getSetting<NotificationLogEntry[]>(NOTIFICATION_LOG_KEY, []);
+    return Array.isArray(items) ? items : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function appendNotificationHistoryLog(entry: NotificationLogEntry): Promise<NotificationLogEntry[]> {
+  try {
+    const current = await getNotificationHistoryLog();
+    const updated = [entry, ...current].slice(0, 50);
+    await setSetting(NOTIFICATION_LOG_KEY, updated);
+    return updated;
+  } catch {
+    return [entry];
+  }
+}
+
+export async function clearNotificationHistoryLog(): Promise<void> {
+  try {
+    await setSetting(NOTIFICATION_LOG_KEY, []);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export interface NotificationReliabilityCheck {
+  id: string;
+  ok: boolean;
+  labelAr: string;
+  labelFr: string;
+  labelEn: string;
+  weight: number;
+}
+
+export function computeNotificationReliabilityScore(params: {
+  settings: NotificationSettings;
+  diagnostics: NotificationDiagnostics | null;
+  batteryUnrestricted?: boolean;
+  exactAlarmsReady?: boolean;
+  isAndroidNative?: boolean;
+}): {
+  score: number;
+  grade: 'ultra' | 'strong' | 'fair' | 'needs_action';
+  checks: NotificationReliabilityCheck[];
+} {
+  const { settings, diagnostics, batteryUnrestricted = true, exactAlarmsReady = true, isAndroidNative = false } = params;
+  const activePrayersCount = (['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as FivePrayerKey[]).filter(
+    (k) => settings.perPrayer[k]?.enabled
+  ).length;
+  const permOk = diagnostics?.permission === 'granted';
+  const checks: NotificationReliabilityCheck[] = [
+    {
+      id: 'armed',
+      ok: settings.enabled,
+      labelAr: 'تفعيل محرك نبض مِشكاة',
+      labelFr: 'Moteur Pouls activé',
+      labelEn: 'Pulse engine armed',
+      weight: 25,
+    },
+    {
+      id: 'permission',
+      ok: permOk,
+      labelAr: 'إذن الإشعارات في النظام',
+      labelFr: 'Permission système accordée',
+      labelEn: 'OS notification permission',
+      weight: 25,
+    },
+    {
+      id: 'prayers',
+      ok: activePrayersCount >= 5,
+      labelAr: `الصلوات المفعّلة (${activePrayersCount}/5)`,
+      labelFr: `Prières actives (${activePrayersCount}/5)`,
+      labelEn: `Active prayers (${activePrayersCount}/5)`,
+      weight: 20,
+    },
+    {
+      id: 'exact',
+      ok: isAndroidNative ? exactAlarmsReady : true,
+      labelAr: 'دقة المنبّه الزمني',
+      labelFr: 'Alarme exacte active',
+      labelEn: 'Exact alarm precision',
+      weight: 15,
+    },
+    {
+      id: 'battery',
+      ok: isAndroidNative ? batteryUnrestricted : true,
+      labelAr: 'استثناء قيود البطارية',
+      labelFr: 'Batterie sans restriction',
+      labelEn: 'Battery unrestricted',
+      weight: 15,
+    },
+  ];
+  const score = checks.reduce((sum, c) => sum + (c.ok ? c.weight : 0), 0);
+  const grade =
+    score >= 95 ? 'ultra' : score >= 75 ? 'strong' : score >= 50 ? 'fair' : 'needs_action';
+  return { score, grade, checks };
+}
+
+export async function simulateSmartAlertPreview(
+  category: 'adhan' | 'pre_adhan' | 'iqama' | 'rescue' | 'tahajjud',
+  settings: NotificationSettings,
+  locale: AppLocale = 'ar'
+): Promise<{ ok: boolean; message: string }> {
+  const labels: Record<typeof category, { titleAr: string; titleFr: string; titleEn: string; bodyAr: string; bodyFr: string; bodyEn: string }> = {
+    adhan: {
+      titleAr: 'محاكاة: حان الآن موعد أذان الفجر',
+      titleFr: 'Simulation : Heure du Fajr',
+      titleEn: 'Preview: Time for Fajr Adhan',
+      bodyAr: 'الصلاة خير من النوم — هكذا سيظهر تنبيه الأذان مع الاهتزاز والصوت.',
+      bodyFr: 'La prière est meilleure que le sommeil.',
+      bodyEn: 'Prayer is better than sleep — preview of your Adhan channel.',
+    },
+    pre_adhan: {
+      titleAr: 'محاكاة: اقتربت صلاة الظهر — بقي ١٠ دقائق',
+      titleFr: 'Simulation : Dhuhr dans 10 min',
+      titleEn: 'Preview: Dhuhr in 10 mins',
+      bodyAr: 'تهيأ بالوضوء والسكينة بنغمة هادئة منفصلة عن الأذان.',
+      bodyFr: 'Préparez vos ablutions en sérénité.',
+      bodyEn: 'Gentle Wudu reminder on its isolated chime channel.',
+    },
+    iqama: {
+      titleAr: 'محاكاة: اقتربت الإقامة — الدعاء لا يُرد',
+      titleFr: 'Simulation : Iqâmah proche',
+      titleEn: 'Preview: Iqama Window',
+      bodyAr: 'اغتنم الدعاء بين الأذان والإقامة وتذكّر أذكار ما بعد الصلاة.',
+      bodyFr: 'Invoquez Allah entre l’Adhan et l’Iqâmah.',
+      bodyEn: 'Make heartfelt Dua between Adhan and Iqama.',
+    },
+    rescue: {
+      titleAr: 'محاكاة: تدارك صلاة العصر — بقي ١٥ دقيقة',
+      titleFr: 'Simulation : Rappel doux Asr (15 min)',
+      titleEn: 'Preview: Gentle Asr Rescue (15m left)',
+      bodyAr: 'إن كنت قد صليت فتقبّل الله منك، وإلا فبادر قبل خروج الوقت برفق.',
+      bodyFr: 'Rappel bienveillant avant la fin de la fenêtre de prière.',
+      bodyEn: 'Catch the prayer window calmly before it closes.',
+    },
+    tahajjud: {
+      titleAr: 'محاكاة: دخل الثلث الأخير من الليل',
+      titleFr: 'Simulation : Dernier tiers de la nuit',
+      titleEn: 'Preview: Last Third of Night',
+      bodyAr: 'ساعة السحر والقيام والاستغفار — ركعتان في سكون الليل.',
+      bodyFr: 'Temps béni du Tahajjoud et des invocations.',
+      bodyEn: 'Sacred window for Tahajjud, Witr, and answered Dua.',
+    },
+  };
+
+  const meta = labels[category];
+  const title = locale === 'fr' ? meta.titleFr : locale === 'en' ? meta.titleEn : meta.titleAr;
+  const body = locale === 'fr' ? meta.bodyFr : locale === 'en' ? meta.bodyEn : meta.bodyAr;
+
+  try {
+    const pattern = resolveVibrationPatternArray(settings.vibrationPattern);
+    if (pattern.length > 0 && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // Ignore unsupported vibration API
+  }
+
+  const fired = await dispatchLiveWebNotification(
+    {
+      title,
+      body,
+      category,
+      deepLinkUrl: '/',
+      eventKey: `sim-${category}-${Date.now()}`,
+    },
+    locale
+  );
+
+  await appendNotificationHistoryLog({
+    id: `sim-${Date.now()}`,
+    ts: Date.now(),
+    category,
+    title,
+    outcome: 'tested',
+  });
+
+  return {
+    ok: true,
+    message: fired
+      ? locale === 'fr'
+        ? 'Simulation envoyée avec vibration et journalisée ✓'
+        : locale === 'en'
+          ? 'Preview alert fired with haptics & logged ✓'
+          : 'تمت محاكاة التنبيه وإرساله وتسجيله في السجل ✓'
+      : locale === 'fr'
+        ? 'Simulation enregistrée (autorisez les notifications pour la bannière OS).'
+        : locale === 'en'
+          ? 'Preview logged (grant OS notification permission to see system banner).'
+          : 'تمت محاكاة النبض وتسجيله في السجل (امنح إذن الإشعارات لعرض بانر النظام).',
   };
 }
 

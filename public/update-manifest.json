@@ -1,53 +1,53 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-22T15:57:39.183Z",
+  "generatedAt": "2026-12-22T16:31:31.011Z",
   "channels": {
     "stable": {
-      "version": "7.8.2",
-      "versionCode": 782,
+      "version": "7.9.0",
+      "versionCode": 790,
       "channel": "stable",
-      "releasedAt": "2026-12-22T15:57:39.063Z",
+      "releasedAt": "2026-12-22T16:31:30.331Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.8.1 — إصلاح ظهور المعالم الدينية وتحسين تصميم الواجهة الرئيسية",
-        "fr": "Mishkah v7.8.1 — Correctif des sanctuaires & finitions de l'accueil",
-        "en": "Mishkah v7.8.1 — Sacred Landmarks Fix & Home UI Polish"
+        "ar": "تحديث مِشكاة v7.9.0 — نبض الإشعارات الفائق، إعادة تصميم المساعد الذكي، إصلاح دخول الإدارة، وبوصلة القبلة الفلكية",
+        "fr": "Mishkah v7.9.0 — Alertes Ultra, Studio IA repensé, Fix Admin & Boussole Astrolabe",
+        "en": "Mishkah v7.9.0 — Ultra Notifications, Redesigned AI Studio, Admin Fix & Celestial Compass"
       },
       "summary": {
-        "ar": "إصلاح جذري لظهور المعالم الدينية عبر سلسلة بدائل تلقائية (محلية + CDN سحابي) ومنع حجب طبقة WebGL، مع إصلاح شامل للأخطاء التصميمية في الواجهة الرئيسية والعدسة الدائرية وبطاقات الصلاة وشريط الأدوات والتنقل السفلي.",
-        "fr": "Correction définitive de l'affichage des sanctuaires grâce à une chaîne de secours automatique (local + CDN) et au nettoyage de la couche WebGL, accompagnée de corrections visuelles complètes sur l'écran d'accueil.",
-        "en": "Fixed sacred landmarks visibility with an automatic local + CDN fallback chain and reliable WebGL canvas clearing, plus comprehensive design fixes across the home screen, central orb, prayer strip, tools menu, and bottom dock."
+        "ar": "أقوى تطوير لنظام الإشعارات (مؤشر موثوقية دائري، تذكيرات مخصّصة، محاكي وسجل تنبيهات، هدوء مؤقت لغير الفرائض)، إعادة تصميم معمارية كاملة للمساعد الذكي بمحادثات متعددة وربط مباشر بالمصحف، إصلاح شامل لبوابة الدخول إلى لوحة الإدارة، وتصميم فلكي عصري مذهل لبوصلة القبلة والواقع المعزز.",
+        "fr": "Refonte majeure des alertes (score de fiabilité, rappels personnalisés, simulateur & journal), nouvelle architecture IA multi-fils liée au Coran, correction complète de la connexion Admin et boussole Qibla astrolabe futuriste.",
+        "en": "Major upgrade to Smart Notifications (reliability gauge, custom reminders, simulator, history log & pause non-obligatory), redesigned multi-thread AI Studio with direct Mushaf jumps, complete Admin login fix, and a stunning Celestial Astrolabe Qibla Compass & AR HUD."
       },
       "changelog": [
         {
-          "type": "fix",
-          "ar": "إصلاح عدم ظهور المعالم الدينية نهائياً عبر سلسلة بدائل تلقائية (محلي متكيّف ← أفقي محلي ← CDN سحابي على mishkah-six.vercel.app) والسماح بها في سياسة الأمان CSP.",
-          "fr": "Correction de l'affichage des sanctuaires via une chaîne de secours (local adaptatif → paysage local → CDN distant) et mise à jour de la CSP.",
-          "en": "Fixed sacred landmarks visibility with an ordered fallback chain (local adaptive → local landscape → remote CDN) and updated CSP rules."
+          "type": "feature",
+          "ar": "ترقية نبض مِشكاة Ultra v2: مؤشر موثوقية دائري، عداد حي للتنبيه القادم، أزرار هدوء مؤقت لغير الفرائض، منشئ تذكيرات مخصّصة، محاكي تنبيهات تفاعلي، سجل تاريخي، وأوضاع تصعيد الصوت.",
+          "fr": "Pouls de Mishkah Ultra v2 : score de fiabilité circulaire, compte à rebours, pause rapide, rappels personnalisés, simulateur, journal et modes d'escalade.",
+          "en": "Mishkah Pulse Ultra v2: circular reliability gauge, live next-alert countdown, pause non-obligatory alerts, custom reminder builder, interactive simulator, history log, and escalation modes."
+        },
+        {
+          "type": "feature",
+          "ar": "إعادة تصميم معمارية المساعد الذكي (Mishkah AI Studio): محادثات متعددة محفوظة، تبديل التخصصات العلمية، أوضاع فرعية (محادثة / بوصلة القلب / قوالب سريعة)، ربط مباشر لآيات الإجابة بالمصحف، أسئلة متابعة ذكية، وإملاء صوتي اختياري.",
+          "fr": "Nouveau Studio IA Mishkah : fils multiples sauvegardés, cartes spécialistes, sous-modes (Dialogue / Boussole du cœur / Outils), ouverture directe des versets, suggestions de suivi et dictée vocale.",
+          "en": "Redesigned Mishkah AI Studio: persistent multi-thread conversations, specialist cards, sub-modes (Chat / Heart Compass / Quick Tools), 1-tap verse jumps to Mushaf, follow-up suggestions, and optional voice dictation."
         },
         {
           "type": "fix",
-          "ar": "منع طبقة WebGL من حجب صور المعالم خلف النوافذ المنبثقة عبر رفع z-index وتفريغ الشفافية في requestAnimationFrame، وإزالة loading=\"lazy\" من مصغّرات استوديو الخلفيات.",
-          "fr": "Suppression de l'occlusion WebGL derrière les modales via requestAnimationFrame et retrait de loading=\"lazy\" dans la galerie de fonds.",
-          "en": "Prevented WebGL canvas from occluding backdrops behind open modals via requestAnimationFrame clearing, and removed loading=\"lazy\" from studio thumbnails."
+          "ar": "إصلاح جذري لمشكلة الدخول إلى لوحة الإدارة: تحسين سياسة CORS لنطاقات Vercel وCapacitor، إعادة محاولة تلقائية لتحديث التوكن عند 401، fallback موثق لجلسة Firebase الحية، وبوابة دخول تفاعلية واضحة داخل اللوحة.",
+          "fr": "Correction définitive de la connexion Admin : support CORS Vercel/Capacitor, rafraîchissement automatique du jeton 401, repli Firebase vérifié et portail de reconnexion Google interactif.",
+          "en": "Fixed Admin dashboard login: improved Vercel & Capacitor CORS matching, automatic 401 token refresh retry, verified Firebase fallback, and an interactive Google Sign-In Gate inside the modal."
         },
         {
-          "type": "improvement",
-          "ar": "إصلاح الأخطاء التصميمية في الواجهة الرئيسية: توازن العدسة الدائرية، توحيد ارتفاع وتمييز الصلاة القادمة في الوضعين الداكن والفاتح، تحسين تباين أشرطة التقدم والبوابات السريعة، وتخفيف شفافية عدسة الوضع الفاتح.",
-          "fr": "Amélioration du design de l'accueil : proportions de la lentille, mise en avant de la prochaine prière en mode clair/sombre, lisibilité des barres et accès rapides.",
-          "en": "Polished home UI design: refined circular orb chord widths, unified next-prayer highlight in dark & light modes, pill legibility over photos, and translucent light-mode orb."
-        },
-        {
-          "type": "improvement",
-          "ar": "إضافة اختصار مباشر «المعالم والخلفيات» في أول شريط البوابات السريعة، تحسين شبكة قائمة الأدوات (2×4)، وإبعاد النقطة النشطة عن الحروف العربية في الشريط السفلي.",
-          "fr": "Ajout du raccourci Sanctuaires & Fonds, grille Outils équilibrée et meilleur alignement du point actif dans le dock.",
-          "en": "Added a 1-tap Sacred Sites shortcut pill to Quick Portals, balanced the Tools menu grid (2×4), and refined bottom dock active dot spacing."
+          "type": "feature",
+          "ar": "بوصلة القبلة الفلكية الجديدة: قرص أسطرلاب SVG فائق الدقة بـ ٧٢ تدرجاً، قوس محاذاة حي، ٣ سمات فاخرة (أوبسيديان / زمردي / سماوي)، ميزان استواء فقاعي، وشريط سمت أفقي مع مؤشرات تحديد الهدف في وضع AR.",
+          "fr": "Nouvelle boussole Qibla astrolabe SVG : 72 graduations, arc de déviation dynamique, 3 thèmes (Or / Émeraude / Azur), niveau à bulle et ruban d'azimut AR.",
+          "en": "Stunning Celestial Astrolabe Qibla Compass: 72-tick precision SVG dial, dynamic sweep arc, 3 luxury skins (Gold / Emerald / Azure), live tilt bubble, and AR azimuth tape with target brackets."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.8.2/Mishkah-v7.8.2.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.9.0/Mishkah-v7.9.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
         "sha256": "",
         "fileSizeBytes": 0,
@@ -59,43 +59,43 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.8.2",
+        "swVersion": "mishkah-v7.9.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.8.2.zip",
-        "sha256": "3a7676207cb4f570124db3cdb56059e72d7efc536bcd9d316f9958872075c6f9",
-        "fileSizeBytes": 2059315,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.9.0.zip",
+        "sha256": "186ea0c3662bca0f0a68422722da1eec5b154462676c0b3b3ee8daa15f18e05d",
+        "fileSizeBytes": 2074494,
         "minNativeVersionCode": 710
       }
     },
     "beta": {
-      "version": "7.8.2",
-      "versionCode": 782,
+      "version": "7.9.0",
+      "versionCode": 790,
       "channel": "beta",
-      "releasedAt": "2026-12-22T15:57:39.184Z",
+      "releasedAt": "2026-12-22T16:31:31.011Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v7.8.1)",
-        "fr": "Canal Bêta Mishkah (v7.8.1)",
-        "en": "Mishkah Beta Channel (v7.8.1)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.9.0)",
+        "fr": "Canal Bêta Mishkah (v7.9.0)",
+        "en": "Mishkah Beta Channel (v7.9.0)"
       },
       "summary": {
-        "ar": "أحدث إصدار تجريبي v7.8.1 — إصلاح ظهور المعالم الدينية بسلسلة بدائل تلقائية ومنع حجب WebGL، وإصلاح شامل للأخطاء التصميمية في الواجهة الرئيسية.",
-        "fr": "Dernière version Bêta v7.8.1 — correctif complet des sanctuaires (local + CDN) et améliorations visuelles de l'écran d'accueil.",
-        "en": "Latest Beta build v7.8.1 — sacred landmarks visibility fix (local + CDN fallback & WebGL clear) and full home interface design polish."
+        "ar": "أحدث إصدار تجريبي v7.9.0 — نبض الإشعارات الفائق، استوديو المساعد الذكي، إصلاح دخول الإدارة، وبوصلة القبلة الفلكية.",
+        "fr": "Dernière version Bêta v7.9.0 — Alertes Ultra, Studio IA repensé, Fix Admin & Boussole Astrolabe.",
+        "en": "Latest Beta build v7.9.0 — Ultra Notifications, redesigned AI Studio, Admin login fix & Celestial Compass."
       },
       "changelog": [
         {
-          "type": "fix",
-          "ar": "جميع إصلاحات المعالم الدينية والتصميمية للواجهة الرئيسية في الإصدار v7.8.1 (OTA 1.96 MB).",
-          "fr": "Tous les correctifs d'affichage des sanctuaires et du design d'accueil dans v7.8.1 (OTA 1,96 Mo).",
-          "en": "All sacred landmarks visibility fixes and home UI design polish in v7.8.1 (1.96 MB OTA)."
+          "type": "feature",
+          "ar": "جميع ترقيات الإصدار v7.9.0: نبض الإشعارات الفائق، استوديو الذكاء الاصطناعي، إصلاح دخول لوحة الإدارة، والبوصلة الفلكية.",
+          "fr": "Toutes les nouveautés v7.9.0 : alertes Ultra, Studio IA, correctif Admin et boussole astrolabe.",
+          "en": "All v7.9.0 upgrades: Ultra Notifications, redesigned AI Studio, Admin login fix, and Celestial Compass."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.8.2/Mishkah-v7.8.2.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.9.0/Mishkah-v7.9.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
         "sha256": "",
         "fileSizeBytes": 0,
@@ -107,13 +107,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.8.2",
+        "swVersion": "mishkah-v7.9.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.8.2.zip",
-        "sha256": "3a7676207cb4f570124db3cdb56059e72d7efc536bcd9d316f9958872075c6f9",
-        "fileSizeBytes": 2059315,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.9.0.zip",
+        "sha256": "186ea0c3662bca0f0a68422722da1eec5b154462676c0b3b3ee8daa15f18e05d",
+        "fileSizeBytes": 2074494,
         "minNativeVersionCode": 710
       }
     }

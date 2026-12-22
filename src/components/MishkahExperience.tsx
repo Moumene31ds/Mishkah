@@ -3552,11 +3552,16 @@ function MishkahWorkspace() {
       setIsAdminUser(false);
       return;
     }
+    const cachedIsRoot = isRootAdminEmail(googleUser.email);
+    if (cachedIsRoot) {
+      // Keep the Admin Crown button visible for the Root Admin; the modal still enforces full Zero-Trust verification
+      setIsAdminUser(true);
+    }
     let cancelled = false;
     void import('@/lib/adminEngine').then((mod) => {
       if (cancelled) return;
       void mod.verifyAdminAccess(googleUser).then((status) => {
-        if (!cancelled) setIsAdminUser(status.isAdmin);
+        if (!cancelled) setIsAdminUser(status.isAdmin || cachedIsRoot);
       });
     });
     return () => {
@@ -5494,6 +5499,7 @@ function MishkahWorkspace() {
           open
           onClose={handleCloseSheet}
           googleUser={googleUser}
+          onUserChanged={setGoogleUser}
           onConfigUpdated={handleAdminConfigUpdated}
           themeMode={themeMode}
           onToggleThemeMode={handleToggleThemeMode}

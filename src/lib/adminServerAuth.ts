@@ -199,13 +199,17 @@ export function resolveAllowedApiCorsOrigin(req: NextRequest): {
     const host = req.headers.get('host') || '';
     const isLocalHost = isDevServer && isExactLocalHostHeader(host);
     return {
-      allowed: fetchSite === 'same-origin' || isLocalHost,
+      allowed: fetchSite === 'same-origin' || fetchSite === 'none' || isLocalHost,
       corsOrigin: null,
       isCrossOriginMobile: false,
     };
   }
 
-  if (origin === 'https://localhost' || origin === 'capacitor://localhost') {
+  if (
+    origin === 'https://localhost' ||
+    origin === 'http://localhost' ||
+    origin === 'capacitor://localhost'
+  ) {
     return { allowed: true, corsOrigin: origin, isCrossOriginMobile: true };
   }
 
@@ -218,10 +222,18 @@ export function resolveAllowedApiCorsOrigin(req: NextRequest): {
     .map((s) => s.trim())
     .filter(Boolean);
 
+  const normalizeEnvUrl = (raw?: string | null): string | undefined => {
+    const trimmed = raw?.trim();
+    if (!trimmed) return undefined;
+    return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  };
+
   const configuredUrls = [
-    process.env.NEXT_PUBLIC_WEB_APP_URL?.trim(),
-    process.env.NEXT_PUBLIC_API_BASE_URL?.trim(),
-    ...extraAllowedOrigins,
+    normalizeEnvUrl(process.env.NEXT_PUBLIC_WEB_APP_URL),
+    normalizeEnvUrl(process.env.NEXT_PUBLIC_API_BASE_URL),
+    normalizeEnvUrl(process.env.VERCEL_URL),
+    normalizeEnvUrl(process.env.VERCEL_PROJECT_PRODUCTION_URL),
+    ...extraAllowedOrigins.map(normalizeEnvUrl),
   ].filter(Boolean) as string[];
 
   for (const rawUrl of configuredUrls) {
@@ -235,11 +247,23 @@ export function resolveAllowedApiCorsOrigin(req: NextRequest): {
   }
 
   const host = req.headers.get('host');
-  if (!host) return { allowed: false, corsOrigin: null, isCrossOriginMobile: false };
+  const forwardedHost =
+    process.env.VERCEL === '1'
+      ? req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || ''
+      : '';
+  const candidateHosts = [host, forwardedHost].filter(Boolean) as string[];
+  if (candidateHosts.length === 0) {
+    return { allowed: false, corsOrigin: null, isCrossOriginMobile: false };
+  }
   try {
     const parsed = new URL(origin);
-    const protocolOk = isDevServer ? parsed.protocol === 'http:' || parsed.protocol === 'https:' : parsed.protocol === 'https:';
-    return protocolOk && parsed.host.toLowerCase() === host.toLowerCase()
+    const protocolOk = isDevServer
+      ? parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      : parsed.protocol === 'https:';
+    const hostMatched = candidateHosts.some(
+      (h) => parsed.host.toLowerCase() === h.toLowerCase()
+    );
+    return protocolOk && hostMatched
       ? { allowed: true, corsOrigin: origin, isCrossOriginMobile: false }
       : { allowed: false, corsOrigin: null, isCrossOriginMobile: false };
   } catch {

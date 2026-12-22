@@ -84,6 +84,7 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [viewMode, setViewMode] = useState<'dial' | 'ar'>('dial');
+  const [compassSkin, setCompassSkin] = useState<'obsidian_gold' | 'haram_emerald' | 'celestial_azure'>('obsidian_gold');
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   // Start deliberately off-axis so we NEVER falsely chime "aligned" before sensors lock!
@@ -510,109 +511,405 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
             </div>
 
             {viewMode === 'dial' ? (
-              /* 2D Sacred Golden Compass Dial (Instant, Zero Camera Permission, Works Indoors & Dark Rooms) */
-              <div
-                data-keep-white="true"
-                className="relative h-[min(42dvh,300px)] min-h-[245px] sm:h-[340px] rounded-3xl overflow-hidden border border-white/20 bg-gradient-to-b from-slate-950 via-emerald-950/35 to-slate-950 flex flex-col items-center justify-center p-4"
-              >
-                {/* Top fixed Lubber Line pointer */}
-                <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center">
-                  <div
-                    className={`w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-b-[11px] ${
-                      isAligned ? 'border-b-emerald-300' : 'border-b-amber-300'
-                    }`}
-                  />
-                </div>
+              /* Ultra-Modern Celestial Astrolabe & Horology 2D Qibla Compass */
+              (() => {
+                const skin =
+                  compassSkin === 'haram_emerald'
+                    ? {
+                        bg: 'from-[#021712] via-[#04291f] to-[#020d0a]',
+                        accent: '#34d399',
+                        accentSoft: 'rgba(52,211,153,0.28)',
+                        ring: 'rgba(110,231,183,0.32)',
+                        glow: 'rgba(16,185,129,0.28)',
+                        label: '#a7f3d0',
+                      }
+                    : compassSkin === 'celestial_azure'
+                      ? {
+                          bg: 'from-[#030b1f] via-[#07193c] to-[#020814]',
+                          accent: '#38bdf8',
+                          accentSoft: 'rgba(56,189,248,0.28)',
+                          ring: 'rgba(125,211,252,0.32)',
+                          glow: 'rgba(14,165,233,0.28)',
+                          label: '#bae6fd',
+                        }
+                      : {
+                          bg: 'from-[#09090d] via-[#17120a] to-[#06070a]',
+                          accent: '#fbbf24',
+                          accentSoft: 'rgba(251,191,36,0.26)',
+                          ring: 'rgba(252,211,77,0.3)',
+                          glow: 'rgba(245,158,11,0.24)',
+                          label: '#fde68a',
+                        };
 
-                {/* Rotating Compass Rose */}
-                <div
-                  className={`relative w-52 h-52 sm:w-60 sm:h-60 rounded-full border-2 transition-transform duration-150 flex items-center justify-center ${
-                    isAligned
-                      ? 'border-emerald-300/80 bg-emerald-500/10 shadow-[0_0_50px_rgba(52,211,153,0.45)]'
-                      : 'border-white/20 bg-white/[0.04] shadow-[0_0_30px_rgba(0,0,0,0.5)]'
-                  }`}
-                  style={{ transform: `rotate(${dialRotationDeg}deg)` }}
-                >
-                  <span className="absolute top-2 left-1/2 -translate-x-1/2 text-[11px] font-extrabold text-rose-300">
-                    N
-                  </span>
-                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-white/60">
-                    E
-                  </span>
-                  <span className="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] font-bold text-white/60">
-                    S
-                  </span>
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-white/60">
-                    W
-                  </span>
+                const activeAccent = isAligned ? '#34d399' : skin.accent;
+                const activeGlow = isAligned ? 'rgba(52,211,153,0.5)' : skin.glow;
 
-                  {/* Qibla Golden Needle at exact qiblaBearing */}
+                // Shortest-arc SVG sweep path on radius 132 from top (heading) to qiblaDelta
+                const sweepR = 132;
+                const absDelta = Math.min(180, Math.abs(qiblaDelta));
+                const endRad = ((qiblaDelta - 90) * Math.PI) / 180;
+                const sx = 160;
+                const sy = 160 - sweepR;
+                const ex = 160 + sweepR * Math.cos(endRad);
+                const ey = 160 + sweepR * Math.sin(endRad);
+                const sweepFlag = qiblaDelta >= 0 ? 1 : 0;
+                const arcPath =
+                  absDelta >= 1.5
+                    ? `M ${sx} ${sy} A ${sweepR} ${sweepR} 0 0 ${sweepFlag} ${ex.toFixed(2)} ${ey.toFixed(2)}`
+                    : '';
+
+                // Live tilt spirit-level bubble offset (clamped inside inner ring)
+                const bubbleOffsetY = Math.max(-16, Math.min(16, (pitchDeg / 45) * 16));
+                const qRad = ((schedule.qiblaBearing - 90) * Math.PI) / 180;
+                const kaabaX = 160 + 114 * Math.cos(qRad);
+                const kaabaY = 160 + 114 * Math.sin(qRad);
+
+                return (
                   <div
-                    className="absolute inset-0 flex items-start justify-center pointer-events-none"
-                    style={{ transform: `rotate(${schedule.qiblaBearing}deg)` }}
+                    data-keep-white="true"
+                    className={`relative min-h-[340px] sm:min-h-[400px] rounded-3xl overflow-hidden border border-white/15 bg-gradient-to-b ${skin.bg} flex flex-col items-center justify-center p-4 sm:p-5`}
                   >
-                    <div className="mt-5 flex flex-col items-center">
-                      <div
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center border shadow-lg ${
+                    {/* Ambient Aurora Glow */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute w-72 h-72 rounded-full blur-3xl transition-colors duration-500"
+                      style={{ background: activeGlow }}
+                    />
+
+                    {/* Skin Theme Switcher Chips */}
+                    <div className="absolute top-3 inset-x-3 z-20 flex items-center justify-between gap-2">
+                      <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-black/50 border border-white/15 backdrop-blur-md">
+                        {(
+                          [
+                            { id: 'obsidian_gold', dot: '#fbbf24', label: L('أوبسيديان', 'Or', 'Gold') },
+                            { id: 'haram_emerald', dot: '#34d399', label: L('زمردي', 'Émeraude', 'Emerald') },
+                            { id: 'celestial_azure', dot: '#38bdf8', label: L('سماوي', 'Azur', 'Azure') },
+                          ] as const
+                        ).map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => setCompassSkin(s.id)}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold transition ${
+                              compassSkin === s.id
+                                ? 'bg-white/18 text-white'
+                                : 'text-white/55 hover:text-white/90'
+                            }`}
+                          >
+                            <span className="w-2 h-2 rounded-full" style={{ background: s.dot }} />
+                            <span>{s.label}</span>
+                          </button>
+                        ))}
+                      </div>
+
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border transition ${
                           isAligned
-                            ? 'bg-emerald-500/40 border-emerald-200 scale-110'
-                            : 'bg-amber-400/30 border-amber-200'
+                            ? 'bg-emerald-500/25 border-emerald-300/60 text-emerald-100 shadow-[0_0_16px_rgba(52,211,153,0.45)]'
+                            : 'bg-black/45 border-white/15 text-white/75'
                         }`}
                       >
-                        <div className="w-4 h-4 rounded-[3px] bg-slate-950 border border-amber-300 relative overflow-hidden">
-                          <div className="absolute inset-x-0 top-1 h-0.5 bg-amber-400" />
-                        </div>
-                      </div>
+                        {isAligned ? t.qiblaModal.alignedBadge : `${formatLocalizedNumber(kaabaDistanceKm, locale)} ${t.whisper.km}`}
+                      </span>
+                    </div>
+
+                    {/* Multi-Layered Precision Celestial Astrolabe SVG */}
+                    <div className="relative w-[268px] h-[268px] sm:w-[308px] sm:h-[308px] mt-4 mb-5 flex items-center justify-center">
+                      <svg
+                        viewBox="0 0 320 320"
+                        className="w-full h-full overflow-visible drop-shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
+                      >
+                        <defs>
+                          <radialGradient id="mishkahDialFace" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stopColor="#111827" stopOpacity="0.92" />
+                            <stop offset="72%" stopColor="#05080f" stopOpacity="0.95" />
+                            <stop offset="100%" stopColor="#020308" stopOpacity="1" />
+                          </radialGradient>
+                          <linearGradient id="mishkahBezelGrad" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.45" />
+                            <stop offset="35%" stopColor={activeAccent} stopOpacity="0.7" />
+                            <stop offset="70%" stopColor="#ffffff" stopOpacity="0.12" />
+                            <stop offset="100%" stopColor={activeAccent} stopOpacity="0.55" />
+                          </linearGradient>
+                          <linearGradient id="mishkahQiblaBeam" x1="0" y1="1" x2="0" y2="0">
+                            <stop offset="0%" stopColor={activeAccent} stopOpacity="0" />
+                            <stop offset="100%" stopColor={activeAccent} stopOpacity="0.7" />
+                          </linearGradient>
+                        </defs>
+
+                        {/* Outer Brushed Bezel Ring */}
+                        <circle
+                          cx="160"
+                          cy="160"
+                          r="152"
+                          fill="url(#mishkahDialFace)"
+                          stroke="url(#mishkahBezelGrad)"
+                          strokeWidth="2.5"
+                        />
+                        <circle
+                          cx="160"
+                          cy="160"
+                          r="143"
+                          fill="none"
+                          stroke="rgba(255,255,255,0.08)"
+                          strokeWidth="1"
+                        />
+
+                        {/* Pulsing Sonar Lock Rings when Aligned */}
+                        {isAligned && (
+                          <>
+                            <circle
+                              cx="160"
+                              cy="160"
+                              r="148"
+                              fill="none"
+                              stroke="#34d399"
+                              strokeWidth="2"
+                              opacity="0.55"
+                              className="animate-ping"
+                              style={{ transformOrigin: '160px 160px', animationDuration: '2s' }}
+                            />
+                            <circle
+                              cx="160"
+                              cy="160"
+                              r="138"
+                              fill="none"
+                              stroke="#34d399"
+                              strokeWidth="1.5"
+                              opacity="0.8"
+                            />
+                          </>
+                        )}
+
+                        {/* Dynamic Shortest-Arc Alignment Sweep */}
+                        {arcPath && (
+                          <path
+                            d={arcPath}
+                            fill="none"
+                            stroke={activeAccent}
+                            strokeWidth="4"
+                            strokeLinecap="round"
+                            opacity="0.75"
+                          />
+                        )}
+
+                        {/* Rotating Compass Rose Group */}
+                        <g
+                          style={{
+                            transform: `rotate(${dialRotationDeg}deg)`,
+                            transformOrigin: '160px 160px',
+                            transition: 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)',
+                          }}
+                        >
+                          {/* Subtle Islamic 8-Pointed Rub el Hizb Filigree */}
+                          <g opacity="0.16" stroke={activeAccent} fill="none" strokeWidth="1">
+                            <rect x="94" y="94" width="132" height="132" rx="4" />
+                            <rect
+                              x="94"
+                              y="94"
+                              width="132"
+                              height="132"
+                              rx="4"
+                              transform="rotate(45 160 160)"
+                            />
+                            <circle cx="160" cy="160" r="94" strokeDasharray="3 5" />
+                            <circle cx="160" cy="160" r="68" strokeDasharray="1.5 4" />
+                          </g>
+
+                          {/* 72 Precision Horology Tick Marks */}
+                          {Array.from({ length: 72 }, (_, idx) => {
+                            const deg = idx * 5;
+                            const isMajor = deg % 30 === 0;
+                            const isMid = deg % 15 === 0;
+                            const y1 = isMajor ? 18 : isMid ? 21 : 23;
+                            const y2 = 29;
+                            return (
+                              <line
+                                key={deg}
+                                x1="160"
+                                y1={y1}
+                                x2="160"
+                                y2={y2}
+                                stroke={
+                                  deg === 0
+                                    ? '#fb7185'
+                                    : isMajor
+                                      ? 'rgba(255,255,255,0.75)'
+                                      : isMid
+                                        ? 'rgba(255,255,255,0.42)'
+                                        : 'rgba(255,255,255,0.18)'
+                                }
+                                strokeWidth={isMajor ? 2 : 1}
+                                transform={`rotate(${deg} 160 160)`}
+                              />
+                            );
+                          })}
+
+                          {/* Degree Numbers every 30° */}
+                          {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => {
+                            const rad = ((deg - 90) * Math.PI) / 180;
+                            const x = 160 + 114 * Math.cos(rad);
+                            const y = 160 + 114 * Math.sin(rad);
+                            const isCard = deg % 90 === 0;
+                            if (isCard) return null;
+                            return (
+                              <text
+                                key={deg}
+                                x={x}
+                                y={y}
+                                textAnchor="middle"
+                                dominantBaseline="central"
+                                fill="rgba(255,255,255,0.42)"
+                                fontSize="8.5"
+                                fontFamily="monospace"
+                                fontWeight="600"
+                              >
+                                {deg}
+                              </text>
+                            );
+                          })}
+
+                          {/* Cardinal Letters (North / East / South / West) */}
+                          {[
+                            { deg: 0, label: isAr ? 'ش' : 'N', color: '#fb7185' },
+                            { deg: 90, label: isAr ? 'ق' : 'E', color: 'rgba(255,255,255,0.8)' },
+                            { deg: 180, label: isAr ? 'ج' : 'S', color: 'rgba(255,255,255,0.65)' },
+                            { deg: 270, label: isAr ? 'غ' : 'W', color: 'rgba(255,255,255,0.8)' },
+                          ].map((c) => {
+                            const rad = ((c.deg - 90) * Math.PI) / 180;
+                            const x = 160 + 114 * Math.cos(rad);
+                            const y = 160 + 114 * Math.sin(rad);
+                            return (
+                              <text
+                                key={c.deg}
+                                x={x}
+                                y={y}
+                                textAnchor="middle"
+                                dominantBaseline="central"
+                                fill={c.color}
+                                fontSize="13"
+                                fontWeight="900"
+                              >
+                                {c.label}
+                              </text>
+                            );
+                          })}
+
+                          {/* Radiant Qibla Beam & Luxury 3D Kaaba Beacon */}
+                          <g>
+                            <line
+                              x1="160"
+                              y1="160"
+                              x2={kaabaX}
+                              y2={kaabaY}
+                              stroke={activeAccent}
+                              strokeWidth={isAligned ? '3.5' : '2.2'}
+                              strokeLinecap="round"
+                              opacity={isAligned ? 0.95 : 0.72}
+                            />
+                            <g transform={`translate(${kaabaX}, ${kaabaY}) rotate(${schedule.qiblaBearing})`}>
+                              <circle
+                                cx="0"
+                                cy="0"
+                                r="18"
+                                fill={isAligned ? 'rgba(52,211,153,0.3)' : skin.accentSoft}
+                                stroke={activeAccent}
+                                strokeWidth="1.8"
+                              />
+                              {/* Minimalist 3D Kaaba Cube with Gold Kiswah Band */}
+                              <rect x="-8" y="-8" width="16" height="16" rx="2.5" fill="#09090b" stroke={activeAccent} strokeWidth="1.2" />
+                              <rect x="-8" y="-4" width="16" height="2.8" fill={activeAccent} />
+                              <line x1="-8" y1="3" x2="8" y2="3" stroke="rgba(255,255,255,0.18)" strokeWidth="0.8" />
+                            </g>
+                          </g>
+                        </g>
+
+                        {/* Fixed Top Lubber Diamond Pointer */}
+                        <g>
+                          <polygon
+                            points="160,1 167,13 160,18 153,13"
+                            fill={activeAccent}
+                            stroke="#05080f"
+                            strokeWidth="1.2"
+                          />
+                          {isAligned && (
+                            <circle cx="160" cy="10" r="10" fill="none" stroke="#34d399" strokeWidth="1.5" opacity="0.8" />
+                          )}
+                        </g>
+                      </svg>
+
+                      {/* Upright Center Glass Telemetry Hub with Live Spirit-Level Bubble */}
                       <div
-                        className={`w-0.5 h-16 ${
+                        className={`absolute w-28 h-28 sm:w-32 sm:h-32 rounded-full flex flex-col items-center justify-center text-center px-2 border backdrop-blur-xl transition-all duration-300 ${
                           isAligned
-                            ? 'bg-gradient-to-b from-emerald-300 to-transparent'
-                            : 'bg-gradient-to-b from-amber-300 to-transparent'
+                            ? 'bg-emerald-950/80 border-emerald-300/70 shadow-[0_0_32px_rgba(52,211,153,0.4)]'
+                            : 'bg-slate-950/82 border-white/18 shadow-2xl'
                         }`}
-                      />
+                      >
+                        {/* Live Pitch Spirit-Level Crosshair */}
+                        <div className="absolute inset-3 rounded-full border border-white/8 pointer-events-none">
+                          <span
+                            className="absolute left-1/2 -translate-x-1/2 w-2 h-2 rounded-full transition-transform duration-150"
+                            style={{
+                              top: '50%',
+                              marginTop: -4,
+                              transform: `translateY(${bubbleOffsetY}px)`,
+                              background: Math.abs(pitchDeg) <= 12 ? '#34d399' : activeAccent,
+                              opacity: 0.55,
+                            }}
+                          />
+                        </div>
+
+                        <span className="text-[9px] font-bold tracking-widest uppercase text-white/50">
+                          {L('القبلة', 'Qibla', 'Qibla')}
+                        </span>
+                        <span
+                          dir="ltr"
+                          className="font-mono text-2xl font-black leading-none mt-0.5"
+                          style={{ color: isAligned ? '#a7f3d0' : skin.label }}
+                        >
+                          {schedule.qiblaBearing}°
+                        </span>
+                        <span
+                          className={`mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                            isAligned
+                              ? 'bg-emerald-500/30 border-emerald-300/60 text-emerald-50'
+                              : 'bg-white/8 border-white/15 text-white/85'
+                          }`}
+                        >
+                          {isAligned
+                            ? L('مطابق ✓', 'Aligné ✓', 'Locked ✓')
+                            : qiblaDelta > 0
+                              ? `↻ ${Math.abs(Math.round(qiblaDelta))}°`
+                              : `↺ ${Math.abs(Math.round(qiblaDelta))}°`}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Bottom Sensor Status Strip */}
+                    <div className="absolute bottom-2.5 inset-x-3 flex items-center justify-between gap-2 text-[10px]">
+                      <span dir="ltr" className="font-mono px-2.5 py-1 rounded-full bg-black/55 border border-white/15 text-amber-200">
+                        HDG {heading}° • Δ {Math.abs(Math.round(qiblaDelta))}°
+                      </span>
+                      {sensorKind === 'absolute' ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-300/35 text-emerald-100 font-semibold">
+                          <Navigation className="w-3 h-3" />
+                          <span>{t.qiblaModal.magneticActive}</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void requestGyroPermission()}
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold transition touch-manipulation"
+                        >
+                          <Navigation className="w-3 h-3" />
+                          <span>{hasLiveSensor ? t.qiblaModal.relativeActive : t.qiblaModal.enableSensors}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
-
-                  {/* Center Hub Readout (counter-rotated so text stays upright!) */}
-                  <div
-                    className="w-24 h-24 rounded-full bg-slate-950/85 border border-white/20 flex flex-col items-center justify-center text-center px-2"
-                    style={{ transform: `rotate(${-dialRotationDeg}deg)` }}
-                  >
-                    <span className="font-mono text-base font-extrabold text-amber-200" dir="ltr">
-                      {schedule.qiblaBearing}°
-                    </span>
-                    <span className="text-[10px] font-bold text-white/80 leading-tight mt-0.5">
-                      {isAligned
-                        ? t.qiblaModal.alignedBadge
-                        : qiblaDelta > 0
-                          ? `↻ ${Math.abs(Math.round(qiblaDelta))}°`
-                          : `↺ ${Math.abs(Math.round(qiblaDelta))}°`}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Bottom Sensor Status Strip */}
-                <div className="absolute bottom-2.5 inset-x-3 flex items-center justify-between gap-2 text-[10px]">
-                  <span dir="ltr" className="font-mono px-2.5 py-1 rounded-full bg-black/50 border border-white/15 text-amber-200">
-                    Head {heading}° • Δ {Math.abs(Math.round(qiblaDelta))}°
-                  </span>
-                  {sensorKind === 'absolute' ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-300/35 text-emerald-100 font-semibold">
-                      <Navigation className="w-3 h-3" />
-                      <span>{t.qiblaModal.magneticActive}</span>
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => void requestGyroPermission()}
-                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white font-semibold transition touch-manipulation"
-                    >
-                      <Navigation className="w-3 h-3" />
-                      <span>{hasLiveSensor ? t.qiblaModal.relativeActive : t.qiblaModal.enableSensors}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
+                );
+              })()
             ) : (
               /* Live Camera / Cosmic AR Viewport */
               <div
@@ -656,29 +953,70 @@ export const ARQiblaCompass = React.memo(function ARQiblaCompass({ open, onClose
                   </span>
                 </div>
 
-                {/* 3D Kaaba / Qibla Target Indicator (compositor-friendly, zero backdrop-blur over live video) */}
+                {/* Futuristic Top Horizontal Azimuth Tape */}
                 <div
-                  className="absolute top-1/2 will-change-transform pointer-events-none flex flex-col items-center"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-11 inset-x-6 h-7 overflow-hidden rounded-full bg-black/45 border border-white/12 flex items-center justify-center"
+                >
+                  <div className="relative w-full h-full">
+                    {[-45, -30, -15, 0, 15, 30, 45].map((offset) => {
+                      const deg = ((heading + offset) % 360 + 360) % 360;
+                      const label =
+                        deg === 0 ? 'N' : deg === 90 ? 'E' : deg === 180 ? 'S' : deg === 270 ? 'W' : String(deg);
+                      const leftPct = 50 + (offset / 55) * 45;
+                      return (
+                        <span
+                          key={offset}
+                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 font-mono text-[9px] font-bold text-white/60"
+                          style={{ left: `${leftPct}%` }}
+                        >
+                          {label}
+                        </span>
+                      );
+                    })}
+                    {/* Qibla marker dot on tape */}
+                    <span
+                      className="absolute bottom-0.5 -translate-x-1/2 w-2 h-2 rounded-full transition-all duration-150"
+                      style={{
+                        left: `${50 + Math.max(-44, Math.min(44, (qiblaDelta / 55) * 45))}%`,
+                        background: isAligned ? '#34d399' : '#fbbf24',
+                        boxShadow: isAligned ? '0 0 8px #34d399' : '0 0 8px #fbbf24',
+                      }}
+                    />
+                    <span className="absolute top-0 left-1/2 -translate-x-1/2 w-0.5 h-2 bg-amber-300" />
+                  </div>
+                </div>
+
+                {/* 3D Kaaba / Qibla Target Indicator with Corner Reticle Brackets */}
+                <div
+                  className="absolute top-[55%] will-change-transform pointer-events-none flex flex-col items-center"
                   style={{
                     left: `${50 + qiblaOffsetPct}%`,
                     transform: 'translate3d(-50%, -50%, 0)',
                   }}
                 >
-                  <div
-                    className={`w-20 h-20 rounded-3xl flex flex-col items-center justify-center border-2 transition-transform duration-200 ${
-                      isAligned
-                        ? 'bg-emerald-950/80 border-emerald-300 shadow-[0_0_40px_rgba(52,211,153,0.6)] scale-110'
-                        : 'bg-amber-950/75 border-amber-300/60 shadow-[0_0_26px_rgba(251,191,36,0.35)]'
-                    }`}
-                  >
-                    <div className="w-7 h-7 rounded-md bg-slate-950 border border-amber-300 relative overflow-hidden">
-                      <div className="absolute inset-x-0 top-1.5 h-1 bg-amber-400" />
+                  <div className="relative p-2">
+                    {/* Corner HUD brackets */}
+                    <span className={`absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 rounded-tl-md ${isAligned ? 'border-emerald-300' : 'border-amber-300/80'}`} />
+                    <span className={`absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 rounded-tr-md ${isAligned ? 'border-emerald-300' : 'border-amber-300/80'}`} />
+                    <span className={`absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 rounded-bl-md ${isAligned ? 'border-emerald-300' : 'border-amber-300/80'}`} />
+                    <span className={`absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 rounded-br-md ${isAligned ? 'border-emerald-300' : 'border-amber-300/80'}`} />
+                    <div
+                      className={`w-20 h-20 rounded-3xl flex flex-col items-center justify-center border-2 transition-transform duration-200 ${
+                        isAligned
+                          ? 'bg-emerald-950/85 border-emerald-300 shadow-[0_0_46px_rgba(52,211,153,0.7)] scale-110'
+                          : 'bg-amber-950/75 border-amber-300/60 shadow-[0_0_26px_rgba(251,191,36,0.35)]'
+                      }`}
+                    >
+                      <div className="w-7 h-7 rounded-md bg-slate-950 border border-amber-300 relative overflow-hidden">
+                        <div className="absolute inset-x-0 top-1.5 h-1 bg-amber-400" />
+                      </div>
+                      <span className="mt-1.5 text-[11px] font-bold text-white">
+                        {t.qiblaModal.kaabaLabel}
+                      </span>
                     </div>
-                    <span className="mt-1.5 text-[11px] font-bold text-white">
-                      {t.qiblaModal.kaabaLabel}
-                    </span>
                   </div>
-                  <span className="mt-2 px-2.5 py-0.5 rounded-full bg-black/55 border border-white/20 text-[11px] font-bold text-white whitespace-nowrap">
+                  <span className="mt-1.5 px-2.5 py-0.5 rounded-full bg-black/60 border border-white/20 text-[11px] font-bold text-white whitespace-nowrap">
                     {isAligned
                       ? t.qiblaModal.alignedBadge
                       : qiblaDelta > 0

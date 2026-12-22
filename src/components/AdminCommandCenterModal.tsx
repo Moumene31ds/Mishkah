@@ -135,6 +135,7 @@ interface AdminCommandCenterModalProps {
   open: boolean;
   onClose: () => void;
   googleUser: MishkahGoogleUser | null;
+  onUserChanged?: (user: MishkahGoogleUser | null) => void;
   onConfigUpdated?: (config: GlobalAdminConfig) => void;
   themeMode?: 'dark' | 'light';
   onToggleThemeMode?: () => void;
@@ -161,6 +162,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
   open,
   onClose,
   googleUser,
+  onUserChanged,
   onConfigUpdated,
   themeMode,
   onToggleThemeMode,
@@ -925,14 +927,24 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
   const handleRefreshSessionAndReload = async () => {
     setReauthing(true);
     try {
-      const status = await verifyAdminAccess(googleUser, { forceRefreshToken: true });
+      const [status, pState] = await Promise.all([
+        verifyAdminAccess(googleUser, { forceRefreshToken: true }),
+        getAdminElevationPinState(),
+      ]);
       setAccess(status);
-      await loadAllDashboardData(status);
+      setPinState(pState);
+      if (status.isAdmin) {
+        setStepUpUnlocked(!pState.enabled);
+        if (!pState.enabled) {
+          await loadAllDashboardData(status);
+        }
+      }
       showQuickToast({
-        type: status.hasFirebaseSession ? 'success' : 'error',
-        text: status.hasFirebaseSession
+        type: status.isAdmin ? 'success' : 'error',
+        text: status.isAdmin
           ? L('تم تحديث التوكن وإعادة المزامنة بنجاح ✓', 'Jeton rafraîchi et synchronisé ✓', 'Firebase token refreshed & synced ✓')
-          : L('جلسة Firebase غير نشطة — يرجى إعادة تسجيل الدخول بـ Google.', 'Session Firebase inactive — reconnectez Google.', 'Firebase session inactive — please re-sign in with Google.'),
+          : status.reason ||
+            L('جلسة Firebase غير نشطة — يرجى إعادة تسجيل الدخول بـ Google.', 'Session Firebase inactive — reconnectez Google.', 'Firebase session inactive — please re-sign in with Google.'),
       });
     } finally {
       setReauthing(false);
@@ -947,13 +959,28 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
         forceAccountPicker: true,
       });
       if (signRes.ok && signRes.user) {
-        const status = await verifyAdminAccess(signRes.user, { forceRefreshToken: true });
+        onUserChanged?.(signRes.user);
+        const [status, pState] = await Promise.all([
+          verifyAdminAccess(signRes.user, { forceRefreshToken: true }),
+          getAdminElevationPinState(),
+        ]);
         setAccess(status);
-        await loadAllDashboardData(status);
-        showQuickToast({
-          type: 'success',
-          text: L('تم تجديد مصادقة Google وFirebase بنجاح ✓', 'Authentification renouvelée ✓', 'Google & Firebase session renewed ✓'),
-        });
+        setPinState(pState);
+        if (status.isAdmin) {
+          setStepUpUnlocked(!pState.enabled);
+          if (!pState.enabled) {
+            await loadAllDashboardData(status);
+          }
+          showQuickToast({
+            type: 'success',
+            text: L('تم تجديد مصادقة Google وFirebase بنجاح ✓', 'Authentification renouvelée ✓', 'Google & Firebase session renewed ✓'),
+          });
+        } else {
+          showQuickToast({
+            type: 'error',
+            text: status.reason || L('هذا الحساب لا يملك صلاحيات الإدارة.', 'Compte non autorisé.', 'Account does not have admin privileges.'),
+          });
+        }
       } else {
         showQuickToast({
           type: 'error',
@@ -1550,26 +1577,84 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
               </div>
             </div>
           ) : !access?.isAdmin ? (
-            <div className="relative z-10 flex-1 flex flex-col items-center justify-center py-16 px-6 text-center gap-4">
-              <div className="w-16 h-16 rounded-3xl bg-rose-500/15 border border-rose-400/40 flex items-center justify-center">
-                <ShieldAlert className="w-8 h-8 text-rose-300" />
+            <div className="relative z-10 flex-1 flex flex-col items-center justify-center py-12 sm:py-16 px-6 text-center gap-5">
+              <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-amber-400/20 to-rose-500/20 border border-amber-300/40 flex items-center justify-center shadow-[0_0_40px_rgba(251,191,36,0.18)]">
+                <ShieldAlert className="w-8 h-8 text-amber-200" />
               </div>
-              <div className="max-w-md">
-                <h3 className="text-lg font-black text-rose-200">
-                  {L('تم رفض الوصول — منطقة محظورة', 'Accès refusé — Zone restreinte', 'Access Denied — Zero-Trust Gate')}
+              <div className="max-w-md space-y-2.5">
+                <h3 className="text-lg font-black text-white">
+                  {L('بوابة الدخول الآمن — مركز القيادة', 'Portail sécurisé — Centre Admin', 'Zero-Trust Admin Sign-In Gate')}
                 </h3>
-                <p className="text-xs text-white/70 mt-2 leading-relaxed">
+                <p className="text-xs text-white/70 leading-relaxed">
                   {L(
                     `هذه اللوحة مخصصة حصرياً للمشرف الأعلى (${ROOT_ADMIN_EMAIL}) والمفوضين المعتمدين ببريد Google موثق.`,
-                    `Réservé exclusivement à l'administrateur principal (${ROOT_ADMIN_EMAIL}).`,
+                    `Réservé exclusivement à l'administrateur principal (${ROOT_ADMIN_EMAIL}) et aux admins délégués.`,
                     `Restricted exclusively to the Root Super Admin (${ROOT_ADMIN_EMAIL}) and verified delegated admins.`
                   )}
                 </p>
+
+                {/* Live Account & Session Status Card */}
+                <div className="mt-3 p-3.5 rounded-2xl bg-white/[0.04] border border-white/12 text-start space-y-1.5 text-[11px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-white/55">{L('الحساب الحالي:', 'Compte actif :', 'Current account:')}</span>
+                    <span dir="ltr" className="font-mono font-bold text-amber-100 truncate max-w-[220px]">
+                      {access?.tokenEmail || googleUser?.email || L('غير مسجل', 'Non connecté', 'Not signed in')}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-white/55">{L('جلسة Firebase:', 'Session Firebase :', 'Firebase session:')}</span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full font-bold text-[10px] border ${
+                        access?.hasFirebaseSession
+                          ? 'bg-emerald-500/20 border-emerald-300/35 text-emerald-200'
+                          : 'bg-rose-500/20 border-rose-300/35 text-rose-200'
+                      }`}
+                    >
+                      {access?.hasFirebaseSession
+                        ? L('متصلة ✓', 'Active ✓', 'Connected ✓')
+                        : L('غير نشطة / منتهية', 'Inactive / Expirée', 'Inactive / Expired')}
+                    </span>
+                  </div>
+                  {access?.errorCode && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-white/55">{L('رمز التشخيص:', 'Code :', 'Diagnostic code:')}</span>
+                      <span dir="ltr" className="font-mono text-[10px] text-rose-300">
+                        {access.errorCode}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
                 {access?.reason && (
-                  <p className="mt-3 text-[11px] font-mono text-rose-300/90 bg-rose-500/10 border border-rose-400/20 rounded-xl px-3 py-1.5">
+                  <p className="text-[11px] font-mono text-rose-200/95 bg-rose-500/12 border border-rose-400/25 rounded-xl px-3 py-2">
                     {access.reason}
                   </p>
                 )}
+
+                <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={reauthing}
+                    onClick={() => void handleForceGoogleReauth()}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-2xl bg-gradient-to-r from-amber-400 to-emerald-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg hover:brightness-110 active:scale-[0.98] disabled:opacity-50 transition touch-manipulation"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${reauthing ? 'animate-spin' : ''}`} />
+                    <span>
+                      {reauthing
+                        ? L('جاري المصادقة...', 'Connexion...', 'Authenticating...')
+                        : L('تسجيل الدخول بحساب المشرف عبر Google', 'Connexion Admin avec Google', 'Sign in as Admin with Google')}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={reauthing}
+                    onClick={() => void handleRefreshSessionAndReload()}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[44px] rounded-2xl bg-white/10 hover:bg-white/18 border border-white/20 text-white font-bold text-xs sm:text-sm disabled:opacity-50 transition touch-manipulation"
+                  >
+                    <ShieldCheck className="w-4 h-4 text-emerald-300" />
+                    <span>{L('إعادة التحقق وتحديث التوكن', 'Revérifier le jeton', 'Re-verify & Refresh Token')}</span>
+                  </button>
+                </div>
               </div>
             </div>
           ) : !stepUpUnlocked ? (

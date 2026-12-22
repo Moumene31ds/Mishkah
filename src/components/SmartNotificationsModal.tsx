@@ -13,15 +13,18 @@ import {
   Copy,
   Download,
   Flame,
+  History,
   MoonStar,
   Music,
   Pause,
   Play,
+  Plus,
   Radio,
   ShieldCheck,
   Sliders,
   Smartphone,
   Sparkles,
+  Trash2,
   Upload,
   Vibrate,
   Volume2,
@@ -40,14 +43,21 @@ import {
 import {
   applyNotificationPreset,
   buildSmartAlertTimeline,
+  clearNotificationHistoryLog,
+  computeNotificationReliabilityScore,
   getNotificationDiagnostics,
+  getNotificationHistoryLog,
   NOTIFICATION_TONE_CATALOG,
   requestAndroidExactAlarmSettings,
   requestAndSchedulePrayerNotifications,
   resolveVibrationPatternArray,
   sendTestSmartNotification,
+  simulateSmartAlertPreview,
   type AlarmStreamMode,
+  type CustomSmartReminder,
   type NotificationDiagnostics,
+  type NotificationEscalationMode,
+  type NotificationLogEntry,
   type NotificationPresetProfileId,
   type NotificationSettings,
   type NotificationToneId,
@@ -97,7 +107,7 @@ interface SmartNotificationsModalProps {
   onToggleLiveUpdate?: () => void;
 }
 
-type StudioTab = 'overview' | 'prayers' | 'smart' | 'platforms' | 'context';
+type StudioTab = 'overview' | 'prayers' | 'smart' | 'custom' | 'platforms' | 'context';
 
 const FIVE_PRAYERS: FivePrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
@@ -139,6 +149,13 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const toneAudioRef = useRef<HTMLAudioElement | null>(null);
   const [previewingMuezzin, setPreviewingMuezzin] = useState(false);
+  const [historyLog, setHistoryLog] = useState<NotificationLogEntry[]>([]);
+  const [newRemTitle, setNewRemTitle] = useState('');
+  const [newRemTime, setNewRemTime] = useState('21:30');
+  const [newRemDays, setNewRemDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
+  const [newRemSound, setNewRemSound] = useState<'crystal_chime' | 'vibrate_only' | 'silent'>('crystal_chime');
+  const [newRemTarget, setNewRemTarget] = useState('/?sheet=quran');
+  const [simBusy, setSimBusy] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -180,6 +197,7 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
   useEffect(() => {
     if (!open) return;
     void getNotificationDiagnostics(habitProfile.mosqueQuietUntilMs).then(setDiagnostics);
+    void getNotificationHistoryLog().then(setHistoryLog);
     const refreshHealth = () => {
       void detectOSCapabilities().then((caps) => {
         setAndroidHealth({
@@ -295,6 +313,8 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
         return { label: L('صلوات ﷺ', 'Salawât ﷺ', 'Salawat ﷺ'), cls: 'bg-amber-400/20 text-amber-100 border-amber-300/40' };
       case 'snooze':
         return { label: L('غفوة', 'Rappel', 'Snooze'), cls: 'bg-sky-400/20 text-sky-100 border-sky-300/40' };
+      case 'custom':
+        return { label: L('مخصّص', 'Perso', 'Custom'), cls: 'bg-cyan-400/20 text-cyan-100 border-cyan-300/40' };
       default:
         return { label: L('ورد', 'Wird', 'Wird'), cls: 'bg-white/10 text-white/85 border-white/20' };
     }
@@ -402,6 +422,7 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
                 { id: 'overview', label: L('اللوحة والجدول الحي', 'Tableau & 24h', 'Live & 24h'), icon: Bell },
                 { id: 'prayers', label: L('الصلوات الخمس', '5 Prières', '5 Prayers'), icon: Clock },
                 { id: 'smart', label: L('الذكاء الروحاني', 'Esprit & Saisons', 'Smart Triggers'), icon: Sparkles },
+                { id: 'custom', label: L('تذكيراتي والسجل', 'Perso & Journal', 'Custom & Log'), icon: History },
                 { id: 'platforms', label: L('سامسونج وآيفون', 'Samsung & iPhone', 'Samsung & iOS'), icon: Smartphone },
                 { id: 'context', label: L('السياق والنسخ', 'Contexte & Backup', 'Context & Backup'), icon: Sliders },
               ] as const
@@ -486,6 +507,162 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
                   {statusMsg}
                 </p>
               )}
+
+              {/* Ultra v2: Reliability Score Gauge + Next Alert Live Countdown + Quick Pause Non-Obligatory */}
+              {(() => {
+                const reliability = computeNotificationReliabilityScore({
+                  settings,
+                  diagnostics,
+                  batteryUnrestricted: androidHealth.batteryUnrestricted,
+                  exactAlarmsReady: androidHealth.exactAlarmsReady,
+                  isAndroidNative: androidHealth.isAndroidNative,
+                });
+                const circ = 2 * Math.PI * 20;
+                const dashOffset = circ - (reliability.score / 100) * circ;
+                const ringColor =
+                  reliability.score >= 90
+                    ? '#34d399'
+                    : reliability.score >= 70
+                      ? '#fbbf24'
+                      : '#fb7185';
+                const nextAlert = timeline[0];
+                const minsUntilNext = nextAlert
+                  ? Math.max(0, Math.round((nextAlert.fireAt.getTime() - Date.now()) / 60_000))
+                  : null;
+                const nextCountdownLabel =
+                  minsUntilNext === null
+                    ? L('لا يوجد تنبيه قادم', 'Aucune alerte à venir', 'No upcoming alert')
+                    : minsUntilNext < 60
+                      ? L(`خلال ${minsUntilNext} د`, `dans ${minsUntilNext} min`, `in ${minsUntilNext}m`)
+                      : L(
+                          `خلال ${Math.floor(minsUntilNext / 60)}س ${minsUntilNext % 60}د`,
+                          `dans ${Math.floor(minsUntilNext / 60)}h ${minsUntilNext % 60}m`,
+                          `in ${Math.floor(minsUntilNext / 60)}h ${minsUntilNext % 60}m`
+                        );
+                const pauseActive = Boolean(
+                  settings.pauseNonObligatoryUntilMs && settings.pauseNonObligatoryUntilMs > Date.now()
+                );
+
+                return (
+                  <div className="pt-2.5 border-t border-white/10 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <svg width="48" height="48" viewBox="0 0 48 48" className="shrink-0">
+                          <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="4" />
+                          <circle
+                            cx="24"
+                            cy="24"
+                            r="20"
+                            fill="none"
+                            stroke={ringColor}
+                            strokeWidth="4"
+                            strokeLinecap="round"
+                            strokeDasharray={circ}
+                            strokeDashoffset={dashOffset}
+                            transform="rotate(-90 24 24)"
+                            style={{ transition: 'stroke-dashoffset 450ms ease' }}
+                          />
+                          <text
+                            x="24"
+                            y="24"
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fill="#fff"
+                            fontSize="11"
+                            fontWeight="800"
+                            fontFamily="monospace"
+                          >
+                            {reliability.score}%
+                          </text>
+                        </svg>
+                        <div>
+                          <div className="text-[11px] font-extrabold text-white">
+                            {L('مؤشر موثوقية التنبيهات', 'Score de fiabilité', 'Alert Reliability Score')}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                            {reliability.checks.map((ck) => (
+                              <span
+                                key={ck.id}
+                                className={`text-[9px] px-1.5 py-0.5 rounded-full border ${
+                                  ck.ok
+                                    ? 'bg-emerald-500/15 border-emerald-300/30 text-emerald-100'
+                                    : 'bg-rose-500/15 border-rose-300/30 text-rose-200'
+                                }`}
+                              >
+                                {ck.ok ? '✓' : '!'}{' '}
+                                {L(ck.labelAr, ck.labelFr, ck.labelEn).split(' ')[0]}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {nextAlert && (
+                        <div className="px-3 py-1.5 rounded-xl bg-black/35 border border-amber-300/30 text-start">
+                          <div className="text-[9px] font-bold text-amber-200/80 uppercase">
+                            {L('التنبيه القادم', 'Prochaine alerte', 'Next Alert')} · {nextCountdownLabel}
+                          </div>
+                          <div className="text-[11px] font-bold text-white truncate max-w-[200px]">
+                            {nextAlert.title}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Pause Non-Obligatory Quick Pills */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-bold text-white/65 me-1">
+                        {L('هدوء مؤقت لغير الفرائض:', 'Pause secondaires :', 'Mute non-obligatory:')}
+                      </span>
+                      {(
+                        [
+                          { label: L('ساعتان', '2h', '2h'), until: () => Date.now() + 2 * 3600_000 },
+                          { label: L('٤ ساعات', '4h', '4h'), until: () => Date.now() + 4 * 3600_000 },
+                          {
+                            label: L('حتى الفجر', 'Jusqu’au Fajr', 'Until Fajr'),
+                            until: () => {
+                              const f = schedule.prayers.fajr?.getTime();
+                              return f && f > Date.now() ? f : Date.now() + 8 * 3600_000;
+                            },
+                          },
+                        ] as const
+                      ).map((opt, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => {
+                            const next: NotificationSettings = {
+                              ...settings,
+                              pauseNonObligatoryUntilMs: opt.until(),
+                            };
+                            if (next.enabled) void commitAndReschedule(next);
+                            else onChangeSettings(next);
+                          }}
+                          className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-white/8 hover:bg-indigo-500/25 border border-white/15 text-white/85 transition"
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                      {pauseActive && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next: NotificationSettings = {
+                              ...settings,
+                              pauseNonObligatoryUntilMs: null,
+                            };
+                            if (next.enabled) void commitAndReschedule(next);
+                            else onChangeSettings(next);
+                          }}
+                          className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-500/25 border border-emerald-300/45 text-emerald-100"
+                        >
+                          {L('إلغاء الإيقاف ✓', 'Reprendre ✓', 'Resume All ✓')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {tab === 'overview' && (
@@ -539,6 +716,54 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
                           }`}
                         >
                           {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Escalation Mode Selector */}
+                <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/15 space-y-2">
+                  <div className="text-[11px] font-bold text-emerald-200 flex items-center gap-1.5">
+                    <Vibrate className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                    <span>
+                      {L('أسلوب تصعيد التنبيه والأذان', 'Mode d’escalade des alertes', 'Alert Escalation Mode')}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {(
+                      [
+                        {
+                          id: 'instant' as NotificationEscalationMode,
+                          title: L('فوري', 'Instantané', 'Instant'),
+                          desc: L('بمستوى الصوت الكامل مباشرة', 'Volume plein immédiat', 'Immediate full alert volume'),
+                        },
+                        {
+                          id: 'gentle_ramp' as NotificationEscalationMode,
+                          title: L('تدرّج ناعم', 'Montée douce', 'Gentle Ramp'),
+                          desc: L('يرتفع الصوت بهدوء خلال ٥ ثوانٍ', 'Monte doucement sur 5s', 'Soft fade-in over 5 seconds'),
+                        },
+                        {
+                          id: 'fajr_persistent' as NotificationEscalationMode,
+                          title: L('إيقاظ الفجر المثابر', 'Réveil Fajr tenace', 'Fajr Persistent'),
+                          desc: L('تكرار ناعم وتنبيه حتى التأكيد', 'Rappel jusqu’à confirmation', 'Persistent wake chime until ack'),
+                        },
+                      ] as const
+                    ).map((m) => {
+                      const active = (settings.escalationMode || 'gentle_ramp') === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => onChangeSettings({ ...settings, escalationMode: m.id })}
+                          className={`p-2.5 rounded-xl border text-start transition ${
+                            active
+                              ? 'bg-emerald-500/20 border-emerald-300/45 text-emerald-50'
+                              : 'bg-black/20 border-white/10 text-white/75 hover:bg-white/10'
+                          }`}
+                        >
+                          <div className="text-xs font-extrabold">{m.title}</div>
+                          <div className="text-[10px] opacity-75 mt-0.5">{m.desc}</div>
                         </button>
                       );
                     })}
@@ -1805,6 +2030,290 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
                       )}
                     />
                   </div>
+                </div>
+              </div>
+            )}
+
+            {tab === 'custom' && (
+              <div className="space-y-4">
+                {/* Custom Spiritual Reminder Builder */}
+                <div className="p-4 rounded-2xl bg-gradient-to-br from-cyan-950/40 via-slate-900/60 to-emerald-950/35 border border-cyan-300/25 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-extrabold text-cyan-100 flex items-center gap-1.5">
+                      <Plus className="w-4 h-4 text-cyan-300" />
+                      <span>
+                        {L(
+                          'منشئ التذكيرات الروحانية المخصّصة',
+                          'Créateur de rappels personnalisés',
+                          'Custom Spiritual Reminder Builder'
+                        )}
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-mono text-white/60">
+                      {(settings.customReminders || []).length}
+                    </span>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const title = newRemTitle.trim();
+                      if (!title) return;
+                      const created: CustomSmartReminder = {
+                        id: `rem-${Date.now()}`,
+                        title,
+                        timeHHMM: newRemTime,
+                        daysOfWeek: newRemDays.length > 0 ? [...newRemDays].sort() : [0, 1, 2, 3, 4, 5, 6],
+                        soundMode: newRemSound,
+                        deepLinkUrl: newRemTarget,
+                        enabled: true,
+                      };
+                      const next: NotificationSettings = {
+                        ...settings,
+                        customReminders: [created, ...(settings.customReminders || [])],
+                      };
+                      setNewRemTitle('');
+                      if (next.enabled) void commitAndReschedule(next);
+                      else onChangeSettings(next);
+                    }}
+                    className="space-y-2.5"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <input
+                        type="text"
+                        value={newRemTitle}
+                        onChange={(e) => setNewRemTitle(e.target.value)}
+                        placeholder={L('مثال: قراءة صفحة من سورة البقرة', 'Ex : 1 page de Coran', 'e.g. Read 1 page of Al-Baqarah')}
+                        className="sm:col-span-2 rounded-xl bg-slate-950/80 border border-white/20 px-3 py-2 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-cyan-300"
+                      />
+                      <input
+                        type="time"
+                        value={newRemTime}
+                        onChange={(e) => setNewRemTime(e.target.value)}
+                        dir="ltr"
+                        className="rounded-xl bg-slate-950/80 border border-white/20 px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-cyan-300"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          { d: 0, ar: 'أح', fr: 'Di', en: 'Su' },
+                          { d: 1, ar: 'إث', fr: 'Lu', en: 'Mo' },
+                          { d: 2, ar: 'ثل', fr: 'Ma', en: 'Tu' },
+                          { d: 3, ar: 'أر', fr: 'Me', en: 'We' },
+                          { d: 4, ar: 'خم', fr: 'Je', en: 'Th' },
+                          { d: 5, ar: 'جم', fr: 'Ve', en: 'Fr' },
+                          { d: 6, ar: 'سب', fr: 'Sa', en: 'Sa' },
+                        ] as const
+                      ).map((wd) => {
+                        const active = newRemDays.includes(wd.d);
+                        return (
+                          <button
+                            key={wd.d}
+                            type="button"
+                            onClick={() =>
+                              setNewRemDays((prev) =>
+                                prev.includes(wd.d) ? prev.filter((x) => x !== wd.d) : [...prev, wd.d]
+                              )
+                            }
+                            className={`w-8 h-8 rounded-full text-[10px] font-bold border transition ${
+                              active
+                                ? 'bg-cyan-400/25 border-cyan-300/50 text-cyan-50'
+                                : 'bg-white/5 border-white/15 text-white/60 hover:bg-white/10'
+                            }`}
+                          >
+                            {L(wd.ar, wd.fr, wd.en)}
+                          </button>
+                        );
+                      })}
+
+                      <select
+                        value={newRemSound}
+                        onChange={(e) => setNewRemSound(e.target.value as 'crystal_chime' | 'vibrate_only' | 'silent')}
+                        className="ms-auto rounded-lg bg-slate-950/80 border border-white/20 px-2.5 py-1.5 text-[11px] text-white"
+                      >
+                        <option value="crystal_chime">{L('نغمة ناعمة', 'Carillon doux', 'Gentle chime')}</option>
+                        <option value="vibrate_only">{L('اهتزاز فقط', 'Vibreur seul', 'Vibrate only')}</option>
+                        <option value="silent">{L('صامت', 'Silencieux', 'Silent')}</option>
+                      </select>
+
+                      <select
+                        value={newRemTarget}
+                        onChange={(e) => setNewRemTarget(e.target.value)}
+                        className="rounded-lg bg-slate-950/80 border border-white/20 px-2.5 py-1.5 text-[11px] text-white"
+                      >
+                        <option value="/?sheet=quran">{L('فتح المصحف', 'Ouvrir Coran', 'Open Quran')}</option>
+                        <option value="/?sheet=khatmah">{L('الأذكار والختمة', 'Athkar & Khatmah', 'Athkar & Khatmah')}</option>
+                        <option value="/?sheet=worship">{L('رفيق العبادة', 'Compagnon', 'Worship')}</option>
+                        <option value="/?sheet=night">{L('القيام والتهجد', 'Nuit & Qiyam', 'Night & Qiyam')}</option>
+                      </select>
+
+                      <button
+                        type="submit"
+                        disabled={!newRemTitle.trim()}
+                        className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-cyan-400/25 hover:bg-cyan-400/35 disabled:opacity-40 border border-cyan-300/45 text-xs font-extrabold text-cyan-50 transition"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{L('إضافة', 'Ajouter', 'Add')}</span>
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Custom Reminders List */}
+                  <div className="space-y-1.5 pt-1">
+                    {(settings.customReminders || []).length === 0 ? (
+                      <p className="text-[11px] text-white/55 text-center py-2">
+                        {L('لا توجد تذكيرات مخصّصة بعد.', 'Aucun rappel personnalisé pour le moment.', 'No custom reminders added yet.')}
+                      </p>
+                    ) : (
+                      (settings.customReminders || []).map((rem) => (
+                        <div
+                          key={rem.id}
+                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/12"
+                        >
+                          <div className="min-w-0">
+                            <div className={`text-xs font-bold truncate ${rem.enabled ? 'text-white' : 'text-white/45 line-through'}`}>
+                              {rem.title}
+                            </div>
+                            <div className="text-[10px] font-mono text-cyan-200/80" dir="ltr">
+                              {rem.timeHHMM} · {rem.soundMode} · {rem.daysOfWeek.length === 7 ? L('يومياً', 'Tous les jours', 'Daily') : `${rem.daysOfWeek.length}d/w`}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next: NotificationSettings = {
+                                  ...settings,
+                                  customReminders: (settings.customReminders || []).map((x) =>
+                                    x.id === rem.id ? { ...x, enabled: !x.enabled } : x
+                                  ),
+                                };
+                                if (next.enabled) void commitAndReschedule(next);
+                                else onChangeSettings(next);
+                              }}
+                              className={`px-2 py-1 rounded-lg text-[10px] font-bold border ${
+                                rem.enabled
+                                  ? 'bg-emerald-500/20 border-emerald-300/40 text-emerald-100'
+                                  : 'bg-white/5 border-white/15 text-white/60'
+                              }`}
+                            >
+                              {rem.enabled ? L('مفعّل', 'Actif', 'On') : L('متوقف', 'Pause', 'Off')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next: NotificationSettings = {
+                                  ...settings,
+                                  customReminders: (settings.customReminders || []).filter((x) => x.id !== rem.id),
+                                };
+                                if (next.enabled) void commitAndReschedule(next);
+                                else onChangeSettings(next);
+                              }}
+                              aria-label={L('حذف', 'Supprimer', 'Delete')}
+                              className="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-300/30 text-rose-200"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                {/* Interactive Alert Simulator */}
+                <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/15 space-y-2.5">
+                  <div className="text-xs font-extrabold text-amber-100 flex items-center gap-1.5">
+                    <BellRing className="w-4 h-4 text-amber-300" />
+                    <span>
+                      {L('محاكي اختبار التنبيهات والاهتزاز', 'Simulateur d’alertes & haptique', 'Interactive Alert Simulator')}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'adhan', label: L('أذان الفجر', 'Adhan Fajr', 'Fajr Adhan') },
+                        { id: 'pre_adhan', label: L('تمهيد الوضوء', 'Prép. Wudu', 'Pre-Adhan Wudu') },
+                        { id: 'iqama', label: L('الإقامة', 'Iqâmah', 'Iqama') },
+                        { id: 'rescue', label: L('تدارك الصلاة', 'Rappel doux', 'Rescue') },
+                        { id: 'tahajjud', label: L('التهجد', 'Tahajjoud', 'Tahajjud') },
+                      ] as const
+                    ).map((sim) => (
+                      <button
+                        key={sim.id}
+                        type="button"
+                        disabled={simBusy !== null}
+                        onClick={async () => {
+                          setSimBusy(sim.id);
+                          try {
+                            const res = await simulateSmartAlertPreview(sim.id, settings, locale);
+                            setStatusMsg(res.message);
+                            setHistoryLog(await getNotificationHistoryLog());
+                          } finally {
+                            setSimBusy(null);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 disabled:opacity-50 border border-amber-300/35 text-[11px] font-bold text-amber-100 transition"
+                      >
+                        <Play className="w-3 h-3" />
+                        <span>{sim.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Delivery & Adherence History Log */}
+                <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/15 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-extrabold text-white flex items-center gap-1.5">
+                      <History className="w-4 h-4 text-emerald-300" />
+                      <span>{L('سجل التنبيهات والاختبارات الأخيرة', 'Journal des alertes récentes', 'Delivery & Test History Log')}</span>
+                    </div>
+                    {historyLog.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await clearNotificationHistoryLog();
+                          setHistoryLog([]);
+                        }}
+                        className="text-[10px] font-bold text-rose-200 hover:text-rose-100 px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-300/25"
+                      >
+                        {L('مسح السجل', 'Vider', 'Clear Log')}
+                      </button>
+                    )}
+                  </div>
+                  {historyLog.length === 0 ? (
+                    <p className="text-[11px] text-white/55 text-center py-3">
+                      {L('لا توجد أحداث مسجلة بعد — جرّب محاكي التنبيهات أعلاه.', 'Aucun événement enregistré.', 'No events logged yet — try the simulator above.')}
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-[220px] overflow-y-auto pe-1">
+                      {historyLog.map((entry) => {
+                        const meta = getCategoryMeta(entry.category);
+                        return (
+                          <div
+                            key={entry.id}
+                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-[11px]"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold border shrink-0 ${meta.cls}`}>
+                                {meta.label}
+                              </span>
+                              <span className="text-white/90 truncate">{entry.title}</span>
+                            </div>
+                            <span className="text-[10px] font-mono text-white/55 shrink-0" dir="ltr">
+                              {new Date(entry.ts).toLocaleTimeString(isAr ? 'ar-EG' : isFr ? 'fr-FR' : 'en-US', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             )}

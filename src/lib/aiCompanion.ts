@@ -62,6 +62,7 @@ export const CompanionAskResponseSchema = z.object({
   answer: z.string().min(1),
   quranicReference: z.string().min(1),
   actionableStep: z.string().min(1),
+  followUpSuggestions: z.array(z.string()).max(4).optional(),
 });
 
 export type CompanionAskResponse = z.infer<typeof CompanionAskResponseSchema>;
@@ -150,6 +151,11 @@ const CLIENT_ASK_JSON_SCHEMA = {
     answer: { type: 'string' },
     quranicReference: { type: 'string' },
     actionableStep: { type: 'string' },
+    followUpSuggestions: {
+      type: 'array',
+      items: { type: 'string' },
+      description: '2-3 concise follow-up questions the user may tap next',
+    },
   },
   required: ['answer', 'quranicReference', 'actionableStep'],
 };
@@ -911,7 +917,32 @@ export async function askSpiritualCompanionAI(params: {
   }
 
   if (!cleanQ || (typeof navigator !== 'undefined' && !navigator.onLine)) {
-    return { data: offlineReply, source: 'offline' };
+    const defaultFollowUps =
+    loc === 'fr'
+      ? [
+          'Approfondir la méditation de ce verset',
+          'Quelle application pratique aujourd’hui ?',
+          'Quelles règles de Tajwid observer ici ?',
+        ]
+      : loc === 'en'
+        ? [
+            'Share a deeper reflection on this verse',
+            'How can I apply this gently today?',
+            'Highlight key Tajweed nuances here',
+          ]
+        : [
+            'توسّع في لطائف هذه الآية وتدبرها',
+            'كيف أطبّق هذا المعنى عملياً اليوم؟',
+            'ما أبرز أحكام التجويد والمتشابهات هنا؟',
+          ];
+
+  return {
+    data: {
+      ...offlineReply,
+      followUpSuggestions: offlineReply.followUpSuggestions || defaultFollowUps,
+    },
+    source: 'offline',
+  };
   }
 
   const safeHistory = (params.history || [])
@@ -985,7 +1016,32 @@ export async function askSpiritualCompanionAI(params: {
     return { data: directAsk, source: 'ai' };
   }
 
-  return { data: offlineReply, source: 'offline' };
+  const defaultFollowUps =
+    loc === 'fr'
+      ? [
+          'Approfondir la méditation de ce verset',
+          'Quelle application pratique aujourd’hui ?',
+          'Quelles règles de Tajwid observer ici ?',
+        ]
+      : loc === 'en'
+        ? [
+            'Share a deeper reflection on this verse',
+            'How can I apply this gently today?',
+            'Highlight key Tajweed nuances here',
+          ]
+        : [
+            'توسّع في لطائف هذه الآية وتدبرها',
+            'كيف أطبّق هذا المعنى عملياً اليوم؟',
+            'ما أبرز أحكام التجويد والمتشابهات هنا؟',
+          ];
+
+  return {
+    data: {
+      ...offlineReply,
+      followUpSuggestions: offlineReply.followUpSuggestions || defaultFollowUps,
+    },
+    source: 'offline',
+  };
 }
 
 export interface LiveRecitationStopResult {

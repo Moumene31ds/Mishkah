@@ -14,9 +14,9 @@ const { createBoundedRateLimiter, resolveTrustedClientIp, resolveAllowedApiCorsO
 const { APP_VERSION, APP_VERSION_CODE } = require(path.join(outRoot, 'lib/appVersion.js'));
 
 // ===== Version Sync =====
-test('appVersion matches v7.8.2 release', () => {
-  assert.equal(APP_VERSION, '7.8.2');
-  assert.equal(APP_VERSION_CODE, 782);
+test('appVersion matches v7.9.0 release', () => {
+  assert.equal(APP_VERSION, '7.9.0');
+  assert.equal(APP_VERSION_CODE, 790);
 });
 
 // ===== Mirath Engine (Exact BigInt Rational + Extended Fiqh Heirs) =====
@@ -249,5 +249,53 @@ test('Security: bounded rate limiter & platform-gated IP resolution', () => {
     },
   };
   assert.equal(resolveAllowedApiCorsOrigin(httpSameHost).allowed, false);
+
+  // Mobile Capacitor http://localhost & Vercel preview/production env URLs
+  const capHttpLocal = {
+    headers: {
+      get(k) {
+        if (k === 'origin') return 'http://localhost';
+        if (k === 'host') return 'mishkah-six.vercel.app';
+        return null;
+      },
+    },
+  };
+  assert.equal(resolveAllowedApiCorsOrigin(capHttpLocal).allowed, true);
+
+  const origVercelUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  process.env.VERCEL_PROJECT_PRODUCTION_URL = 'mishkah-prod.vercel.app';
+  const prodEnvReq = {
+    headers: {
+      get(k) {
+        if (k === 'origin') return 'https://mishkah-prod.vercel.app';
+        if (k === 'host') return 'internal-deployment.vercel.app';
+        return null;
+      },
+    },
+  };
+  assert.equal(resolveAllowedApiCorsOrigin(prodEnvReq).allowed, true);
+  if (origVercelUrl === undefined) delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  else process.env.VERCEL_PROJECT_PRODUCTION_URL = origVercelUrl;
+
+  const noOriginFetchNone = {
+    headers: {
+      get(k) {
+        if (k === 'sec-fetch-site') return 'none';
+        return null;
+      },
+    },
+  };
+  assert.equal(resolveAllowedApiCorsOrigin(noOriginFetchNone).allowed, true);
+
+  const noOriginCrossSite = {
+    headers: {
+      get(k) {
+        if (k === 'sec-fetch-site') return 'cross-site';
+        return null;
+      },
+    },
+  };
+  assert.equal(resolveAllowedApiCorsOrigin(noOriginCrossSite).allowed, false);
+
   process.env.NODE_ENV = origEnv;
 });

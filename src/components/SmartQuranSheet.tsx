@@ -3,31 +3,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
-  Bookmark,
   BookOpen,
   Brain,
   CheckCircle2,
   HeartHandshake,
-  Play,
   RotateCcw,
   Sparkles,
-  Trash2,
   X,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { MushafReaderView } from '@/components/MushafReaderView';
+import { MishkahAICompanion } from '@/components/MishkahAICompanion';
 
 const HifzStudioView = dynamic(
   () => import('@/components/HifzStudioView').then((m) => m.HifzStudioView),
   { ssr: false }
 );
-import { ALL_SURAHS_META, type QuranVerse } from '@/data/quranSeed';
-import { QURAN_RECITERS } from '@/data/muezzins';
-import {
-  EMOTIONAL_HEART_COMPASS,
-  type EmotionalRemedy,
-} from '@/data/propheticLibrary';
+import { ALL_SURAHS_META } from '@/data/quranSeed';
 import {
   ATHKAR_CATEGORIES,
   getLocalizedAthkarCategory,
@@ -36,28 +29,18 @@ import {
   type ThikrItem,
 } from '@/data/athkar';
 import {
-  getAIChatHistory,
   getAthkarWithProgress,
-  getBundledQuranIndex,
   getKhatmahPlan,
   getLastReadPosition,
   getTodayDateKey,
   recordSpiritualActivityHour,
   resetCategoryAthkarProgress,
-  saveAIChatHistory,
   saveKhatmahPlan,
-  saveTadabburBookmark,
   updateThikrProgress,
-  type AIChatTurnRecord,
   type KhatmahPlanState,
 } from '@/lib/offlineStore';
 import {
-  askSpiritualCompanionAI,
-  getCustomGeminiApiKey,
-  isGeminiAIReady,
   recalculateKhatmahStructured,
-  setCustomGeminiApiKey,
-  type CompanionPersona,
   type KhatmahRecalcResponse,
 } from '@/lib/aiCompanion';
 import { audioEngine } from '@/lib/audioEngine';
@@ -110,96 +93,15 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
   );
   const [athkarList, setAthkarList] = useState<Array<ThikrItem & { currentCount: number }>>([]);
 
-  // Interactive Gemini AI Spiritual Companion + Multi-Turn Thread + Emotional Compass
-  const [aiQuestion, setAiQuestion] = useState('');
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiPersona, setAiPersona] = useState<CompanionPersona>('tadabbur');
-  const [chatTurns, setChatTurns] = useState<AIChatTurnRecord[]>([]);
-  const chatEpochRef = useRef(0);
-  const [selectedEmotion, setSelectedEmotion] = useState<EmotionalRemedy | null>(null);
-  const [emotionVerse, setEmotionVerse] = useState<QuranVerse | null>(null);
-  const [savedNoticeId, setSavedNoticeId] = useState<string | null>(null);
-  const [showKeyConfig, setShowKeyConfig] = useState(false);
-  const [customKeyDraft, setCustomKeyDraft] = useState('');
-  const [keySavedNotice, setKeySavedNotice] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (open) {
-      setCustomKeyDraft(getCustomGeminiApiKey());
-      void getAIChatHistory().then(setChatTurns);
-    }
-  }, [open]);
-
-  const handleSelectEmotion = useCallback(async (remedy: EmotionalRemedy) => {
-    audioEngine.playCrystalDroplet(3, false);
-    setSelectedEmotion(remedy);
-    const idx = await getBundledQuranIndex();
-    const key = `${remedy.surahId}:${remedy.ayahNumber}`;
-    setEmotionVerse(idx?.byKey.get(key) || null);
+  const handleJumpToSurahAyah = useCallback((surahId: number, ayahNumber?: number) => {
+    setSelectedSurahId(surahId);
+    setSurahJumpRequest({
+      surahId,
+      ayahNumber,
+      seq: ++jumpSeqRef.current,
+    });
+    setTab('quran');
   }, []);
-
-  const handleAskAI = useCallback(
-    async (presetQuestion?: string) => {
-      const q = (presetQuestion ?? aiQuestion).trim();
-      if (!q || aiLoading) return;
-      if (!presetQuestion) setAiQuestion('');
-      const myEpoch = chatEpochRef.current;
-      setAiLoading(true);
-      const userTurn: AIChatTurnRecord = {
-        id: `u-${Date.now()}`,
-        role: 'user',
-        text: q,
-        createdAt: Date.now(),
-      };
-      const updatedWithUser = [...chatTurns, userTurn].slice(-30);
-      setChatTurns(updatedWithUser);
-
-      try {
-        const sMeta = ALL_SURAHS_META[selectedSurahId - 1];
-        const ctx = sMeta
-          ? `سورة ${sMeta.nameArabic} (${sMeta.nameTranslit}) — رقم ${sMeta.id}`
-          : '';
-        const res = await askSpiritualCompanionAI({
-          question: q,
-          surahContext: ctx,
-          locale,
-          persona: aiPersona,
-          history: chatTurns.slice(-6).map((c) => ({ role: c.role, text: c.text })),
-        });
-        if (chatEpochRef.current !== myEpoch) return;
-        const botTurn: AIChatTurnRecord = {
-          id: `a-${Date.now()}`,
-          role: 'assistant',
-          text: res.data.answer,
-          quranicReference: res.data.quranicReference,
-          actionableStep: res.data.actionableStep,
-          source: res.source,
-          createdAt: Date.now(),
-        };
-        const finalTurns = [...updatedWithUser, botTurn].slice(-30);
-        setChatTurns(finalTurns);
-        void saveAIChatHistory(finalTurns);
-        void recordSpiritualActivityHour();
-      } catch {
-        if (chatEpochRef.current !== myEpoch) return;
-        const errTurn: AIChatTurnRecord = {
-          id: `a-err-${Date.now()}`,
-          role: 'assistant',
-          text: isAr
-            ? 'تعذر الاتصال بالمساعد الذكي حالياً. يرجى المحاولة مرة أخرى بعد لحظات.'
-            : isFr
-              ? 'Connexion au compagnon IA temporairement indisponible. Veuillez réessayer.'
-              : 'Unable to reach the AI companion right now. Please try again in a moment.',
-          source: 'offline',
-          createdAt: Date.now(),
-        };
-        setChatTurns((prev) => [...prev, errTurn].slice(-30));
-      } finally {
-        setAiLoading(false);
-      }
-    },
-    [aiQuestion, aiLoading, selectedSurahId, locale, aiPersona, chatTurns, isAr, isFr]
-  );
 
   useEffect(() => {
     setTab(initialTab);
@@ -752,399 +654,11 @@ export const SmartQuranSheet = React.memo(function SmartQuranSheet({
             )}
 
             {tab === 'ai' && (
-              <div className="space-y-4">
-                {/* Offline Emotional Heart Compass («بماذا يشعر قلبك الآن؟») */}
-                <div className="p-4 rounded-3xl bg-gradient-to-r from-amber-950/45 via-slate-900/75 to-teal-950/45 border border-amber-300/30 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h4 className="text-xs sm:text-sm font-extrabold text-amber-100">
-                        {L(
-                          'بوصلة المشاعر والشفاء القرآني — بماذا يشعر قلبك الآن؟ (تعمل بدون إنترنت)',
-                          'Boussole Émotionnelle Coranique — Que ressent votre cœur ? (100 % hors-ligne)',
-                          'Quranic Heart Compass — How Does Your Heart Feel Right Now? (Offline)'
-                        )}
-                      </h4>
-                    </div>
-                    {selectedEmotion && (
-                      <button
-                        type="button"
-                        onClick={() => setSelectedEmotion(null)}
-                        className="text-[11px] text-white/65 hover:text-white"
-                      >
-                        {L('إغلاق البطاقة', 'Fermer', 'Close')}
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {EMOTIONAL_HEART_COMPASS.map((em) => {
-                      const active = selectedEmotion?.id === em.id;
-                      return (
-                        <button
-                          key={em.id}
-                          type="button"
-                          onClick={() => void handleSelectEmotion(em)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition ${
-                            active
-                              ? 'bg-amber-400/25 border-amber-300/55 text-amber-50 shadow-sm'
-                              : 'bg-black/30 border-white/12 text-white/80 hover:bg-white/10'
-                          }`}
-                        >
-                          <span>{em.emoji}</span>
-                          <span>{L(em.labelAr, em.labelFr, em.labelEn)}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {selectedEmotion && (
-                    <div className="p-3.5 rounded-2xl bg-black/40 border border-amber-300/30 space-y-2.5">
-                      {emotionVerse && (
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold text-amber-200">
-                              {ALL_SURAHS_META[selectedEmotion.surahId - 1]?.nameArabic} ({emotionVerse.verseKey})
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const reciter = QURAN_RECITERS[0];
-                                  void audioEngine.playQuranAyah({
-                                    globalAyahNumber: emotionVerse.globalNumber || 1,
-                                    verseKey: emotionVerse.verseKey,
-                                    reciter,
-                                    locale,
-                                  });
-                                }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-300/45 text-[11px] font-bold text-emerald-100"
-                              >
-                                <Play className="w-3 h-3" />
-                                <span>{L('استمع للآية', 'Écouter', 'Listen')}</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedSurahId(selectedEmotion.surahId);
-                                  setSurahJumpRequest({
-                                    surahId: selectedEmotion.surahId,
-                                    ayahNumber: selectedEmotion.ayahNumber,
-                                    seq: ++jumpSeqRef.current,
-                                  });
-                                  setTab('quran');
-                                }}
-                                className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white/85"
-                              >
-                                {L('فتح السورة', 'Sourate', 'Open Surah')}
-                              </button>
-                            </div>
-                          </div>
-                          <p dir="rtl" className="font-quran text-lg sm:text-xl text-white leading-loose">
-                            ﴿ {emotionVerse.textUthmani} ﴾
-                          </p>
-                        </div>
-                      )}
-
-                      <p className="text-xs text-emerald-100/95 leading-relaxed">
-                        {L(
-                          selectedEmotion.comfortAr,
-                          selectedEmotion.comfortFr,
-                          selectedEmotion.comfortEn
-                        )}
-                      </p>
-
-                      <p dir="rtl" className="font-quran text-sm sm:text-base text-amber-100 bg-white/5 p-2.5 rounded-xl border border-white/10">
-                        {selectedEmotion.duaAr}
-                      </p>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <span className="text-[11px] text-white/75">
-                          💡 {L(selectedEmotion.practicalStepAr, selectedEmotion.practicalStepFr, selectedEmotion.practicalStepEn)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handleAskAI(
-                              L(
-                                `أشعر الآن بـ «${selectedEmotion.labelAr}»؛ أعطني تدبراً عميقاً لآية (${selectedEmotion.surahId}:${selectedEmotion.ayahNumber}) ووصية إيمانية عملية.`,
-                                `Je ressens « ${selectedEmotion.labelFr} » ; offre-moi une méditation profonde du verset (${selectedEmotion.surahId}:${selectedEmotion.ayahNumber}).`,
-                                `I am feeling “${selectedEmotion.labelEn}”; share a deep reflection on verse (${selectedEmotion.surahId}:${selectedEmotion.ayahNumber}).`
-                              )
-                            )
-                          }
-                          className="px-3 py-1.5 rounded-full bg-teal-500/25 hover:bg-teal-500/35 border border-teal-300/45 text-[11px] font-extrabold text-teal-100"
-                        >
-                          {L('توسّع مع المساعد الذكي ✨', 'Approfondir avec l’IA ✨', 'Deepen with Gemini AI ✨')}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Multi-Turn Gemini AI Scholarly Companion */}
-                <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-emerald-950/55 via-slate-900/70 to-amber-950/40 border border-emerald-300/30 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-2xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-amber-200 shrink-0">
-                        <Sparkles className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h3 className="text-sm sm:text-base font-extrabold text-white">
-                          {L(
-                            'رفيق مِشكاة الذكي — محادثة ممتدة وتخصصات علمية',
-                            'Compagnon IA Mishkah — Dialogue continu & Spécialités',
-                            'Mishkah Gemini AI — Multi-Turn Scholarly Chat'
-                          )}
-                        </h3>
-                        <p className="text-[11px] text-white/70">
-                          {L(
-                            'يتذكر سياق حوارك، ويدعم التخصص في التدبر أو التجويد أو التحفيظ أو فقه العبادات.',
-                            'Mémorise le fil de votre échange en Tafsir, Tajwid, Hifz ou Adoration.',
-                            'Remembers conversation context across Tafsir, Tajweed, Hifz & Worship.'
-                          )}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border ${
-                          isGeminiAIReady()
-                            ? 'bg-emerald-500/20 border-emerald-300/45 text-emerald-100'
-                            : 'bg-amber-500/20 border-amber-300/45 text-amber-100'
-                        }`}
-                      >
-                        <CheckCircle2 className="w-3 h-3" />
-                        <span>{isGeminiAIReady() ? 'Gemini AI ✓' : L('مفتاح', 'Clé', 'Key')}</span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowKeyConfig((v) => !v)}
-                        className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-[10px] font-bold text-white/85 transition"
-                      >
-                        {L('المفتاح', 'Clé API', 'API Key')}
-                      </button>
-                      {chatTurns.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            chatEpochRef.current += 1;
-                            setChatTurns([]);
-                            void saveAIChatHistory([]);
-                          }}
-                          title={L('مسح المحادثة', 'Effacer', 'Clear Chat')}
-                          className="p-1.5 rounded-full bg-white/10 hover:bg-rose-500/25 text-white/70 hover:text-rose-200 transition"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Specialist Persona Selector */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                    {(
-                      [
-                        { id: 'tadabbur' as CompanionPersona, ar: '📖 عالم التدبر', fr: '📖 Tafsir', en: '📖 Tafsir Scholar' },
-                        { id: 'tajweed' as CompanionPersona, ar: '🎙️ معلّم التجويد', fr: '🎙️ Tajwid', en: '🎙️ Tajweed Coach' },
-                        { id: 'hifz' as CompanionPersona, ar: '🧠 شيخ التحفيظ', fr: '🧠 Mentor Hifz', en: '🧠 Hifz Mentor' },
-                        { id: 'worship' as CompanionPersona, ar: '🌿 فقه وتزكية', fr: '🌿 Adoration', en: '🌿 Worship Guide' },
-                      ] as const
-                    ).map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setAiPersona(p.id)}
-                        className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition ${
-                          aiPersona === p.id
-                            ? 'bg-emerald-500/25 border-emerald-300/50 text-emerald-50'
-                            : 'bg-black/25 border-white/10 text-white/70 hover:bg-white/10'
-                        }`}
-                      >
-                        {L(p.ar, p.fr, p.en)}
-                      </button>
-                    ))}
-                  </div>
-
-                  {showKeyConfig && (
-                    <div className="p-3 rounded-2xl bg-black/35 border border-white/15 space-y-2">
-                      <div className="text-[11px] text-white/75">
-                        {L(
-                          'التطبيق مزوّد بمفتاح مدمج يعمل تلقائياً؛ يمكنك اختيارياً إدخال مفتاح Google AI Studio خاص بك أدناه:',
-                          'Une clé intégrée est déjà active ; vous pouvez optionnellement définir votre propre clé Gemini :',
-                          'Built-in Gemini AI is already active; optionally set your own personal Gemini API key below:'
-                        )}
-                      </div>
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        <input
-                          type="password"
-                          value={customKeyDraft}
-                          onChange={(e) => setCustomKeyDraft(e.target.value)}
-                          placeholder="AIzaSy... (اختياري / Optional)"
-                          dir="ltr"
-                          className="flex-1 rounded-xl bg-slate-950/90 border border-white/20 px-3 py-2 text-xs font-mono text-white placeholder:text-white/40 focus:outline-none focus:border-emerald-300"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCustomGeminiApiKey(customKeyDraft);
-                            setKeySavedNotice(
-                              customKeyDraft.trim()
-                                ? L('تم حفظ المفتاح المخصّص ✓', 'Clé personnalisée enregistrée ✓', 'Custom key saved ✓')
-                                : L('تمت العودة للمفتاح المدمج التلقائي ✓', 'Retour à la clé intégrée ✓', 'Restored built-in key ✓')
-                            );
-                          }}
-                          className="px-3.5 py-2 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-300/45 text-xs font-bold text-emerald-100 transition"
-                        >
-                          {L('حفظ', 'Enregistrer', 'Save')}
-                        </button>
-                      </div>
-                      {keySavedNotice && <div className="text-[11px] text-emerald-200">{keySavedNotice}</div>}
-                    </div>
-                  )}
-
-                  {/* Quick Scholarly Prompts */}
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {[
-                      L(
-                        `ما أهم مقاصد سورة ${ALL_SURAHS_META[selectedSurahId - 1]?.nameArabic || 'الفاتحة'} ولطائفها التدبرية؟`,
-                        `Quels sont les thèmes majeurs de Sourate ${ALL_SURAHS_META[selectedSurahId - 1]?.nameTranslit || 'Al-Fatiha'} ?`,
-                        `What are the core themes and spiritual gems of Surah ${ALL_SURAHS_META[selectedSurahId - 1]?.nameTranslit || 'Al-Fatiha'}?`
-                      ),
-                      L(
-                        `اذكر أبرز أحكام التجويد والمتشابهات في سورة ${ALL_SURAHS_META[selectedSurahId - 1]?.nameArabic || 'الفاتحة'}`,
-                        `Quelles règles de Tajwid observer dans Sourate ${ALL_SURAHS_META[selectedSurahId - 1]?.nameTranslit || 'Al-Fatiha'} ?`,
-                        `Key Tajweed rules & Mutashabihat in Surah ${ALL_SURAHS_META[selectedSurahId - 1]?.nameTranslit || 'Al-Fatiha'}`
-                      ),
-                      L(
-                        'صمّم لي جدول مراجعة يومي مرن للجمع بين الحفظ الجديد والمراجعة القديمة',
-                        'Propose-moi un programme équilibré entre nouveau Hifz et révision',
-                        'Design a balanced daily routine combining new Hifz and review'
-                      ),
-                    ].map((preset, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        disabled={aiLoading}
-                        onClick={() => void handleAskAI(preset)}
-                        className="px-3 py-1.5 rounded-full bg-white/8 hover:bg-white/15 border border-white/15 text-[11px] text-amber-100/95 transition text-start"
-                      >
-                        {preset}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Multi-Turn Conversation Thread */}
-                  {chatTurns.length > 0 && (
-                    <div className="space-y-2.5 max-h-[320px] overflow-y-auto pr-1 pt-1">
-                      {chatTurns.map((turn) =>
-                        turn.role === 'user' ? (
-                          <div key={turn.id} className="flex justify-end">
-                            <div className="max-w-[85%] px-3.5 py-2.5 rounded-2xl bg-amber-400/20 border border-amber-300/35 text-xs text-amber-50 font-semibold">
-                              {turn.text}
-                            </div>
-                          </div>
-                        ) : (
-                          <div
-                            key={turn.id}
-                            className="p-4 rounded-2xl bg-black/40 border border-white/12 space-y-2.5"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[11px] font-extrabold text-emerald-200 flex items-center gap-1">
-                                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                                <span>{L('رفيق مِشكاة', 'Compagnon Mishkah', 'Mishkah Scholar')}</span>
-                              </span>
-                              <div className="flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    const refMatch = /(\d{1,3})\s*:\s*(\d{1,3})/.exec(
-                                      `${turn.quranicReference || ''} ${turn.text}`
-                                    );
-                                    const resolvedKey = refMatch
-                                      ? `${Number(refMatch[1])}:${Number(refMatch[2])}`
-                                      : `${selectedSurahId}:1`;
-                                    await saveTadabburBookmark({
-                                      id: `ai-${turn.id}`,
-                                      verseKey: resolvedKey,
-                                      root: 'تدبر ذكي',
-                                      meaningAr: turn.text.slice(0, 320),
-                                      tafsirMuyassar: turn.quranicReference || '',
-                                      asbabAlNuzul: turn.actionableStep || '',
-                                      savedAt: Date.now(),
-                                    });
-                                    setSavedNoticeId(turn.id);
-                                    audioEngine.playCrystalDroplet(4, true);
-                                  }}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10px] font-bold text-amber-100"
-                                >
-                                  <Bookmark className="w-3 h-3" />
-                                  <span>
-                                    {savedNoticeId === turn.id
-                                      ? L('حُفظت بالدفتر ✓', 'Enregistré ✓', 'Saved ✓')
-                                      : L('حفظ بالدفتر', 'Sauver', 'Bookmark')}
-                                  </span>
-                                </button>
-                                <span className="text-[10px] text-white/55">
-                                  {turn.source === 'ai' ? 'Gemini AI' : 'Offline'}
-                                </span>
-                              </div>
-                            </div>
-
-                            <p className="text-xs sm:text-sm text-white/90 leading-loose whitespace-pre-line">
-                              {turn.text}
-                            </p>
-
-                            {turn.quranicReference && (
-                              <div className="p-2.5 rounded-xl bg-amber-400/10 border border-amber-300/25 font-quran text-sm text-amber-50">
-                                {turn.quranicReference}
-                              </div>
-                            )}
-                            {turn.actionableStep && (
-                              <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-300/25 text-xs text-emerald-100">
-                                💡 {turn.actionableStep}
-                              </div>
-                            )}
-                          </div>
-                        )
-                      )}
-                    </div>
-                  )}
-
-                  {/* Input Form */}
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void handleAskAI();
-                    }}
-                    className="flex flex-col sm:flex-row gap-2 pt-1"
-                  >
-                    <input
-                      type="text"
-                      value={aiQuestion}
-                      onChange={(e) => setAiQuestion(e.target.value)}
-                      placeholder={L(
-                        'تحاور مع رفيق مِشكاة في التفسير، التجويد، الحفظ، أو سؤالك الإيماني...',
-                        'Échangez en continu sur un verset, le Tajwid, le Hifz...',
-                        'Continue your scholarly chat on Tafsir, Tajweed, Hifz...'
-                      )}
-                      className="flex-1 rounded-2xl bg-slate-950/85 border border-white/20 px-4 py-3 text-xs sm:text-sm text-white placeholder:text-white/45 focus:outline-none focus:border-amber-300"
-                    />
-                    <button
-                      type="submit"
-                      disabled={aiLoading || !aiQuestion.trim()}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-2xl bg-gradient-to-r from-emerald-500/35 to-amber-500/35 hover:from-emerald-500/45 hover:to-amber-500/45 disabled:opacity-45 border border-amber-300/45 text-xs sm:text-sm font-extrabold text-white transition"
-                    >
-                      <Sparkles className={`w-4 h-4 text-amber-200 ${aiLoading ? 'animate-spin' : ''}`} />
-                      <span>
-                        {aiLoading
-                          ? L('يتدبّر الإجابة...', 'Réflexion IA...', 'Thinking...')
-                          : L('إرسال', 'Envoyer', 'Send')}
-                      </span>
-                    </button>
-                  </form>
-                </div>
-              </div>
+              <MishkahAICompanion
+                open={open && tab === 'ai'}
+                selectedSurahId={selectedSurahId}
+                onJumpToSurahAyah={handleJumpToSurahAyah}
+              />
             )}
           </div>
         </LiquidGlassSurface>
