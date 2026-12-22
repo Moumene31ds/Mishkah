@@ -247,6 +247,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     }
 
     let cancelled = false;
+    const currentFallbackIndex = fallbackIndex;
     const img = new Image();
     if (/^https?:\/\//i.test(effectiveUrl)) {
       img.crossOrigin = 'anonymous';
@@ -289,14 +290,14 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     img.onerror = () => {
       if (cancelled) return;
       customBgMetaRef.current = { ready: false, aspect: 16 / 9, pendingUpload: null, dirty: true };
-      setFallbackIndex((i) => (i + 1 < fallbackChain.length ? i + 1 : i));
+      setFallbackIndex((i) => (i === currentFallbackIndex && i + 1 < fallbackChain.length ? i + 1 : i));
     };
     img.src = effectiveUrl;
 
     return () => {
       cancelled = true;
     };
-  }, [mounted, liteMode, backgroundConfig.mode, displayBackgroundUrl, fallbackChain.length]);
+  }, [mounted, liteMode, backgroundConfig.mode, displayBackgroundUrl, fallbackIndex, fallbackChain.length]);
 
   // Trigger immediate RAF resume whenever paused/modalOpen toggles, and clear canvas to transparent
   // immediately when a wallpaper is active behind a modal so the live photo shows without occlusion.
@@ -963,7 +964,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
             decoding="async"
             fetchPriority="high"
             onError={() => {
-              setFallbackIndex((i) => (i + 1 < fallbackChain.length ? i + 1 : i));
+              setFallbackIndex((i) => (i === fallbackIndex && i + 1 < fallbackChain.length ? i + 1 : i));
             }}
             className={`absolute inset-0 w-full h-full block select-none transition-[filter,object-position] duration-300 ${
               fitMode === 'contain' ? 'object-contain' : 'object-cover'
