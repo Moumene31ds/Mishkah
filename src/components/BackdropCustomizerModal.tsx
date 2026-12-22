@@ -477,9 +477,9 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                 </h2>
                 <p className="text-[11px] sm:text-xs text-white/70 leading-snug truncate">
                   {L(
-                    '٢٩ قالباً للمقدسات (9:16 للهاتف + 16:9 للشاشات) · معالجة لونية احترافية',
-                    '29 modèles sacrés (9:16 + 16:9) · Étalonnage optique · Paires Jour/Nuit',
-                    '29 sacred templates (9:16 + 16:9) · Color grading · Auto Day/Night'
+                    '١٩ صورة فائقة الدقة (4K UHD) + ١٠ لوحات (9:16 + 16:9) · معالجة لونية احترافية',
+                    '19 photos 4K UHD + 10 œuvres (9:16 + 16:9) · Étalonnage optique · Paires Jour/Nuit',
+                    '19 Ultra-HD 4K photos + 10 art plates (9:16 + 16:9) · Color grading'
                   )}
                 </p>
               </div>
@@ -990,9 +990,9 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                                 }}
                               >
                                 {tpl.kind === 'photo'
-                                  ? L('تصوير HD', 'Photo HD', 'HD Photo')
+                                  ? (tpl.resolutionLabel || L('تصوير 4K', 'Photo 4K', '4K Photo'))
                                   : tpl.kind === 'artwork'
-                                    ? L('تحفة معمارية', 'Art 4K', '4K Plate')
+                                    ? L('لوحة فنية', 'Art Vector', 'Art Plate')
                                     : L('طيفي', 'Spectral', 'Spectral')}
                               </span>
                               {tpl.portraitImageUrl && (

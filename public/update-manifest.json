@@ -1,50 +1,50 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-21T22:21:16.724Z",
+  "generatedAt": "2026-12-22T10:27:02.519Z",
   "channels": {
     "stable": {
-      "version": "7.6.1",
-      "versionCode": 761,
+      "version": "7.6.2",
+      "versionCode": 762,
       "channel": "stable",
-      "releasedAt": "2026-12-21T22:21:15.993Z",
+      "releasedAt": "2026-12-22T10:27:00.709Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.6.1 — خلفيات متكيّفة مع حجم الشاشة و٢٩ قالباً للمقدسات",
-        "fr": "Mishkah v7.6.1 — Fonds adaptatifs à l'écran & 29 modèles sacrés",
-        "en": "Mishkah v7.6.1 — Screen-Adaptive Backdrops & 29 Sacred Templates"
+        "ar": "تحديث مِشكاة v7.6.2 — صور فوتوغرافية حقيقية بدقة 4K UHD للمقدسات",
+        "fr": "Mishkah v7.6.2 — Photographies réelles 4K UHD des sanctuaires",
+        "en": "Mishkah v7.6.2 — True 4K UHD Sacred Photography"
       },
       "summary": {
-        "ar": "خلفيات ذكية تتكيّف تلقائياً مع حجم واتجاه الشاشة (9:16 للهواتف و16:9 للشاشات العريضة) مع ٣١ أصلاً بصرياً جديداً، ٦ قوالب جديدة ثنائية الاتجاه، وتأطير ذكي ومعاينة متعددة الأجهزة داخل استوديو الخلفيات.",
-        "fr": "Fonds intelligents adaptés automatiquement à l'orientation de l'écran (9:16 mobile & 16:9 large) avec 31 nouveaux visuels, 6 modèles bi-orientation et aperçu multi-appareils dans le Studio.",
-        "en": "Smart backdrops that automatically adapt to screen size and orientation (9:16 portrait & 16:9 landscape), 31 new adaptive assets, 6 new dual-orientation templates, Smart Fit framing, and device preview in Backdrop Studio."
+        "ar": "ترقية جميع المعالم الإسلامية الـ١٩ إلى صور فوتوغرافية حقيقية فائقة الدقة 4K UHD (3840×2160 بالعرض و2160×3840 / 1440×2560 بالطول) دون ضغط إضافي، مع ترقية خامة انكسار الزجاج السائل WebGL2 إلى 2048px.",
+        "fr": "19 sanctuaires islamiques promus en véritables photographies 4K UHD (3840×2160 et 2160×3840 / 1440×2560) sans compression supplémentaire, avec réfraction WebGL2 affinée à 2048px.",
+        "en": "All 19 sacred Islamic landmarks upgraded to true 4K UHD real photographs (3840×2160 landscape and 2160×3840 / 1440×2560 portrait) with zero extra compression and sharpened 2048px WebGL2 glass refraction."
       },
       "changelog": [
         {
           "type": "feat",
-          "ar": "٣١ أصلاً بصرياً متكيّفاً جديداً: ٧ صور WebP عمودية (9:16) متناسقة بدون فواصل للحرمين والأقصى + ١٢ لوحة معمارية SVG عمودية + ٦ قوالب جديدة ثنائية الاتجاه ليصبح الإجمالي ٢٩ قالباً.",
-          "fr": "31 nouveaux visuels adaptatifs : 7 photos WebP portrait (9:16) sans couture (La Mecque, Médine, Al-Aqsa), 12 planches SVG verticales et 6 nouveaux modèles bi-orientation (29 au total).",
-          "en": "31 new adaptive assets: 7 seamless portrait (9:16) WebP photos (Makkah, Madinah, Al-Aqsa), 12 vertical SVG architectural plates, and 6 new dual-orientation templates (29 total)."
+          "ar": "١٩ صورة فوتوغرافية حقيقية بدقة 4K UHD بالعرض (3840×2160) و١٩ نسخة عمودية (6 بدقة 2160×3840 و13 بدقة 1440×2560) محفوظة بدون أي ضغط إضافي للحرمين والأقصى وقباء وعرفات وحراء والأموي والشيخ زايد والأزهر والأزرق وسمرقند وقرطبة والقرويين والقيروان.",
+          "fr": "19 photos réelles 4K UHD paysage (3840×2160) et 19 versions portrait (6 en 2160×3840, 13 en 1440×2560) sans compression supplémentaire.",
+          "en": "19 real 4K UHD landscape photos (3840×2160) and 19 portrait versions (6 at 2160×3840 and 13 at 1440×2560) preserved with zero extra compression."
+        },
+        {
+          "type": "perf",
+          "ar": "رفع دقة خامة انكسار الزجاج السائل (WebGL2) من 1024px إلى 2048px مع جودة إعادة تحجيم high لإبراز تفاصيل صور 4K داخل العدسة والبطاقات.",
+          "fr": "Texture de réfraction WebGL2 portée de 1024px à 2048px avec filtrage haute qualité pour restituer la netteté 4K.",
+          "en": "WebGL2 optical refraction texture upgraded from 1024px to 2048px with high-quality resampling for razor-sharp 4K glass clarity."
         },
         {
           "type": "feat",
-          "ar": "تبديل تلقائي ذكي حسب اتجاه وحجم الشاشة (Auto-Adapt) وخيار التأطير الذكي (Smart Fit) الذي يختار أفضل أبعاد ونقطة تركيز للخلفية دون قص المعالم الدينية.",
-          "fr": "Adaptation automatique selon l'orientation de l'écran (Auto-Adapt) et cadrage intelligent (Smart Fit) préservant le point focal des lieux sacrés.",
-          "en": "Automatic screen-orientation switching (Auto-Adapt) and Smart Fit framing that preserves focal points across portrait and landscape viewports."
-        },
-        {
-          "type": "feat",
-          "ar": "تطوير استوديو الخلفيات بشريط معاينة لمقاسات الشاشات (Auto، هاتف 9:16، لوحي 4:3، عريض 16:9)، شارة نسبة العرض المباشرة، وشارات 9:16 + 16:9 على البطاقات.",
-          "fr": "Aperçu multi-appareils dans le Studio (Auto, Mobile 9:16, Tablette 4:3, Large 16:9), badge de ratio en direct et étiquettes 9:16 + 16:9 sur les cartes.",
-          "en": "Upgraded Backdrop Studio with form-factor preview switcher (Auto, Phone 9:16, Tablet 4:3, Wide 16:9), live aspect ratio badge, and 9:16 + 16:9 card pills."
+          "ar": "إظهار شارة الدقة 4K UHD على بطاقات الصور وتحديث وصف استوديو الخلفيات ليعكس المجموعة الفوتوغرافية الكاملة.",
+          "fr": "Badges 4K UHD ajoutés sur les cartes photo et mise à jour de l’en-tête du Studio.",
+          "en": "Added 4K UHD quality badges on photo cards and updated Backdrop Studio header counts."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.6.1/Mishkah-v7.6.1.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.6.2/Mishkah-v7.6.2.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "4a56f77b1f6f2a71ee27d037ce421345c3b3999ffd38074019025417cc872a17",
-        "fileSizeBytes": 41959167,
+        "sha256": "c0f09ea48c7e020e58a31613bacfc9382e94056ae0129563009ae2a82cb5d9db",
+        "fileSizeBytes": 67730711,
         "minSdk": 24
       },
       "ios": {
@@ -53,46 +53,46 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.6.1",
+        "swVersion": "mishkah-v7.6.2",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.6.1.zip",
-        "sha256": "d300a45bcfcdb20ca3271cc825e0ccfd80ed45368a14314a2a3550252da46820",
-        "fileSizeBytes": 3176265,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.6.2.zip",
+        "sha256": "97a220ee608efc5cbba3f52914563e54d3954df30212876b8e07f218b3ecb1ef",
+        "fileSizeBytes": 28943839,
         "minNativeVersionCode": 710
       }
     },
     "beta": {
-      "version": "7.6.1",
-      "versionCode": 761,
+      "version": "7.6.2",
+      "versionCode": 762,
       "channel": "beta",
-      "releasedAt": "2026-12-21T22:21:16.724Z",
+      "releasedAt": "2026-12-22T10:27:02.519Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v7.6.1)",
-        "fr": "Canal Bêta Mishkah (v7.6.1)",
-        "en": "Mishkah Beta Channel (v7.6.1)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.6.2)",
+        "fr": "Canal Bêta Mishkah (v7.6.2)",
+        "en": "Mishkah Beta Channel (v7.6.2)"
       },
       "summary": {
-        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v7.6.1 — خلفيات متكيّفة مع حجم الشاشة و٢٩ قالباً للمقدسات الدينية.",
-        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v7.6.1.",
-        "en": "You are on the latest available build in the Beta channel v7.6.1."
+        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v7.6.2 — ١٩ صورة فوتوغرافية حقيقية بدقة 4K UHD وخامة انكسار WebGL2 بدقة 2048px.",
+        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v7.6.2.",
+        "en": "You are on the latest available build in the Beta channel v7.6.2."
       },
       "changelog": [
         {
           "type": "feat",
-          "ar": "خلفيات متكيّفة مع حجم واتجاه الشاشة (9:16 + 16:9)، ٣١ أصلاً بصرياً جديداً، ٢٩ قالباً، ومعاينة متعددة الأجهزة في استوديو الخلفيات (v7.6.1).",
-          "fr": "Fonds adaptatifs (9:16 + 16:9), 31 nouveaux visuels, 29 modèles et aperçu multi-appareils dans le Studio (v7.6.1).",
-          "en": "Screen-adaptive backdrops (9:16 + 16:9), 31 new assets, 29 templates, and device preview in Backdrop Studio (v7.6.1)."
+          "ar": "١٩ صورة فوتوغرافية حقيقية بدقة 4K UHD بالعرض والطول دون ضغط إضافي، خامة WebGL2 بدقة 2048px، وشارات 4K UHD في الاستوديو (v7.6.2).",
+          "fr": "19 photographies réelles 4K UHD sans compression supplémentaire, texture WebGL2 2048px et badges 4K UHD (v7.6.2).",
+          "en": "19 true 4K UHD sacred photos without extra compression, 2048px WebGL2 texture, and 4K UHD badges (v7.6.2)."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.6.1/Mishkah-v7.6.1.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.6.2/Mishkah-v7.6.2.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "4a56f77b1f6f2a71ee27d037ce421345c3b3999ffd38074019025417cc872a17",
-        "fileSizeBytes": 41959167,
+        "sha256": "c0f09ea48c7e020e58a31613bacfc9382e94056ae0129563009ae2a82cb5d9db",
+        "fileSizeBytes": 67730711,
         "minSdk": 24
       },
       "ios": {
@@ -101,13 +101,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.6.1",
+        "swVersion": "mishkah-v7.6.2",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.6.1.zip",
-        "sha256": "d300a45bcfcdb20ca3271cc825e0ccfd80ed45368a14314a2a3550252da46820",
-        "fileSizeBytes": 3176265,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.6.2.zip",
+        "sha256": "97a220ee608efc5cbba3f52914563e54d3954df30212876b8e07f218b3ecb1ef",
+        "fileSizeBytes": 28943839,
         "minNativeVersionCode": 710
       }
     }

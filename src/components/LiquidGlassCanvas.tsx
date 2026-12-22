@@ -16,7 +16,7 @@ import {
 import { resolveScrimColorRgb } from '@/data/sacredBackdrops';
 
 const MAX_UI_PANELS = 14;
-const MAX_CUSTOM_BG_DIM = 1024; // Matches Pass-1 FBO needs; saves ~80MB VRAM vs 4K upload
+const MAX_CUSTOM_BG_DIM = 2048; // Sharp UHD refraction texture for 4K sacred backdrops
 
 const BACKDROP_VERTEX_SHADER = /* glsl */ `
 attribute vec2 position;
@@ -99,7 +99,7 @@ async function createDownscaledTextureSource(
     return createImageBitmap(img, {
       resizeWidth: targetW,
       resizeHeight: targetH,
-      resizeQuality: 'medium',
+      resizeQuality: 'high',
     });
   }
   return img;
