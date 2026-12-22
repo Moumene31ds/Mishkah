@@ -174,14 +174,14 @@ export const HeaderToolsControl = memo(function HeaderToolsControl({
             glassMode === 'tinted' ? 'mishkah-liquid-modal-tinted mishkah-surface-modal-tinted' : 'mishkah-liquid-modal mishkah-surface-modal'
           }`}
         >
-          <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             <button
               type="button"
               onClick={() => {
                 setOpen(false);
                 onOpenBackdrop();
               }}
-              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/8 hover:bg-white/18 border border-white/15 text-[11px] font-bold text-white transition-colors touch-manipulation"
+              className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/35 text-[11px] font-bold text-white transition-colors touch-manipulation"
             >
               <ImagePlus className="w-3.5 h-3.5 text-amber-300 shrink-0" />
               <span className="truncate">{backdropLabel}</span>

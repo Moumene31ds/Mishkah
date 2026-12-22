@@ -31,6 +31,7 @@ import { useLiquidGlass } from '@/components/LiquidGlassProvider';
 import {
   ANIMATED_OVERLAY_OPTIONS,
   COLOR_GRADING_PRESETS,
+  getBackdropFallbackChain,
   getLocalizedSacredTemplate,
   getSacredTemplateById,
   resolveAdaptiveTemplateMedia,
@@ -79,6 +80,16 @@ function formatMimeShort(mime: string | undefined): string {
   if (!mime) return 'ORIGINAL';
   const sub = mime.split('/')[1] || mime;
   return sub.replace('+xml', '').toUpperCase();
+}
+
+function handleBackdropImgError(e: React.SyntheticEvent<HTMLImageElement>, chain: string[]) {
+  const img = e.currentTarget;
+  const currentIdx = Number(img.dataset.fallbackIdx || '0');
+  const nextIdx = currentIdx + 1;
+  if (nextIdx < chain.length) {
+    img.dataset.fallbackIdx = String(nextIdx);
+    img.src = chain[nextIdx];
+  }
 }
 
 export const BackdropCustomizerModal = React.memo(function BackdropCustomizerModal({
@@ -528,12 +539,14 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                 {backgroundConfig.mode !== 'circadian' && effectivePreviewUrl && (
                   <>
                     <img
+                      key={effectivePreviewUrl}
                       src={effectivePreviewUrl}
                       alt=""
+                      data-fallback-idx="0"
+                      decoding="async"
                       onError={(e) => {
-                        if (activeTemplate && e.currentTarget.src !== activeTemplate.imageUrl) {
-                          e.currentTarget.src = activeTemplate.imageUrl;
-                        }
+                        const chain = getBackdropFallbackChain(activeTemplate, effectivePreviewUrl);
+                        handleBackdropImgError(e, chain);
                       }}
                       className={`w-full h-full transition-[filter,object-position] duration-200 ${
                         backgroundConfig.fitMode === 'contain' ? 'object-contain' : 'object-cover'
@@ -881,6 +894,14 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                               <img
                                 src={lightTpl.imageUrl}
                                 alt=""
+                                data-fallback-idx="0"
+                                decoding="async"
+                                onError={(e) =>
+                                  handleBackdropImgError(
+                                    e,
+                                    getBackdropFallbackChain(lightTpl, lightTpl.imageUrl)
+                                  )
+                                }
                                 className="w-10 h-10 rounded-xl object-cover border-2 border-amber-200/80"
                               />
                             )}
@@ -888,6 +909,14 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                               <img
                                 src={darkTpl.imageUrl}
                                 alt=""
+                                data-fallback-idx="0"
+                                decoding="async"
+                                onError={(e) =>
+                                  handleBackdropImgError(
+                                    e,
+                                    getBackdropFallbackChain(darkTpl, darkTpl.imageUrl)
+                                  )
+                                }
                                 className="w-10 h-10 rounded-xl object-cover border-2 border-indigo-300/80"
                               />
                             )}
@@ -1030,12 +1059,14 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                             <img
                               src={tpl.imageUrl}
                               alt={loc.title}
-                              loading="lazy"
-                              onError={(e) => {
-                                if (tpl.portraitImageUrl && e.currentTarget.src !== tpl.portraitImageUrl) {
-                                  e.currentTarget.src = tpl.portraitImageUrl;
-                                }
-                              }}
+                              data-fallback-idx="0"
+                              decoding="async"
+                              onError={(e) =>
+                                handleBackdropImgError(
+                                  e,
+                                  getBackdropFallbackChain(tpl, tpl.imageUrl)
+                                )
+                              }
                               className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                             />
                             <div

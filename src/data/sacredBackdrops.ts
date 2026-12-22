@@ -1077,6 +1077,41 @@ export const SACRED_BACKDROP_TEMPLATES: SacredBackdropTemplate[] = [
   },
 ];
 
+export const REMOTE_BACKDROP_ORIGIN = 'https://mishkah-six.vercel.app';
+
+export function resolveRemoteBackdropUrl(localPath: string | null | undefined): string | null {
+  if (!localPath || !localPath.startsWith('/backdrops/')) return null;
+  return `${REMOTE_BACKDROP_ORIGIN}${localPath}`;
+}
+
+/**
+ * Returns a deduplicated ordered fallback chain for a sacred backdrop image:
+ * 1. Primary (adaptive portrait or landscape URL)
+ * 2. Local landscape fallback (if primary was portrait)
+ * 3. Remote CDN primary fallback (for OTA-updated APKs missing local 4K webp assets)
+ * 4. Remote CDN landscape fallback
+ */
+export function getBackdropFallbackChain(
+  tpl: SacredBackdropTemplate | undefined,
+  primaryUrl: string | null | undefined
+): string[] {
+  const candidates: Array<string | null | undefined> = [
+    primaryUrl,
+    tpl?.imageUrl,
+    resolveRemoteBackdropUrl(primaryUrl),
+    resolveRemoteBackdropUrl(tpl?.imageUrl),
+  ];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const url of candidates) {
+    if (url && !seen.has(url)) {
+      seen.add(url);
+      result.push(url);
+    }
+  }
+  return result;
+}
+
 export function getSacredTemplateById(id: string | undefined): SacredBackdropTemplate | undefined {
   if (!id) return undefined;
   return SACRED_BACKDROP_TEMPLATES.find((t) => t.id === id);

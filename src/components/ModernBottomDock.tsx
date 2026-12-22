@@ -183,7 +183,7 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
                 layoutId="mishkah-dock-active-dot"
                 aria-hidden="true"
                 transition={MISHKAH_SPRINGS.dockLens}
-                className="pointer-events-none absolute bottom-1 w-1 h-1 rounded-full bg-current opacity-85"
+                className="pointer-events-none absolute bottom-0.5 w-1 h-1 rounded-full bg-current opacity-85"
               />
             )}
           </button>

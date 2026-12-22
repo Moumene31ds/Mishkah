@@ -15,3 +15,11 @@ Follow these versioning increments consistently across `package.json`, `android/
 - **Major Feature / Massive Redesign Updates (`+0.1`)**: When adding a very large set of features, major architecture overhauls, or substantial UI/security expansions, increment the **minor** digit by `0.1` and reset the patch digit to `0` (for example: `6.1.1` → `6.2.0`). Update Android `versionCode` accordingly (e.g., `620`).
 - **Small / Incremental Edits (`+0.0.1`)**: When making a few edits, targeted bug fixes, polish, or minor adjustments, increment the **patch** digit by `0.0.1` (for example: `6.1.1` → `6.1.2`). Update Android `versionCode` accordingly (e.g., `612`).
 
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

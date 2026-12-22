@@ -1,53 +1,53 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-22T12:25:00.000Z",
+  "generatedAt": "2026-12-22T15:28:33.835Z",
   "channels": {
     "stable": {
-      "version": "7.8.0",
-      "versionCode": 780,
+      "version": "7.8.1",
+      "versionCode": 781,
       "channel": "stable",
-      "releasedAt": "2026-12-22T12:25:00.000Z",
+      "releasedAt": "2026-12-22T15:28:33.472Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.8.0 — الزجاج السائل الحقيقي وإصلاح الخلفيات",
-        "fr": "Mishkah v7.8.0 — Véritable Liquid Glass & correctif des fonds",
-        "en": "Mishkah v7.8.0 — True Optical Liquid Glass & Wallpaper Fix"
+        "ar": "تحديث مِشكاة v7.8.1 — إصلاح ظهور المعالم الدينية وتحسين تصميم الواجهة الرئيسية",
+        "fr": "Mishkah v7.8.1 — Correctif des sanctuaires & finitions de l'accueil",
+        "en": "Mishkah v7.8.1 — Sacred Landmarks Fix & Home UI Polish"
       },
       "summary": {
-        "ar": "إصلاح جذري لعدم ظهور الخلفيات وحفظ كاش الصور، اعتماد التصميم الزجاجي السائل البصري الحقيقي (Liquid Glass) بدلاً من glassmorphism مع تشتّت طيفي وبريق تفاعلي مع المؤشر، شريط الضبط البصري السريع، وإزالة ميزة المجلس بالكامل.",
-        "fr": "Correction définitive de l'affichage et du cache des fonds d'écran, refonte complète en véritable Liquid Glass optique (remplaçant le glassmorphism) avec dispersion chromatique et reflets interactifs, barre Quick Liquid Optics et suppression complète de Majlis.",
-        "en": "Complete wallpaper rendering and Service Worker caching fix, full overhaul to true optical Liquid Glass (replacing frosted glassmorphism) with chromatic dispersion and pointer-tracked specular sheen, Quick Liquid Optics strip, and complete removal of Majlis."
+        "ar": "إصلاح جذري لظهور المعالم الدينية عبر سلسلة بدائل تلقائية (محلية + CDN سحابي) ومنع حجب طبقة WebGL، مع إصلاح شامل للأخطاء التصميمية في الواجهة الرئيسية والعدسة الدائرية وبطاقات الصلاة وشريط الأدوات والتنقل السفلي.",
+        "fr": "Correction définitive de l'affichage des sanctuaires grâce à une chaîne de secours automatique (local + CDN) et au nettoyage de la couche WebGL, accompagnée de corrections visuelles complètes sur l'écran d'accueil.",
+        "en": "Fixed sacred landmarks visibility with an automatic local + CDN fallback chain and reliable WebGL canvas clearing, plus comprehensive design fixes across the home screen, central orb, prayer strip, tools menu, and bottom dock."
       },
       "changelog": [
         {
           "type": "fix",
-          "ar": "إصلاح ظهور الخلفيات نهائياً عبر إزالة حجب طبقة WebGL عن الصورة المختارة، مسح الإطار خلف النوافذ المنبثقة، fallback تلقائي للنسخة الأفقية، وحفظ كاش RUNTIME_BACKDROPS في Service Worker.",
-          "fr": "Correction de l'affichage des fonds d'écran (couche WebGL transparente, nettoyage derrière les modales, fallback paysage et conservation du cache RUNTIME_BACKDROPS).",
-          "en": "Fixed wallpaper display by clearing WebGL canvas transparently over selected backdrops, adding portrait-to-landscape fallback, and preserving RUNTIME_BACKDROPS in Service Worker cache."
+          "ar": "إصلاح عدم ظهور المعالم الدينية نهائياً عبر سلسلة بدائل تلقائية (محلي متكيّف ← أفقي محلي ← CDN سحابي على mishkah-six.vercel.app) والسماح بها في سياسة الأمان CSP.",
+          "fr": "Correction de l'affichage des sanctuaires via une chaîne de secours (local adaptatif → paysage local → CDN distant) et mise à jour de la CSP.",
+          "en": "Fixed sacred landmarks visibility with an ordered fallback chain (local adaptive → local landscape → remote CDN) and updated CSP rules."
         },
         {
-          "type": "feature",
-          "ar": "اعتماد التصميم الزجاجي السائل الحقيقي (True Liquid Glass): ترقية شيدر WebGL2 بحواف بلورية أعمق وتشتّت طيفي لوني، بريق ضوئي تفاعلي يتبع المؤشر، شريط Quick Liquid Optics، وشريط تنقل سفلي متوازن من 4 تبويبات.",
-          "fr": "Véritable design Liquid Glass : shader WebGL2 amélioré avec biseau optique et dispersion chromatique, reflet spéculaire interactif, barre Quick Liquid Optics et dock équilibré à 4 onglets.",
-          "en": "True optical Liquid Glass overhaul: upgraded WebGL2 refraction shader with deeper bevels and chromatic prism dispersion, zero-rerender pointer specular sheen, Quick Liquid Optics strip, and balanced 4-tab Liquid Dock."
-        },
-        {
-          "type": "improvement",
-          "ar": "استبدال جميع طبقات backdrop-blur / glassmorphism المسطحة بنظام بصري موحّد للزجاج السائل في البطاقات والنوافذ والأدوات وواجهات التلفاز، مع دعم كامل للوضع النهاري وتقليل الشفافية.",
-          "fr": "Remplacement du glassmorphism plat par un système Liquid Glass optique unifié sur toutes les cartes, modales, badges et vues TV, avec parité mode clair et accessibilité.",
-          "en": "Replaced flat frosted glassmorphism across cards, modals, floating pills, and TV views with unified optical Liquid Glass styling, full Light Mode parity, and reduced-transparency accessibility."
+          "type": "fix",
+          "ar": "منع طبقة WebGL من حجب صور المعالم خلف النوافذ المنبثقة عبر رفع z-index وتفريغ الشفافية في requestAnimationFrame، وإزالة loading=\"lazy\" من مصغّرات استوديو الخلفيات.",
+          "fr": "Suppression de l'occlusion WebGL derrière les modales via requestAnimationFrame et retrait de loading=\"lazy\" dans la galerie de fonds.",
+          "en": "Prevented WebGL canvas from occluding backdrops behind open modals via requestAnimationFrame clearing, and removed loading=\"lazy\" from studio thumbnails."
         },
         {
           "type": "improvement",
-          "ar": "حذف ميزة المجلس بالكامل وتنظيف جميع المسارات والشيدرات ولوحة الإدارة والترجمات لتقليل حجم التطبيق وتسريع الأداء.",
-          "fr": "Suppression complète de Majlis et nettoyage de toutes les routes, shaders, panneaux admin et traductions pour alléger l'application.",
-          "en": "Completely removed Majlis across UI, navigation, shaders, admin tools, and translations for a cleaner, lighter, and faster app."
+          "ar": "إصلاح الأخطاء التصميمية في الواجهة الرئيسية: توازن العدسة الدائرية، توحيد ارتفاع وتمييز الصلاة القادمة في الوضعين الداكن والفاتح، تحسين تباين أشرطة التقدم والبوابات السريعة، وتخفيف شفافية عدسة الوضع الفاتح.",
+          "fr": "Amélioration du design de l'accueil : proportions de la lentille, mise en avant de la prochaine prière en mode clair/sombre, lisibilité des barres et accès rapides.",
+          "en": "Polished home UI design: refined circular orb chord widths, unified next-prayer highlight in dark & light modes, pill legibility over photos, and translucent light-mode orb."
+        },
+        {
+          "type": "improvement",
+          "ar": "إضافة اختصار مباشر «المعالم والخلفيات» في أول شريط البوابات السريعة، تحسين شبكة قائمة الأدوات (2×4)، وإبعاد النقطة النشطة عن الحروف العربية في الشريط السفلي.",
+          "fr": "Ajout du raccourci Sanctuaires & Fonds, grille Outils équilibrée et meilleur alignement du point actif dans le dock.",
+          "en": "Added a 1-tap Sacred Sites shortcut pill to Quick Portals, balanced the Tools menu grid (2×4), and refined bottom dock active dot spacing."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.8.0/Mishkah-v7.8.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.8.1/Mishkah-v7.8.1.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
         "sha256": "",
         "fileSizeBytes": 0,
@@ -59,43 +59,43 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.8.0",
+        "swVersion": "mishkah-v7.8.1",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.8.0.zip",
-        "sha256": "9d9c9664947585f432bfdea22d083c5b34e8884b6a169d6d1f40f130fe6fc94c",
-        "fileSizeBytes": 2059065,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.8.1.zip",
+        "sha256": "fbab5cd043c3a0a092baccf34b29f49966b5192fa1a619cac41e8c63ceb24f1a",
+        "fileSizeBytes": 2059379,
         "minNativeVersionCode": 710
       }
     },
     "beta": {
-      "version": "7.8.0",
-      "versionCode": 780,
+      "version": "7.8.1",
+      "versionCode": 781,
       "channel": "beta",
-      "releasedAt": "2026-12-22T12:25:00.000Z",
+      "releasedAt": "2026-12-22T15:28:33.835Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v7.8.0)",
-        "fr": "Canal Bêta Mishkah (v7.8.0)",
-        "en": "Mishkah Beta Channel (v7.8.0)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.8.1)",
+        "fr": "Canal Bêta Mishkah (v7.8.1)",
+        "en": "Mishkah Beta Channel (v7.8.1)"
       },
       "summary": {
-        "ar": "أحدث إصدار تجريبي v7.8.0 — الزجاج السائل البصري الحقيقي، إصلاح ظهور الخلفيات، إزالة المجلس بالكامل، وحزمة OTA بحجم 1.96 MB.",
-        "fr": "Dernière version Bêta v7.8.0 — Liquid Glass optique, correctif des fonds d'écran, suppression de Majlis et OTA 1,96 Mo.",
-        "en": "Latest Beta build v7.8.0 — true optical Liquid Glass, wallpaper fix, Majlis removal, and 1.96 MB OTA bundle."
+        "ar": "أحدث إصدار تجريبي v7.8.1 — إصلاح ظهور المعالم الدينية بسلسلة بدائل تلقائية ومنع حجب WebGL، وإصلاح شامل للأخطاء التصميمية في الواجهة الرئيسية.",
+        "fr": "Dernière version Bêta v7.8.1 — correctif complet des sanctuaires (local + CDN) et améliorations visuelles de l'écran d'accueil.",
+        "en": "Latest Beta build v7.8.1 — sacred landmarks visibility fix (local + CDN fallback & WebGL clear) and full home interface design polish."
       },
       "changelog": [
         {
-          "type": "feature",
-          "ar": "جميع تحسينات الزجاج السائل الحقيقي وإصلاح الخلفيات وإزالة المجلس في الإصدار v7.8.0.",
-          "fr": "Toutes les améliorations Liquid Glass, correctifs des fonds et suppression de Majlis dans v7.8.0.",
-          "en": "All true Liquid Glass upgrades, wallpaper fixes, and complete Majlis removal in v7.8.0."
+          "type": "fix",
+          "ar": "جميع إصلاحات المعالم الدينية والتصميمية للواجهة الرئيسية في الإصدار v7.8.1 (OTA 1.96 MB).",
+          "fr": "Tous les correctifs d'affichage des sanctuaires et du design d'accueil dans v7.8.1 (OTA 1,96 Mo).",
+          "en": "All sacred landmarks visibility fixes and home UI design polish in v7.8.1 (1.96 MB OTA)."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.8.0/Mishkah-v7.8.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.8.1/Mishkah-v7.8.1.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
         "sha256": "",
         "fileSizeBytes": 0,
@@ -107,13 +107,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.8.0",
+        "swVersion": "mishkah-v7.8.1",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.8.0.zip",
-        "sha256": "9d9c9664947585f432bfdea22d083c5b34e8884b6a169d6d1f40f130fe6fc94c",
-        "fileSizeBytes": 2059065,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.8.1.zip",
+        "sha256": "fbab5cd043c3a0a092baccf34b29f49966b5192fa1a619cac41e8c63ceb24f1a",
+        "fileSizeBytes": 2059379,
         "minNativeVersionCode": 710
       }
     }

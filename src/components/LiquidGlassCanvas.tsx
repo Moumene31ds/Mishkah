@@ -13,7 +13,11 @@ import {
   useLiquidGlass,
   type RegisteredPanel,
 } from '@/components/LiquidGlassProvider';
-import { getSacredTemplateById, resolveScrimColorRgb } from '@/data/sacredBackdrops';
+import {
+  getBackdropFallbackChain,
+  getSacredTemplateById,
+  resolveScrimColorRgb,
+} from '@/data/sacredBackdrops';
 
 const MAX_UI_PANELS = 14;
 const MAX_CUSTOM_BG_DIM = 2048; // Sharp UHD refraction texture for 4K sacred backdrops
@@ -150,10 +154,11 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
 
   const [mounted, setMounted] = useState(false);
   const [isLightTheme, setIsLightTheme] = useState(false);
-  const [bgImgErrorFallback, setBgImgErrorFallback] = useState<string | null>(null);
+  const [fallbackIndex, setFallbackIndex] = useState(0);
   const isLightThemeRef = useRef(false);
   const kickLoopRef = useRef<(() => void) | null>(null);
   const clearCanvasRef = useRef<(() => void) | null>(null);
+  const clearRafRef = useRef<number | null>(null);
   const [contextRestoreEpoch, setContextRestoreEpoch] = useState(0);
 
   useEffect(() => {
@@ -197,8 +202,20 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
   };
 
   useEffect(() => {
-    setBgImgErrorFallback(null);
+    setFallbackIndex(0);
   }, [resolvedBackgroundUrl, backgroundConfig.presetId]);
+
+  const activeTemplate = useMemo(
+    () => (backgroundConfig.mode === 'preset' ? getSacredTemplateById(backgroundConfig.presetId) : undefined),
+    [backgroundConfig.mode, backgroundConfig.presetId]
+  );
+
+  const fallbackChain = useMemo(
+    () => getBackdropFallbackChain(activeTemplate, resolvedBackgroundUrl),
+    [activeTemplate, resolvedBackgroundUrl]
+  );
+
+  const displayBackgroundUrl = fallbackChain[fallbackIndex] ?? resolvedBackgroundUrl;
 
   // Custom background texture state
   const customBgMetaRef = useRef<{
@@ -215,7 +232,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
   // Load & downscale custom background image when URL changes
   useEffect(() => {
     if (!mounted || liteMode) return;
-    const effectiveUrl = bgImgErrorFallback || resolvedBackgroundUrl;
+    const effectiveUrl = displayBackgroundUrl;
     if (backgroundConfig.mode === 'circadian' || !effectiveUrl) {
       if (customBgMetaRef.current.pendingUpload && 'close' in customBgMetaRef.current.pendingUpload) {
         try {
@@ -272,13 +289,14 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     img.onerror = () => {
       if (cancelled) return;
       customBgMetaRef.current = { ready: false, aspect: 16 / 9, pendingUpload: null, dirty: true };
+      setFallbackIndex((i) => (i + 1 < fallbackChain.length ? i + 1 : i));
     };
     img.src = effectiveUrl;
 
     return () => {
       cancelled = true;
     };
-  }, [mounted, liteMode, backgroundConfig.mode, resolvedBackgroundUrl, bgImgErrorFallback]);
+  }, [mounted, liteMode, backgroundConfig.mode, displayBackgroundUrl, fallbackChain.length]);
 
   // Trigger immediate RAF resume whenever paused/modalOpen toggles, and clear canvas to transparent
   // immediately when a wallpaper is active behind a modal so the live photo shows without occlusion.
@@ -805,10 +823,17 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     };
     const clearCanvas = () => {
       if (disposed || contextLostFlag) return;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, canvasW, canvasH);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (clearRafRef.current !== null) {
+        window.cancelAnimationFrame(clearRafRef.current);
+      }
+      clearRafRef.current = window.requestAnimationFrame(() => {
+        clearRafRef.current = null;
+        if (disposed || contextLostFlag) return;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, canvasW, canvasH);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      });
     };
     clearCanvasRef.current = clearCanvas;
     kickLoopRef.current = kickLoop;
@@ -846,6 +871,10 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       kickLoopRef.current = null;
       clearCanvasRef.current = null;
       if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (clearRafRef.current !== null) {
+        window.cancelAnimationFrame(clearRafRef.current);
+        clearRafRef.current = null;
+      }
       resizeObserver?.disconnect();
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scroll', markRectsDirty, { capture: true } as EventListenerOptions);
@@ -894,7 +923,6 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     `;
   }, [isLightTheme, palette.colorDeep, palette.colorMid, palette.colorGlow]);
 
-  const displayBackgroundUrl = bgImgErrorFallback || resolvedBackgroundUrl;
   const showNativePhotoBackdrop =
     mounted && backgroundConfig.mode !== 'circadian' && Boolean(displayBackgroundUrl);
 
@@ -935,14 +963,9 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
             decoding="async"
             fetchPriority="high"
             onError={() => {
-              if (backgroundConfig.mode === 'preset') {
-                const tpl = getSacredTemplateById(backgroundConfig.presetId);
-                if (tpl && tpl.imageUrl && tpl.imageUrl !== displayBackgroundUrl) {
-                  setBgImgErrorFallback(tpl.imageUrl);
-                }
-              }
+              setFallbackIndex((i) => (i + 1 < fallbackChain.length ? i + 1 : i));
             }}
-            className={`w-full h-full select-none transition-[filter,object-position] duration-300 ${
+            className={`absolute inset-0 w-full h-full block select-none transition-[filter,object-position] duration-300 ${
               fitMode === 'contain' ? 'object-contain' : 'object-cover'
             } ${backgroundConfig.kenBurns ? 'mishkah-ken-burns' : ''}`}
             style={{
@@ -1007,7 +1030,9 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className={`fixed inset-0 w-full h-full z-0 pointer-events-none ${webglContextLost ? 'opacity-0' : ''}`}
+        className={`fixed inset-0 w-full h-full z-[1] pointer-events-none ${
+          webglContextLost || (modalOpen && showNativePhotoBackdrop) ? 'opacity-0' : ''
+        }`}
       />
     </>
   );

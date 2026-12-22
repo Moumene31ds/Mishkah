@@ -338,7 +338,7 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
         className={`mishkah-liquid-lens mishkah-surface-adaptive relative aspect-square rounded-full flex flex-col items-center justify-between touch-manipulation active:scale-[0.988] transition-[transform,background-color,border-color,color] duration-150 ${
           compactCover
             ? 'w-[min(88vw,286px)] px-5 py-4 gap-1'
-            : 'w-[clamp(312px,min(90vw,412px),392px)] px-6 py-5 sm:px-7 sm:py-6 gap-1.5'
+            : 'w-[clamp(292px,min(88vw,384px),384px)] px-5 py-4 sm:px-7 sm:py-6 gap-1.5'
         } ${
           useCssGlass
             ? glassMode === 'tinted'
@@ -634,7 +634,7 @@ const TopPhaseBlock = React.memo(function TopPhaseBlock({
   return (
     <>
       {/* 1. Top Telemetry (Inscribed Circular Chord): Circadian Phase + Lunar Illumination + Hijri Date */}
-      <div className="relative z-10 flex flex-col items-center gap-1 text-center pointer-events-none w-full max-w-[78%] pt-0.5">
+      <div className="relative z-10 flex flex-col items-center gap-1 text-center pointer-events-none w-full max-w-[72%] pt-1">
         <div
           className={`inline-flex items-center justify-center flex-wrap gap-1 px-2.5 py-0.5 rounded-full border text-[10.5px] font-bold transition-colors ${
             isLight
@@ -733,13 +733,13 @@ const TopPhaseBlock = React.memo(function TopPhaseBlock({
       </div>
 
       {/* 3. Bottom Interactive Tasbih (Inscribed Lower Chord) — Full Unclipped Phrase & Counter */}
-      <div className="relative z-10 w-full max-w-[82%] flex flex-col items-center gap-1 pointer-events-none pb-1">
+      <div className="relative z-10 w-full max-w-[78%] flex flex-col items-center gap-1 pointer-events-none pb-1.5">
         <div className="flex items-center justify-center flex-wrap gap-1 w-full">
           <button
             type="button"
             data-no-tasbih="true"
             onClick={onCyclePhrase}
-            className={`pointer-events-auto inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold border transition max-w-[205px] sm:max-w-[240px] min-h-[28px] py-1 px-2.5 rounded-2xl shadow-sm touch-manipulation ${
+            className={`pointer-events-auto inline-flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-extrabold border transition max-w-[180px] sm:max-w-[215px] min-h-[28px] py-1 px-2.5 rounded-2xl shadow-sm touch-manipulation ${
               isLight
                 ? 'text-amber-900 bg-white/88 hover:bg-white border-slate-900/14'
                 : 'text-amber-100 hover:text-white bg-black/50 hover:bg-black/65 border-white/25'
@@ -799,7 +799,7 @@ const TopPhaseBlock = React.memo(function TopPhaseBlock({
           </span>
         ) : null}
 
-        <div className="flex items-center gap-1.5 flex-wrap justify-center max-w-[94%]">
+        <div className="flex items-center gap-1.5 flex-wrap justify-center max-w-[76%]">
           <span
             className={`text-[10.5px] font-bold ${
               isLight

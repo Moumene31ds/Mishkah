@@ -249,7 +249,7 @@
     }
   }
 
-  .mishkah-liquid-spec > * {
+  .mishkah-liquid-spec > :not(.absolute) {
     position: relative;
     z-index: 1;
   }
@@ -837,7 +837,7 @@ input[type="range"]::-moz-range-thumb {
 /* Light Mode Crystal Droplet Orb */
 [data-theme="light"] .mishkah-liquid-lens-webgl-clear,
 .mishkah-light .mishkah-liquid-lens-webgl-clear {
-  background: radial-gradient(circle at 38% 28%, rgba(255, 255, 255, 0.78) 0%, rgba(248, 250, 252, 0.52) 55%, rgba(226, 232, 240, 0.32) 100%);
+  background: radial-gradient(circle at 38% 28%, rgba(255, 255, 255, 0.46) 0%, rgba(248, 250, 252, 0.24) 58%, rgba(226, 232, 240, 0.14) 100%);
   border: 1.25px solid rgba(255, 255, 255, 0.92);
   box-shadow:
     inset 0 2px 4px rgba(255, 255, 255, 0.98),
@@ -1057,7 +1057,7 @@ input[type="range"]::-moz-range-thumb {
   padding-right: var(--safe-right);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
 }
 
 /* Top Header Safe-Area Inset for iPhone Notch / Dynamic Island & Android StatusBar */
@@ -1175,9 +1175,9 @@ input[type="range"]::-moz-range-thumb {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   height: 52px;
-  padding: 0 2px;
+  padding: 0 2px 3px;
   border-radius: 9999px;
   background: transparent;
   border: none;
@@ -1218,7 +1218,7 @@ input[type="range"]::-moz-range-thumb {
 
 .mishkah-dock-tab-label {
   font-size: 11px;
-  line-height: 1.1;
+  line-height: 1.2;
   font-weight: 500;
   letter-spacing: -0.01em;
   white-space: nowrap;
