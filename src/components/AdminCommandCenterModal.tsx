@@ -78,7 +78,6 @@ import {
   type MishkahGoogleUser,
   type SyncedDeviceRecord,
 } from '@/lib/googleAuthEngine';
-import type { MajlisParticipant, MajlisRoom } from '@/lib/firebaseMajlis';
 import {
   appendAdminAuditLog,
   clearAdminElevationPin,
@@ -87,14 +86,11 @@ import {
   computeDeepAdminAnalytics,
   DEFAULT_GLOBAL_ADMIN_CONFIG,
   deleteAdminConfigSnapshot,
-  deleteAdminMajlisRoom,
   deleteAdminNote,
   exportCsvSafe,
   fetchAdminAuditLogsResult,
   fetchAdminConfigSnapshots,
-  fetchAdminMajlisRoomsResult,
   fetchAdminNotes,
-  fetchAdminRoomParticipants,
   fetchAdminUserDevices,
   fetchAdminUserProfilesResult,
   fetchDelegatedAdminRolesResult,
@@ -103,9 +99,7 @@ import {
   fetchUpdateManifestSnapshot,
   getAdminElevationPinState,
   getDefaultRolePermissions,
-  moderateAdminMajlisRoom,
   probeFirestoreAdminHealth,
-  removeAdminMajlisParticipant,
   ROOT_ADMIN_EMAIL,
   revokeDelegatedAdminRole,
   runAdminLatencyDiagnostics,
@@ -234,7 +228,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
   const [configFeedback, setConfigFeedback] = useState<AdminFeedbackMessage | null>(null);
   const [quickToast, setQuickToast] = useState<AdminFeedbackMessage | null>(null);
 
-  // Users & Majlis
+  // Users
   const [users, setUsers] = useState<CloudUserProfileDoc[]>([]);
   const [userSearch, setUserSearch] = useState('');
   const [userFilter, setUserFilter] = useState<'all' | '24h' | '7d' | 'android' | 'ios' | 'web'>('all');
@@ -242,12 +236,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
   const [selectedUser, setSelectedUser] = useState<CloudUserProfileDoc | null>(null);
   const [selectedUserDevices, setSelectedUserDevices] = useState<SyncedDeviceRecord[]>([]);
   const [loadingUserDevices, setLoadingUserDevices] = useState(false);
-  const [selectedRoom, setSelectedRoom] = useState<MajlisRoom | null>(null);
-  const [selectedRoomParticipants, setSelectedRoomParticipants] = useState<MajlisParticipant[]>([]);
-  const [loadingRoomParticipants, setLoadingRoomParticipants] = useState(false);
-  const [roomTitleDraft, setRoomTitleDraft] = useState('');
-  const [confirmDeleteRoomId, setConfirmDeleteRoomId] = useState<string | null>(null);
-  const [majlisRooms, setMajlisRooms] = useState<MajlisRoom[]>([]);
 
   // Snapshots, Operational Notes, Analytics & Firestore Permissions Health
   const [configSnapshots, setConfigSnapshots] = useState<AdminConfigSnapshot[]>([]);
@@ -327,14 +315,13 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
       const effAccess = overrideAccess ?? accessRef.current;
       setLoadingData(true);
       try {
-        const [tel, cfg, profRes, roomRes, roleRes, logRes, manifest, snapRes, notesRes, fsHealth] =
+        const [tel, cfg, profRes, roleRes, logRes, manifest, snapRes, notesRes, fsHealth] =
           await Promise.all([
             fetchServerAdminTelemetry(),
             fetchGlobalAdminConfig(),
             effAccess?.permissions.canViewUsers !== false
               ? fetchAdminUserProfilesResult(100)
               : Promise.resolve({ items: [], ok: true }),
-            fetchAdminMajlisRoomsResult(60),
             effAccess?.isRoot
               ? fetchDelegatedAdminRolesResult()
               : Promise.resolve({ items: [], ok: true }),
@@ -351,7 +338,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
         setGlobalConfig(cfg);
         setSavedConfigSnapshot(JSON.stringify(cfg));
         setUsers(profRes.items);
-        setMajlisRooms(roomRes.items);
         setAdminRoles(roleRes.items);
         setAuditLogs(logRes.items);
         setManifestSnap(manifest);
@@ -370,7 +356,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
           }
         };
         if (effAccess?.permissions.canViewUsers !== false) pushErr('user_profiles', profRes);
-        pushErr('majlis_rooms', roomRes);
         if (effAccess?.isRoot) pushErr('admin_roles', roleRes);
         if (effAccess?.permissions.canViewAuditLogs !== false) pushErr('admin_audit_logs', logRes);
         pushErr('admin_config_snapshots', snapRes);
@@ -394,7 +379,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
       setPinError('');
       setCmdOpen(false);
       setSelectedUser(null);
-      setSelectedRoom(null);
       return;
     }
     let cancelled = false;
@@ -497,9 +481,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
         } else if (selectedUser) {
           e.stopPropagation();
           setSelectedUser(null);
-        } else if (selectedRoom) {
-          e.stopPropagation();
-          setSelectedRoom(null);
         } else {
           onClose();
         }
@@ -507,7 +488,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, access?.isAdmin, stepUpUnlocked, cmdOpen, selectedUser, selectedRoom, onClose]);
+  }, [open, access?.isAdmin, stepUpUnlocked, cmdOpen, selectedUser, onClose]);
 
   const hasUnsavedChanges = useMemo(
     () => JSON.stringify(globalConfig) !== savedConfigSnapshot,
@@ -882,23 +863,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     );
   };
 
-  const handleDeleteMajlisRoom = async (roomId: string) => {
-    if (!googleUser) return;
-    const res = await deleteAdminMajlisRoom(roomId, googleUser);
-    if (res.ok) {
-      setConfirmDeleteRoomId(null);
-      if (selectedRoom?.id === roomId) setSelectedRoom(null);
-      setMajlisRooms((prev) => prev.filter((r) => r.id !== roomId));
-      await refreshAuditAndChain();
-      showQuickToast({
-        type: 'success',
-        text: L('تم إغلاق وحذف المجلس ✓', 'Salon supprimé ✓', 'Majlis room deleted ✓'),
-      });
-    } else {
-      showQuickToast({ type: 'error', text: res.error || 'Failed to delete room' });
-    }
-  };
-
   const handleWhitelistUser = async (email?: string) => {
     if (!email || !googleUser || !access?.permissions.canManageConfig) return;
     const clean = email.trim().toLowerCase();
@@ -957,27 +921,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
       cancelled = true;
     };
   }, [selectedUser]);
-
-  // Fetch real participants whenever a Majlis room is inspected
-  useEffect(() => {
-    if (!selectedRoom) {
-      setSelectedRoomParticipants([]);
-      setRoomTitleDraft('');
-      return;
-    }
-    setRoomTitleDraft(selectedRoom.title);
-    let cancelled = false;
-    setLoadingRoomParticipants(true);
-    void fetchAdminRoomParticipants(selectedRoom.id).then((res) => {
-      if (!cancelled) {
-        setSelectedRoomParticipants(res.items);
-        setLoadingRoomParticipants(false);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedRoom]);
 
   const handleRefreshSessionAndReload = async () => {
     setReauthing(true);
@@ -1119,90 +1062,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     }
   };
 
-  const handleResetSingleJuz = async (room: MajlisRoom, juzNum: string) => {
-    if (!googleUser || !access?.permissions.canManageConfig) return;
-    const nextMap = { ...(room.juzStatus || {}) };
-    nextMap[juzNum] = { status: 'available', updatedAt: Date.now() };
-    const res = await moderateAdminMajlisRoom(
-      room.id,
-      { juzStatus: nextMap },
-      googleUser,
-      `Reset Juz #${juzNum} to available`
-    );
-    if (res.ok) {
-      const updated = { ...room, juzStatus: nextMap, updatedAt: Date.now() };
-      setSelectedRoom(updated);
-      setMajlisRooms((prev) => prev.map((r) => (r.id === room.id ? updated : r)));
-      showQuickToast({
-        type: 'success',
-        text: L(`تم تحرير الجزء ${juzNum} ✓`, `Juz ${juzNum} libéré ✓`, `Juz #${juzNum} reset to available ✓`),
-      });
-      await refreshAuditAndChain();
-    } else {
-      showQuickToast({ type: 'error', text: res.error || 'Failed to reset Juz' });
-    }
-  };
-
-  const handleUpdateRoomTitle = async (room: MajlisRoom) => {
-    if (!googleUser || !access?.permissions.canManageConfig || !roomTitleDraft.trim()) return;
-    const clean = roomTitleDraft.trim().slice(0, 80);
-    const res = await moderateAdminMajlisRoom(
-      room.id,
-      { title: clean },
-      googleUser,
-      `Renamed room to "${clean}"`
-    );
-    if (res.ok) {
-      const updated = { ...room, title: clean, updatedAt: Date.now() };
-      setSelectedRoom(updated);
-      setMajlisRooms((prev) => prev.map((r) => (r.id === room.id ? updated : r)));
-      showQuickToast({
-        type: 'success',
-        text: L('تم تحديث عنوان المجلس ✓', 'Titre mis à jour ✓', 'Room title updated ✓'),
-      });
-      await refreshAuditAndChain();
-    } else {
-      showQuickToast({ type: 'error', text: res.error || 'Failed to rename room' });
-    }
-  };
-
-  const handleResetRoomCycle = async (room: MajlisRoom, nextCycle: number) => {
-    if (!googleUser || !access?.permissions.canManageConfig) return;
-    const res = await moderateAdminMajlisRoom(
-      room.id,
-      { khatmahCycle: nextCycle, juzStatus: {} },
-      googleUser,
-      `Reset room juzStatus & set khatmahCycle=${nextCycle}`
-    );
-    if (res.ok) {
-      const updated = { ...room, khatmahCycle: nextCycle, juzStatus: {}, updatedAt: Date.now() };
-      setSelectedRoom(updated);
-      setMajlisRooms((prev) => prev.map((r) => (r.id === room.id ? updated : r)));
-      showQuickToast({
-        type: 'success',
-        text: L(`تم بدء الدورة #${nextCycle} وتصفير الأجزاء ✓`, `Cycle #${nextCycle} démarré ✓`, `Started cycle #${nextCycle} ✓`),
-      });
-      await refreshAuditAndChain();
-    } else {
-      showQuickToast({ type: 'error', text: res.error || 'Failed to reset room cycle' });
-    }
-  };
-
-  const handleRemoveRoomParticipant = async (roomId: string, participantId: string) => {
-    if (!googleUser || !access?.permissions.canManageConfig) return;
-    const res = await removeAdminMajlisParticipant(roomId, participantId, googleUser);
-    if (res.ok) {
-      setSelectedRoomParticipants((prev) => prev.filter((p) => p.uid !== participantId));
-      showQuickToast({
-        type: 'success',
-        text: L('تم إخراج المشارك من المجلس ✓', 'Participant retiré ✓', 'Participant removed ✓'),
-      });
-      await refreshAuditAndChain();
-    } else {
-      showQuickToast({ type: 'error', text: res.error || 'Failed to remove participant' });
-    }
-  };
-
   const securityPostureScore = useMemo(() => {
     let score = 40;
     if (access?.serverVerified) score += 25;
@@ -1220,10 +1079,10 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     }
   }, [savedConfigSnapshot]);
 
-  const analytics = useMemo(() => computeAdminAnalytics(users, majlisRooms), [users, majlisRooms]);
+  const analytics = useMemo(() => computeAdminAnalytics(users), [users]);
   const deepAnalytics = useMemo(
-    () => computeDeepAdminAnalytics(users, majlisRooms),
-    [users, majlisRooms]
+    () => computeDeepAdminAnalytics(users),
+    [users]
   );
   const activityTimeline = useMemo(
     () => computeActivityTimeline(users, auditLogs, 14),
@@ -1313,9 +1172,9 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
       {
         id: 'users' as const,
         icon: Users,
-        label: L('المستخدمون والمجالس', 'Utilisateurs & Majlis', 'Users & Majlis'),
-        mobileLabel: L('المجالس', 'Profils', 'Users'),
-        badge: users.length + majlisRooms.length > 0 ? `${users.length}` : undefined,
+        label: L('المستخدمون', 'Utilisateurs', 'Users'),
+        mobileLabel: L('المستخدمون', 'Profils', 'Users'),
+        badge: users.length > 0 ? `${users.length}` : undefined,
         group: 'OPERATIONS',
       },
       {
@@ -1365,7 +1224,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
     [
       L,
       users.length,
-      majlisRooms.length,
       globalConfig.maintenanceMode,
       globalConfig.broadcastEnabled,
       adminNotes,
@@ -1482,27 +1340,12 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
           });
         }
       }
-      for (const r of majlisRooms.slice(0, 30)) {
-        if (r.title.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)) {
-          actions.push({
-            id: `r-${r.id}`,
-            label: r.title,
-            hint: `Majlis #${r.id}`,
-            icon: Flame,
-            run: () => {
-              setTab('users');
-              setSelectedRoom(r);
-              setCmdOpen(false);
-            },
-          });
-        }
-      }
     }
 
     return q
       ? actions.filter((a) => a.label.toLowerCase().includes(q) || a.hint.toLowerCase().includes(q))
       : actions;
-  }, [cmdQuery, navItems, access?.permissions.canManageConfig, globalConfig.maintenanceMode, users, majlisRooms, L]);
+  }, [cmdQuery, navItems, access?.permissions.canManageConfig, globalConfig.maintenanceMode, users, L]);
 
   if (!open) return null;
 
@@ -2038,14 +1881,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                             sparkline={activityTimeline.map((b) => b.userSyncs)}
                           />
                           <CommandKpiCard
-                            label={L('المجالس', 'Majlis', 'Majlis')}
-                            value={majlisRooms.length}
-                            subtitle={`${analytics.totalCompletedJuz} ${L('جزء منجز', 'Juz faits', 'Juz done')}`}
-                            icon={Flame}
-                            accent="amber"
-                            sparkline={[2, 4, 3, 6, 5, Math.max(1, majlisRooms.length)]}
-                          />
-                          <CommandKpiCard
                             label={L('الخزنة المشفرة', 'Coffres AES', 'AES Vaults')}
                             value={analytics.vaultBackupsCount}
                             subtitle={L('نسخة سحابية', 'sauvegardes', 'backups')}
@@ -2175,7 +2010,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                               {L('تحليلات التفاعل الروحي', 'Analytique Spirituelle', 'Spiritual Engagement')}
                             </h3>
                             <span className="text-[11px] font-mono text-emerald-300">
-                              {analytics.fullKhatmahRooms} {L('ختمة مكتملة', 'Khatmahs', 'Completed')}
+                              {analytics.active24h} {L('نشط اليوم', 'actifs 24h', 'active 24h')}
                             </span>
                           </div>
                           <div className="grid grid-cols-3 gap-2 text-center">
@@ -2193,9 +2028,9 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                             </div>
                             <div className="rounded-2xl p-3 bg-slate-950/60 border border-white/10">
                               <p className="text-base sm:text-lg font-black text-sky-200">
-                                {analytics.totalCompletedJuz}
+                                {analytics.vaultBackupsCount}
                               </p>
-                              <p className="text-[10px] text-white/55">{L('أجزاء منجزة', 'Juz complétés', 'Juz Done')}</p>
+                              <p className="text-[10px] text-white/55">{L('نسخ الخزنة', 'Coffres AES', 'AES Vaults')}</p>
                             </div>
                           </div>
 
@@ -2268,7 +2103,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                                 {(
                                   [
                                     ['aiCompanionEnabled', L('الذكاء', 'IA', 'AI')],
-                                    ['majlisRoomsEnabled', L('المجالس', 'Majlis', 'Majlis')],
                                     ['cloudVaultEnabled', L('الخزنة', 'Coffre', 'Vault')],
                                     ['autoUpdatesEnabled', L('التحديث', 'Maj', 'Updates')],
                                   ] as const
@@ -2307,7 +2141,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                     </m.div>
                   )}
 
-                  {/* ==================== TAB 2: USERS & MAJLIS ==================== */}
+                  {/* ==================== TAB 2: USERS ==================== */}
                   {tab === 'users' && (
                     <m.div
                       key="users"
@@ -2440,105 +2274,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                         </>
                       )}
 
-                      {/* Majlis Khatmah Rooms */}
-                      <div className="pt-2 space-y-3">
-                        <h3 className="text-sm font-black text-white">
-                          {L('مجالس الختمة المباشرة', 'Salons Majlis en direct', 'Live Majlis Khatmah Rooms')} ({majlisRooms.length})
-                        </h3>
-                        {majlisRooms.length === 0 ? (
-                          <div className="rounded-2xl p-5 bg-white/[0.03] border border-white/10 text-center text-xs text-white/60">
-                            {L('لا توجد مجالس نشطة حالياً.', 'Aucun salon actif.', 'No active Majlis rooms found.')}
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            {majlisRooms.map((room) => {
-                              const entries = Object.values(room.juzStatus || {});
-                              const completed = entries.filter((e) => e.status === 'completed').length;
-                              const reading = entries.filter((e) => e.status === 'reading').length;
-                              const pct = Math.round((completed / 30) * 100);
-                              const confirming = confirmDeleteRoomId === room.id;
-                              return (
-                                <div
-                                  key={room.id}
-                                  className="rounded-2xl p-3.5 bg-white/[0.04] hover:border-amber-300/30 border border-white/10 space-y-2.5 transition"
-                                >
-                                  <div className="flex items-start justify-between gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => setSelectedRoom(room)}
-                                      className="min-w-0 text-start group"
-                                    >
-                                      <p className="text-xs font-black text-white truncate group-hover:text-amber-200 transition">
-                                        {room.title}
-                                      </p>
-                                      <p className="text-[11px] text-white/60 truncate">
-                                        {L('المضيف:', 'Hôte:', 'Host:')} {room.hostName} • ID: {room.id}
-                                      </p>
-                                    </button>
-                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 shrink-0">
-                                      {completed}/30 {L('جزء', 'Juz', 'Juz')}
-                                    </span>
-                                  </div>
-                                  <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
-                                    <div
-                                      className="h-full bg-gradient-to-r from-amber-400 to-emerald-400"
-                                      style={{ width: `${pct}%` }}
-                                    />
-                                  </div>
-                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                                    <div className="flex items-center gap-1.5">
-                                      <button
-                                        type="button"
-                                        onClick={() => setSelectedRoom(room)}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/30 text-[10px] font-bold text-amber-100"
-                                      >
-                                        <BookOpen className="w-3 h-3" />
-                                        {L(`معاينة (${reading} قيد القراءة)`, `Inspecter (${reading})`, `Inspect (${reading} active)`)}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => void handleCopyText(room.id, `room-${room.id}`)}
-                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-[10px] font-bold text-white/80"
-                                      >
-                                        {copiedId === `room-${room.id}` ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
-                                      </button>
-                                    </div>
-                                    {access.permissions.canManageConfig && (
-                                      confirming ? (
-                                        <div className="flex items-center gap-1.5">
-                                          <button
-                                            type="button"
-                                            onClick={() => void handleDeleteMajlisRoom(room.id)}
-                                            className="px-2.5 py-1 rounded-lg bg-rose-500/30 border border-rose-400/50 text-[10px] font-black text-rose-100"
-                                          >
-                                            {L('تأكيد الحذف', 'Confirmer', 'Confirm')}
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => setConfirmDeleteRoomId(null)}
-                                            className="px-2 py-1 rounded-lg bg-white/10 text-[10px] text-white/75"
-                                          >
-                                            {L('إلغاء', 'Annuler', 'Cancel')}
-                                          </button>
-                                        </div>
-                                      ) : (
-                                        <button
-                                          type="button"
-                                          onClick={() => setConfirmDeleteRoomId(room.id)}
-                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-[10px] font-bold text-rose-200"
-                                        >
-                                          <Trash2 className="w-3 h-3" />
-                                          {L('إغلاق', 'Fermer', 'Delete')}
-                                        </button>
-                                      )
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
                     </m.div>
                   )}
 
@@ -2569,7 +2304,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                         ))}
                       </div>
 
-                      {/* Locale, Prayer Method, Glass Mode & Majlis Health */}
+                      {/* Locale, Prayer Method & Glass Mode */}
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
                         {[
                           { title: L('توزيع اللغات', 'Langues', 'Locales'), items: deepAnalytics.localeBreakdown, accent: 'bg-sky-400' },
@@ -2601,31 +2336,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                           </div>
                         ))}
 
-                        {/* Majlis Health Card */}
-                        <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-2.5">
-                          <h3 className="text-xs font-black text-white flex items-center gap-1.5">
-                            <Flame className="w-3.5 h-3.5 text-amber-300" />
-                            {L('صحة مجالس الختمة', 'Santé Majlis', 'Majlis Health')}
-                          </h3>
-                          <div className="space-y-2 text-xs">
-                            <div className="flex justify-between px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-white/10">
-                              <span className="text-white/65">{L('مكتملة (30/30)', 'Complètes', 'Completed')}</span>
-                              <span className="font-black text-emerald-300">{deepAnalytics.majlisHealth.completed}</span>
-                            </div>
-                            <div className="flex justify-between px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-white/10">
-                              <span className="text-white/65">{L('قيد التلاوة', 'En cours', 'Active')}</span>
-                              <span className="font-black text-amber-200">{deepAnalytics.majlisHealth.inProgress}</span>
-                            </div>
-                            <div className="flex justify-between px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-white/10">
-                              <span className="text-white/65">{L('فارغة / جديدة', 'Vides', 'Empty')}</span>
-                              <span className="font-black text-white/60">{deepAnalytics.majlisHealth.empty}</span>
-                            </div>
-                            <div className="flex justify-between px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-white/10">
-                              <span className="text-white/65">{L('متوسط الإنجاز', 'Moyenne', 'Avg Progress')}</span>
-                              <span className="font-black text-sky-300">{deepAnalytics.majlisHealth.avgCompletionPct}%</span>
-                            </div>
-                          </div>
-                        </div>
                       </div>
 
                       {/* Spiritual Leaderboards */}
@@ -2753,7 +2463,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                         L={L}
                         locale={locale}
                         users={users}
-                        majlisRooms={majlisRooms}
                         globalConfig={globalConfig}
                         auditLogs={auditLogs}
                         adminNotes={adminNotes}
@@ -2762,7 +2471,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                         canSendBroadcasts={access.permissions.canSendBroadcasts}
                         configSaving={configSaving}
                         onApplyConfigPatch={handleQuickToggleConfig}
-                        onDeleteMajlisRoom={handleDeleteMajlisRoom}
                         onJumpToTab={(targetTab) => setTab(targetTab)}
                       />
                     </m.div>
@@ -2825,7 +2533,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                                     featureFlags: {
                                       aiCompanionEnabled: true,
                                       liveTajweedEnabled: true,
-                                      majlisRoomsEnabled: true,
                                       cloudVaultEnabled: true,
                                       autoUpdatesEnabled: true,
                                     },
@@ -3892,7 +3599,7 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                     autoFocus
                     value={cmdQuery}
                     onChange={(e) => setCmdQuery(e.target.value)}
-                    placeholder={L('اكتب أمراً أو اسم مستخدم أو مجلس...', 'Rechercher commande, profil, Majlis...', 'Type a command, user, or Majlis room...')}
+                    placeholder={L('اكتب أمراً أو اسم مستخدم...', 'Rechercher commande ou profil...', 'Type a command or user...')}
                     className="flex-1 bg-transparent text-xs text-white placeholder:text-white/40 focus:outline-none"
                   />
                   <button
@@ -4110,190 +3817,6 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
           </div>
         )}
 
-        {/* ==================== MAJLIS ROOM 30-JUZ INSPECTOR DRAWER ==================== */}
-        {selectedRoom && (
-          <div
-            className="fixed inset-0 z-[130] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm"
-            onClick={() => setSelectedRoom(null)}
-          >
-            <div
-              className="w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl bg-slate-950 border border-amber-300/35 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 shadow-2xl max-h-[88dvh] overflow-y-auto"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h4 className="text-sm font-black text-white truncate">{selectedRoom.title}</h4>
-                  <p className="text-[11px] text-white/60">
-                    {L('المضيف:', 'Hôte:', 'Host:')} {selectedRoom.hostName} • {L('الدورة:', 'Cycle:', 'Cycle:')} #{selectedRoom.khatmahCycle} • ID: {selectedRoom.id}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedRoom(null)}
-                  className="p-2 rounded-full bg-white/10 text-white/80 shrink-0"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-5 sm:grid-cols-6 gap-1.5">
-                {Array.from({ length: 30 }, (_, idx) => {
-                  const juzNum = String(idx + 1);
-                  const entry = selectedRoom.juzStatus?.[juzNum];
-                  const status = entry?.status || 'available';
-                  const canReset = access?.permissions.canManageConfig && status !== 'available';
-                  return (
-                    <button
-                      key={juzNum}
-                      type="button"
-                      disabled={!canReset}
-                      onClick={() => canReset && void handleResetSingleJuz(selectedRoom, juzNum)}
-                      className={`rounded-xl p-2 border text-center space-y-0.5 transition ${
-                        status === 'completed'
-                          ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-100 hover:bg-emerald-500/30'
-                          : status === 'reading'
-                            ? 'bg-amber-400/20 border-amber-300/45 text-amber-100 hover:bg-amber-400/30'
-                            : 'bg-white/[0.03] border-white/10 text-white/45'
-                      }`}
-                      title={
-                        canReset
-                          ? L(`انقر لتحرير الجزء ${juzNum}`, `Cliquer pour libérer Juz ${juzNum}`, `Click to reset Juz ${juzNum} to available`)
-                          : entry?.ownerName
-                            ? `${juzNum}: ${entry.ownerName}`
-                            : `Juz ${juzNum}`
-                      }
-                    >
-                      <p className="text-xs font-black font-mono">{juzNum}</p>
-                      <p className="text-[9px] truncate">
-                        {entry?.ownerName || (status === 'available' ? L('متاح', 'Libre', 'Free') : status)}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Admin Moderation Controls */}
-              {access?.permissions.canManageConfig && (
-                <div className="rounded-2xl p-3 bg-white/[0.03] border border-white/10 space-y-2.5 text-xs">
-                  <p className="text-[11px] font-bold text-amber-200">
-                    {L('أدوات إشراف المجلس (انقر على أي جزء أعلاه لتحريره)', 'Modération du Majlis', 'Room Moderation Tools (click any Juz above to release)')}
-                  </p>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      maxLength={80}
-                      value={roomTitleDraft}
-                      onChange={(e) => setRoomTitleDraft(e.target.value)}
-                      className="flex-1 rounded-xl bg-slate-950/80 border border-white/15 px-3 py-1.5 text-xs text-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleUpdateRoomTitle(selectedRoom)}
-                      className="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-[11px] font-bold text-sky-100"
-                    >
-                      {L('تعديل الاسم', 'Renommer', 'Rename')}
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handleResetRoomCycle(selectedRoom, (selectedRoom.khatmahCycle || 1) + 1)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-[11px] font-bold text-emerald-100"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      {L(`بدء الدورة #${(selectedRoom.khatmahCycle || 1) + 1}`, `Cycle #${(selectedRoom.khatmahCycle || 1) + 1}`, `Advance to Cycle #${(selectedRoom.khatmahCycle || 1) + 1}`)}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleResetRoomCycle(selectedRoom, selectedRoom.khatmahCycle || 1)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-[11px] font-bold text-amber-100"
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      {L('تصفير جميع الأجزاء', 'Réinitialiser Juz', 'Reset All Juz')}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Live Room Participants */}
-              <div className="rounded-2xl p-3 bg-white/[0.03] border border-white/10 space-y-2 text-[11px]">
-                <div className="flex items-center justify-between">
-                  <span className="text-white/75 font-bold flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-emerald-300" />
-                    {L('المشاركون في المجلس', 'Participants', 'Room Participants')}
-                  </span>
-                  <span className="font-mono text-white/55">
-                    {loadingRoomParticipants ? '...' : selectedRoomParticipants.length}
-                  </span>
-                </div>
-                {loadingRoomParticipants ? (
-                  <p className="text-white/45">{L('جاري التحميل...', 'Chargement...', 'Loading...')}</p>
-                ) : selectedRoomParticipants.length === 0 ? (
-                  <p className="text-white/45">{L('لا يوجد مشاركون مسجلون.', 'Aucun participant.', 'No recorded participants.')}</p>
-                ) : (
-                  <div className="space-y-1.5 max-h-36 overflow-y-auto">
-                    {selectedRoomParticipants.map((p) => (
-                      <div
-                        key={p.uid}
-                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-white/10"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: p.orbColor || '#34d399' }}
-                          />
-                          <div className="min-w-0">
-                            <p className="font-bold text-white truncate">{p.name}</p>
-                            <p className="text-[10px] text-white/50">
-                              Juz {p.currentJuz} • {p.completedJuzCount} {L('منجز', 'faits', 'done')}
-                            </p>
-                          </div>
-                        </div>
-                        {access?.permissions.canManageConfig && p.uid !== selectedRoom.hostId && (
-                          <button
-                            type="button"
-                            onClick={() => void handleRemoveRoomParticipant(selectedRoom.id, p.uid)}
-                            className="p-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-200"
-                            title={L('إزالة المشارك', 'Retirer', 'Remove participant')}
-                          >
-                            <UserMinus className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/55 pt-1 border-t border-white/10">
-                <span>
-                  {L('آخر تحديث:', 'Maj:', 'Updated:')}{' '}
-                  {selectedRoom.updatedAt ? new Date(selectedRoom.updatedAt).toLocaleString() : 'N/A'}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyText(selectedRoom.id, `drawer-room-${selectedRoom.id}`)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white"
-                  >
-                    {copiedId === `drawer-room-${selectedRoom.id}` ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
-                    {L('نسخ المعرّف', 'Copier ID', 'Copy ID')}
-                  </button>
-                  {access?.permissions.canManageConfig && (
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteMajlisRoom(selectedRoom.id)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-xs font-bold text-rose-100"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      {L('إغلاق المجلس', 'Supprimer', 'Delete Room')}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </m.div>
     </div>
   );

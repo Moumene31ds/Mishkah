@@ -237,7 +237,7 @@ export const GlobalBroadcastOverlay = React.memo(function GlobalBroadcastOverlay
 
   const cardContent = (
     <div
-      className={`mishkah-surface-adaptive relative pointer-events-auto w-full backdrop-blur-2xl border shadow-2xl ${
+      className={`mishkah-surface-adaptive mishkah-liquid-card mishkah-liquid-spec relative pointer-events-auto w-full border shadow-2xl ${
         isLight
           ? 'bg-white/94 border-slate-200/90 text-slate-900 shadow-[0_20px_50px_rgba(15,23,42,0.16)]'
           : sevStyle.container

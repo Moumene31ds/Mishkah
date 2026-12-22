@@ -842,7 +842,6 @@ export async function executeEmergencyVaultWipe(): Promise<void> {
       'mishkah_v7_fav_duas',
       'mishkah_v7_academy_progress',
       'mishkah_cached_google_user_v1',
-      'mishkah_local_majlis_rooms_v1',
       'mishkah_custom_gemini_key',
       'mishkah_custom_gemini_api_key',
       'mishkah_pin_enabled_hint',

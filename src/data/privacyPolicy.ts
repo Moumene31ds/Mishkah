@@ -140,7 +140,6 @@ const PRIVACY_EN: PrivacyPolicyContent = {
       title: '3. Optional Online Features (User-Initiated HTTPS)',
       body: 'The full Mushaf text, Tafsir Muyassar, Athkar, prayer engine, and bundled Muezzin Adhan recordings work 100% offline. Network connections occur only when using online features over HTTPS:',
       bullets: [
-        'Shared Khatmah Majlis (Firebase Firestore): Uses Firebase Anonymous Authentication solely to sync your chosen display nickname and Juz completion within your shared room.',
         'Tadabbur AI Companion (Gemini API): Receives only the specific reflection prompt you choose to submit.',
         'Qur’an & Streaming Audio CDNs: Used strictly when streaming or downloading recitations for offline storage.',
       ],

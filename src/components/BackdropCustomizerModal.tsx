@@ -530,6 +530,11 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                     <img
                       src={effectivePreviewUrl}
                       alt=""
+                      onError={(e) => {
+                        if (activeTemplate && e.currentTarget.src !== activeTemplate.imageUrl) {
+                          e.currentTarget.src = activeTemplate.imageUrl;
+                        }
+                      }}
                       className={`w-full h-full transition-[filter,object-position] duration-200 ${
                         backgroundConfig.fitMode === 'contain' ? 'object-contain' : 'object-cover'
                       }`}
@@ -574,15 +579,17 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
               {/* Miniature Mishkah Liquid Glass Lens Mockup inside Preview */}
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div
-                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-full flex flex-col items-center justify-center backdrop-blur-md transition-all duration-300"
+                  className="w-24 h-24 sm:w-28 sm:h-28 rounded-full flex flex-col items-center justify-center transition-all duration-300"
                   style={{
                     background: previewLight
-                      ? 'radial-gradient(circle at 35% 28%, rgba(255,255,255,0.82), rgba(241,245,249,0.52))'
-                      : 'radial-gradient(circle at 35% 28%, rgba(255,255,255,0.16), rgba(4,9,22,0.42))',
-                    border: previewLight ? '1px solid rgba(255,255,255,0.95)' : '1px solid rgba(255,255,255,0.38)',
+                      ? 'radial-gradient(circle at 30% 22%, rgba(255,255,255,0.82), rgba(241,245,249,0.28) 68%, rgba(255,255,255,0.52) 100%)'
+                      : 'radial-gradient(circle at 30% 22%, rgba(255,255,255,0.22), rgba(4,9,22,0.28) 68%, rgba(255,255,255,0.08) 100%)',
+                    backdropFilter: 'saturate(205%) contrast(1.08) blur(4px)',
+                    WebkitBackdropFilter: 'saturate(205%) contrast(1.08) blur(4px)',
+                    border: previewLight ? '1px solid rgba(255,255,255,0.95)' : '1px solid rgba(255,255,255,0.46)',
                     boxShadow: previewLight
-                      ? '0 12px 28px rgba(15,23,42,0.14)'
-                      : '0 12px 30px rgba(0,0,0,0.48)',
+                      ? 'inset 0 1.5px 2px rgba(255,255,255,1), inset 2px 0 8px rgba(14,165,233,0.18), inset -2px 0 8px rgba(245,158,11,0.18), 0 12px 28px rgba(15,23,42,0.16)'
+                      : 'inset 0 1.5px 2px rgba(255,255,255,0.68), inset 2px 0 8px rgba(125,211,252,0.26), inset -2px 0 8px rgba(253,230,138,0.24), 0 14px 32px rgba(0,0,0,0.48)',
                   }}
                 >
                   <span
@@ -612,11 +619,11 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
               {/* Preview Top Badges & Mini Toolbar */}
               <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between gap-2">
                 <div
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold backdrop-blur-md"
+                  className="mishkah-liquid-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold"
                   style={{
-                    background: 'rgba(6, 10, 22, 0.62)',
+                    background: 'rgba(6, 10, 22, 0.56)',
                     color: '#ffffff',
-                    border: '1px solid rgba(255,255,255,0.22)',
+                    border: '1px solid rgba(255,255,255,0.28)',
                   }}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -641,9 +648,9 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                           setFocalPicking((v) => !v);
                         }}
                         title={L('تحديد نقطة التركيز', 'Point focal', 'Set Focal Point')}
-                        className="h-7 px-2 rounded-full text-[10px] font-bold inline-flex items-center gap-1 backdrop-blur-md transition"
+                        className="mishkah-liquid-pill h-7 px-2 rounded-full text-[10px] font-bold inline-flex items-center gap-1 transition"
                         style={{
-                          background: focalPicking ? '#f59e0b' : 'rgba(6,10,22,0.62)',
+                          background: focalPicking ? '#f59e0b' : 'rgba(6,10,22,0.56)',
                           color: focalPicking ? '#0f172a' : '#ffffff',
                           border: '1px solid rgba(255,255,255,0.24)',
                         }}
@@ -658,9 +665,9 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                           setCompareOriginal((v) => !v);
                         }}
                         title={L('مقارنة الأصل قبل/بعد', 'Comparer avant/après', 'Compare Before/After')}
-                        className="h-7 px-2 rounded-full text-[10px] font-bold inline-flex items-center gap-1 backdrop-blur-md transition"
+                        className="mishkah-liquid-pill h-7 px-2 rounded-full text-[10px] font-bold inline-flex items-center gap-1 transition"
                         style={{
-                          background: compareOriginal ? '#10b981' : 'rgba(6,10,22,0.62)',
+                          background: compareOriginal ? '#10b981' : 'rgba(6,10,22,0.56)',
                           color: compareOriginal ? '#022c22' : '#ffffff',
                           border: '1px solid rgba(255,255,255,0.24)',
                         }}
@@ -679,9 +686,9 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                       setPreviewLight((v) => !v);
                     }}
                     title={L('معاينة الوضع الليلي / النهاري', 'Aperçu Clair / Sombre', 'Preview Light / Dark Mode')}
-                    className="h-7 px-2 rounded-full text-[10px] font-bold inline-flex items-center gap-1 backdrop-blur-md transition"
+                    className="mishkah-liquid-pill h-7 px-2 rounded-full text-[10px] font-bold inline-flex items-center gap-1 transition"
                     style={{
-                      background: previewLight ? 'rgba(255,255,255,0.92)' : 'rgba(6,10,22,0.62)',
+                      background: previewLight ? 'rgba(255,255,255,0.88)' : 'rgba(6,10,22,0.56)',
                       color: previewLight ? '#0f172a' : '#fde68a',
                       border: '1px solid rgba(255,255,255,0.32)',
                     }}
@@ -697,7 +704,7 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                   className="absolute bottom-2 inset-x-0 flex justify-center pointer-events-none"
                 >
                   <span
-                    className="px-3 py-1 rounded-full text-[10px] font-extrabold backdrop-blur-md"
+                    className="mishkah-liquid-pill px-3 py-1 rounded-full text-[10px] font-extrabold"
                     style={{ background: 'rgba(245,158,11,0.92)', color: '#0f172a' }}
                   >
                     {L('اضغط على موضع الكعبة أو القبة لضبط التمركز', 'Touchez le point clé à centrer', 'Tap the dome or Kaaba to center framing')}
@@ -705,6 +712,56 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                 </div>
               )}
             </div>
+            </div>
+
+            {/* Quick Liquid Optics Strip — Instant Optical Presets */}
+            <div className="mt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {(
+                [
+                  {
+                    id: 'crystal',
+                    label: L('كريستال نقي', 'Cristal Pur', 'Pure Crystal'),
+                    patch: { dim: 0.08, blur: 0.0, atmosphereMix: 0.06, brightness: 1.04, contrast: 1.05, saturation: 1.08, warmth: 0, vignette: 0.1, scrimTone: 'auto' as BackdropScrimTone, colorPreset: 'original' as BackdropColorPreset },
+                    swatch: 'linear-gradient(135deg, #e0f2fe, #ffffff, #bae6fd)',
+                  },
+                  {
+                    id: 'velvet',
+                    label: L('سكون ليلي', 'Nuit Velours', 'Velvet Night'),
+                    patch: { dim: 0.28, blur: 0.03, atmosphereMix: 0.14, brightness: 0.9, contrast: 1.1, saturation: 1.04, warmth: -0.15, vignette: 0.34, scrimTone: 'dark' as BackdropScrimTone, colorPreset: 'noir-sacred' as BackdropColorPreset },
+                    swatch: 'linear-gradient(135deg, #020617, #1e293b, #38bdf8)',
+                  },
+                  {
+                    id: 'golden',
+                    label: L('ذهبي دافئ', 'Sanctuaire Doré', 'Golden Sanctuary'),
+                    patch: { dim: 0.14, blur: 0.02, atmosphereMix: 0.12, brightness: 1.02, contrast: 1.07, saturation: 1.16, warmth: 0.32, vignette: 0.22, scrimTone: 'gold' as BackdropScrimTone, colorPreset: 'golden-hour' as BackdropColorPreset },
+                    swatch: 'linear-gradient(135deg, #92400e, #fbbf24, #fef3c7)',
+                  },
+                  {
+                    id: 'pearl',
+                    label: L('لؤلؤي نهاري', 'Perle de Jour', 'Pearl Daylight'),
+                    patch: { dim: 0.16, blur: 0.02, atmosphereMix: 0.08, brightness: 1.1, contrast: 1.02, saturation: 1.02, warmth: -0.05, vignette: 0.08, scrimTone: 'light' as BackdropScrimTone, colorPreset: 'crystal-dawn' as BackdropColorPreset },
+                    swatch: 'linear-gradient(135deg, #f8fafc, #d1fae5, #e0f2fe)',
+                  },
+                ] as const
+              ).map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playSoftUiTap(false);
+                    patchBg(preset.patch);
+                    flashToast(`${preset.label} ✓`);
+                  }}
+                  className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-white/15 bg-white/[0.06] hover:bg-white/[0.14] text-[10.5px] font-bold text-white/90 transition active:scale-95 touch-manipulation"
+                >
+                  <span
+                    className="w-3 h-3 rounded-full border border-white/50 shrink-0"
+                    style={{ background: preset.swatch }}
+                    aria-hidden="true"
+                  />
+                  <span>{preset.label}</span>
+                </button>
+              ))}
             </div>
 
             {/* Screen Form-Factor Preview Bar */}
@@ -974,6 +1031,11 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                               src={tpl.imageUrl}
                               alt={loc.title}
                               loading="lazy"
+                              onError={(e) => {
+                                if (tpl.portraitImageUrl && e.currentTarget.src !== tpl.portraitImageUrl) {
+                                  e.currentTarget.src = tpl.portraitImageUrl;
+                                }
+                              }}
                               className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                             />
                             <div
@@ -983,7 +1045,7 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                             {/* Badges */}
                             <div className="absolute top-2 start-2 flex items-center gap-1" data-keep-white="true">
                               <span
-                                className="px-2 py-0.5 rounded-full text-[9px] font-extrabold backdrop-blur-md"
+                                className="mishkah-liquid-pill px-2 py-0.5 rounded-full text-[9px] font-extrabold"
                                 style={{
                                   background: tpl.kind === 'photo' ? 'rgba(16,185,129,0.85)' : 'rgba(15,23,42,0.72)',
                                   color: '#ffffff',
@@ -997,8 +1059,8 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                               </span>
                               {tpl.portraitImageUrl && (
                                 <span
-                                  className="px-1.5 py-0.5 rounded-full text-[8.5px] font-mono font-extrabold backdrop-blur-md"
-                                  style={{ background: 'rgba(56,189,248,0.75)', color: '#082f49' }}
+                                  className="mishkah-liquid-pill px-1.5 py-0.5 rounded-full text-[8.5px] font-mono font-extrabold"
+                                  style={{ background: 'rgba(56,189,248,0.82)', color: '#082f49' }}
                                 >
                                   9:16 + 16:9
                                 </span>
@@ -1009,7 +1071,7 @@ export const BackdropCustomizerModal = React.memo(function BackdropCustomizerMod
                               type="button"
                               onClick={(e) => handleToggleFavorite(e, tpl.id)}
                               aria-label={L('إضافة للمفضلة', 'Favori', 'Toggle Favorite')}
-                              className="absolute top-2 end-2 w-7 h-7 rounded-full flex items-center justify-center backdrop-blur-md transition"
+                              className="mishkah-liquid-pill absolute top-2 end-2 w-7 h-7 rounded-full flex items-center justify-center transition"
                               style={{ background: 'rgba(6,10,22,0.58)' }}
                             >
                               <Heart

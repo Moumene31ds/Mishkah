@@ -9,19 +9,17 @@ import {
   Compass,
   HeartHandshake,
   MoonStar,
-  Users,
 } from 'lucide-react';
 import { audioEngine } from '@/lib/audioEngine';
 import { MISHKAH_SPRINGS } from '@/lib/motionSystem';
 
-export type DockTabId = 'home' | 'quran' | 'qibla' | 'majlis' | 'worship';
+export type DockTabId = 'home' | 'quran' | 'qibla' | 'worship';
 
 export interface ModernDockLabels {
   navAria: string;
   home: string;
   quran: string;
   qibla: string;
-  majlis: string;
   companion: string;
 }
 
@@ -33,11 +31,9 @@ interface ModernBottomDockProps {
   onSelectHome: () => void;
   onSelectQuran: () => void;
   onSelectQibla: () => void;
-  onSelectMajlis: () => void;
   onSelectWorship: () => void;
   onPreloadQuran: () => unknown;
   onPreloadQibla: () => unknown;
-  onPreloadMajlis: () => unknown;
   onPreloadWorship: () => unknown;
 }
 
@@ -50,7 +46,6 @@ const DOCK_TABS: readonly TabMeta[] = [
   { id: 'home', Icon: MoonStar },
   { id: 'quran', Icon: BookOpen },
   { id: 'qibla', Icon: Compass },
-  { id: 'majlis', Icon: Users },
   { id: 'worship', Icon: HeartHandshake },
 ];
 
@@ -62,11 +57,9 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
   onSelectHome,
   onSelectQuran,
   onSelectQibla,
-  onSelectMajlis,
   onSelectWorship,
   onPreloadQuran,
   onPreloadQibla,
-  onPreloadMajlis,
   onPreloadWorship,
 }: ModernBottomDockProps) {
   const getLabel = (id: DockTabId): string => {
@@ -77,8 +70,6 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
         return labels.quran;
       case 'qibla':
         return labels.qibla;
-      case 'majlis':
-        return labels.majlis;
       case 'worship':
         return labels.companion;
     }
@@ -106,15 +97,12 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
         case 'qibla':
           onSelectQibla();
           break;
-        case 'majlis':
-          onSelectMajlis();
-          break;
         case 'worship':
           onSelectWorship();
           break;
       }
     },
-    [onSelectHome, onSelectQuran, onSelectQibla, onSelectMajlis, onSelectWorship]
+    [onSelectHome, onSelectQuran, onSelectQibla, onSelectWorship]
   );
 
   const handlePreload = useCallback(
@@ -126,9 +114,6 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
         case 'qibla':
           onPreloadQibla();
           break;
-        case 'majlis':
-          onPreloadMajlis();
-          break;
         case 'worship':
           onPreloadWorship();
           break;
@@ -136,7 +121,7 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
           break;
       }
     },
-    [onPreloadQuran, onPreloadQibla, onPreloadMajlis, onPreloadWorship]
+    [onPreloadQuran, onPreloadQibla, onPreloadWorship]
   );
 
   return (
@@ -167,12 +152,7 @@ export const ModernBottomDock = React.memo(function ModernBottomDock({
                 layoutId="mishkah-dock-active-lens"
                 aria-hidden="true"
                 transition={MISHKAH_SPRINGS.dockLens}
-                className="pointer-events-none absolute inset-x-0.5 inset-y-1 rounded-full"
-                style={{
-                  background: 'var(--lg-active-lens)',
-                  boxShadow:
-                    'inset 0 0.75px 0 var(--lg-active-lens-ring), 0 4px 14px rgba(0, 0, 0, 0.14)',
-                }}
+                className="mishkah-dock-active-capsule pointer-events-none absolute inset-x-0.5 inset-y-1 rounded-full"
               />
             )}
             <m.span

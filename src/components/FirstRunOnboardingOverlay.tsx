@@ -43,7 +43,7 @@ interface FirstRunOnboardingOverlayProps {
   onComplete: (result: { mode: 'google' | 'guest' }) => void;
 }
 
-type PillarId = 'lens' | 'quran' | 'majlis' | 'qibla';
+type PillarId = 'lens' | 'quran' | 'worship' | 'qibla';
 
 const TOTAL_STEPS = 5;
 
@@ -202,7 +202,7 @@ export function FirstRunOnboardingOverlay({
   const [pillarTouched, setPillarTouched] = useState(false);
   useEffect(() => {
     if (step !== 1 || pillarTouched) return;
-    const order: PillarId[] = ['lens', 'quran', 'majlis', 'qibla'];
+    const order: PillarId[] = ['lens', 'quran', 'worship', 'qibla'];
     const id = window.setInterval(() => {
       setActivePillar((curr) => {
         const idx = order.indexOf(curr);
@@ -279,32 +279,32 @@ export function FirstRunOnboardingOverlay({
       }),
     },
     {
-      id: 'majlis',
+      id: 'worship',
       icon: <Users className="w-4 h-4" />,
       accent: 'sky',
       title: L({
-        ar: 'مجالس الختمة والعبادة',
-        en: 'Live Majlis & Companion',
-        fr: 'Majlis & Compagnon',
-        tr: 'Canlı Hatim & İbadet',
-        id: 'Majelis Khatam & Ibadah',
-        ur: 'مجالسِ ختم اور عبادت',
+        ar: 'رفيق العبادة والأذكار',
+        en: 'Worship & Adhkar Companion',
+        fr: 'Compagnon d’Adoration',
+        tr: 'İbadet ve Zikir Rehberi',
+        id: 'Pendamping Ibadah & Dzikir',
+        ur: 'رفیقِ عبادت اور اذکار',
       }),
       subtitle: L({
-        ar: 'انضم لحلقات ختمة حية مع الأهل والأصدقاء في غرفة نورانية واحدة، مع حصن المسلم، الأذكار، ومنصة الحفظ.',
-        en: 'Join live Khatmah circles with family and friends in a luminous room, plus Adhkar, Duas, and Hifz studio.',
-        fr: 'Rejoignez des cercles de Khatmah en direct avec vos proches, plus Adhkar, invocations et mémorisation.',
-        tr: 'Ailenizle canlı hatim halkalarına katılın; zikirler, dualar ve ezber stüdyosu hep yanınızda.',
-        id: 'Gabung lingkaran khatam langsung bersama keluarga, lengkap dengan dzikir, doa, dan studio hafalan.',
-        ur: 'اہلِ خانہ کے ساتھ لائیو ختمِ قرآن محافل میں شامل ہوں، اذکار، دعائیں اور حفظ اسٹوڈیو کے ساتھ۔',
+        ar: 'حصن المسلم، أذكار الصباح والمساء، المسبحة التفاعلية، ومنصة الحفظ والمراجعة الذكية في مكان واحد.',
+        en: 'Hisn Al-Muslim, daily Adhkar, Duas, interactive Tasbih, and smart Hifz studio in one serene place.',
+        fr: 'Hisn Al-Muslim, Adhkar quotidiens, invocations, Tasbih interactif et studio de mémorisation.',
+        tr: 'Günlük zikirler, dualar, etkileşimli tesbih ve akıllı ezber stüdyosu tek bir huzurlu alanda.',
+        id: 'Hisnul Muslim, dzikir harian, doa, tasbih interaktif, dan studio hafalan cerdas dalam satu tempat.',
+        ur: 'حصن المسلم، روزانہ کے اذکار، دعائیں، تسبیح اور اسمارٹ حفظ اسٹوڈیو ایک ہی پرسکون جگہ پر۔',
       }),
       badge: L({
-        ar: 'ختمات جماعية حية',
-        en: 'Live Shared Circles',
-        fr: 'Cercles en Direct',
-        tr: 'Canlı Halkalar',
-        id: 'Lingkaran Langsung',
-        ur: 'لائیو اجتماعی ختم',
+        ar: 'رفيقك اليومي المتكامل',
+        en: 'Daily Spiritual Suite',
+        fr: 'Suite Spirituelle',
+        tr: 'Günlük Manevi Rehber',
+        id: 'Panduan Harian Lengkap',
+        ur: 'مکمل روزمرہ روحانی ساتھی',
       }),
     },
     {
@@ -371,12 +371,12 @@ export function FirstRunOnboardingOverlay({
         ur: 'نیچے بار سے فوری رسائی',
       }),
       desc: L({
-        ar: 'تنقّل بسرعة فائقة بين الرئيسية، المصحف الشريف، بوصلة القبلة، مجالس الختمة، ورفيق العبادة.',
-        en: 'Switch effortlessly between Home, Holy Quran, Qibla Compass, Majlis circles, and Worship tools.',
-        fr: 'Passez instantanément entre Accueil, Coran, Qibla, Majlis et Compagnon d’adoration.',
-        tr: 'Ana Ekran, Kur’an, Kıble, Hatim Meclisi ve İbadet araçları arasında anında geçin.',
-        id: 'Beralih cepat antara Beranda, Al-Qur’an, Kiblat, Majelis, dan Panduan Ibadah.',
-        ur: 'ہوم، قرآن مجید، قبلہ، مجالس اور عبادت کے ٹولز کے درمیان لمحوں میں منتقل ہوں۔',
+        ar: 'تنقّل بسرعة فائقة بين الرئيسية، المصحف الشريف، بوصلة القبلة، ورفيق العبادة.',
+        en: 'Switch effortlessly between Home, Holy Quran, Qibla Compass, and Worship Companion.',
+        fr: 'Passez instantanément entre Accueil, Coran, Qibla et Compagnon d’adoration.',
+        tr: 'Ana Ekran, Kur’an, Kıble ve İbadet rehberi arasında anında geçin.',
+        id: 'Beralih cepat antara Beranda, Al-Qur’an, Kiblat, dan Panduan Ibadah.',
+        ur: 'ہوم، قرآن مجید، قبلہ اور عبادت کے ٹولز کے درمیان لمحوں میں منتقل ہوں۔',
       }),
     },
     {
@@ -432,9 +432,7 @@ export function FirstRunOnboardingOverlay({
           'radial-gradient(ellipse 85% 55% at 50% 0%, rgba(245, 158, 11, 0.20) 0%, rgba(16, 185, 129, 0.10) 38%, rgba(8, 13, 28, 0.98) 74%, #040711 100%)',
       };
 
-  const cardSurface = isLight
-    ? 'bg-white/75 border-slate-900/10 shadow-[0_14px_40px_rgba(15,23,42,0.08)] backdrop-blur-xl'
-    : 'bg-white/[0.06] border-white/15 shadow-[0_18px_48px_rgba(0,0,0,0.45)] backdrop-blur-xl';
+  const cardSurface = 'mishkah-liquid-card';
 
   const subtleCardSurface = isLight
     ? 'bg-white/60 border-slate-900/10 hover:bg-white/90 hover:border-amber-500/40'
@@ -945,7 +943,7 @@ export function FirstRunOnboardingOverlay({
                           </div>
                         )}
 
-                        {activePillarObj.id === 'majlis' && (
+                        {activePillarObj.id === 'worship' && (
                           <div className="relative w-full h-full flex items-center justify-center">
                             {[
                               { cx: -38, cy: -22, color: '#34d399', delay: 0 },
@@ -972,7 +970,7 @@ export function FirstRunOnboardingOverlay({
                                 }}
                               />
                             ))}
-                            <div className="relative z-10 w-16 h-16 rounded-2xl bg-white/10 border border-amber-300/40 backdrop-blur-md flex flex-col items-center justify-center shadow-lg">
+                            <div className="relative z-10 w-16 h-16 rounded-2xl mishkah-liquid-pill border border-amber-300/40 flex flex-col items-center justify-center shadow-lg">
                               <Users className="w-5 h-5 text-amber-300 mb-0.5" />
                               <span className="text-[10px] font-mono font-bold text-emerald-200">
                                 18 / 30
@@ -1565,12 +1563,12 @@ export function FirstRunOnboardingOverlay({
                             <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
                             <span>
                               {L({
-                                ar: 'هوية جاهزة لمجالس الختمة الجماعية',
-                                en: 'Seamless identity in live Majlis circles',
-                                fr: 'Identité prête pour les cercles Majlis',
-                                tr: 'Canlı hatim meclisleri için hazır kimlik',
-                                id: 'Identitas siap pakai di majelis khatam',
-                                ur: 'لائیو مجالسِ ختم کے لیے شناخت',
+                                ar: 'مزامنة تلقائية للختمة والأذكار والمواقيت',
+                                en: 'Automatic Khatmah, Adhkar & settings sync',
+                                fr: 'Synchronisation auto Khatmah et réglages',
+                                tr: 'Hatim, zikir ve ayar senkronizasyonu',
+                                id: 'Sinkronisasi otomatis khatam & pengaturan',
+                                ur: 'ختم، اذکار اور ترتیبات کی خودکار مطابقت',
                               })}
                             </span>
                           </li>

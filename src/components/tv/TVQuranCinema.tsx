@@ -188,7 +188,7 @@ export const TVQuranCinema = React.memo(function TVQuranCinema() {
   return (
     <div className="flex flex-col justify-between h-full gap-4">
       {/* Top Bar: Surah Title, Reciter Selector & Toggles */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-white/12 bg-white/[0.05] backdrop-blur-xl px-6 py-4">
+      <div className="mishkah-liquid-card mishkah-liquid-spec flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-white/20 px-6 py-4">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-2xl bg-emerald-400/20 border border-emerald-300/35 flex items-center justify-center">
             <BookOpen className="w-6 h-6 text-emerald-200" />
@@ -248,7 +248,7 @@ export const TVQuranCinema = React.memo(function TVQuranCinema() {
       </div>
 
       {/* Center Stage: Giant Luminous Ayah Theater */}
-      <div className="flex-1 rounded-[36px] border border-emerald-300/20 bg-white/[0.06] backdrop-blur-2xl px-8 lg:px-14 py-8 flex flex-col items-center justify-center text-center shadow-[0_30px_100px_rgba(0,0,0,0.45)] relative overflow-hidden">
+      <div className="mishkah-liquid-card mishkah-liquid-spec flex-1 rounded-[36px] border border-emerald-300/25 px-8 lg:px-14 py-8 flex flex-col items-center justify-center text-center relative overflow-hidden">
         <div className="pointer-events-none absolute inset-x-1/4 top-0 h-32 bg-emerald-400/10 blur-3xl rounded-full" />
 
         {loadingVerses ? (

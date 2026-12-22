@@ -126,7 +126,7 @@ export const SamsungEdgeLightingOverlay = React.memo(function SamsungEdgeLightin
               className="fixed mobile-top-fixed inset-x-0 flex justify-center px-4"
             >
               <div
-                className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-full backdrop-blur-2xl border max-w-[92vw] ${
+                className={`mishkah-liquid-pill inline-flex items-center gap-2.5 px-4 py-2 rounded-full border max-w-[92vw] ${
                   isLight
                     ? 'bg-white/92 border-slate-900/14 shadow-[0_14px_38px_rgba(15,23,42,0.16)]'
                     : 'bg-black/85 border-white/30 shadow-[0_14px_40px_rgba(0,0,0,0.75)]'

@@ -30,7 +30,6 @@ import {
   type CustomBackgroundConfig,
 } from '@/lib/offlineStore';
 import { getSacredTemplateById, resolveAdaptiveTemplateMedia } from '@/data/sacredBackdrops';
-import type { MajlisParticipant } from '@/lib/firebaseMajlis';
 
 export type GlassLegibilityMode = 'clear' | 'tinted';
 
@@ -55,16 +54,6 @@ export interface TiltState {
   currentY: number;
   targetX: number;
   targetY: number;
-}
-
-export interface OrbVisualState {
-  x: number;
-  y: number;
-  radius: number;
-  active: boolean;
-  color: [number, number, number];
-  mergeProgress: number;
-  merging: boolean;
 }
 
 interface LiquidGlassContextValue {
@@ -100,15 +89,13 @@ interface LiquidGlassContextValue {
   lensHoverRef: React.MutableRefObject<number>;
   panelsRef: React.MutableRefObject<Map<string, RegisteredPanel>>;
   panelsVersionRef: React.MutableRefObject<number>;
-  orbsRef: React.MutableRefObject<OrbVisualState[]>;
   crescentPulseRef: React.MutableRefObject<number>;
   registerLensElement: (el: HTMLElement | null) => void;
   registerPanel: (id: string, el: HTMLElement, radiusPx: number, layerOrder: number) => void;
   unregisterPanel: (id: string) => void;
   setPanelHover: (id: string, hovered: boolean) => void;
   triggerShockwave: (clientX?: number, clientY?: number, strength?: number) => void;
-  syncMajlisParticipants: (participants: MajlisParticipant[]) => void;
-  triggerCrescentMerge: (hexColor?: string) => void;
+  triggerCrescentMerge: () => void;
   gyroSupported: boolean;
   gyroGranted: boolean;
   requestGyroPermission: () => Promise<boolean>;
@@ -182,14 +169,6 @@ function measureImageDimensionsFromUrl(
   });
 }
 
-function hexToRgb01(hex: string): [number, number, number] {
-  const clean = hex.replace('#', '');
-  if (clean.length !== 6) return [0.95, 0.78, 0.42];
-  const n = parseInt(clean, 16);
-  if (Number.isNaN(n)) return [0.95, 0.78, 0.42];
-  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-}
-
 export function LiquidGlassProvider({ children }: { children: React.ReactNode }) {
   const [glassMode, setGlassMode] = useState<GlassLegibilityMode>('clear');
   const [liteMode, setLiteMode] = useState(false);
@@ -248,30 +227,6 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
   const panelsRef = useRef<Map<string, RegisteredPanel>>(new Map());
   const panelsVersionRef = useRef(0);
   const crescentPulseRef = useRef(0);
-
-  // Pre-seed serene ambient bioluminescent orbs behind the horizon lens
-  const orbsRef = useRef<OrbVisualState[]>(
-    Array.from({ length: 12 }, (_, idx) => {
-      const angle = (idx / 6) * Math.PI * 2;
-      const active = idx < 4;
-      return {
-        x: 0.5 + Math.cos(angle) * (0.22 + (idx % 3) * 0.06),
-        y: 0.54 + Math.sin(angle) * 0.16,
-        radius: 0.032 + (idx % 3) * 0.008,
-        active,
-        color:
-          idx === 0
-            ? [0.21, 0.83, 0.6]
-            : idx === 1
-            ? [0.98, 0.75, 0.15]
-            : idx === 2
-            ? [0.65, 0.55, 0.98]
-            : [0.38, 0.65, 0.98],
-        mergeProgress: 0,
-        merging: false,
-      };
-    })
-  );
 
   const swapActiveObjectUrl = useCallback((nextObjectUrl: string | null) => {
     const prev = activeObjectUrlRef.current;
@@ -773,40 +728,8 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
     []
   );
 
-  const syncMajlisParticipants = useCallback((participants: MajlisParticipant[]) => {
-    const activeOnline = participants.filter((p) => p.isOnline).slice(0, 12);
-    orbsRef.current = orbsRef.current.map((existing, idx) => {
-      const p = activeOnline[idx];
-      if (!p) {
-        return { ...existing, active: false, merging: false, mergeProgress: 0 };
-      }
-      const angle = (idx / Math.max(activeOnline.length, 1)) * Math.PI * 2 + 0.3;
-      const distX = 0.22 + (idx % 3) * 0.065;
-      const distY = 0.14 + (idx % 2) * 0.06;
-      return {
-        x: 0.5 + Math.cos(angle) * distX,
-        y: 0.54 + Math.sin(angle) * distY,
-        radius: 0.03 + Math.min(p.completedJuzCount, 5) * 0.004,
-        active: true,
-        color: hexToRgb01(p.orbColor),
-        mergeProgress: existing.merging ? existing.mergeProgress : 0,
-        merging: existing.merging,
-      };
-    });
-  }, []);
-
-  const triggerCrescentMerge = useCallback((hexColor?: string) => {
+  const triggerCrescentMerge = useCallback(() => {
     crescentPulseRef.current = 1.0;
-    const list = orbsRef.current;
-    const targetIdx = list.findIndex((o) => o.active && !o.merging);
-    const idx = targetIdx >= 0 ? targetIdx : 0;
-    list[idx] = {
-      ...list[idx],
-      active: true,
-      merging: true,
-      mergeProgress: 0.01,
-      ...(hexColor ? { color: hexToRgb01(hexColor) } : {}),
-    };
     triggerShockwave(undefined, undefined, 1.35);
   }, [triggerShockwave]);
 
@@ -829,14 +752,12 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
       lensHoverRef,
       panelsRef,
       panelsVersionRef,
-      orbsRef,
       crescentPulseRef,
       registerLensElement,
       registerPanel,
       unregisterPanel,
       setPanelHover,
       triggerShockwave,
-      syncMajlisParticipants,
       triggerCrescentMerge,
       gyroSupported,
       gyroGranted,
@@ -865,7 +786,6 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
       unregisterPanel,
       setPanelHover,
       triggerShockwave,
-      syncMajlisParticipants,
       triggerCrescentMerge,
       gyroSupported,
       gyroGranted,

@@ -1,5 +1,5 @@
-/* Mishkah Offline-First Service Worker v7.7.0 (Lean Shell Precache & Stale-While-Revalidate) */
-const VERSION = 'mishkah-v7.7.0';
+/* Mishkah Offline-First Service Worker v7.8.0 (Lean Shell Precache & Stale-While-Revalidate) */
+const VERSION = 'mishkah-v7.8.0';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_NAV = `nav-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
@@ -180,6 +180,7 @@ self.addEventListener('activate', (event) => {
   const validCaches = new Set([
     PRECACHE_NAME,
     RUNTIME_STATIC,
+    RUNTIME_BACKDROPS,
     RUNTIME_QURAN,
     RUNTIME_MEDIA,
     OFFLINE_QURAN_AUDIO_CACHE,

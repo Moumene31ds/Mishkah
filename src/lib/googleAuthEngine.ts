@@ -26,7 +26,7 @@ import {
   query,
   setDoc,
 } from 'firebase/firestore';
-import { getFirebaseClients, isFirebaseConfigured } from '@/lib/firebaseMajlis';
+import { getFirebaseClients, isFirebaseConfigured } from '@/lib/firebaseCore';
 import {
   exportMishkahBackup,
   getSetting,
@@ -531,7 +531,7 @@ export async function signInWithGooglePro(params: {
     }
   }
 
-  // 2. Web / PWA / Safari Flow (Link anonymous Majlis identity if active -> Popup -> Redirect fallback)
+  // 2. Web / PWA / Safari Flow (Link anonymous identity if active -> Popup -> Redirect fallback)
   const provider = buildGoogleProvider(params.locale, Boolean(params.forceAccountPicker));
   try {
     const current = clients.auth.currentUser;

@@ -166,9 +166,9 @@ export const GoogleAccountModal = React.memo(function GoogleAccountModal({
       setStatusMsg(
         res.linkedFromGuest
           ? L(
-              'تم ربط حسابك السحابي بنجاح مع الحفاظ على مجالس ختمتك ✓',
-              'Compte Google lié avec préservation de vos sessions Majlis ✓',
-              'Google account linked cleanly with your Majlis progress preserved ✓'
+              'تم ربط حسابك السحابي بنجاح مع الحفاظ على تقدمك ✓',
+              'Compte Google lié avec préservation de votre progression ✓',
+              'Google account linked cleanly with your progress preserved ✓'
             )
           : L(
               `أهلاً بك ${res.user.displayName} — جارٍ مزامنة ملفك السحابي ✓`,
@@ -453,9 +453,9 @@ export const GoogleAccountModal = React.memo(function GoogleAccountModal({
                     </h3>
                     <p className="text-xs text-white/75 max-w-md mx-auto leading-relaxed">
                       {L(
-                        'احفظ ختمتك، أذكارك، إعدادات الإشعارات المخصّصة، وهويتك الموثّقة في مجالس الختمة مع تشفير سحابي اختياري لا يطّلع عليه أحد سواك.',
-                        'Sauvegardez votre Khatmah, vos préférences et votre identité Majlis avec chiffrement zéro-connaissance.',
-                        'Sync your Khatmah, Prayer tracker, Samsung/iPhone alerts, and verified Majlis identity seamlessly across devices.'
+                        'احفظ ختمتك، أذكارك، وإعدادات الإشعارات المخصّصة مع تشفير سحابي اختياري لا يطّلع عليه أحد سواك.',
+                        'Sauvegardez votre Khatmah et vos préférences avec chiffrement zéro-connaissance.',
+                        'Sync your Khatmah, Prayer tracker, and Samsung/iPhone alerts seamlessly across devices.'
                       )}
                     </p>
                   </div>
@@ -496,13 +496,13 @@ export const GoogleAccountModal = React.memo(function GoogleAccountModal({
                   <div className="p-3.5 rounded-2xl bg-white/5 border border-white/15 space-y-1">
                     <div className="font-bold text-emerald-200 flex items-center gap-1.5">
                       <Users className="w-4 h-4 shrink-0" />
-                      <span>{L('هوية موثقة في مجالس الختمة', 'Identité vérifiée au Majlis', 'Verified Majlis Khatmah Identity')}</span>
+                      <span>{L('هوية سحابية موثقة ومحمية', 'Identité cloud vérifiée', 'Verified Cloud Identity')}</span>
                     </div>
                     <p className="text-[11px] text-white/70 leading-relaxed">
                       {L(
-                        'يربط حسابك السحابي مباشرة باسمك وصورتك ويحفظ استضافتك لمجالس الختمة.',
-                        'Préserve votre rôle d’hôte et votre progression dans les cercles Majlis.',
-                        'Links guest Majlis progress automatically and preserves room host ownership.'
+                        'يربط حسابك السحابي مباشرة باسمك وصورتك ويحفظ تقدم ختمتك وأذكارك بأمان.',
+                        'Préserve votre progression personnelle et vos paramètres synchronisés.',
+                        'Links your local progress automatically and keeps your personal sanctuary synced.'
                       )}
                     </p>
                   </div>

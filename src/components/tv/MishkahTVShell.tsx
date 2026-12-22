@@ -213,7 +213,7 @@ export const MishkahTVShell = React.memo(function MishkahTVShell({
       >
         {/* Apple tvOS-style Floating Liquid Glass Navigation Rail */}
         <aside
-          className={`w-[84px] xl:w-[232px] shrink-0 rounded-[32px] border backdrop-blur-2xl p-3.5 flex flex-col justify-between ${
+          className={`mishkah-liquid-card mishkah-liquid-spec w-[84px] xl:w-[232px] shrink-0 rounded-[32px] border p-3.5 flex flex-col justify-between ${
             isLight && !tvSettings.trueBlackOled
               ? 'border-slate-900/12 bg-white/80 shadow-[0_24px_60px_rgba(15,23,42,0.10)]'
               : 'border-white/15 bg-white/[0.06] shadow-[0_24px_80px_rgba(0,0,0,0.45)]'

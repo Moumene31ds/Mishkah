@@ -60,7 +60,6 @@ const DEFAULT_SITE_CONTROL_LITE: SiteControlConfig = {
   hijriGlobalOffset: 0,
 
   allowGuestAccess: true,
-  allowMajlisCreation: true,
   supportUrl: '',
   footerNoticeAr: '',
   footerNoticeEn: '',
@@ -135,7 +134,6 @@ export const DEFAULT_GLOBAL_ADMIN_CONFIG_LITE: GlobalAdminConfig = {
   featureFlags: {
     aiCompanionEnabled: true,
     liveTajweedEnabled: true,
-    majlisRoomsEnabled: true,
     cloudVaultEnabled: true,
     autoUpdatesEnabled: true,
   },

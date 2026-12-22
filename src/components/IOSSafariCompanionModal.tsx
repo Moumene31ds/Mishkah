@@ -1032,12 +1032,11 @@ export const IOSSafariCompanionModal = React.memo(function IOSSafariCompanionMod
                       'Copy any link into an "Open URL" action inside iOS Shortcuts or bind it to your iPhone Action Button:'
                     )}
                   </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     {[
                       { label: L('المصحف الكريم', 'Coran', 'Mushaf'), path: '/?sheet=quran' },
                       { label: L('بوصلة القبلة', 'Qibla', 'Qibla'), path: '/?sheet=qibla' },
                       { label: L('المسبحة والعبادة', 'Tasbih', 'Worship'), path: '/?sheet=worship' },
-                      { label: L('مجلس الختمة', 'Majlis', 'Majlis'), path: '/?sheet=majlis' },
                     ].map((sc) => (
                       <button
                         key={sc.path}

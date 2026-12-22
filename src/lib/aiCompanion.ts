@@ -17,7 +17,7 @@ import {
   unsealVaultSecret,
   type SealedSecretEnvelope,
 } from '@/lib/securityEngine';
-import { getClientFirebaseIdToken } from '@/lib/firebaseMajlis';
+import { getClientFirebaseIdToken } from '@/lib/firebaseCore';
 import { SEEDED_VERSES } from '@/data/quranSeed';
 
 export const TadabburResponseSchema = z.object({

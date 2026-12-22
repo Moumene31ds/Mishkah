@@ -15,8 +15,9 @@ interface LiquidGlassSurfaceProps {
 
 /**
  * Registers any UI glass card, header pill, bottom dock, or sheet with the
- * Dual-Pass WebGL2 Optical Refraction Engine when WebGL2 is active, and seamlessly
- * renders semantic Dark/Light CSS-accelerated translucent glass when Lite Mode is enabled.
+ * Dual-Pass WebGL2 Optical Refraction Engine when WebGL2 is active, and renders
+ * authentic Optical Liquid Glass (chromatic bevel rim, curved top specular arc,
+ * pointer-tracked sheen — ZERO heavy frosted glassmorphism) in CSS/Lite & Modal modes.
  */
 export const LiquidGlassSurface = memo(function LiquidGlassSurface({
   children,
@@ -80,9 +81,25 @@ export const LiquidGlassSurface = memo(function LiquidGlassSurface({
     [id, setPanelHover]
   );
 
+  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return;
+    const el = ref.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const xPct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+    const yPct = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+    el.style.setProperty('--lg-mx', `${xPct.toFixed(1)}%`);
+    el.style.setProperty('--lg-my', `${yPct.toFixed(1)}%`);
+  }, []);
+
   const handlePointerLeave = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (e.pointerType === 'mouse') setPanelHover(id, false);
+      if (e.pointerType === 'mouse') {
+        setPanelHover(id, false);
+        ref.current?.style.removeProperty('--lg-mx');
+        ref.current?.style.removeProperty('--lg-my');
+      }
     },
     [id, setPanelHover]
   );
@@ -98,15 +115,15 @@ export const LiquidGlassSurface = memo(function LiquidGlassSurface({
 
   const surfaceClass = isModalLayer
     ? glassMode === 'tinted'
-      ? 'mishkah-surface-modal-tinted'
-      : 'mishkah-surface-modal'
+      ? 'mishkah-liquid-modal-tinted mishkah-surface-modal-tinted'
+      : 'mishkah-liquid-modal mishkah-surface-modal'
     : useCssGlass
       ? glassMode === 'tinted'
-        ? 'mishkah-surface-card-tinted backdrop-blur-xl'
-        : 'mishkah-surface-card backdrop-blur-xl'
+        ? 'mishkah-liquid-card-tinted mishkah-surface-card-tinted'
+        : 'mishkah-liquid-card mishkah-surface-card'
       : glassMode === 'tinted'
-        ? 'mishkah-surface-webgl-tinted'
-        : 'mishkah-surface-webgl';
+        ? 'mishkah-liquid-webgl-tinted mishkah-surface-webgl-tinted'
+        : 'mishkah-liquid-webgl mishkah-surface-webgl';
 
   return (
     <div
@@ -117,9 +134,10 @@ export const LiquidGlassSurface = memo(function LiquidGlassSurface({
       onClick={onClick}
       onKeyDown={onClick ? handleKeyDown : undefined}
       onPointerEnter={handlePointerEnter}
+      onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       style={mergedStyle}
-      className={`${isModalLayer ? '' : useCssGlass ? 'ios-glass-surface mishkah-glass-legible' : 'mishkah-glass-legible'} relative border ${
+      className={`${isModalLayer ? '' : useCssGlass ? 'ios-glass-surface mishkah-glass-legible' : 'mishkah-glass-legible'} mishkah-liquid-spec relative border ${
         isModalLayer ? '' : 'transition-colors duration-200'
       } ${onClick ? 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80' : ''} ${surfaceClass} ${className}`}
     >

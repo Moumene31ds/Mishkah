@@ -76,7 +76,6 @@ export interface UIStrings {
     quran: string;
     reciter: string;
     qibla: string;
-    majlis: string;
     companion: string;
     muezzin: string;
   };
@@ -366,25 +365,6 @@ export interface UIStrings {
     shareAsmaBtn: string;
     sharingBtn: string;
   };
-  majlisModal: {
-    title: string;
-    subtitle: string;
-    closeAria: string;
-    roomCodeLabel: string;
-    yourNameLabel: string;
-    joinBtn: string;
-    firebaseMode: string;
-    localSyncMode: string;
-    completedJuzLabel: string;
-    orbsActiveLabel: string;
-    tapJuzHint: string;
-    juzPrefix: string;
-    statusAvailable: string;
-    statusReading: string;
-    statusCompleted: string;
-    khatmahCompleteMsg: string;
-    juzCompleteMsg: string;
-  };
   backdropModal: {
     title: string;
     subtitle: string;
@@ -481,7 +461,6 @@ export const UI_STRINGS: Record<AppLocale, UIStrings> = {
       quran: 'المصحف',
       reciter: 'المقرئ',
       qibla: 'القبلة AR',
-      majlis: 'المجلس',
       companion: 'زادي',
       muezzin: 'المؤذن',
     },
@@ -771,25 +750,6 @@ export const UI_STRINGS: Record<AppLocale, UIStrings> = {
       shareAsmaBtn: 'مشاركة بطاقة نور',
       sharingBtn: 'جارٍ التصميم...',
     },
-    majlisModal: {
-      title: 'مجلس الختمة الجماعية الحي',
-      subtitle: 'تظهر أرواح المشاركين كأجرام نورانية خلف الزجاج وتلتحم بالهلال عند إتمام الجزء',
-      closeAria: 'إغلاق مجلس الختمة',
-      roomCodeLabel: 'رمز المجلس',
-      yourNameLabel: 'اسمك المبارك',
-      joinBtn: 'انضمام للمجلس',
-      firebaseMode: 'مزامنة سحابية حية (Firebase)',
-      localSyncMode: 'مزامنة محلية متفاعلة بين النوافذ',
-      completedJuzLabel: 'الأجزاء المكتملة',
-      orbsActiveLabel: 'أرواح حاضرة في المجلس',
-      tapJuzHint: 'اضغط الجزء للتبديل: متاح ← قيد التلاوة ← مكتمل (ويلتحم نورك بالهلال)',
-      juzPrefix: 'الجزء',
-      statusAvailable: 'متاح',
-      statusReading: 'يُقرأ الآن',
-      statusCompleted: 'مكتمل ✓',
-      khatmahCompleteMsg: 'تقبّل الله! اكتملت الختمة في المجلس وارتفع نورها إلى الهلال.',
-      juzCompleteMsg: 'أتممتَ الجزء — التحم نورك بالهلال المركزي خلف العدسة.',
-    },
     backdropModal: {
       title: 'تخصيص المشهد والزجاج الحي',
       subtitle: 'ارفع صورتك الشخصية أو اختر مشهداً إسلامياً تحت انكسار الزجاج السائل',
@@ -885,7 +845,6 @@ export const UI_STRINGS: Record<AppLocale, UIStrings> = {
       quran: 'Coran',
       reciter: 'Récitation',
       qibla: 'Qibla AR',
-      majlis: 'Majlis',
       companion: 'Piété',
       muezzin: 'Muezzin',
     },
@@ -1175,25 +1134,6 @@ export const UI_STRINGS: Record<AppLocale, UIStrings> = {
       shareAsmaBtn: 'Partager la carte Nûr',
       sharingBtn: 'Création...',
     },
-    majlisModal: {
-      title: 'Majlis — Khatmah Collective en Direct',
-      subtitle: 'Les membres brillent comme des orbes lumineux derrière le verre et fusionnent avec le croissant',
-      closeAria: 'Fermer le Majlis',
-      roomCodeLabel: 'Code du salon',
-      yourNameLabel: 'Votre prénom',
-      joinBtn: 'Rejoindre',
-      firebaseMode: 'Synchronisation Cloud en direct (Firebase)',
-      localSyncMode: 'Synchronisation locale temps réel',
-      completedJuzLabel: 'Juz’ complétés',
-      orbsActiveLabel: 'Âmes présentes',
-      tapJuzHint: 'Touchez un Juz’ : Disponible → En cours → Complété',
-      juzPrefix: 'Juz’',
-      statusAvailable: 'Disponible',
-      statusReading: 'En lecture',
-      statusCompleted: 'Terminé ✓',
-      khatmahCompleteMsg: 'Qu’Allah accepte ! Khatmah collective accomplie et élevée vers le croissant.',
-      juzCompleteMsg: 'Juz’ achevé — votre lumière a rejoint le croissant central.',
-    },
     backdropModal: {
       title: 'Personnalisation de l’Arrière-Plan',
       subtitle: 'Importez votre photo ou choisissez un panorama sacré sous réfraction optique',
@@ -1289,7 +1229,6 @@ export const UI_STRINGS: Record<AppLocale, UIStrings> = {
       quran: 'Quran',
       reciter: 'Tajweed',
       qibla: 'AR Qibla',
-      majlis: 'Majlis',
       companion: 'Worship',
       muezzin: 'Muezzin',
     },
@@ -1578,25 +1517,6 @@ export const UI_STRINGS: Record<AppLocale, UIStrings> = {
       asmaSearchPlaceholder: 'Search Names of Allah or meanings...',
       shareAsmaBtn: 'Share Nûr Card',
       sharingBtn: 'Designing...',
-    },
-    majlisModal: {
-      title: 'Live Group Khatmah ("Majlis")',
-      subtitle: 'Participants glow as bioluminescent orbs behind the glass & merge upon completion',
-      closeAria: 'Close Majlis Room',
-      roomCodeLabel: 'Room Code',
-      yourNameLabel: 'Your Name',
-      joinBtn: 'Join Room',
-      firebaseMode: 'Live Cloud Sync (Firebase)',
-      localSyncMode: 'Live Local Multi-Tab Sync',
-      completedJuzLabel: 'Completed Juz',
-      orbsActiveLabel: 'Active Orbs in Majlis',
-      tapJuzHint: 'Tap any Juz to cycle: Available → Reading → Completed',
-      juzPrefix: 'Juz',
-      statusAvailable: 'Available',
-      statusReading: 'Reading',
-      statusCompleted: 'Completed ✓',
-      khatmahCompleteMsg: 'MashaAllah! Full Group Khatmah completed — light merged into the Crescent!',
-      juzCompleteMsg: 'Juz completed — your luminous orb merged with the central Crescent.',
     },
     backdropModal: {
       title: 'Live Scene & Glass Backdrop Studio',

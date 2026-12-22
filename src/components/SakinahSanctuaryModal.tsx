@@ -498,7 +498,7 @@ export const SakinahSanctuaryModal = React.memo(function SakinahSanctuaryModal({
                   style={{ transform: `scale(${orbScale})` }}
                 />
                 <div
-                  className="relative w-40 h-40 rounded-full border-2 border-emerald-300/50 bg-gradient-to-br from-emerald-500/25 to-cyan-600/25 backdrop-blur-xl flex flex-col items-center justify-center shadow-[0_0_50px_rgba(16,185,129,0.3)] transition-transform duration-1000 ease-in-out"
+                  className="mishkah-liquid-pill relative w-40 h-40 rounded-full border-2 border-emerald-300/50 bg-gradient-to-br from-emerald-500/20 to-cyan-600/20 flex flex-col items-center justify-center shadow-[0_0_50px_rgba(16,185,129,0.3)] transition-transform duration-1000 ease-in-out"
                   style={{ transform: `scale(${orbScale})` }}
                 >
                   <div dir="ltr" className="text-2xl font-bold font-mono tabular-nums text-emerald-100">

@@ -276,28 +276,6 @@ const ANNOUNCEMENT_TEMPLATES: AnnouncementTemplateItem[] = [
     dismissible: true,
   },
   {
-    id: 'majlis_khatmah_campaign',
-    category: 'community',
-    emoji: '📖',
-    badge: 'ختمة جماعية',
-    durationHours: 48,
-    severity: 'info',
-    style: 'floating_banner',
-    icon: 'megaphone',
-    titleAr: 'انضم للختمة الجماعية الحية في مجالس مِشكاة 📖',
-    titleFr: 'Rejoignez la Khatmah Collective en Direct 📖',
-    titleEn: 'Join Our Live Community Khatmah Majlis 📖',
-    bodyAr: 'احجز جزءك الآن وشارك إخوانك ختم القرآن الكريم في مجالس مشكاة التفاعلية.',
-    bodyFr: 'Réservez votre Juz et récitez ensemble en temps réel dans les salons Majlis.',
-    bodyEn: 'Claim your Juz and complete the Quran together in real-time Majlis rooms.',
-    ctaLabelAr: 'دخول المجالس',
-    ctaLabelFr: 'Ouvrir Majlis',
-    ctaLabelEn: 'Open Majlis',
-    ctaAction: 'open_sheet',
-    ctaTarget: 'majlis',
-    dismissible: true,
-  },
-  {
     id: 'salawat_istighfar_wave',
     category: 'community',
     emoji: '🤲',
@@ -388,9 +366,9 @@ const MAINTENANCE_TEMPLATES: MaintenanceTemplateItem[] = [
     titleAr: 'صيانة مجدولة وترقية السحابة — مِشكاة',
     titleFr: 'Maintenance & Mise à Niveau — Mishkah',
     titleEn: 'Scheduled Cloud Upgrade — Mishkah',
-    messageAr: 'نعمل حالياً على ترقية خوادم المزامنة ومجالس الختمة لتقديم سرعة واستقرار أعلى. سنعود خلال دقائق بإذن الله.',
+    messageAr: 'نعمل حالياً على ترقية خوادم المزامنة لتقديم سرعة واستقرار أعلى. سنعود خلال دقائق بإذن الله.',
     messageFr: 'Nous améliorons nos serveurs cloud pour plus de rapidité et de stabilité. Retour imminent.',
-    messageEn: 'We are upgrading our cloud sync & Majlis infrastructure for higher speed and reliability.',
+    messageEn: 'We are upgrading our cloud sync infrastructure for higher speed and reliability.',
     allowOfflineBypass: true,
     checklist: [
       { id: 'c1', labelAr: 'تأمين النسخ الاحتياطية السحابية', labelEn: 'Cloud backups verified', labelFr: 'Sauvegardes vérifiées', status: 'done' },
@@ -490,9 +468,9 @@ const MAINTENANCE_TEMPLATES: MaintenanceTemplateItem[] = [
   {
     id: 'database_migration',
     emoji: '🗄️',
-    labelAr: 'ترحيل قواعد البيانات والمجالس',
-    labelFr: 'Migration Base de Données & Majlis',
-    labelEn: 'Database & Majlis Migration Window',
+    labelAr: 'ترحيل قواعد البيانات السحابية',
+    labelFr: 'Migration Base de Données',
+    labelEn: 'Database Migration Window',
     descAr: 'مناسب لتحديث الفهارس وقواعد Firestore مع 4 خطوات متابعة.',
     descFr: 'Idéal pour les migrations Firestore avec suivi en 4 étapes.',
     descEn: 'Tailored for Firestore schema & index updates with 4-step tracker.',
@@ -505,12 +483,12 @@ const MAINTENANCE_TEMPLATES: MaintenanceTemplateItem[] = [
     progressLabelAr: 'فهرسة وتحديث قواعد البيانات...',
     progressLabelFr: 'Indexation et migration des données...',
     progressLabelEn: 'Indexing & migrating cloud collections...',
-    titleAr: 'تحديث قواعد البيانات والمجالس الحية',
-    titleFr: 'Migration des Données & Salons Majlis',
-    titleEn: 'Database & Live Majlis Upgrade',
-    messageAr: 'نقوم بتحديث فهارس مجالس الختمة والملفات السحابية لتسريع الاستجابة الفورية.',
-    messageFr: 'Nous mettons à jour les index des salons Majlis pour une synchronisation instantanée.',
-    messageEn: 'Updating Majlis & profile indexes for faster real-time synchronization.',
+    titleAr: 'تحديث قواعد البيانات السحابية',
+    titleFr: 'Migration des Données Cloud',
+    titleEn: 'Cloud Database Upgrade',
+    messageAr: 'نقوم بتحديث فهارس الملفات السحابية لتسريع الاستجابة الفورية.',
+    messageFr: 'Nous mettons à jour les index cloud pour une synchronisation instantanée.',
+    messageEn: 'Updating cloud profile indexes for faster real-time synchronization.',
     allowOfflineBypass: true,
     checklist: [
       { id: 'd1', labelAr: 'أخذ لقطة احتياطية كاملة', labelEn: 'Full snapshot captured', labelFr: 'Instantané capturé', status: 'done' },
@@ -540,9 +518,9 @@ const MAINTENANCE_TEMPLATES: MaintenanceTemplateItem[] = [
     titleAr: 'تهيئة خوادم مِشكاة لذروة شهر رمضان المبارك 🌙',
     titleFr: 'Préparation des serveurs pour le mois de Ramadan 🌙',
     titleEn: 'Scaling Mishkah Cloud for Ramadan Peak 🌙',
-    messageAr: 'نوسّع الآن قدرات الخادم لاستقبال ملايين التسبيحات ومجالس الختمة بسلاسة تامة.',
-    messageFr: 'Nous augmentons la capacité cloud pour accueillir tous vos cercles de lecture sans latence.',
-    messageEn: 'Expanding cloud throughput so your tasbih and Majlis sessions stay silky smooth.',
+    messageAr: 'نوسّع الآن قدرات الخادم لاستقبال ملايين التسبيحات وجلسات التلاوة بسلاسة تامة.',
+    messageFr: 'Nous augmentons la capacité cloud pour accueillir vos sessions sans latence.',
+    messageEn: 'Expanding cloud throughput so your tasbih and recitation sessions stay silky smooth.',
     allowOfflineBypass: true,
     checklist: [],
   },
@@ -985,19 +963,6 @@ export const AdminSiteControlStudio = React.memo(function AdminSiteControlStudio
                 >
                   <span>{L('تصفح الزوار', 'Accès Invités', 'Guest Browsing')}</span>
                   <span className="font-mono text-[10px]">{sc.allowGuestAccess ? 'ON' : 'OFF'}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={!canManageConfig}
-                  onClick={() => updateSiteControl({ allowMajlisCreation: !sc.allowMajlisCreation })}
-                  className={`flex items-center justify-between px-3 py-2 rounded-xl border font-bold transition ${
-                    sc.allowMajlisCreation
-                      ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-100'
-                      : 'bg-amber-500/15 border-amber-400/35 text-amber-100'
-                  }`}
-                >
-                  <span>{L('إنشاء مجالس جديدة', 'Création Majlis', 'Create Majlis')}</span>
-                  <span className="font-mono text-[10px]">{sc.allowMajlisCreation ? 'ON' : 'OFF'}</span>
                 </button>
               </div>
             </div>

@@ -2,7 +2,7 @@
   "id": "/",
   "name": "مِشكاة — الرفيق الروحي",
   "short_name": "مِشكاة",
-  "description": "مِشكاة: رفيقك الروحي بتقنية الزجاج السائل لمواقيت الصلاة الفلكية، القرآن التفاعلي، التجويد الذكي، ومجالس الختمة",
+  "description": "مِشكاة: رفيقك الروحي بتقنية الزجاج السائل لمواقيت الصلاة الفلكية، القرآن التفاعلي، والتجويد الذكي",
   "dir": "rtl",
   "lang": "ar",
   "start_url": "/",
@@ -59,12 +59,6 @@
       "name": "عدسة القبلة والهلال",
       "short_name": "القبلة",
       "url": "/?sheet=qibla",
-      "icons": [{ "src": "/icons/mishkah-icon-192.png", "sizes": "192x192", "type": "image/png" }]
-    },
-    {
-      "name": "مجلس الختمة",
-      "short_name": "المجلس",
-      "url": "/?sheet=majlis",
       "icons": [{ "src": "/icons/mishkah-icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {

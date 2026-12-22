@@ -5,7 +5,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'مِشكاة | الرفيق الروحي بتقنية الزجاج السائل',
   description:
-    'تطبيق مِشكاة للعبادة والقرآن والمواقيت الفلكية بتقنية الزجاج السائل البصري، التجويد الذكي، ومجالس الختمة الحية.',
+    'تطبيق مِشكاة للعبادة والقرآن والمواقيت الفلكية بتقنية الزجاج السائل البصري والتجويد الذكي.',
   manifest: '/manifest.webmanifest',
   applicationName: 'مِشكاة',
   formatDetection: {

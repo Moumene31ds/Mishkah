@@ -724,9 +724,9 @@ export const EMOTIONAL_HEART_COMPASS: readonly EmotionalRemedy[] = [
     comfortFr: 'Vous n’êtes jamais seul : Allah est tout proche, attentif au moindre murmure de votre cœur.',
     comfortEn: 'You are never truly alone—Allah is nearer than any companion, hearing even your silent sighs.',
     duaAr: 'اللَّهُمَّ آنِسْ وَحْشَتِي، وَاشْرَحْ صَدْرِي، وَاجْعَلْ أُنْسِي بِقُرْبِكَ وَذِكْرِكَ.',
-    practicalStepAr: 'افتح المصحف على هذه الآية أو ادخل «مجلس الختمة» لتستشعر أخوة القلوب حول كتاب الله.',
-    practicalStepFr: 'Méditez ce verset ou rejoignez un cercle du Majlis pour ressentir la fraternité spirituelle.',
-    practicalStepEn: 'Reflect on this Ayah or step into the Majlis Khatmah room to connect in shared devotion.',
+    practicalStepAr: 'افتح المصحف على هذه الآية واستشعر أنيس الذكر وقرب الله من قلبك.',
+    practicalStepFr: 'Méditez ce verset et ressentez la quiétude du rappel d’Allah.',
+    practicalStepEn: 'Reflect on this Ayah and find serenity in remembrance of Allah.',
   },
   {
     id: 'provision',

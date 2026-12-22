@@ -18,10 +18,7 @@ import { isCapacitorNative } from '@/lib/nativeBridge';
 import {
   getFirebaseClients,
   isFirebaseConfigured,
-  type JuzEntry,
-  type MajlisParticipant,
-  type MajlisRoom,
-} from '@/lib/firebaseMajlis';
+} from '@/lib/firebaseCore';
 import type {
   CloudUserProfileDoc,
   MishkahGoogleUser,
@@ -136,7 +133,6 @@ export interface SiteControlConfig {
 
   // Access, Policy & Footer Notice
   allowGuestAccess: boolean;
-  allowMajlisCreation: boolean;
   supportUrl: string;
   footerNoticeAr: string;
   footerNoticeEn: string;
@@ -183,7 +179,6 @@ export const DEFAULT_SITE_CONTROL_CONFIG: SiteControlConfig = {
   hijriGlobalOffset: 0,
 
   allowGuestAccess: true,
-  allowMajlisCreation: true,
   supportUrl: '',
   footerNoticeAr: '',
   footerNoticeEn: '',
@@ -259,7 +254,6 @@ export interface GlobalAdminConfig {
   featureFlags: {
     aiCompanionEnabled: boolean;
     liveTajweedEnabled: boolean;
-    majlisRoomsEnabled: boolean;
     cloudVaultEnabled: boolean;
     autoUpdatesEnabled: boolean;
   };
@@ -333,7 +327,6 @@ export const DEFAULT_GLOBAL_ADMIN_CONFIG: GlobalAdminConfig = {
   featureFlags: {
     aiCompanionEnabled: true,
     liveTajweedEnabled: true,
-    majlisRoomsEnabled: true,
     cloudVaultEnabled: true,
     autoUpdatesEnabled: true,
   },
@@ -1373,7 +1366,6 @@ export function sanitizeGlobalAdminConfigForFirestore(
     featureFlags: {
       aiCompanionEnabled: Boolean(norm.featureFlags.aiCompanionEnabled),
       liveTajweedEnabled: Boolean(norm.featureFlags.liveTajweedEnabled),
-      majlisRoomsEnabled: Boolean(norm.featureFlags.majlisRoomsEnabled),
       cloudVaultEnabled: Boolean(norm.featureFlags.cloudVaultEnabled),
       autoUpdatesEnabled: Boolean(norm.featureFlags.autoUpdatesEnabled),
     },
@@ -1439,7 +1431,6 @@ export function sanitizeGlobalAdminConfigForFirestore(
       hijriGlobalOffset: Math.max(-2, Math.min(2, Math.round(Number(norm.siteControl.hijriGlobalOffset) || 0))),
 
       allowGuestAccess: Boolean(norm.siteControl.allowGuestAccess),
-      allowMajlisCreation: Boolean(norm.siteControl.allowMajlisCreation),
       supportUrl: cleanStr(sanitizeExternalHttpUrl(norm.siteControl.supportUrl), 512),
       footerNoticeAr: cleanStr(norm.siteControl.footerNoticeAr, 220),
       footerNoticeEn: cleanStr(norm.siteControl.footerNoticeEn, 220),
@@ -1793,160 +1784,6 @@ export async function fetchAdminUserDevices(
   }
 }
 
-export async function fetchAdminMajlisRoomsResult(
-  maxCount = 60
-): Promise<AdminCollectionResult<MajlisRoom>> {
-  const clients = getFirebaseClients();
-  if (!clients || !isFirebaseConfigured()) return { items: [], ok: false, error: 'Firebase not configured.' };
-  const session = await ensureAdminFirebaseSession(false);
-  if (!session.ok) {
-    return { items: [], ok: false, permissionDenied: true, error: session.message };
-  }
-  try {
-    const q = query(
-      collection(clients.db, 'majlis_rooms'),
-      orderBy('updatedAt', 'desc'),
-      limit(Math.min(maxCount, 100))
-    );
-    const snap = await getDocs(q);
-    return { items: snap.docs.map((d) => d.data() as MajlisRoom), ok: true };
-  } catch (err) {
-    return {
-      items: [],
-      ok: false,
-      permissionDenied: isPermissionDeniedError(err),
-      error: translateFirestoreAdminError(err, 'Failed to load Majlis rooms'),
-    };
-  }
-}
-
-export async function fetchAdminMajlisRooms(maxCount = 40): Promise<MajlisRoom[]> {
-  const res = await fetchAdminMajlisRoomsResult(maxCount);
-  return res.items;
-}
-
-export async function fetchAdminRoomParticipants(
-  roomId: string
-): Promise<AdminCollectionResult<MajlisParticipant>> {
-  const clients = getFirebaseClients();
-  if (!clients || !isFirebaseConfigured() || !roomId) {
-    return { items: [], ok: false };
-  }
-  const session = await ensureAdminFirebaseSession(false);
-  if (!session.ok) {
-    return { items: [], ok: false, permissionDenied: true, error: session.message };
-  }
-  try {
-    const q = query(
-      collection(clients.db, 'majlis_rooms', roomId, 'participants'),
-      limit(50)
-    );
-    const snap = await getDocs(q);
-    return {
-      items: snap.docs
-        .map((d) => d.data() as MajlisParticipant)
-        .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0)),
-      ok: true,
-    };
-  } catch (err) {
-    return {
-      items: [],
-      ok: false,
-      permissionDenied: isPermissionDeniedError(err),
-      error: translateFirestoreAdminError(err, 'Failed to load participants'),
-    };
-  }
-}
-
-export async function moderateAdminMajlisRoom(
-  roomId: string,
-  updates: {
-    title?: string;
-    khatmahCycle?: number;
-    juzStatus?: Record<string, JuzEntry>;
-  },
-  actor: MishkahGoogleUser,
-  auditReason: string
-): Promise<{ ok: boolean; error?: string }> {
-  const cleanId = roomId.trim();
-  if (!cleanId) return { ok: false, error: 'Invalid room ID.' };
-  const clients = getFirebaseClients();
-  if (!clients || !isFirebaseConfigured()) {
-    return { ok: false, error: 'Firebase is not configured.' };
-  }
-  const session = await ensureAdminFirebaseSession(false);
-  if (!session.ok) {
-    return { ok: false, error: session.message || 'Firebase auth session is missing.' };
-  }
-
-  const patch: Record<string, unknown> = {
-    updatedAt: Date.now(),
-  };
-  if (typeof updates.title === 'string' && updates.title.trim()) {
-    patch.title = updates.title.trim().slice(0, 80);
-  }
-  if (typeof updates.khatmahCycle === 'number' && updates.khatmahCycle >= 1) {
-    patch.khatmahCycle = Math.min(100000, Math.round(updates.khatmahCycle));
-  }
-  if (updates.juzStatus) {
-    patch.juzStatus = updates.juzStatus;
-  }
-
-  try {
-    try {
-      await updateDoc(doc(clients.db, 'majlis_rooms', cleanId), patch);
-    } catch (err) {
-      if (isPermissionDeniedError(err)) {
-        const refreshed = await ensureAdminFirebaseSession(true);
-        if (!refreshed.ok) throw err;
-        await updateDoc(doc(clients.db, 'majlis_rooms', cleanId), patch);
-      } else {
-        throw err;
-      }
-    }
-    await appendAdminAuditLog({
-      actor,
-      action: 'MAJLIS_ROOM_MODERATED',
-      target: `majlis_rooms/${cleanId}`,
-      detail: auditReason.slice(0, 300),
-      severity: 'warning',
-    });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: translateFirestoreAdminError(err, 'Failed to moderate Majlis room') };
-  }
-}
-
-export async function removeAdminMajlisParticipant(
-  roomId: string,
-  participantId: string,
-  actor: MishkahGoogleUser
-): Promise<{ ok: boolean; error?: string }> {
-  const cleanRoom = roomId.trim();
-  const cleanPart = participantId.trim();
-  if (!cleanRoom || !cleanPart) return { ok: false, error: 'Invalid participant or room ID.' };
-  const clients = getFirebaseClients();
-  if (!clients || !isFirebaseConfigured()) {
-    return { ok: false, error: 'Firebase is not configured.' };
-  }
-  const session = await ensureAdminFirebaseSession(false);
-  if (!session.ok) {
-    return { ok: false, error: session.message || 'Firebase auth session is missing.' };
-  }
-  try {
-    await deleteDoc(doc(clients.db, 'majlis_rooms', cleanRoom, 'participants', cleanPart));
-    await appendAdminAuditLog({
-      actor,
-      action: 'MAJLIS_PARTICIPANT_REMOVED',
-      target: `majlis_rooms/${cleanRoom}/participants/${cleanPart}`,
-      detail: `Removed participant ${cleanPart} from room ${cleanRoom}`,
-      severity: 'warning',
-    });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: translateFirestoreAdminError(err, 'Failed to remove participant') };
-  }
-}
 
 export async function fetchDelegatedAdminRolesResult(): Promise<AdminCollectionResult<AdminRoleDoc>> {
   const clients = getFirebaseClients();
@@ -2074,44 +1911,6 @@ export async function revokeDelegatedAdminRole(
     return { ok: true };
   } catch (err) {
     return { ok: false, error: translateFirestoreAdminError(err, 'Failed to revoke role') };
-  }
-}
-
-export async function deleteAdminMajlisRoom(
-  roomId: string,
-  actor: MishkahGoogleUser
-): Promise<{ ok: boolean; error?: string }> {
-  const cleanId = roomId.trim();
-  if (!cleanId) return { ok: false, error: 'Invalid room ID.' };
-  const clients = getFirebaseClients();
-  if (!clients || !isFirebaseConfigured()) {
-    return { ok: false, error: 'Firebase is not configured.' };
-  }
-  const session = await ensureAdminFirebaseSession(false);
-  if (!session.ok) {
-    return { ok: false, error: session.message || 'Firebase auth session is missing.' };
-  }
-  try {
-    // Delete participant subcollection docs in bounded batches before deleting room document
-    for (let i = 0; i < 10; i += 1) {
-      const pSnap = await getDocs(
-        query(collection(clients.db, 'majlis_rooms', cleanId, 'participants'), limit(50))
-      );
-      if (pSnap.empty) break;
-      await Promise.all(pSnap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
-      if (pSnap.size < 50) break;
-    }
-    await deleteDoc(doc(clients.db, 'majlis_rooms', cleanId));
-    await appendAdminAuditLog({
-      actor,
-      action: 'MAJLIS_ROOM_DELETED',
-      target: `majlis_rooms/${cleanId}`,
-      detail: `Admin deleted Majlis room ${cleanId}`,
-      severity: 'warning',
-    });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: translateFirestoreAdminError(err, 'Failed to delete Majlis room') };
   }
 }
 
@@ -2393,9 +2192,6 @@ export async function probeFirestoreAdminHealth(isRoot = false): Promise<{
     runProbe('user_profiles', () =>
       getDocs(query(collection(clients.db, 'user_profiles'), limit(1)))
     ),
-    runProbe('majlis_rooms', () =>
-      getDocs(query(collection(clients.db, 'majlis_rooms'), limit(1)))
-    ),
     runProbe('admin_roles', () =>
       isRoot
         ? getDocs(query(collection(clients.db, 'admin_roles'), limit(1)))
@@ -2457,17 +2253,10 @@ export interface DeepAdminAnalytics {
   topTasbihUsers: CloudUserProfileDoc[];
   topKhatmahUsers: CloudUserProfileDoc[];
   topStreakUsers: CloudUserProfileDoc[];
-  majlisHealth: {
-    completed: number;
-    inProgress: number;
-    empty: number;
-    avgCompletionPct: number;
-  };
 }
 
 export function computeDeepAdminAnalytics(
   users: CloudUserProfileDoc[],
-  majlisRooms: MajlisRoom[],
   now = Date.now()
 ): DeepAdminAnalytics {
   const dayMs = 24 * 60 * 60 * 1000;
@@ -2519,20 +2308,6 @@ export function computeDeepAdminAnalytics(
     .sort((a, b) => (b.spiritualStats?.streakDays ?? 0) - (a.spiritualStats?.streakDays ?? 0))
     .slice(0, 8);
 
-  let completed = 0;
-  let inProgress = 0;
-  let empty = 0;
-  let pctSum = 0;
-
-  for (const r of majlisRooms) {
-    const done = Object.values(r.juzStatus || {}).filter((e) => e.status === 'completed').length;
-    const pct = Math.round((done / 30) * 100);
-    pctSum += pct;
-    if (done >= 30) completed += 1;
-    else if (done > 0 || Object.values(r.juzStatus || {}).some((e) => e.status === 'reading')) inProgress += 1;
-    else empty += 1;
-  }
-
   return {
     active24h,
     active7d,
@@ -2546,12 +2321,6 @@ export function computeDeepAdminAnalytics(
     topTasbihUsers,
     topKhatmahUsers,
     topStreakUsers,
-    majlisHealth: {
-      completed,
-      inProgress,
-      empty,
-      avgCompletionPct: majlisRooms.length > 0 ? Math.round(pctSum / majlisRooms.length) : 0,
-    },
   };
 }
 
@@ -2648,14 +2417,11 @@ export interface AdminAnalyticsSummary {
   active7d: number;
   inactive: number;
   platforms: { android: number; ios: number; web: number };
-  totalCompletedJuz: number;
-  fullKhatmahRooms: number;
   vaultBackupsCount: number;
 }
 
 export function computeAdminAnalytics(
   users: CloudUserProfileDoc[],
-  majlisRooms: MajlisRoom[],
   now = Date.now()
 ): AdminAnalyticsSummary {
   let totalTasbih = 0;
@@ -2684,15 +2450,6 @@ export function computeAdminAnalytics(
     else platforms.web += 1;
   }
 
-  let totalCompletedJuz = 0;
-  let fullKhatmahRooms = 0;
-  for (const r of majlisRooms) {
-    const entries = Object.values(r.juzStatus || {});
-    const done = entries.filter((e) => e.status === 'completed').length;
-    totalCompletedJuz += done;
-    if (done >= 30) fullKhatmahRooms += 1;
-  }
-
   return {
     totalTasbih,
     avgKhatmahCycle: users.length > 0 ? Math.round((khatmahSum / users.length) * 10) / 10 : 0,
@@ -2700,8 +2457,6 @@ export function computeAdminAnalytics(
     active7d,
     inactive,
     platforms,
-    totalCompletedJuz,
-    fullKhatmahRooms,
     vaultBackupsCount,
   };
 }

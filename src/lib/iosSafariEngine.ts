@@ -10,7 +10,7 @@ import {
   type PrayerScheduleSnapshot,
 } from '@/lib/prayerEngine';
 import { Capacitor } from '@capacitor/core';
-import { getClientFirebaseIdToken } from '@/lib/firebaseMajlis';
+import { getClientFirebaseIdToken } from '@/lib/firebaseCore';
 
 function checkCapacitorNative(): boolean {
   if (typeof window === 'undefined') return false;

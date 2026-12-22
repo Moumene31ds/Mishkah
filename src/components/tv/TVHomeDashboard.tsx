@@ -138,7 +138,7 @@ export const TVHomeDashboard = React.memo(function TVHomeDashboard({
       {/* Top Hero Grid: Giant Luminous Clock + Next Prayer Countdown Arc */}
       <div className="grid grid-cols-12 gap-5 items-stretch">
         {/* Hero Clock & Ambient Reflection */}
-        <div className="col-span-12 xl:col-span-7 rounded-[32px] border border-white/15 bg-white/[0.06] backdrop-blur-2xl p-6 lg:p-8 flex flex-col justify-between shadow-[0_24px_80px_rgba(0,0,0,0.45)] relative overflow-hidden">
+        <div className="mishkah-liquid-card mishkah-liquid-spec col-span-12 xl:col-span-7 rounded-[32px] border border-white/20 p-6 lg:p-8 flex flex-col justify-between relative overflow-hidden">
           <div className="pointer-events-none absolute -top-24 -end-24 w-72 h-72 rounded-full bg-amber-400/12 blur-3xl" />
 
           <div className="flex items-start justify-between gap-4 relative z-10">
@@ -192,7 +192,7 @@ export const TVHomeDashboard = React.memo(function TVHomeDashboard({
         </div>
 
         {/* Next Prayer Glowing Countdown Card */}
-        <div className="col-span-12 xl:col-span-5 rounded-[32px] border border-amber-300/25 bg-white/[0.06] backdrop-blur-2xl p-6 lg:p-8 flex items-center justify-between gap-6 shadow-[0_24px_80px_rgba(0,0,0,0.35)] relative overflow-hidden">
+        <div className="mishkah-liquid-card mishkah-liquid-spec col-span-12 xl:col-span-5 rounded-[32px] border border-amber-300/30 p-6 lg:p-8 flex items-center justify-between gap-6 relative overflow-hidden">
           <div className="flex flex-col justify-between h-full gap-4">
             <div>
               <div className="text-sm lg:text-base font-bold uppercase tracking-wider text-amber-200/80 flex items-center gap-2">

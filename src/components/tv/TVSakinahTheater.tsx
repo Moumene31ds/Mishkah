@@ -71,7 +71,7 @@ export const TVSakinahTheater = React.memo(function TVSakinahTheater() {
   return (
     <div className="grid grid-cols-12 gap-5 h-full items-stretch">
       {/* Left/Start 8 cols: Remote-Friendly Adhkar Reader */}
-      <div className="col-span-12 lg:col-span-8 rounded-[34px] border border-sky-300/20 bg-white/[0.06] backdrop-blur-2xl p-7 flex flex-col justify-between shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
+      <div className="mishkah-liquid-card mishkah-liquid-spec col-span-12 lg:col-span-8 rounded-[34px] border border-sky-300/25 p-7 flex flex-col justify-between">
         {/* Category Pills */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -178,7 +178,7 @@ export const TVSakinahTheater = React.memo(function TVSakinahTheater() {
       </div>
 
       {/* Right/End 4 cols: Sakinah Procedural Ambient Soundscapes */}
-      <div className="col-span-12 lg:col-span-4 rounded-[34px] border border-white/15 bg-white/[0.05] backdrop-blur-2xl p-6 flex flex-col justify-between gap-4">
+      <div className="mishkah-liquid-card mishkah-liquid-spec col-span-12 lg:col-span-4 rounded-[34px] border border-white/20 p-6 flex flex-col justify-between gap-4">
         <div>
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2.5 text-xl font-black text-white">

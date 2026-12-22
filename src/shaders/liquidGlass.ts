@@ -1,5 +1,5 @@
 // Dual-Pass True Liquid Glass GLSL Shaders (iOS 27 Optical Standard)
-// Pass 1: Circadian Bioluminescent Cosmos + Sacred Caustics + Majlis Light Orbs -> WebGLRenderTarget
+// Pass 1: Circadian Bioluminescent Cosmos + Sacred Caustics -> WebGLRenderTarget
 // Pass 2A: Central Horizon Lens (Optical Refraction, Chromatic Dispersion, Physical Fluid Meniscus, Shockwaves, Fresnel)
 // Pass 2B: Tracked UI Glass Cards & Dock (SDF Rounded-Bevel Optical Refraction over Pass 1 RenderTarget)
 
@@ -34,11 +34,6 @@ uniform vec3 uColorMid;
 uniform vec3 uColorGlow;
 uniform vec3 uColorAccent;
 
-// Up to 12 live Majlis participant orbs: xy = normalized pos [0..1], z = radius, w = active (0 or 1)
-uniform int uActiveOrbCount;
-uniform vec4 uOrbs[12];
-uniform vec3 uOrbColors[12];
-uniform float uOrbMerge[12]; // 0 = orbiting, >0..1 = spiraling into central crescent
 uniform float uCrescentPulse;
 
 // Optional Custom Uploaded Image / Preset Backdrop (rendered into Pass 1 for full Pass 2 refraction)
@@ -222,28 +217,6 @@ void main() {
       col += (uColorGlow * (coreGlow * 0.22) + uColorAccent * (outerAura * 0.16)) * atmoMix;
     } else {
       col = imgCol;
-    }
-  }
-
-  // Single unified pass for floating Majlis bioluminescent participant orbs (works over both Cosmos & Custom Bg)
-  float orbGain = uHasCustomBg > 0.5 ? 0.8 : 1.0;
-  for (int i = 0; i < 12; i++) {
-    if (i >= uActiveOrbCount) break;
-    vec4 orb = uOrbs[i];
-    if (orb.w > 0.5) {
-      float mergeT = clamp(uOrbMerge[i], 0.0, 1.0);
-      vec2 orbPos = (orb.xy - 0.5) * aspect;
-      if (mergeT > 0.001) {
-        float angle = mergeT * 5.2;
-        mat2 rot = mat2(cos(angle), -sin(angle), sin(angle), cos(angle));
-        orbPos = mix(rot * orbPos, haloCenter, smoothstep(0.0, 1.0, mergeT));
-      }
-      float d = length(p - orbPos);
-      float radius = max(orb.z, 0.012) * (1.0 - mergeT * 0.55);
-      float orbCore = exp(-d / radius * 2.2);
-      float orbHalo = exp(-d / (radius * 4.2) * 1.8) * 0.42;
-      float shimmer = 0.85 + 0.15 * sin(uTime * 2.4 + float(i) * 1.7);
-      col += uOrbColors[i] * (orbCore * 1.15 + orbHalo) * shimmer * orbGain;
     }
   }
 
@@ -557,40 +530,56 @@ void main() {
     return;
   }
 
-  // Analytical SDF gradient for bevel edge normal (1x eval instead of 5x)
+  // Analytical SDF gradient for curved optical crystal bevel normal (1x eval instead of 5x)
   vec2 grad = sdRoundBoxGrad(localPx, halfBox, r);
 
-  float bevelWidth = 18.0;
+  float bevelWidth = 22.0;
   float bevel = smoothstep(-bevelWidth, -0.5, d);
-  vec3 normal = normalize(vec3(grad * bevel * 0.85 + uTilt * 0.08, 1.0));
+  float innerWall = exp(-pow((d + 7.5) * 0.34, 2.0));
+  vec3 normal = normalize(vec3(grad * (bevel * 1.05 + innerWall * 0.22) + uTilt * 0.12, 1.0));
 
-  // Optical refraction + chromatic dispersion along card bevel
+  // True Liquid Glass Snell Refraction + Chromatic Prism Dispersion along the curved bevel
   vec2 texelAspect = vec2(uResolution.y / max(uResolution.x, 1.0), 1.0);
-  vec2 offset = -normal.xy * (0.012 + bevel * 0.026) * texelAspect;
-  float disp = 0.28 + bevel * 0.85;
+  vec2 offset = -normal.xy * (0.016 + bevel * 0.036 + innerWall * 0.01) * texelAspect;
+  float disp = 0.34 + bevel * 1.35 + innerWall * 0.5;
 
   vec3 refracted;
-  refracted.r = texture2D(uBgTexture, clamp(vScreenUv + offset * (1.0 - disp * 0.45), 0.002, 0.998)).r;
+  refracted.r = texture2D(uBgTexture, clamp(vScreenUv + offset * (1.0 - disp * 0.52), 0.002, 0.998)).r;
   refracted.g = texture2D(uBgTexture, clamp(vScreenUv + offset, 0.002, 0.998)).g;
-  refracted.b = texture2D(uBgTexture, clamp(vScreenUv + offset * (1.0 + disp * 0.45), 0.002, 0.998)).b;
+  refracted.b = texture2D(uBgTexture, clamp(vScreenUv + offset * (1.0 + disp * 0.52), 0.002, 0.998)).b;
 
-  // Clear vs Tinted legibility adaptation (fully dual-mode: Dark Obsidian & Light Pearl)
+  // Optical clarity boost (zero milky frosting)
+  float refLuma = dot(refracted, vec3(0.299, 0.587, 0.114));
+  vec3 crystalRefract = mix(vec3(refLuma), refracted, 1.18);
+
+  // Clear vs Tinted legibility adaptation (fully dual-mode: Dark Obsidian Crystal & Light Pearl Crystal)
   float lm = clamp(uLightMode, 0.0, 1.0);
-  vec3 clearDark = refracted * 1.08 + vec3(0.03, 0.04, 0.07);
-  vec3 tintedDark = mix(refracted * 0.42, vec3(0.03, 0.045, 0.095), 0.56);
-  vec3 clearLight = mix(refracted * 1.04, vec3(0.97, 0.985, 1.0), 0.58);
-  vec3 tintedLight = mix(refracted, vec3(0.985, 0.99, 1.0), 0.78);
+  float brightShield = smoothstep(0.38, 0.88, refLuma) * (1.0 - bevel * 0.65) * (1.0 - lm);
+  vec3 clearDark = mix(crystalRefract * 0.96 + vec3(0.02, 0.03, 0.06), vec3(0.02, 0.035, 0.075), brightShield * 0.42);
+  vec3 tintedDark = mix(crystalRefract * 0.48, vec3(0.025, 0.04, 0.09), 0.54);
+  vec3 clearLight = mix(crystalRefract * 1.03, vec3(0.97, 0.985, 1.0), 0.46);
+  vec3 tintedLight = mix(crystalRefract * 1.01, vec3(0.985, 0.992, 1.0), 0.72);
   vec3 clearGlass = mix(clearDark, clearLight, lm);
   vec3 tintedGlass = mix(tintedDark, tintedLight, lm);
   vec3 col = mix(clearGlass, tintedGlass, clamp(uTintedMode, 0.0, 1.0));
 
-  // Directional Fresnel edge specular responding to gyro/mouse
-  vec3 lightDir = normalize(vec3(-0.4 + uTilt.x * 0.7, 0.8 - uTilt.y * 0.5, 0.75));
-  float spec = pow(max(dot(normal, lightDir), 0.0), 14.0);
-  float edgeHairline = smoothstep(-2.4, -0.3, d);
+  // Dual directional Fresnel specular highlights responding to gyro/pointer tilt + chromatic rim
+  vec3 viewDir = vec3(0.0, 0.0, 1.0);
+  float fresnel = pow(1.0 - clamp(dot(normal, viewDir), 0.0, 1.0), 2.8);
+  vec3 lightDir1 = normalize(vec3(-0.48 + uTilt.x * 0.72, 0.82 - uTilt.y * 0.52, 0.78));
+  vec3 lightDir2 = normalize(vec3(0.58 - uTilt.x * 0.45, -0.72, 0.66));
+  float spec1 = pow(max(dot(normal, normalize(lightDir1 + viewDir)), 0.0), 26.0);
+  float spec2 = pow(max(dot(normal, normalize(lightDir2 + viewDir)), 0.0), 14.0);
+  float rimAngle = atan(grad.y, grad.x);
+  float edgeHairline = smoothstep(-2.6, -0.25, d);
+  vec3 prismRim = vec3(
+    0.84 + 0.16 * sin(rimAngle * 2.0),
+    0.93 + 0.07 * sin(rimAngle * 2.0 + 2.1),
+    1.0
+  );
 
-  col += mix(vec3(1.0), uAccentColor, 0.25) * (bevel * 0.14 + spec * 0.18 + uHover * 0.08);
-  col += vec3(1.0, 0.98, 0.94) * edgeHairline * (0.28 + uTintedMode * 0.16);
+  col += mix(vec3(1.0), uAccentColor, 0.22) * (bevel * 0.14 + fresnel * 0.28 + spec1 * 0.34 + spec2 * 0.16 + uHover * 0.10);
+  col += prismRim * (edgeHairline * (0.36 + uTintedMode * 0.16) + innerWall * 0.12);
 
   gl_FragColor = vec4(col, alpha);
 }

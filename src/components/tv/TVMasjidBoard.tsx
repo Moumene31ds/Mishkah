@@ -80,7 +80,7 @@ export const TVMasjidBoard = React.memo(function TVMasjidBoard({
     <div className="flex flex-col justify-between h-full gap-5 relative">
       {/* Full-Screen Cinematic Adhan Takeover Banner when Adhan is Playing */}
       {isAdhanPlaying && (
-        <div className="rounded-[32px] border-2 border-amber-300/70 bg-gradient-to-r from-amber-500/30 via-emerald-500/25 to-amber-500/30 backdrop-blur-2xl p-6 flex items-center justify-between gap-6 shadow-[0_0_80px_rgba(251,191,36,0.3)] animate-pulse">
+        <div className="mishkah-liquid-card mishkah-liquid-spec rounded-[32px] border-2 border-amber-300/70 bg-gradient-to-r from-amber-500/22 via-emerald-500/18 to-amber-500/22 p-6 flex items-center justify-between gap-6 shadow-[0_0_80px_rgba(251,191,36,0.3)] animate-pulse">
           <div className="flex items-center gap-4">
             <div className="w-16 h-16 rounded-2xl bg-amber-400/30 border border-amber-200/60 flex items-center justify-center">
               <Volume2 className="w-9 h-9 text-amber-100" />
@@ -106,7 +106,7 @@ export const TVMasjidBoard = React.memo(function TVMasjidBoard({
       )}
 
       {/* Architectural Masjid Header */}
-      <div className="rounded-[36px] border border-amber-200/20 bg-white/[0.06] backdrop-blur-2xl px-8 py-7 flex flex-wrap items-center justify-between gap-6 shadow-[0_28px_90px_rgba(0,0,0,0.35)]">
+      <div className="mishkah-liquid-card mishkah-liquid-spec rounded-[36px] border border-amber-200/25 px-8 py-7 flex flex-wrap items-center justify-between gap-6">
         <div>
           <div className="text-amber-300 font-bold text-lg tracking-wide flex items-center gap-2">
             <Sparkles className="w-5 h-5" />
@@ -195,7 +195,7 @@ export const TVMasjidBoard = React.memo(function TVMasjidBoard({
       </div>
 
       {/* Bottom Ticker + Test Adhan Button */}
-      <div className="rounded-3xl border border-white/12 bg-white/[0.05] backdrop-blur-xl px-6 py-4 flex items-center justify-between gap-4">
+      <div className="mishkah-liquid-card mishkah-liquid-spec rounded-3xl border border-white/20 px-6 py-4 flex items-center justify-between gap-4">
         <p className="font-quran text-xl lg:text-2xl text-amber-50/90 leading-relaxed flex-1">
           {MASJID_TICKER_ITEMS[tickerIdx]}
         </p>

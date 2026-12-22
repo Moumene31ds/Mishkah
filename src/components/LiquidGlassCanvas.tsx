@@ -13,7 +13,7 @@ import {
   useLiquidGlass,
   type RegisteredPanel,
 } from '@/components/LiquidGlassProvider';
-import { resolveScrimColorRgb } from '@/data/sacredBackdrops';
+import { getSacredTemplateById, resolveScrimColorRgb } from '@/data/sacredBackdrops';
 
 const MAX_UI_PANELS = 14;
 const MAX_CUSTOM_BG_DIM = 2048; // Sharp UHD refraction texture for 4K sacred backdrops
@@ -143,7 +143,6 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     tiltRef,
     lensHoverRef,
     ripplesRef,
-    orbsRef,
     crescentPulseRef,
     lensElRef,
     panelsRef,
@@ -151,8 +150,10 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
 
   const [mounted, setMounted] = useState(false);
   const [isLightTheme, setIsLightTheme] = useState(false);
+  const [bgImgErrorFallback, setBgImgErrorFallback] = useState<string | null>(null);
   const isLightThemeRef = useRef(false);
   const kickLoopRef = useRef<(() => void) | null>(null);
+  const clearCanvasRef = useRef<(() => void) | null>(null);
   const [contextRestoreEpoch, setContextRestoreEpoch] = useState(0);
 
   useEffect(() => {
@@ -182,6 +183,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     palette,
     glassMode,
     backgroundConfig,
+    resolvedBackgroundUrl,
     gpuProfile,
   });
   latestRef.current = {
@@ -190,8 +192,13 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     palette,
     glassMode,
     backgroundConfig,
+    resolvedBackgroundUrl,
     gpuProfile,
   };
+
+  useEffect(() => {
+    setBgImgErrorFallback(null);
+  }, [resolvedBackgroundUrl, backgroundConfig.presetId]);
 
   // Custom background texture state
   const customBgMetaRef = useRef<{
@@ -208,7 +215,8 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
   // Load & downscale custom background image when URL changes
   useEffect(() => {
     if (!mounted || liteMode) return;
-    if (backgroundConfig.mode === 'circadian' || !resolvedBackgroundUrl) {
+    const effectiveUrl = bgImgErrorFallback || resolvedBackgroundUrl;
+    if (backgroundConfig.mode === 'circadian' || !effectiveUrl) {
       if (customBgMetaRef.current.pendingUpload && 'close' in customBgMetaRef.current.pendingUpload) {
         try {
           (customBgMetaRef.current.pendingUpload as ImageBitmap).close();
@@ -217,12 +225,15 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
         }
       }
       customBgMetaRef.current = { ready: false, aspect: 16 / 9, pendingUpload: null, dirty: true };
+      kickLoopRef.current?.();
       return;
     }
 
     let cancelled = false;
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    if (/^https?:\/\//i.test(effectiveUrl)) {
+      img.crossOrigin = 'anonymous';
+    }
     img.decoding = 'async';
     img.onload = () => {
       if (cancelled) return;
@@ -245,6 +256,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
             pendingUpload: src,
             dirty: true,
           };
+          kickLoopRef.current?.();
         })
         .catch(() => {
           if (cancelled) return;
@@ -254,25 +266,30 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
             pendingUpload: img,
             dirty: true,
           };
+          kickLoopRef.current?.();
         });
     };
     img.onerror = () => {
       if (cancelled) return;
       customBgMetaRef.current = { ready: false, aspect: 16 / 9, pendingUpload: null, dirty: true };
     };
-    img.src = resolvedBackgroundUrl;
+    img.src = effectiveUrl;
 
     return () => {
       cancelled = true;
     };
-  }, [mounted, liteMode, backgroundConfig.mode, resolvedBackgroundUrl]);
+  }, [mounted, liteMode, backgroundConfig.mode, resolvedBackgroundUrl, bgImgErrorFallback]);
 
-  // Trigger immediate RAF resume whenever paused/modalOpen toggles without background polling intervals
+  // Trigger immediate RAF resume whenever paused/modalOpen toggles, and clear canvas to transparent
+  // immediately when a wallpaper is active behind a modal so the live photo shows without occlusion.
   useEffect(() => {
+    if (backgroundConfig.mode !== 'circadian' && resolvedBackgroundUrl && modalOpen) {
+      clearCanvasRef.current?.();
+    }
     if (!paused && !modalOpen) {
       kickLoopRef.current?.();
     }
-  }, [paused, modalOpen]);
+  }, [paused, modalOpen, backgroundConfig.mode, resolvedBackgroundUrl]);
 
   // Core WebGL2 Dual-Pass Renderer Lifecycle
   // Note: webglContextLost is intentionally NOT a dependency so webglcontextrestored remains attached for recovery!
@@ -374,10 +391,6 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       uColorMid: gl.getUniformLocation(cosmosProg, 'uColorMid'),
       uColorGlow: gl.getUniformLocation(cosmosProg, 'uColorGlow'),
       uColorAccent: gl.getUniformLocation(cosmosProg, 'uColorAccent'),
-      uActiveOrbCount: gl.getUniformLocation(cosmosProg, 'uActiveOrbCount'),
-      uOrbs: gl.getUniformLocation(cosmosProg, 'uOrbs'),
-      uOrbColors: gl.getUniformLocation(cosmosProg, 'uOrbColors'),
-      uOrbMerge: gl.getUniformLocation(cosmosProg, 'uOrbMerge'),
       uCrescentPulse: gl.getUniformLocation(cosmosProg, 'uCrescentPulse'),
       uHasCustomBg: gl.getUniformLocation(cosmosProg, 'uHasCustomBg'),
       uCustomBg: gl.getUniformLocation(cosmosProg, 'uCustomBg'),
@@ -434,9 +447,6 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     };
 
     // Reusable scratch typed arrays (zero per-frame GC allocations)
-    const orbVec4Arr = new Float32Array(12 * 4);
-    const orbColorArr = new Float32Array(12 * 3);
-    const orbMergeArr = new Float32Array(12);
     const ripplesArr = new Float32Array(4 * 4);
     const sortedPanels: RegisteredPanel[] = [];
 
@@ -556,10 +566,14 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
         customBgMetaRef.current.dirty = false;
         const src = customBgMetaRef.current.pendingUpload;
         if (src) {
-          gl.bindTexture(gl.TEXTURE_2D, customTex);
-          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
-          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+          try {
+            gl.bindTexture(gl.TEXTURE_2D, customTex);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+          } catch {
+            customBgMetaRef.current.ready = false;
+          }
           if ('close' in src) {
             try {
               (src as ImageBitmap).close();
@@ -598,33 +612,11 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
         ripplesArr[i * 4 + 3] = rp.strength;
       }
 
-      // Pack Majlis orbs
-      const orbs = orbsRef.current;
-      const orbCount = Math.min(12, orbs.length);
-      for (let i = 0; i < orbCount; i += 1) {
-        const o = orbs[i];
-        if (o.merging) {
-          o.mergeProgress = Math.min(1, o.mergeProgress + dt * 0.65);
-          if (o.mergeProgress >= 1) {
-            o.merging = false;
-            o.mergeProgress = 0;
-          }
-        }
-        const driftX = Math.sin(elapsedSec * (0.28 + i * 0.05) + i * 1.3) * 0.035;
-        const driftY = Math.cos(elapsedSec * (0.22 + i * 0.04) + i * 1.9) * 0.03;
-        orbVec4Arr[i * 4] = o.x + driftX;
-        orbVec4Arr[i * 4 + 1] = o.y + driftY;
-        orbVec4Arr[i * 4 + 2] = o.radius;
-        orbVec4Arr[i * 4 + 3] = o.active ? 1 : 0;
-        orbColorArr[i * 3] = o.color[0];
-        orbColorArr[i * 3 + 1] = o.color[1];
-        orbColorArr[i * 3 + 2] = o.color[2];
-        orbMergeArr[i] = o.mergeProgress;
-      }
-
       const vw = Math.max(1, window.innerWidth);
       const vh = Math.max(1, window.innerHeight);
-      const hasCustomBg = bgCfg.mode !== 'circadian' && customBgMetaRef.current.ready;
+      const hasWallpaperSelected =
+        bgCfg.mode !== 'circadian' && Boolean(latestRef.current.resolvedBackgroundUrl);
+      const hasCustomBg = hasWallpaperSelected && customBgMetaRef.current.ready;
 
       bindQuadAttribs();
 
@@ -647,10 +639,6 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       gl.uniform3fv(uCosmos.uColorMid, pal.colorMid);
       gl.uniform3fv(uCosmos.uColorGlow, pal.colorGlow);
       gl.uniform3fv(uCosmos.uColorAccent, pal.colorAccent);
-      gl.uniform1i(uCosmos.uActiveOrbCount, orbCount);
-      gl.uniform4fv(uCosmos.uOrbs, orbVec4Arr);
-      gl.uniform3fv(uCosmos.uOrbColors, orbColorArr);
-      gl.uniform1fv(uCosmos.uOrbMerge, orbMergeArr);
       gl.uniform1f(uCosmos.uCrescentPulse, crescentPulseRef.current);
       gl.uniform1f(uCosmos.uHasCustomBg, hasCustomBg ? 1 : 0);
       gl.uniform1f(uCosmos.uBgAspect, customBgMetaRef.current.aspect);
@@ -678,8 +666,9 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, fboTex);
 
-      // Pass 2.0: Blit circadian cosmos when no native photo backdrop is shown
-      if (!hasCustomBg) {
+      // Pass 2.0: Blit circadian cosmos ONLY when no custom/preset wallpaper is selected.
+      // This guarantees the native high-res DOM wallpaper is NEVER occluded while loading or on texture error!
+      if (!hasWallpaperSelected) {
         gl.disable(gl.BLEND);
         gl.useProgram(backdropProg);
         gl.uniform1i(uBackdrop.uBgTexture, 0);
@@ -814,6 +803,14 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       lastClockMs = performance.now();
       rafId = window.requestAnimationFrame(drawFrame);
     };
+    const clearCanvas = () => {
+      if (disposed || contextLostFlag) return;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvasW, canvasH);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    };
+    clearCanvasRef.current = clearCanvas;
     kickLoopRef.current = kickLoop;
 
     const onVisibility = () => {
@@ -847,6 +844,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     return () => {
       disposed = true;
       kickLoopRef.current = null;
+      clearCanvasRef.current = null;
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
       window.removeEventListener('resize', onResize);
@@ -872,7 +870,6 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     tiltRef,
     lensHoverRef,
     ripplesRef,
-    orbsRef,
     crescentPulseRef,
     lensElRef,
     panelsRef,
@@ -897,8 +894,9 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     `;
   }, [isLightTheme, palette.colorDeep, palette.colorMid, palette.colorGlow]);
 
+  const displayBackgroundUrl = bgImgErrorFallback || resolvedBackgroundUrl;
   const showNativePhotoBackdrop =
-    mounted && backgroundConfig.mode !== 'circadian' && Boolean(resolvedBackgroundUrl);
+    mounted && backgroundConfig.mode !== 'circadian' && Boolean(displayBackgroundUrl);
 
   const blurPx =
     backgroundConfig.blur > 0 ? Number((backgroundConfig.blur * 16).toFixed(1)) : 0;
@@ -929,13 +927,21 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
       style={{ background: circadianGradient }}
     >
-      {showNativePhotoBackdrop && resolvedBackgroundUrl && (
+      {showNativePhotoBackdrop && displayBackgroundUrl && (
         <>
           <img
-            src={resolvedBackgroundUrl}
+            src={displayBackgroundUrl}
             alt=""
             decoding="async"
             fetchPriority="high"
+            onError={() => {
+              if (backgroundConfig.mode === 'preset') {
+                const tpl = getSacredTemplateById(backgroundConfig.presetId);
+                if (tpl && tpl.imageUrl && tpl.imageUrl !== displayBackgroundUrl) {
+                  setBgImgErrorFallback(tpl.imageUrl);
+                }
+              }
+            }}
             className={`w-full h-full select-none transition-[filter,object-position] duration-300 ${
               fitMode === 'contain' ? 'object-contain' : 'object-cover'
             } ${backgroundConfig.kenBurns ? 'mishkah-ken-burns' : ''}`}

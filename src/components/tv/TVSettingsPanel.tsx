@@ -61,7 +61,7 @@ export const TVSettingsPanel = React.memo(function TVSettingsPanel({
   return (
     <div className="grid grid-cols-12 gap-5 h-full items-start overflow-y-auto pb-4">
       {/* Screen Intelligence Live Diagnostics Card */}
-      <div className="col-span-12 lg:col-span-5 rounded-[32px] border border-emerald-300/25 bg-gradient-to-br from-emerald-500/15 via-white/[0.05] to-sky-500/10 backdrop-blur-2xl p-6 flex flex-col gap-4">
+      <div className="mishkah-liquid-card mishkah-liquid-spec col-span-12 lg:col-span-5 rounded-[32px] border border-emerald-300/30 bg-gradient-to-br from-emerald-500/12 via-transparent to-sky-500/10 p-6 flex flex-col gap-4">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-emerald-400/20 border border-emerald-300/40 flex items-center justify-center">
             <Cpu className="w-6 h-6 text-emerald-200" />
@@ -121,7 +121,7 @@ export const TVSettingsPanel = React.memo(function TVSettingsPanel({
       {/* Right Column: Mode Switcher + TV Hardware Protection Settings */}
       <div className="col-span-12 lg:col-span-7 flex flex-col gap-5">
         {/* Display Profile Override */}
-        <div className="rounded-[32px] border border-white/15 bg-white/[0.06] backdrop-blur-2xl p-6">
+        <div className="mishkah-liquid-card mishkah-liquid-spec rounded-[32px] border border-white/20 p-6">
           <div className="text-lg font-black text-white mb-3">
             {L('اختيار تصميم الشاشة', 'Choisir le mode d’écran', 'Select Display Profile')}
           </div>
@@ -150,7 +150,7 @@ export const TVSettingsPanel = React.memo(function TVSettingsPanel({
         </div>
 
         {/* TV Hardware & Masjid Controls */}
-        <div className="rounded-[32px] border border-white/15 bg-white/[0.06] backdrop-blur-2xl p-6 flex flex-col gap-4">
+        <div className="mishkah-liquid-card mishkah-liquid-spec rounded-[32px] border border-white/20 p-6 flex flex-col gap-4">
           <div className="text-lg font-black text-white flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-emerald-300" />
             <span>{L('حماية شاشة التلفزيون وإعدادات الإقامة', 'Protection OLED & Iqamah', 'TV Protection & Iqamah')}</span>

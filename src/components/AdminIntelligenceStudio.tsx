@@ -39,14 +39,12 @@ import {
   type TargetPlatform,
 } from '@/lib/adminEngine';
 import type { CloudUserProfileDoc } from '@/lib/googleAuthEngine';
-import type { MajlisRoom } from '@/lib/firebaseMajlis';
 import { APP_VERSION, compareSemver } from '@/lib/appVersion';
 
 interface AdminIntelligenceStudioProps {
   L: (ar: string, fr: string, en: string) => string;
   locale: string;
   users: CloudUserProfileDoc[];
-  majlisRooms: MajlisRoom[];
   globalConfig: GlobalAdminConfig;
   auditLogs: AdminAuditLogEntry[];
   adminNotes: AdminOperationalNote[];
@@ -58,7 +56,6 @@ interface AdminIntelligenceStudioProps {
     updater: (prev: GlobalAdminConfig) => GlobalAdminConfig,
     successMsg: string
   ) => Promise<void>;
-  onDeleteMajlisRoom?: (roomId: string) => Promise<void>;
   onJumpToTab?: (tab: 'overview' | 'analytics' | 'users' | 'config' | 'ops' | 'rbac' | 'security' | 'system') => void;
 }
 
@@ -133,28 +130,6 @@ const BROADCAST_TEMPLATES: BroadcastTemplate[] = [
     ctaTarget: 'updates',
   },
   {
-    id: 'majlis_khatmah',
-    emoji: '📖',
-    labelAr: 'دعوة جماعية لمجالس الختمة',
-    labelFr: 'Invitation aux Salons Majlis',
-    labelEn: 'Community Khatmah Majlis Invite',
-    badge: 'ختمة جماعية',
-    severity: 'info',
-    style: 'top_ticker',
-    icon: 'megaphone',
-    titleAr: 'شاركنا أجر الختمة الجماعية في مجالس مِشكاة',
-    titleFr: 'Rejoignez une Khatmah collective dans Majlis',
-    titleEn: 'Join a Live Community Khatmah in Majlis',
-    bodyAr: 'احجز جزءك الآن وشارك إخوانك ختم القرآن الكريم مباشرة في مجالس مشكاة الحية.',
-    bodyFr: 'Réservez votre Juz dès maintenant et complétez le Coran ensemble en direct.',
-    bodyEn: 'Claim your Juz now and recite together with the community in Mishkah Majlis rooms.',
-    ctaLabelAr: 'دخول المجالس',
-    ctaLabelFr: 'Ouvrir Majlis',
-    ctaLabelEn: 'Open Majlis',
-    ctaAction: 'open_sheet',
-    ctaTarget: 'majlis',
-  },
-  {
     id: 'planned_maintenance',
     emoji: '🛠️',
     labelAr: 'تنبيه صيانة مجدولة مسبقاً',
@@ -182,7 +157,6 @@ export const AdminIntelligenceStudio = React.memo(function AdminIntelligenceStud
   L,
   locale,
   users,
-  majlisRooms,
   globalConfig,
   auditLogs,
   adminNotes,
@@ -191,7 +165,6 @@ export const AdminIntelligenceStudio = React.memo(function AdminIntelligenceStud
   canSendBroadcasts,
   configSaving,
   onApplyConfigPatch,
-  onDeleteMajlisRoom,
   onJumpToTab,
 }: AdminIntelligenceStudioProps) {
   const [subPanel, setSubPanel] = useState<SubPanel>('radar');
@@ -249,14 +222,6 @@ export const AdminIntelligenceStudio = React.memo(function AdminIntelligenceStud
       }))
       .sort((a, b) => b.count - a.count);
 
-    // Stale Majlis rooms (updated > 14 days ago or 0 juz claimed & > 3 days old)
-    const staleRooms = majlisRooms.filter((r) => {
-      const updated = r.updatedAt || r.createdAt || 0;
-      const ageDays = updated > 0 ? (nowMs - updated) / dayMs : 0;
-      const claimedCount = Object.values(r.juzStatus || {}).filter((j) => j.status !== 'available').length;
-      return ageDays > 14 || (claimedCount === 0 && ageDays > 3);
-    });
-
     // Urgent unresolved ops notes
     const urgentOpenNotes = adminNotes.filter(
       (n) => n.status !== 'resolved' && (n.priority === 'urgent' || n.priority === 'high')
@@ -280,7 +245,7 @@ export const AdminIntelligenceStudio = React.memo(function AdminIntelligenceStud
         : globalConfig.broadcastEnabled && globalConfig.broadcastExpiresAt && globalConfig.broadcastExpiresAt < nowMs
           ? 75
           : 96;
-    const opsScore = Math.max(30, 100 - urgentOpenNotes.length * 18 - Math.min(25, staleRooms.length * 5));
+    const opsScore = Math.max(30, 100 - urgentOpenNotes.length * 18);
 
     const overallScore = Math.round(
       securityScore * 0.25 +
@@ -357,23 +322,6 @@ export const AdminIntelligenceStudio = React.memo(function AdminIntelligenceStud
       });
     }
 
-    if (staleRooms.length > 0) {
-      anomalies.push({
-        id: 'stale-rooms',
-        severity: 'info',
-        title: L(
-          `${staleRooms.length} مجالس ختمة خاملة أو فارغة قابلة للتنظيف`,
-          `${staleRooms.length} salons Majlis inactifs à nettoyer`,
-          `${staleRooms.length} Stale / Empty Majlis Rooms Detected`
-        ),
-        detail: L(
-          'مجالس لم تُحدَّث منذ أسبوعين أو فارغة منذ أكثر من 3 أيام.',
-          'Salons sans activité depuis 14j ou vides depuis 3j.',
-          'Rooms inactive for 14+ days or empty for 3+ days.'
-        ),
-      });
-    }
-
     if (
       globalConfig.broadcastEnabled &&
       globalConfig.broadcastExpiresAt &&
@@ -395,7 +343,6 @@ export const AdminIntelligenceStudio = React.memo(function AdminIntelligenceStud
       dormant14d,
       vaultEnabledCount,
       localeDistribution,
-      staleRooms,
       urgentOpenNotes,
       powerUsers,
       dimensions: [
@@ -403,12 +350,12 @@ export const AdminIntelligenceStudio = React.memo(function AdminIntelligenceStud
         { key: 'engagement', label: L('تفاعل المستخدمين', 'Engagement', 'Engagement'), score: engagementScore, color: 'text-sky-300', bar: 'bg-sky-400' },
         { key: 'vault', label: L('تبنّي الخزنة السحابية', 'Adoption Coffre', 'Cloud Vault Adoption'), score: vaultScore, color: 'text-amber-300', bar: 'bg-amber-400' },
         { key: 'config', label: L('نظافة الإعدادات', 'Config', 'Config Hygiene'), score: configScore, color: 'text-violet-300', bar: 'bg-violet-400' },
-        { key: 'ops', label: L('العمليات والمجالس', 'Opérations', 'Ops Health'), score: opsScore, color: 'text-teal-300', bar: 'bg-teal-400' },
+        { key: 'ops', label: L('العمليات والاستقرار', 'Opérations', 'Ops Health'), score: opsScore, color: 'text-teal-300', bar: 'bg-teal-400' },
       ],
       overallScore,
       anomalies,
     };
-  }, [users, majlisRooms, globalConfig, adminNotes, chainValid, nowMs, L, onJumpToTab]);
+  }, [users, globalConfig, adminNotes, chainValid, nowMs, L, onJumpToTab]);
 
   // ==================== 2. LIVE POLICY & BROADCAST SIMULATOR ====================
   const simResult = useMemo(() => {
@@ -473,7 +420,6 @@ export const AdminIntelligenceStudio = React.memo(function AdminIntelligenceStud
 | ${L('الخاملون (+14 يوماً)', 'Inactifs (+14j)', 'Dormant Users (14d+)')} | ${intelligence.dormant14d.length} |
 | ${L('الخزنة المشفرة المفعّلة', 'Coffre Chiffré Actif', 'Encrypted Vault Enabled')} | ${intelligence.vaultEnabledCount} |
 | ${L('إجمالي التسبيحات المسجلة', 'Total Tasbih', 'Total Recorded Tasbih')} | ${totalTasbih.toLocaleString()} |
-| ${L('مجالس الختمة الحية', 'Salons Majlis', 'Live Majlis Rooms')} | ${majlisRooms.length} |
 | ${L('سجلات التدقيق الأمني', 'Logs d’Audit', 'Security Audit Logs')} | ${auditLogs.length} |
 | ${L('سلسلة SHA-256', 'Chaîne SHA-256', 'SHA-256 Audit Chain')} | ${chainValid === true ? 'VERIFIED ✓' : chainValid === false ? 'MISMATCH ⚠️' : 'NOT RUN'} |
 
@@ -488,7 +434,7 @@ ${anomalyLines}
 - **Global Broadcast**: \`${globalConfig.broadcastEnabled ? `${globalConfig.broadcastSeverity} (${globalConfig.broadcastStyle})` : 'OFF'}\`
 - **Min App Version Gate**: \`v${globalConfig.minAppVersion} (${globalConfig.minVersionEnforceMode})\`
 `;
-  }, [intelligence, users, majlisRooms.length, auditLogs.length, chainValid, globalConfig, L]);
+  }, [intelligence, users, auditLogs.length, chainValid, globalConfig, L]);
 
   // Handlers
   const handleValidateJsonDraft = () => {
@@ -668,7 +614,7 @@ ${anomalyLines}
                   {L('التقييم متعدد المحاور (5 أبعاد)', 'Évaluation Multi-Axes (5 Dimensions)', '5-Dimension Readiness Breakdown')}
                 </h3>
                 <span className="text-[11px] font-mono text-white/55">
-                  {intelligence.totalUsers} {L('مستخدم', 'utilisateurs', 'users')} • {majlisRooms.length} {L('مجلس', 'salons', 'rooms')}
+                  {intelligence.totalUsers} {L('مستخدم', 'utilisateurs', 'users')}
                 </span>
               </div>
               <div className="space-y-3">
@@ -756,8 +702,8 @@ ${anomalyLines}
             )}
           </div>
 
-          {/* Stale Majlis Rooms Quick Cleanup + Version Gate Impact Calculator */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Version Gate Impact Calculator */}
+          <div className="grid grid-cols-1 gap-4">
             {/* Version Gate Impact Calculator */}
             <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-3">
               <h3 className="text-sm font-black text-white flex items-center gap-2">
@@ -817,55 +763,6 @@ ${anomalyLines}
                   </span>
                 ))}
               </div>
-            </div>
-
-            {/* Stale Majlis Rooms Cleanup */}
-            <div className="rounded-2xl p-4 bg-white/[0.03] border border-white/10 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-black text-white flex items-center gap-2">
-                  <Trash2 className="w-4 h-4 text-rose-300" />
-                  {L('تنظيف مجالس الختمة الخاملة', 'Nettoyage Salons Majlis Inactifs', 'Stale Majlis Rooms Cleanup')}
-                </h3>
-                <span className="text-[11px] font-mono text-white/55">{intelligence.staleRooms.length}</span>
-              </div>
-              {intelligence.staleRooms.length === 0 ? (
-                <p className="text-xs text-emerald-200/80 py-4 text-center">
-                  {L('جميع مجالس الختمة نشطة وحديثة ✓', 'Tous les salons sont actifs ✓', 'All Majlis rooms are active and healthy ✓')}
-                </p>
-              ) : (
-                <div className="space-y-2 max-h-52 overflow-y-auto pe-1">
-                  {intelligence.staleRooms.slice(0, 12).map((room) => (
-                    <div
-                      key={room.id}
-                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/60 border border-white/10 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-bold text-white truncate">{room.title || room.id}</p>
-                        <p className="text-[10px] text-white/50 font-mono">
-                          {room.id} • {room.updatedAt ? new Date(room.updatedAt).toLocaleDateString() : 'N/A'}
-                        </p>
-                      </div>
-                      {onDeleteMajlisRoom && (
-                        <button
-                          type="button"
-                          disabled={cleaningRoomId === room.id}
-                          onClick={async () => {
-                            setCleaningRoomId(room.id);
-                            try {
-                              await onDeleteMajlisRoom(room.id);
-                            } finally {
-                              setCleaningRoomId(null);
-                            }
-                          }}
-                          className="shrink-0 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/35 text-[10px] font-bold text-rose-100 disabled:opacity-50"
-                        >
-                          {cleaningRoomId === room.id ? '...' : L('حذف', 'Supprimer', 'Delete')}
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
 
@@ -1133,7 +1030,6 @@ ${anomalyLines}
                         featureFlags: {
                           ...c.featureFlags,
                           aiCompanionEnabled: true,
-                          majlisRoomsEnabled: true,
                           cloudVaultEnabled: true,
                           autoUpdatesEnabled: true,
                         },
@@ -1157,7 +1053,6 @@ ${anomalyLines}
                         featureFlags: {
                           ...c.featureFlags,
                           aiCompanionEnabled: false,
-                          majlisRoomsEnabled: true,
                           cloudVaultEnabled: true,
                           autoUpdatesEnabled: true,
                         },
@@ -1168,7 +1063,7 @@ ${anomalyLines}
                   className="p-3.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-start space-y-1 transition"
                 >
                   <p className="text-xs font-black text-amber-100">⚡ {L('وضع توفير حصة الخادم', 'Mode Économie Quota', 'Server Quota-Saver')}</p>
-                  <p className="text-[10px] text-white/65">{L('إيقاف المساعد الذكي مؤقتاً مع إبقاء المجالس والمزامنة.', 'Pause IA, garde Majlis & Cloud.', 'Pauses AI Companion while keeping Majlis & Sync.')}</p>
+                  <p className="text-[10px] text-white/65">{L('إيقاف المساعد الذكي مؤقتاً مع إبقاء المزامنة السحابية.', 'Pause IA, garde Cloud Sync.', 'Pauses AI Companion while keeping Cloud Sync.')}</p>
                 </button>
 
                 <button

@@ -14,9 +14,9 @@ const { createBoundedRateLimiter, resolveTrustedClientIp, resolveAllowedApiCorsO
 const { APP_VERSION, APP_VERSION_CODE } = require(path.join(outRoot, 'lib/appVersion.js'));
 
 // ===== Version Sync =====
-test('appVersion matches v7.7.0 release', () => {
-  assert.equal(APP_VERSION, '7.7.0');
-  assert.equal(APP_VERSION_CODE, 770);
+test('appVersion matches v7.8.0 release', () => {
+  assert.equal(APP_VERSION, '7.8.0');
+  assert.equal(APP_VERSION_CODE, 780);
 });
 
 // ===== Mirath Engine (Exact BigInt Rational + Extended Fiqh Heirs) =====

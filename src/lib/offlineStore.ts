@@ -425,7 +425,6 @@ export async function emergencyWipeSensitiveVault(): Promise<void> {
       window.localStorage.removeItem('mishkah_custom_gemini_key');
       window.localStorage.removeItem('mishkah_pin_enabled_hint');
       window.localStorage.removeItem('mishkah_decoy_session_hint');
-      window.localStorage.removeItem('mishkah_local_majlis_rooms_v1');
       window.localStorage.removeItem('mishkah_local_uid_v1');
     } catch {
       // Ignore storage access failures
@@ -2142,7 +2141,6 @@ const ALLOWED_BACKUP_SETTING_KEYS = new Set([
   'mushafTheme',
   'osFeaturesConfig',
   'adhanVolume',
-  'majlisLastSession',
   'hifzDeck',
   'sadaqahLedger',
   'manasikState',

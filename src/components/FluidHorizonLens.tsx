@@ -265,14 +265,14 @@ export const FluidHorizonLens = React.memo(function FluidHorizonLens({
       // Pass (chainStep + 2) when not a milestone so (chainStep + 1) % target !== 0 for any step count
       audioEngine.playMisbahaBead(chainStep, true, isStageMilestone ? 1 : chainStep + 2);
       if (mod === 0) {
-        triggerCrescentMerge('#fde68a');
+        triggerCrescentMerge();
       }
       setChainStep(nextStep);
     } else {
       const target = Math.max(1, activePhrase.target);
       audioEngine.playMisbahaBead(tasbihCount, true, target);
       if ((tasbihCount + 1) % target === 0) {
-        triggerCrescentMerge('#fde68a');
+        triggerCrescentMerge();
       }
     }
     onIncrementTasbih();

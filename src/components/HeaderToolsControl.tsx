@@ -170,8 +170,8 @@ export const HeaderToolsControl = memo(function HeaderToolsControl({
           ref={panelRef}
           role="menu"
           aria-label={L('أدوات العرض والإعدادات السريعة', 'Outils rapides', 'Quick Tools')}
-          className={`mishkah-popover-enter absolute inset-x-0 top-[calc(100%+8px)] z-50 rounded-[22px] border p-2.5 sm:p-3 ${
-            glassMode === 'tinted' ? 'mishkah-surface-modal-tinted' : 'mishkah-surface-modal'
+          className={`mishkah-popover-enter mishkah-liquid-spec absolute inset-x-0 top-[calc(100%+8px)] z-50 rounded-[22px] border p-2.5 sm:p-3 ${
+            glassMode === 'tinted' ? 'mishkah-liquid-modal-tinted mishkah-surface-modal-tinted' : 'mishkah-liquid-modal mishkah-surface-modal'
           }`}
         >
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">

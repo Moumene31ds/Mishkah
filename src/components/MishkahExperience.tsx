@@ -155,8 +155,6 @@ const loadSmartQuranSheet = () =>
   import('@/components/SmartQuranSheet').then((m) => m.SmartQuranSheet);
 const loadARQiblaCompass = () =>
   import('@/components/ARQiblaCompass').then((m) => m.ARQiblaCompass);
-const loadMajlisRoom = () =>
-  import('@/components/MajlisRoom').then((m) => m.MajlisRoom);
 const loadBackdropCustomizerModal = () =>
   import('@/components/BackdropCustomizerModal').then((m) => m.BackdropCustomizerModal);
 const loadWorshipCompanionModal = () =>
@@ -202,7 +200,6 @@ const AdhanWakeOverlay = dynamic(loadAdhanWakeOverlay, { ssr: false });
 const MuezzinModal = dynamic(loadMuezzinModal, { ssr: false });
 const SmartQuranSheet = dynamic(loadSmartQuranSheet, { ssr: false });
 const ARQiblaCompass = dynamic(loadARQiblaCompass, { ssr: false });
-const MajlisRoom = dynamic(loadMajlisRoom, { ssr: false });
 const BackdropCustomizerModal = dynamic(loadBackdropCustomizerModal, { ssr: false });
 const WorshipCompanionModal = dynamic(loadWorshipCompanionModal, { ssr: false });
 const NightAndHijriModal = dynamic(loadNightAndHijriModal, { ssr: false });
@@ -366,7 +363,6 @@ type ActiveSheet =
   | 'khatmah'
   | 'ai'
   | 'qibla'
-  | 'majlis'
   | 'backdrop'
   | 'worship'
   | 'night'
@@ -562,7 +558,6 @@ function MishkahWorkspace() {
   const [initialAyahNumber, setInitialAyahNumber] = useState<number | null>(null);
   const [worshipInitialTab, setWorshipInitialTab] = useState<'sunnah' | 'qada' | 'zakat' | 'journal' | 'asma' | undefined>(undefined);
   const [initialAthkarCategory, setInitialAthkarCategory] = useState<ThikrCategory | null>(null);
-  const [initialMajlisRoom, setInitialMajlisRoom] = useState<string | null>(null);
   const [cachedDaysCount, setCachedDaysCount] = useState(0);
   const [todayPrayerLog, setTodayPrayerLog] = useState<DailyPrayerLogRecord>(() => ({
     dateKey: '',
@@ -1599,14 +1594,10 @@ function MishkahWorkspace() {
             : extra.sheet === 'notifications'
               ? 'alerts'
               : extra.sheet;
-        if (s === 'majlis' && extra.room) {
-          setInitialMajlisRoom(extra.room);
-        }
         if (
           s === 'quran' ||
           s === 'khatmah' ||
           s === 'qibla' ||
-          s === 'majlis' ||
           s === 'alerts' ||
           s === 'worship' ||
           s === 'muezzin' ||
@@ -1652,7 +1643,6 @@ function MishkahWorkspace() {
     const minutesNum = Number(params.get('minutes') || 0);
 
     if (athkar) setInitialAthkarCategory(athkar);
-    if (room) setInitialMajlisRoom(room);
     if (surahNum >= 1 && surahNum <= 114) setInitialSurahId(surahNum);
     if (action) {
       void handleSmartActionRef.current(action, {
@@ -2926,10 +2916,6 @@ function MishkahWorkspace() {
     parentSheetRef.current = 'none';
     setActiveSheet((cur) => (cur === 'qibla' ? 'none' : 'qibla'));
   }, []);
-  const handleOpenMajlis = useCallback(() => {
-    parentSheetRef.current = 'none';
-    setActiveSheet((cur) => (cur === 'majlis' ? 'none' : 'majlis'));
-  }, []);
   const handleOpenWorship = useCallback(() => {
     parentSheetRef.current = 'none';
     setActiveSheet((cur) => (cur === 'worship' ? 'none' : 'worship'));
@@ -3009,11 +2995,6 @@ function MishkahWorkspace() {
     parentSheetRef.current = 'alerts';
     setIosStudioInitialTab('alerts');
     setActiveSheet('ios');
-  }, []);
-  const handleOpenJuzFromMajlis = useCallback((juzNum: number) => {
-    parentSheetRef.current = 'majlis';
-    setSelectedJuzForMushaf(juzNum);
-    setActiveSheet('quran');
   }, []);
   const handleActivateTasbihCb = useCallback(
     (label: string, target: number) => {
@@ -3123,7 +3104,6 @@ function MishkahWorkspace() {
       home: L('الرئيسية', 'Accueil', 'Home'),
       quran: t.dock.quran,
       qibla: L('القبلة', 'Qibla', 'Qibla'),
-      majlis: t.dock.majlis,
       companion: t.dock.companion,
     }),
     [t.dock, L]
@@ -3139,7 +3119,6 @@ function MishkahWorkspace() {
       return 'quran';
     }
     if (activeSheet === 'qibla') return 'qibla';
-    if (activeSheet === 'majlis') return 'majlis';
     if (activeSheet === 'worship') return 'worship';
     return 'home';
   }, [activeSheet]);
@@ -3595,9 +3574,6 @@ function MishkahWorkspace() {
     if (activeSheet === 'ai' && !flags.aiCompanionEnabled) {
       setActiveSheet('none');
       showToast(L('رفيق الذكاء الاصطناعي متوقف مؤقتاً للصيانة.', 'Compagnon IA temporairement désactivé.', 'AI Companion is temporarily paused by Admin.'));
-    } else if (activeSheet === 'majlis' && !flags.majlisRoomsEnabled) {
-      setActiveSheet('none');
-      showToast(L('مجالس الختمة متوقفة مؤقتاً للصيانة.', 'Salons Majlis temporairement désactivés.', 'Majlis Rooms are temporarily paused by Admin.'));
     } else if (
       (activeSheet === 'quran' && !sc.quranEnabled) ||
       (activeSheet === 'hifz' && !sc.hifzEnabled) ||
@@ -4259,7 +4235,7 @@ function MishkahWorkspace() {
             exit={{ opacity: 0, y: -16 }}
             className="fixed mobile-top-fixed inset-x-0 z-[80] flex justify-center px-3 pointer-events-none"
           >
-            <div className="pointer-events-auto px-4 py-2 rounded-full bg-emerald-950/90 border border-emerald-300/45 text-xs font-bold text-emerald-100 shadow-xl backdrop-blur-xl text-center">
+            <div className="mishkah-liquid-pill pointer-events-auto px-4 py-2 rounded-full bg-emerald-950/75 border border-emerald-300/45 text-xs font-bold text-emerald-100 shadow-xl text-center">
               {actionToast}
             </div>
           </m.div>
@@ -4382,7 +4358,7 @@ function MishkahWorkspace() {
               type="button"
               onClick={toggleFocusMode}
               aria-label={t.header.exitFocus}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-full bg-slate-950/70 hover:bg-slate-950/85 active:scale-95 backdrop-blur-xl border border-white/25 text-xs font-bold text-amber-100 shadow-lg transition touch-manipulation"
+              className="mishkah-liquid-pill inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-full hover:bg-white/15 active:scale-95 border border-white/30 text-xs font-bold text-amber-100 shadow-lg transition touch-manipulation"
             >
               <Minimize2 className="w-3.5 h-3.5 text-amber-300" />
               <span>{t.header.exitFocus}</span>
@@ -5384,16 +5360,6 @@ function MishkahWorkspace() {
         />
       )}
 
-      {(visitedSheets.has('majlis') || activeSheet === 'majlis') && (
-        <MajlisRoom
-          open={activeSheet === 'majlis'}
-          initialRoomCode={initialMajlisRoom}
-          onClose={handleCloseSheet}
-          onOpenJuzInMushaf={handleOpenJuzFromMajlis}
-          googleDisplayName={googleUser && !googleUser.isAnonymous ? googleUser.displayName : null}
-        />
-      )}
-
       {(visitedSheets.has('backdrop') || activeSheet === 'backdrop') && (
         <BackdropCustomizerModal open={activeSheet === 'backdrop'} onClose={handleCloseSheet} />
       )}
@@ -5580,7 +5546,7 @@ function MishkahWorkspace() {
               initial={{ opacity: 0, y: 18, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 14, scale: 0.96 }}
-              className={`pointer-events-auto max-w-md w-full rounded-full backdrop-blur-2xl border px-3 py-2 flex items-center justify-between gap-2.5 ${
+              className={`mishkah-liquid-pill pointer-events-auto max-w-md w-full rounded-full border px-3 py-2 flex items-center justify-between gap-2.5 ${
                 themeMode === 'light'
                   ? 'mishkah-surface-adaptive bg-white/94 border-amber-500/45 shadow-[0_12px_36px_rgba(15,23,42,0.16)]'
                   : 'bg-slate-950/92 border-amber-300/45 shadow-[0_12px_36px_rgba(0,0,0,0.55)]'
@@ -5816,11 +5782,9 @@ function MishkahWorkspace() {
           onSelectHome={handleOpenHome}
           onSelectQuran={handleOpenQuran}
           onSelectQibla={handleOpenQibla}
-          onSelectMajlis={handleOpenMajlis}
           onSelectWorship={handleOpenWorship}
           onPreloadQuran={loadSmartQuranSheet}
           onPreloadQibla={loadARQiblaCompass}
-          onPreloadMajlis={loadMajlisRoom}
           onPreloadWorship={loadWorshipCompanionModal}
         />
       )}
