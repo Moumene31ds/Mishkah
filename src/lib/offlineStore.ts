@@ -240,9 +240,8 @@ function setSettingsMemoryCacheBounded(key: string, value: unknown): void {
   }
   settingsMemoryCache.set(key, value);
   while (settingsMemoryCache.size > MAX_SETTINGS_MEMORY_CACHE) {
-    const oldest = settingsMemoryCache.values();
     const firstKey = settingsMemoryCache.keys().next().value;
-    if (firstKey === undefined || !oldest) break;
+    if (firstKey === undefined) break;
     settingsMemoryCache.delete(firstKey);
   }
 }

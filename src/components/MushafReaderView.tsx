@@ -636,25 +636,30 @@ export const MushafReaderView = React.memo(function MushafReaderView({
   }, [navMode, selectedSurahId, selectedPage, selectedJuz, onVersesLoaded]);
 
   // Progressive Instant Windowing: reset only when the verse list itself changes
+  // StrictMode-safe: never schedule RAF inside a setState updater!
   useEffect(() => {
     if (verses.length <= 36) {
       setVisibleVerseLimit(verses.length);
       return;
     }
-    setVisibleVerseLimit(32);
+    let currentLimit = 32;
+    setVisibleVerseLimit(currentLimit);
 
     let raf = 0;
+    let cancelled = false;
     const step = () => {
-      setVisibleVerseLimit((prev) => {
-        const next = Math.min(verses.length, prev + 56);
-        if (next < verses.length) {
-          raf = requestAnimationFrame(step);
-        }
-        return next;
-      });
+      if (cancelled) return;
+      currentLimit = Math.min(verses.length, currentLimit + 56);
+      setVisibleVerseLimit((prev) => Math.max(prev, currentLimit));
+      if (currentLimit < verses.length) {
+        raf = requestAnimationFrame(step);
+      }
     };
     raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+    };
   }, [verses]);
 
   // Expand visible window monotonically when audio/highlight jumps deeper into a long Surah
@@ -1537,7 +1542,12 @@ export const MushafReaderView = React.memo(function MushafReaderView({
                   onMarkPageRead(selectedPage);
                   setPageSyncNotice(selectedPage);
                   audioEngine.playCrystalDroplet(2, true);
-                  window.setTimeout(() => setPageSyncNotice(null), 2200);
+                  const noticeTimer = window.setTimeout(() => {
+                    setPageSyncNotice(null);
+                    const idx = cleanupTimersRef.current.indexOf(noticeTimer);
+                    if (idx >= 0) cleanupTimersRef.current.splice(idx, 1);
+                  }, 2200);
+                  cleanupTimersRef.current.push(noticeTimer);
                 }}
                 className="w-full py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-300/35 text-[11px] font-bold text-emerald-100 transition"
               >
@@ -2805,7 +2815,7 @@ const MushafFlowVerseItem = React.memo(function MushafFlowVerseItem({
       )}
       <span
         data-verse-key={verse.verseKey}
-        className={`inline rounded-xl px-1 transition ${
+        className={`mishkah-verse-auto inline rounded-xl px-1 transition ${
           isPlaying
             ? 'bg-emerald-400/20 text-emerald-50 ring-1 ring-emerald-300/45'
             : isHighlighted

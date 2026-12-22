@@ -151,14 +151,20 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
 
   const [mounted, setMounted] = useState(false);
   const [isLightTheme, setIsLightTheme] = useState(false);
+  const isLightThemeRef = useRef(false);
+  const kickLoopRef = useRef<(() => void) | null>(null);
+  const [contextRestoreEpoch, setContextRestoreEpoch] = useState(0);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const check = () =>
-      setIsLightTheme(
+    const check = () => {
+      const nextLight =
         document.documentElement.getAttribute('data-theme') === 'light' ||
-          document.documentElement.classList.contains('mishkah-light')
-      );
+        document.documentElement.classList.contains('mishkah-light');
+      isLightThemeRef.current = nextLight;
+      setIsLightTheme(nextLight);
+      kickLoopRef.current?.();
+    };
     check();
     const observer = new MutationObserver(check);
     observer.observe(document.documentElement, {
@@ -261,9 +267,17 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     };
   }, [mounted, liteMode, backgroundConfig.mode, resolvedBackgroundUrl]);
 
-  // Core WebGL2 Dual-Pass Renderer Lifecycle
+  // Trigger immediate RAF resume whenever paused/modalOpen toggles without background polling intervals
   useEffect(() => {
-    if (!mounted || liteMode || webglContextLost) return;
+    if (!paused && !modalOpen) {
+      kickLoopRef.current?.();
+    }
+  }, [paused, modalOpen]);
+
+  // Core WebGL2 Dual-Pass Renderer Lifecycle
+  // Note: webglContextLost is intentionally NOT a dependency so webglcontextrestored remains attached for recovery!
+  useEffect(() => {
+    if (!mounted || liteMode) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -287,6 +301,10 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     const uiGlassProg = createProgram(gl, UI_GLASS_VERTEX_SHADER, UI_GLASS_FRAGMENT_SHADER);
 
     if (!cosmosProg || !backdropProg || !lensProg || !uiGlassProg) {
+      if (cosmosProg) gl.deleteProgram(cosmosProg);
+      if (backdropProg) gl.deleteProgram(backdropProg);
+      if (lensProg) gl.deleteProgram(lensProg);
+      if (uiGlassProg) gl.deleteProgram(uiGlassProg);
       setWebglContextLost(true);
       return;
     }
@@ -318,6 +336,14 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     const fboTex = createTexture(gl);
     const customTex = createTexture(gl);
     if (!fbo || !fboTex || !customTex) {
+      if (fbo) gl.deleteFramebuffer(fbo);
+      if (fboTex) gl.deleteTexture(fboTex);
+      if (customTex) gl.deleteTexture(customTex);
+      if (quadVbo) gl.deleteBuffer(quadVbo);
+      gl.deleteProgram(cosmosProg);
+      gl.deleteProgram(backdropProg);
+      gl.deleteProgram(lensProg);
+      gl.deleteProgram(uiGlassProg);
       setWebglContextLost(true);
       return;
     }
@@ -464,19 +490,34 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
 
     resize();
 
+    let contextLostFlag = false;
+    let cachedLensRect: { left: number; top: number; width: number; height: number } | null = null;
+    const cachedPanelRects = new WeakMap<HTMLElement, { left: number; top: number; right: number; bottom: number; width: number; height: number }>();
+    let rectsDirty = true;
+    const markRectsDirty = () => {
+      rectsDirty = true;
+    };
+
     const onContextLost = (e: Event) => {
       e.preventDefault();
+      contextLostFlag = true;
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
       setWebglContextLost(true);
     };
     const onContextRestored = () => {
+      contextLostFlag = false;
       setWebglContextLost(false);
+      setContextRestoreEpoch((n) => n + 1);
     };
     canvas.addEventListener('webglcontextlost', onContextLost, false);
     canvas.addEventListener('webglcontextrestored', onContextRestored, false);
 
     const drawFrame = (nowMs: number) => {
       rafId = null;
-      if (disposed) return;
+      if (disposed || contextLostFlag) return;
 
       const { paused: isPaused, modalOpen: isModal, palette: pal, glassMode: gm, backgroundConfig: bgCfg } =
         latestRef.current;
@@ -491,11 +532,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       const hasTiltDelta =
         Math.abs(tilt.targetX - tilt.currentX) > 0.02 || Math.abs(tilt.targetY - tilt.currentY) > 0.02;
       const hasActiveRipple = ripplesRef.current.length > 0;
-      const targetLight =
-        document.documentElement.getAttribute('data-theme') === 'light' ||
-        document.documentElement.classList.contains('mishkah-light')
-          ? 1
-          : 0;
+      const targetLight = isLightThemeRef.current ? 1 : 0;
       const isInteractive =
         hasActiveRipple ||
         hasTiltDelta ||
@@ -652,10 +689,40 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
+      // Refresh cached DOM rects only when layout/scroll changed (eliminates per-frame layout thrashing)
+      if (rectsDirty) {
+        rectsDirty = false;
+        const lEl = lensElRef.current;
+        if (lEl && lEl.isConnected) {
+          const r = lEl.getBoundingClientRect();
+          cachedLensRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+        } else {
+          cachedLensRect = null;
+        }
+        panelsRef.current.forEach((p) => {
+          if (p.el && p.el.isConnected) {
+            const r = p.el.getBoundingClientRect();
+            cachedPanelRects.set(p.el, {
+              left: r.left,
+              top: r.top,
+              right: r.right,
+              bottom: r.bottom,
+              width: r.width,
+              height: r.height,
+            });
+          }
+        });
+      }
+
       // Pass 2A: Central Optical Liquid Glass Lens
       const lensEl = lensElRef.current;
       if (lensEl) {
-        const rect = lensEl.getBoundingClientRect();
+        let rect = cachedLensRect;
+        if (!rect) {
+          const r = lensEl.getBoundingClientRect();
+          rect = { left: r.left, top: r.top, width: r.width, height: r.height };
+          cachedLensRect = rect;
+        }
         if (rect.width > 10 && rect.height > 10) {
           const cx = (rect.left + rect.width * 0.5) / vw;
           const cy = 1 - (rect.top + rect.height * 0.5) / vh;
@@ -702,7 +769,19 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
         const count = Math.min(MAX_UI_PANELS, sortedPanels.length);
         for (let i = 0; i < count; i += 1) {
           const panel = sortedPanels[i];
-          const rect = panel.el.getBoundingClientRect();
+          let rect = cachedPanelRects.get(panel.el);
+          if (!rect) {
+            const r = panel.el.getBoundingClientRect();
+            rect = {
+              left: r.left,
+              top: r.top,
+              right: r.right,
+              bottom: r.bottom,
+              width: r.width,
+              height: r.height,
+            };
+            cachedPanelRects.set(panel.el, rect);
+          }
           if (
             rect.width < 8 ||
             rect.height < 8 ||
@@ -729,12 +808,13 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     };
 
     const kickLoop = () => {
-      if (disposed || rafId !== null) return;
+      if (disposed || contextLostFlag || rafId !== null) return;
       const { paused: isPaused, modalOpen: isModal } = latestRef.current;
       if (document.hidden || isPaused || isModal) return;
       lastClockMs = performance.now();
       rafId = window.requestAnimationFrame(drawFrame);
     };
+    kickLoopRef.current = kickLoop;
 
     const onVisibility = () => {
       if (document.hidden) {
@@ -743,26 +823,34 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
           rafId = null;
         }
       } else {
+        markRectsDirty();
         kickLoop();
       }
     };
 
-    window.addEventListener('resize', resize, { passive: true });
+    const onResize = () => {
+      resize();
+      markRectsDirty();
+    };
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(markRectsDirty) : null;
+    if (resizeObserver && document.body) {
+      resizeObserver.observe(document.body);
+    }
+
+    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('scroll', markRectsDirty, { passive: true, capture: true });
     document.addEventListener('visibilitychange', onVisibility);
     kickLoop();
 
-    // Watch paused/modalOpen changes via lightweight check
-    const resumeCheckId = window.setInterval(() => {
-      if (!disposed && rafId === null) {
-        kickLoop();
-      }
-    }, 350);
-
     return () => {
       disposed = true;
-      window.clearInterval(resumeCheckId);
+      kickLoopRef.current = null;
       if (rafId !== null) window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', markRectsDirty, { capture: true } as EventListenerOptions);
       document.removeEventListener('visibilitychange', onVisibility);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.removeEventListener('webglcontextrestored', onContextRestored);
@@ -778,7 +866,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
   }, [
     mounted,
     liteMode,
-    webglContextLost,
+    contextRestoreEpoch,
     setWebglContextLost,
     atmosphereRef,
     tiltRef,

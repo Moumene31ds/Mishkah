@@ -30,11 +30,43 @@ export async function detectDeviceGraphicsProfile(): Promise<DeviceGraphicsProfi
     };
   }
 
-  // Avoid creating a throwaway WebGL2 context on startup (prevents context churn & GPU stalls).
-  // Feature-detect WebGL2RenderingContext synchronously and rely on LiquidGlassCanvas fallback if creation fails.
-  const webgl2Supported = typeof WebGL2RenderingContext !== 'undefined';
-  const rendererName = webgl2Supported ? 'WebGL2' : 'none';
-  const maxTextureSize = 4096;
+  let webgl2Supported = typeof WebGL2RenderingContext !== 'undefined';
+  let rendererName = webgl2Supported ? 'WebGL2' : 'none';
+  let maxTextureSize = 4096;
+
+  // Lightweight one-shot capability probe (reads real renderer & max texture size, then releases context immediately)
+  if (webgl2Supported && typeof document !== 'undefined') {
+    try {
+      const probeCanvas = document.createElement('canvas');
+      probeCanvas.width = 1;
+      probeCanvas.height = 1;
+      const probeGl = probeCanvas.getContext('webgl2', {
+        antialias: false,
+        depth: false,
+        stencil: false,
+        powerPreference: 'default',
+      });
+      if (!probeGl) {
+        webgl2Supported = false;
+        rendererName = 'none';
+      } else {
+        const sizeParam = probeGl.getParameter(probeGl.MAX_TEXTURE_SIZE);
+        if (typeof sizeParam === 'number' && Number.isFinite(sizeParam) && sizeParam > 0) {
+          maxTextureSize = sizeParam;
+        }
+        const dbg = probeGl.getExtension('WEBGL_debug_renderer_info');
+        if (dbg) {
+          const unmasked = probeGl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+          if (typeof unmasked === 'string' && unmasked.trim()) {
+            rendererName = unmasked.trim();
+          }
+        }
+        probeGl.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+    } catch {
+      // Keep feature-detected fallback
+    }
+  }
 
   // Non-blocking battery check (150ms fast cap instead of 1000ms startup stall)
   let batteryLevel: number | null = null;

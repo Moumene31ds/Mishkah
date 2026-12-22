@@ -14,7 +14,7 @@ if (!fs.existsSync(path.join(outDir, 'index.html'))) {
 }
 
 // Exclude heavy static assets already bundled inside the native APK (hydrated locally in ~150ms, 0 bytes downloaded!)
-const EXCLUDED_TOP_DIRS = new Set(['audio', 'data', 'icons', 'ota']);
+const EXCLUDED_TOP_DIRS = new Set(['audio', 'backdrops', 'data', 'icons', 'ota']);
 
 const crcTable = new Uint32Array(256);
 for (let i = 0; i < 256; i++) {

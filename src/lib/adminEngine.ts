@@ -213,6 +213,7 @@ export interface GlobalAdminConfig {
   maintenanceAllowAdmins: boolean;
   maintenanceAllowAnonymous: boolean;
   maintenanceAllowedEmails: string[];
+  maintenanceAllowedEmailHashes?: string[];
   maintenanceAllowOfflineBypass: boolean;
   maintenanceTargetPlatforms: TargetPlatform[];
   maintenanceShowCountdown: boolean;
@@ -1041,11 +1042,33 @@ export interface EvaluatedMaintenanceState {
   isVersionSoftNudge: boolean;
 }
 
+function generateSecureSuffix(bytes = 6): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint8Array(bytes);
+    crypto.getRandomValues(buf);
+    return Array.from(buf, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return Date.now().toString(36);
+}
+
+/**
+ * Pure SHA-256 hex digest (sync helper via WebCrypto cache or subtle fallback) is async in browsers,
+ * so adminEngine caches email hashes computed when evaluateMaintenanceState runs or via hashEmailSha256Hex.
+ */
+export async function hashEmailSha256Hex(email: string): Promise<string> {
+  const normalized = normalizeEmail(email);
+  if (!normalized || typeof crypto === 'undefined' || !crypto.subtle) return '';
+  const data = new TextEncoder().encode(normalized);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export function evaluateMaintenanceState(
   config: GlobalAdminConfig,
   ctx: {
     isAdmin: boolean;
     userEmail?: string | null;
+    userEmailSha256?: string | null;
     isAnonymous?: boolean;
     platform: TargetPlatform;
     appVersion: string;
@@ -1055,9 +1078,12 @@ export function evaluateMaintenanceState(
 ): EvaluatedMaintenanceState {
   const now = ctx.now ?? Date.now();
   const normalizedEmail = ctx.userEmail ? normalizeEmail(ctx.userEmail) : '';
+  const normalizedHash = ctx.userEmailSha256 ? ctx.userEmailSha256.trim().toLowerCase() : '';
   const isWhitelistedEmail =
-    !!normalizedEmail &&
-    (config.maintenanceAllowedEmails || []).some((e) => normalizeEmail(e) === normalizedEmail);
+    (!!normalizedEmail &&
+      (config.maintenanceAllowedEmails || []).some((e) => normalizeEmail(e) === normalizedEmail)) ||
+    (!!normalizedHash &&
+      (config.maintenanceAllowedEmailHashes || []).some((h) => h.trim().toLowerCase() === normalizedHash));
   const isAdminExempt = ctx.isAdmin && config.maintenanceAllowAdmins;
   const isAnonExempt = !!ctx.isAnonymous && config.maintenanceAllowAnonymous;
   const platformTargeted =
@@ -1260,6 +1286,17 @@ export function sanitizeGlobalAdminConfigForFirestore(
     maintenanceAllowAdmins: Boolean(norm.maintenanceAllowAdmins),
     maintenanceAllowAnonymous: Boolean(norm.maintenanceAllowAnonymous),
     maintenanceAllowedEmails: allowedEmails,
+    ...(Array.isArray(norm.maintenanceAllowedEmailHashes)
+      ? {
+          maintenanceAllowedEmailHashes: Array.from(
+            new Set(
+              norm.maintenanceAllowedEmailHashes
+                .map((h) => String(h).trim().toLowerCase())
+                .filter((h) => /^[0-9a-f]{64}$/.test(h))
+            )
+          ).slice(0, 50),
+        }
+      : {}),
     maintenanceAllowOfflineBypass: Boolean(norm.maintenanceAllowOfflineBypass),
     maintenanceTargetPlatforms: maintPlatforms.length > 0 ? maintPlatforms.slice(0, 5) : ['web', 'android', 'ios'],
     maintenanceShowCountdown: Boolean(norm.maintenanceShowCountdown),
@@ -1629,7 +1666,7 @@ export async function appendAdminAuditLog(params: {
   }
   if (!prevHash) prevHash = GENESIS_HASH;
 
-  const id = `adm_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const id = `adm_${Date.now()}_${generateSecureSuffix(6)}`;
   const ts = Date.now();
   const actorEmail = session?.ok ? session.tokenEmail : normalizeEmail(params.actor.email);
   const actorUid = session?.ok ? session.uid : params.actor.uid;
@@ -2128,7 +2165,7 @@ export async function saveAdminConfigSnapshot(
   }
   const cleanLabel = label.trim().slice(0, 120);
   if (!cleanLabel) return { ok: false, error: 'Snapshot label is required.' };
-  const id = `snap_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const id = `snap_${Date.now()}_${generateSecureSuffix(5)}`;
   const snapshot: AdminConfigSnapshot = {
     id,
     label: cleanLabel,
@@ -2244,7 +2281,7 @@ export async function saveAdminNote(
   const title = note.title.trim().slice(0, 160);
   if (!title) return { ok: false, error: 'Note title is required.' };
   const now = Date.now();
-  const id = note.id || `note_${now}_${Math.random().toString(36).slice(2, 7)}`;
+  const id = note.id || `note_${now}_${generateSecureSuffix(5)}`;
   const payload: AdminOperationalNote = {
     id,
     title,

@@ -389,7 +389,12 @@ async function invokeNativeAndroidGoogleSignIn(
     return { ok: false, error: 'native_bridge_unavailable' };
   }
   ensureGlobalGoogleAuthCallback();
-  const reqId = `gauth_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const randBytes = new Uint8Array(6);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(randBytes);
+  }
+  const randHex = Array.from(randBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  const reqId = `gauth_${Date.now()}_${randHex}`;
 
   return new Promise((resolve) => {
     const timer = window.setTimeout(() => {

@@ -131,6 +131,17 @@ interface LiquidGlassContextValue {
 
 const LiquidGlassContext = createContext<LiquidGlassContextValue | null>(null);
 
+export interface LiquidGlassSurfaceSlice {
+  glassMode: GlassLegibilityMode;
+  liteMode: boolean;
+  webglContextLost: boolean;
+  registerPanel: (id: string, el: HTMLElement, radiusPx: number, layerOrder: number) => void;
+  unregisterPanel: (id: string) => void;
+  setPanelHover: (id: string, hovered: boolean) => void;
+}
+
+const LiquidGlassSurfaceContext = createContext<LiquidGlassSurfaceSlice | null>(null);
+
 function inferImageMimeType(file: File): string {
   if (file.type && file.type.startsWith('image/')) return file.type;
   const lower = (file.name || '').toLowerCase();
@@ -444,7 +455,7 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
     };
     window.addEventListener('deviceorientation', onOrientation, { passive: true });
     return () => window.removeEventListener('deviceorientation', onOrientation);
-  }, [gyroSupported, gyroGranted, liteMode]);
+  }, [gyroSupported, liteMode]);
 
   const requestGyroPermission = useCallback(async () => {
     if (typeof window === 'undefined') return false;
@@ -719,6 +730,22 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
     if (p) p.hover = hovered ? 1 : 0;
   }, []);
 
+  // Invalidate cached lens bounds whenever viewport resizes, rotates, or scrolls
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const invalidate = () => {
+      cachedLensBoundsRef.current = null;
+    };
+    window.addEventListener('resize', invalidate, { passive: true });
+    window.addEventListener('orientationchange', invalidate, { passive: true });
+    window.addEventListener('scroll', invalidate, { passive: true, capture: true });
+    return () => {
+      window.removeEventListener('resize', invalidate);
+      window.removeEventListener('orientationchange', invalidate);
+      window.removeEventListener('scroll', invalidate, { capture: true } as EventListenerOptions);
+    };
+  }, []);
+
   const triggerShockwave = useCallback(
     (clientX?: number, clientY?: number, strength = 1.0) => {
       let x = 0.5;
@@ -855,11 +882,33 @@ export function LiquidGlassProvider({ children }: { children: React.ReactNode })
     ]
   );
 
-  return (
-    <LiquidGlassContext.Provider value={value}>
-      {children}
-    </LiquidGlassContext.Provider>
+  const surfaceSlice = useMemo<LiquidGlassSurfaceSlice>(
+    () => ({
+      glassMode,
+      liteMode,
+      webglContextLost,
+      registerPanel,
+      unregisterPanel,
+      setPanelHover,
+    }),
+    [glassMode, liteMode, webglContextLost, registerPanel, unregisterPanel, setPanelHover]
   );
+
+  return (
+    <LiquidGlassSurfaceContext.Provider value={surfaceSlice}>
+      <LiquidGlassContext.Provider value={value}>
+        {children}
+      </LiquidGlassContext.Provider>
+    </LiquidGlassSurfaceContext.Provider>
+  );
+}
+
+export function useLiquidGlassSurface(): LiquidGlassSurfaceSlice {
+  const ctx = useContext(LiquidGlassSurfaceContext);
+  if (!ctx) {
+    throw new Error('useLiquidGlassSurface must be used within LiquidGlassProvider');
+  }
+  return ctx;
 }
 
 export function useLiquidGlass() {

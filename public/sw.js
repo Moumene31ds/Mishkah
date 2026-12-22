@@ -1,13 +1,17 @@
-/* Mishkah Offline-First Service Worker v7.6.2 (Lean Shell Precache & Stale-While-Revalidate) */
-const VERSION = 'mishkah-v7.6.2';
+/* Mishkah Offline-First Service Worker v7.7.0 (Lean Shell Precache & Stale-While-Revalidate) */
+const VERSION = 'mishkah-v7.7.0';
 const PRECACHE_NAME = `precache-${VERSION}`;
+const RUNTIME_NAV = `nav-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
+const RUNTIME_BACKDROPS = 'mishkah-backdrops-v1';
 const RUNTIME_QURAN = `quran-api-${VERSION}`;
 const RUNTIME_MEDIA = 'mishkah-static-media-v1';
 const OFFLINE_QURAN_AUDIO_CACHE = 'mishkah-offline-quran-audio-v1';
 
 const MAX_PRECACHE_ENTRIES = 60;
+const MAX_NAV_CACHE_ENTRIES = 20;
 const MAX_STATIC_CACHE_ENTRIES = 120;
+const MAX_BACKDROP_ENTRIES = 12;
 const MAX_QURAN_CACHE_ENTRIES = 160;
 const MAX_MEDIA_CACHE_ENTRIES = 140;
 
@@ -321,7 +325,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests: Network-First falling back to cached app shell (cache clean pathname only, bounded)
+  // Navigation requests: Network-First falling back to cached app shell (stored in separate RUNTIME_NAV so CRITICAL_SHELL is never evicted!)
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -331,20 +335,21 @@ self.addEventListener('fetch', (event) => {
             const cleanNavUrl = new URL(url.pathname, self.location.origin).toString();
             event.waitUntil(
               caches
-                .open(PRECACHE_NAME)
+                .open(RUNTIME_NAV)
                 .then((cache) => cache.put(cleanNavUrl, copy))
-                .then(() => trimCache(PRECACHE_NAME, MAX_PRECACHE_ENTRIES))
+                .then(() => trimCache(RUNTIME_NAV, MAX_NAV_CACHE_ENTRIES))
                 .catch(() => {})
             );
           }
           return res;
         })
         .catch(async () => {
-          const cache = await caches.open(PRECACHE_NAME);
+          const navCache = await caches.open(RUNTIME_NAV);
+          const precache = await caches.open(PRECACHE_NAME);
           const cleanNavUrl = new URL(url.pathname, self.location.origin).toString();
           return (
-            (await cache.match(cleanNavUrl)) ||
-            (await cache.match('/')) ||
+            (await navCache.match(cleanNavUrl)) ||
+            (await precache.match('/')) ||
             Response.error()
           );
         })
@@ -352,16 +357,43 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Same-origin 4K backdrops: dedicated bounded cache to avoid quota bloat
+  if (url.origin === self.location.origin && url.pathname.startsWith('/backdrops/')) {
+    event.respondWith(
+      (async () => {
+        const bgCache = await caches.open(RUNTIME_BACKDROPS);
+        const cached = await bgCache.match(request);
+        if (cached) return cached;
+        try {
+          const res = await fetch(request);
+          if (res && res.ok) {
+            event.waitUntil(
+              bgCache
+                .put(request, res.clone())
+                .then(() => trimCache(RUNTIME_BACKDROPS, MAX_BACKDROP_ENTRIES))
+                .catch(() => {})
+            );
+          }
+          return res;
+        } catch {
+          return new Response('', { status: 504 });
+        }
+      })()
+    );
+    return;
+  }
+
   // Same-origin static bundles, JSON datasets & assets
-  // Only hashed /_next/static/* assets are immutable; /data/* uses Stale-While-Revalidate!
+  // Check runtimeCache FIRST for non-immutable assets so SWR updates are never shadowed by stale precache entries!
   if (url.origin === self.location.origin) {
     const isImmutableAsset = url.pathname.startsWith('/_next/static/');
     event.respondWith(
       (async () => {
         const precache = await caches.open(PRECACHE_NAME);
         const runtimeCache = await caches.open(RUNTIME_STATIC);
-        const cached =
-          (await precache.match(request)) || (await runtimeCache.match(request));
+        const cached = isImmutableAsset
+          ? (await precache.match(request)) || (await runtimeCache.match(request))
+          : (await runtimeCache.match(request)) || (await precache.match(request));
         if (cached && isImmutableAsset) {
           return cached;
         }
@@ -494,7 +526,7 @@ self.addEventListener('push', (event) => {
       await self.registration.showNotification(payload.title, {
         body: payload.body,
         icon: '/icons/mishkah-icon-192.png',
-        badge: '/icons/mishkah-icon-192.png',
+        badge: '/icons/mishkah-icon.svg',
         tag: payload.tag || 'mishkah-push-alert',
         renotify: true,
         vibrate: [180, 110, 180, 260, 280],

@@ -121,7 +121,7 @@ export const MajlisRoom = React.memo(function MajlisRoom({
   googleDisplayName = null,
 }: MajlisRoomProps) {
   const { locale, t } = useI18n();
-  const isAr = locale === 'ar';
+  const isAr = locale === 'ar' || locale === 'ur';
   const isFr = locale === 'fr';
   const L = (ar: string, fr: string, en: string) => (isAr ? ar : isFr ? fr : en);
 
@@ -313,7 +313,9 @@ export const MajlisRoom = React.memo(function MajlisRoom({
   }, [participants]);
 
   const hasOpenedRef = useRef(open);
-  if (open) hasOpenedRef.current = true;
+  useEffect(() => {
+    if (open) hasOpenedRef.current = true;
+  }, [open]);
   if (!open && !hasOpenedRef.current) return null;
 
   const handleJoinSubmit = (e: React.FormEvent) => {

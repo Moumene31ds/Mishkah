@@ -87,11 +87,12 @@ const nextConfig: NextConfig = {
   ...(isCapacitorExport ? { output: 'export' } : {}),
   poweredByHeader: false,
   images: {
-    unoptimized: true,
+    unoptimized: isCapacitorExport,
   },
   reactStrictMode: true,
   outputFileTracingIncludes: {
     '/api/app-update': ['./public/update-manifest.json'],
+    '/api/gemini': ['./public/data/quran-uthmani.json'],
     '/api/gemini/live-token': ['./public/data/quran-uthmani.json'],
   },
   experimental: {

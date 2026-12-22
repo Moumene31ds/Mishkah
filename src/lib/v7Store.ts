@@ -163,9 +163,19 @@ export function saveWirdState(state: WirdState): WirdState {
       break;
     }
   }
+  // Prune completionsByDate to the most recent 365 days to prevent unbounded localStorage growth
+  const prunedCompletions: Record<string, string[]> = {};
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - 365);
+  const cutoffKey = getTodayKey(cutoff);
+  for (const [dateKey, list] of Object.entries(safeCompletions)) {
+    if (dateKey >= cutoffKey && Array.isArray(list)) {
+      prunedCompletions[dateKey] = list;
+    }
+  }
   const next: WirdState = {
     tasks: safeTasks,
-    completionsByDate: safeCompletions,
+    completionsByDate: prunedCompletions,
     streakDays: streak,
   };
   writeJson(KEYS.wird, next);

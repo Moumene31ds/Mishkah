@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { AnimatePresence, LazyMotion, MotionConfig, domMax, m } from 'framer-motion';
+import { AnimatePresence, LazyMotion, MotionConfig, m } from 'framer-motion';
 import { LiveClockProvider } from '@/lib/liveClock';
 import { runThemeTransition } from '@/lib/motionSystem';
 import {
@@ -669,10 +669,11 @@ function MishkahWorkspace() {
         document.documentElement.setAttribute('data-theme', next);
         document.documentElement.classList.toggle('mishkah-light', next === 'light');
         document.documentElement.style.colorScheme = next;
-        const metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) {
+        const metaThemes = document.querySelectorAll('meta[name="theme-color"]');
+        metaThemes.forEach((metaTheme, idx) => {
           metaTheme.setAttribute('content', next === 'light' ? '#eef2f7' : '#05070e');
-        }
+          if (idx === 0) metaTheme.removeAttribute('media');
+        });
       } catch {
         // Ignore storage errors
       }
@@ -5675,7 +5676,16 @@ function MishkahWorkspace() {
       {/* Window-Blur Instant Frosted Privacy Veil */}
       {windowPrivacyVeil && !isPinScreenVisible && (
         <div
+          role="button"
+          tabIndex={0}
+          aria-label={L('إلغاء ستار الخصوصية والعودة إلى مِشكاة', 'Désactiver le voile de confidentialité', 'Dismiss privacy veil and resume Mishkah')}
           onClick={() => setWindowPrivacyVeil(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+              e.preventDefault();
+              setWindowPrivacyVeil(false);
+            }
+          }}
           className={`fixed inset-0 z-[95] backdrop-blur-md flex flex-col items-center justify-center p-6 text-center gap-3 cursor-pointer ${
             themeMode === 'light'
               ? 'mishkah-surface-adaptive bg-slate-100/96 text-slate-900'
@@ -5821,7 +5831,7 @@ function MishkahWorkspace() {
 export function MishkahExperience() {
   return (
     <MotionConfig reducedMotion="user">
-      <LazyMotion features={domMax}>
+      <LazyMotion features={() => import('framer-motion').then((m) => m.domMax)}>
         <I18nProvider>
           <LiquidGlassProvider>
             <LiveClockProvider>

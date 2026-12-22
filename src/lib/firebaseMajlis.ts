@@ -142,15 +142,17 @@ export function sanitizeRoomCode(raw: string): string {
 export function generateMajlisRoomCode(prefix = 'MAJLIS'): string {
   const safePrefix = prefix.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 10) || 'MAJLIS';
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  // 9 chars from 32-char alphabet => 45 bits of entropy (prevents room code guessing/enumeration)
+  const suffixLen = 9;
   let suffix = '';
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    const arr = new Uint8Array(4);
+    const arr = new Uint8Array(suffixLen);
     crypto.getRandomValues(arr);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < suffixLen; i++) {
       suffix += chars[arr[i] % chars.length];
     }
   } else {
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < suffixLen; i++) {
       suffix += chars[Math.floor(Math.random() * chars.length)];
     }
   }

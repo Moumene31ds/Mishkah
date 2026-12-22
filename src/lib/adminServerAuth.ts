@@ -2,9 +2,19 @@ import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
 
 export const DEFAULT_ROOT_ADMIN_EMAIL = 'attouabdelkarim2@gmail.com';
-export const ROOT_ADMIN_EMAIL = (
-  process.env.MISHKAH_ROOT_ADMIN_EMAIL?.trim().toLowerCase() || DEFAULT_ROOT_ADMIN_EMAIL
-);
+
+function parseRootAdminEmails(): string[] {
+  const multi = process.env.MISHKAH_ROOT_ADMIN_EMAILS?.trim();
+  const single = process.env.MISHKAH_ROOT_ADMIN_EMAIL?.trim();
+  const rawList = (multi || single || DEFAULT_ROOT_ADMIN_EMAIL)
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return rawList.length > 0 ? Array.from(new Set(rawList)) : [DEFAULT_ROOT_ADMIN_EMAIL];
+}
+
+export const ROOT_ADMIN_EMAILS = parseRootAdminEmails();
+export const ROOT_ADMIN_EMAIL = ROOT_ADMIN_EMAILS[0];
 
 const GOOGLE_SECURETOKEN_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
@@ -78,21 +88,31 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 }
 
 /**
- * Extracts client IP from trusted platform headers first (`x-vercel-forwarded-for`, `cf-connecting-ip`,
- * `x-real-ip`), falling back to the left-most entry of `x-forwarded-for`.
+ * Extracts client IP from trusted platform headers only when running behind that platform.
+ * Prevents clients from spoofing `x-vercel-forwarded-for` / `cf-connecting-ip` on self-hosted Node.
  */
 export function resolveTrustedClientIp(req: NextRequest): string {
-  const vercelFwd = req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
-  if (vercelFwd) return vercelFwd.slice(0, 64);
+  if (process.env.VERCEL === '1') {
+    const vercelFwd = req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
+    if (vercelFwd) return vercelFwd.slice(0, 64);
+  }
 
-  const cfIp = req.headers.get('cf-connecting-ip')?.trim();
-  if (cfIp) return cfIp.slice(0, 64);
+  if (process.env.TRUST_CLOUDFLARE_PROXY === 'true') {
+    const cfIp = req.headers.get('cf-connecting-ip')?.trim();
+    if (cfIp) return cfIp.slice(0, 64);
+  }
 
-  const realIp = req.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp.slice(0, 64);
+  if (process.env.VERCEL === '1' || process.env.TRUST_REVERSE_PROXY === 'true') {
+    const realIp = req.headers.get('x-real-ip')?.trim();
+    if (realIp) return realIp.slice(0, 64);
 
-  const fwdFirst = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  if (fwdFirst) return fwdFirst.slice(0, 64);
+    const fwdParts = req.headers.get('x-forwarded-for')?.split(',').map((s) => s.trim()).filter(Boolean);
+    if (fwdParts && fwdParts.length > 0) {
+      // Right-most hop added by trusted reverse proxy (avoid client-spoofable left-most hop)
+      const picked = process.env.VERCEL === '1' ? fwdParts[0] : fwdParts[fwdParts.length - 1];
+      if (picked) return picked.slice(0, 64);
+    }
+  }
 
   return 'unknown';
 }
@@ -193,9 +213,15 @@ export function resolveAllowedApiCorsOrigin(req: NextRequest): {
     return { allowed: true, corsOrigin: origin, isCrossOriginMobile: false };
   }
 
+  const extraAllowedOrigins = (process.env.MISHKAH_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
   const configuredUrls = [
     process.env.NEXT_PUBLIC_WEB_APP_URL?.trim(),
     process.env.NEXT_PUBLIC_API_BASE_URL?.trim(),
+    ...extraAllowedOrigins,
   ].filter(Boolean) as string[];
 
   for (const rawUrl of configuredUrls) {
@@ -212,7 +238,8 @@ export function resolveAllowedApiCorsOrigin(req: NextRequest): {
   if (!host) return { allowed: false, corsOrigin: null, isCrossOriginMobile: false };
   try {
     const parsed = new URL(origin);
-    return parsed.host.toLowerCase() === host.toLowerCase()
+    const protocolOk = isDevServer ? parsed.protocol === 'http:' || parsed.protocol === 'https:' : parsed.protocol === 'https:';
+    return protocolOk && parsed.host.toLowerCase() === host.toLowerCase()
       ? { allowed: true, corsOrigin: origin, isCrossOriginMobile: false }
       : { allowed: false, corsOrigin: null, isCrossOriginMobile: false };
   } catch {
@@ -629,7 +656,7 @@ async function fetchDelegatedAdminRole(
         const parsed = Date.parse(expField.timestampValue);
         if (Number.isFinite(parsed)) expMs = parsed;
       }
-      if (expMs === null || (expMs > 0 && Date.now() > expMs)) {
+      if (expMs === null || expMs <= 0 || Date.now() > expMs) {
         return null;
       }
     }
@@ -695,7 +722,7 @@ export async function verifyAdminRequest(req: NextRequest): Promise<AdminAuthRes
   }
 
   const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() || '';
-  const isRoot = user.email === ROOT_ADMIN_EMAIL || user.isRootClaim;
+  const isRoot = ROOT_ADMIN_EMAILS.includes(user.email) || user.isRootClaim;
   let role: VerifiedAdminContext['role'] | null = isRoot ? 'root_super_admin' : null;
   let permissions: VerifiedAdminContext['permissions'] = getDefaultPermissionsForRole('root_super_admin');
 

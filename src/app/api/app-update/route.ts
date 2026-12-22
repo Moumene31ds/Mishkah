@@ -21,7 +21,7 @@ interface LocalizedText {
 }
 
 interface ChangelogEntry {
-  type: 'feature' | 'improvement' | 'fix' | 'security' | 'performance';
+  type: 'feature' | 'feat' | 'improvement' | 'fix' | 'security' | 'performance' | 'perf';
   ar: string;
   fr: string;
   en: string;

@@ -54,12 +54,12 @@
 //   - list: Admin (canViewUsers) only with bounded limit (1..100) (no user enumeration)
 // Fields:
 //   - uid: string (required, immutable, 1..128 chars, must equal userId and request.auth.uid)
-//   - email: string or null (optional, <= 160 chars, empty or valid email format)
+//   - email: string or null (optional, <= 160 chars, empty or valid email format matching request.auth.token.email)
 //   - displayName: string (required, 1..80 chars)
 //   - photoURL: string or null (optional, <= 512 chars, empty or http(s) URL)
 //   - provider: string (required, 'google.com' | 'linked')
 //   - createdAt: timestamp or number (required, immutable, > 0)
-//   - updatedAt: timestamp or number (required, > 0)
+//   - updatedAt: timestamp or number (required, > 0, <= now + 5m clock skew)
 //   - lastDeviceLabel: string or null (optional, <= 80 chars)
 //   - preferences: map (optional, hasOnly: locale, method, madhab, highLatitudeRule,
 //       muezzinId, alertToneId, glassMode, foldableMode, notificationsJson,
@@ -87,7 +87,7 @@
 // Access:
 //   - get: isRootAdmin() OR (isVerifiedGoogleUser() && request.auth.token.email.lower() == adminEmail)
 //   - list: isRootAdmin() with bounded limit (1..50)
-//   - create, update: isRootAdmin() with strict schema validation (email & createdAt immutable)
+//   - create, update: isRootAdmin() with strict schema validation (email, createdAt & addedBy immutable)
 //   - delete: isRootAdmin() && adminEmail != 'attouabdelkarim2@gmail.com'
 // Fields:
 //   - email: string (required, immutable, 5..160 chars, must equal adminEmail)
@@ -95,7 +95,7 @@
 //   - active: bool (required)
 //   - permissions: map (required, hasOnly: canManageConfig, canViewUsers,
 //       canSendBroadcasts, canViewAuditLogs; all values bool)
-//   - addedBy: string (required, case-insensitive match to request.auth.token.email)
+//   - addedBy: string (required, immutable, 5..160 chars; matches caller email on create)
 //   - createdAt: timestamp or number (required, immutable, > 0)
 //   - updatedAt: timestamp or number (required, > 0)
 //   - expiresAt: timestamp or number or null (optional, > 0 when non-null; enforced by isAdmin())
@@ -123,7 +123,9 @@
 //   - maintenanceChecklist: list (optional, <= 20 items)
 //   - maintenanceAllowAdmins, maintenanceAllowAnonymous, maintenanceAllowOfflineBypass: bool (optional)
 //   - maintenanceShowCountdown, maintenanceShowRefreshButton: bool (optional)
-//   - maintenanceAllowedEmails: list (optional, <= 50 items)
+//   - maintenanceAllowedEmailHashes: list (optional, <= 50 items, 64-char lowercase hex SHA-256;
+//       boundary elements [0] and [size-1] regex-checked inline due to CEL 1,000-expr limit)
+//   - maintenanceAllowedEmails: list (optional, <= 50 items, deprecated migration compat)
 //   - maintenanceTargetPlatforms: list (optional, <= 5 items, values in ['web', 'android', 'ios'])
 //   - maintenanceSupportUrl: string (optional, <= 500 chars)
 //   - maintenanceSupportLabelAr, maintenanceSupportLabelEn: string (optional, <= 120 chars)
@@ -149,7 +151,7 @@
 //   - featureFlags: map (optional, <= 30 keys, bool values only)
 //   - siteControl: map (optional, <= 45 keys, strict 40-key allowlist for branding, theme, module toggles, spiritual content & access)
 //   - updatedAt: timestamp or number (required, > 0)
-//   - updatedBy: string (required, case-insensitive match to request.auth.token.email)
+//   - updatedBy: string (required, 1..120 chars; non-PII label/uid, or matches caller email if containing '@')
 //
 // Collection: admin_audit_logs
 // Document ID: {logId} (string, 1..80 chars)
@@ -356,6 +358,32 @@ service cloud.firestore {
       return val is string &&
         val.size() <= 512 &&
         (val.size() == 0 || val.matches('^https://.*') || val.matches('^http://.*'));
+    }
+
+    // Compact optional string / bool validators for map fields
+    function isOptStr(m, k, maxLen) {
+      return !(k in m) || (m[k] is string && m[k].size() <= maxLen);
+    }
+
+    function isOptBool(m, k) {
+      return !(k in m) || m[k] is bool;
+    }
+
+    // Validate 64-character lowercase hex SHA-256 digest string
+    function isValidSha256Hex(val) {
+      return val is string && val.matches('^[0-9a-f]{64}$');
+    }
+
+    // Validate optional bounded list of SHA-256 hex hashes (max 50 items).
+    // Validates boundary items [0] and [size-1] inline to keep full admin_config/global
+    // writes safely below Firestore's 1,000-expression CEL evaluation limit.
+    function isValidSha256HashList(val) {
+      return val is list &&
+        val.size() <= 50 &&
+        (
+          val.size() == 0 ||
+          (isValidSha256Hex(val[0]) && isValidSha256Hex(val[val.size() - 1]))
+        );
     }
 
     // Check if the caller is a verified non-anonymous/linked Google user with a verified email
@@ -856,13 +884,27 @@ service cloud.firestore {
         validStringLength(data.uid, 1, 128) &&
         data.uid == userId &&
         data.uid == request.auth.uid &&
-        (!('email' in data) || data.email == null || isValidOptionalEmail(data.email)) &&
+        (
+          !('email' in data) ||
+          data.email == null ||
+          (
+            isValidOptionalEmail(data.email) &&
+            (
+              data.email == '' ||
+              (
+                ('email' in request.auth.token) &&
+                request.auth.token.email is string &&
+                data.email.lower() == request.auth.token.email.lower()
+              )
+            )
+          )
+        ) &&
         validStringLength(data.displayName, 1, 80) &&
         (!('photoURL' in data) || data.photoURL == null || isValidOptionalUrl(data.photoURL)) &&
         data.provider is string &&
         data.provider in ['google.com', 'linked'] &&
         isValidPositiveTimestampOrNumber(data.createdAt) &&
-        isValidPositiveTimestampOrNumber(data.updatedAt) &&
+        isValidBoundedPositiveTimestampOrNumber(data.updatedAt) &&
         (!('lastDeviceLabel' in data) || data.lastDeviceLabel == null || (data.lastDeviceLabel is string && data.lastDeviceLabel.size() <= 80)) &&
         (!('preferences' in data) || isValidPreferencesMap(data.preferences)) &&
         (!('spiritualStats' in data) || isValidSpiritualStatsMap(data.spiritualStats)) &&
@@ -927,8 +969,7 @@ service cloud.firestore {
         data.role in ['admin', 'moderator', 'auditor'] &&
         data.active is bool &&
         isValidAdminPermissions(data.permissions) &&
-        data.addedBy is string &&
-        data.addedBy.lower() == request.auth.token.email.lower() &&
+        validStringLength(data.addedBy, 5, 160) &&
         isValidPositiveTimestampOrNumber(data.createdAt) &&
         isValidPositiveTimestampOrNumber(data.updatedAt) &&
         (!('expiresAt' in data) || data.expiresAt == null || isValidPositiveTimestampOrNumber(data.expiresAt)) &&
@@ -953,8 +994,11 @@ service cloud.firestore {
         (!('autoUpdatesEnabled' in flags) || flags.autoUpdatesEnabled is bool);
     }
 
-    // Validate optional siteControl map on admin_config/global
-    // Kept concise to stay well under Cloud Firestore's 1,000-expression evaluation limit
+    // Validate optional siteControl map on admin_config/global.
+    // Validates highest-risk string, enum, access-bool, int, and URL fields while staying
+    // safely under Cloud Firestore's 1,000-expression CEL evaluation limit (remaining UI
+    // copy/toggle fields are allowlist-gated here; splitting admin_config/global into
+    // dedicated sub-docs would allow full per-field validation of all 40 keys).
     function isValidSiteControlMap(sc) {
       let allowedKeys = [
         'brandTitleAr', 'brandTitleEn', 'brandTitleFr',
@@ -974,13 +1018,85 @@ service cloud.firestore {
       return sc is map &&
         sc.keys().size() <= 45 &&
         sc.keys().hasOnly(allowedKeys) &&
+        isOptStr(sc, 'brandTitleAr', 80) &&
+        isOptStr(sc, 'brandTitleEn', 80) &&
+        isOptStr(sc, 'brandTitleFr', 80) &&
+        isOptStr(sc, 'seasonalBadgeText', 64) &&
+        (!('forceGlassMode' in sc) || sc.forceGlassMode in ['auto', 'clear', 'tinted']) &&
+        (!('forceThemePhase' in sc) || sc.forceThemePhase in ['auto', 'fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'tahajjud']) &&
+        (!('accentColorOverride' in sc) || sc.accentColorOverride in ['', 'gold', 'emerald', 'sky', 'violet', 'rose']) &&
+        (!('ramadanModeOverride' in sc) || sc.ramadanModeOverride in ['auto', 'force_on', 'force_off']) &&
+        isOptBool(sc, 'allowGuestAccess') &&
+        isOptBool(sc, 'allowMajlisCreation') &&
+        isOptBool(sc, 'googleSyncEnabled') &&
         (!('supportUrl' in sc) || sc.supportUrl == null || isValidOptionalUrl(sc.supportUrl)) &&
         (!('hijriGlobalOffset' in sc) || (sc.hijriGlobalOffset is int && sc.hijriGlobalOffset >= -5 && sc.hijriGlobalOffset <= 5)) &&
         (!('featuredDhikrTarget' in sc) || (sc.featuredDhikrTarget is int && sc.featuredDhikrTarget >= 1 && sc.featuredDhikrTarget <= 1000));
     }
 
+    // Validate all broadcast fields on admin_config/global (uses inline dot checks to save
+    // CEL function-call overhead and stay comfortably below 1,000 expressions per request)
+    function isValidAdminBroadcastFields(data) {
+      return (!('broadcastId' in data) || (data.broadcastId is string && data.broadcastId.size() <= 120)) &&
+        (!('broadcastTitle' in data) || (data.broadcastTitle is string && data.broadcastTitle.size() <= 200)) &&
+        (!('broadcastTitleAr' in data) || (data.broadcastTitleAr is string && data.broadcastTitleAr.size() <= 200)) &&
+        (!('broadcastTitleEn' in data) || (data.broadcastTitleEn is string && data.broadcastTitleEn.size() <= 200)) &&
+        (!('broadcastTitleFr' in data) || (data.broadcastTitleFr is string && data.broadcastTitleFr.size() <= 200)) &&
+        (!('broadcastBody' in data) || (data.broadcastBody is string && data.broadcastBody.size() <= 1500)) &&
+        (!('broadcastBodyAr' in data) || (data.broadcastBodyAr is string && data.broadcastBodyAr.size() <= 1500)) &&
+        (!('broadcastBodyEn' in data) || (data.broadcastBodyEn is string && data.broadcastBodyEn.size() <= 1500)) &&
+        (!('broadcastBodyFr' in data) || (data.broadcastBodyFr is string && data.broadcastBodyFr.size() <= 1500)) &&
+        (!('broadcastSeverity' in data) || data.broadcastSeverity in ['info', 'warning', 'critical', 'success', 'celebration']) &&
+        (!('broadcastStyle' in data) || data.broadcastStyle in ['floating_banner', 'modal_card', 'top_ticker', 'bottom_toast']) &&
+        (!('broadcastIcon' in data) || data.broadcastIcon in ['megaphone', 'sparkles', 'bell', 'gift', 'shield', 'flame', 'info']) &&
+        (!('broadcastBadgeText' in data) || (data.broadcastBadgeText is string && data.broadcastBadgeText.size() <= 80)) &&
+        (!('broadcastCtaLabelAr' in data) || (data.broadcastCtaLabelAr is string && data.broadcastCtaLabelAr.size() <= 100)) &&
+        (!('broadcastCtaLabelEn' in data) || (data.broadcastCtaLabelEn is string && data.broadcastCtaLabelEn.size() <= 100)) &&
+        (!('broadcastCtaLabelFr' in data) || (data.broadcastCtaLabelFr is string && data.broadcastCtaLabelFr.size() <= 100)) &&
+        (!('broadcastCtaAction' in data) || data.broadcastCtaAction in ['none', 'external_url', 'open_sheet']) &&
+        (!('broadcastCtaTarget' in data) || data.broadcastCtaTarget == null || (
+          data.get('broadcastCtaAction', 'none') == 'external_url'
+            ? isValidOptionalUrl(data.broadcastCtaTarget)
+            : (data.broadcastCtaTarget is string && data.broadcastCtaTarget.size() <= 500)
+        )) &&
+        (!('broadcastStartAt' in data) || data.broadcastStartAt == null || isValidNonNegTimestampOrNumber(data.broadcastStartAt)) &&
+        (!('broadcastExpiresAt' in data) || data.broadcastExpiresAt == null || isValidNonNegTimestampOrNumber(data.broadcastExpiresAt)) &&
+        (!('broadcastDismissible' in data) || data.broadcastDismissible is bool) &&
+        (!('broadcastRequireAcknowledge' in data) || data.broadcastRequireAcknowledge is bool) &&
+        (!('broadcastTargetAudience' in data) || data.broadcastTargetAudience in ['all', 'authenticated', 'guests', 'admins_only']) &&
+        (!('broadcastTargetPlatforms' in data) || (data.broadcastTargetPlatforms is list && data.broadcastTargetPlatforms.size() <= 5)) &&
+        (!('broadcastTargetLocales' in data) || (data.broadcastTargetLocales is list && data.broadcastTargetLocales.size() <= 5));
+    }
+
+    // Validate core maintenance & version-gate fields on admin_config/global
+    // (inline checks minimize CEL evaluation overhead on full setDoc writes)
+    function isValidAdminMaintenanceFields(data) {
+      return (!('maintenanceModeType' in data) || data.maintenanceModeType in ['full_lock', 'graceful_countdown', 'read_only_banner']) &&
+        (!('maintenanceTheme' in data) || data.maintenanceTheme in ['amber_gold', 'emerald_serenity', 'crimson_emergency', 'indigo_cosmic']) &&
+        (!('maintenanceIcon' in data) || data.maintenanceIcon in ['shield', 'wrench', 'sparkles', 'clock', 'alert']) &&
+        (!('maintenanceTitleAr' in data) || (data.maintenanceTitleAr is string && data.maintenanceTitleAr.size() <= 200)) &&
+        (!('maintenanceTitleEn' in data) || (data.maintenanceTitleEn is string && data.maintenanceTitleEn.size() <= 200)) &&
+        (!('maintenanceTitleFr' in data) || (data.maintenanceTitleFr is string && data.maintenanceTitleFr.size() <= 200)) &&
+        (!('maintenanceMessageAr' in data) || (data.maintenanceMessageAr is string && data.maintenanceMessageAr.size() <= 1000)) &&
+        (!('maintenanceMessageEn' in data) || (data.maintenanceMessageEn is string && data.maintenanceMessageEn.size() <= 1000)) &&
+        (!('maintenanceMessageFr' in data) || (data.maintenanceMessageFr is string && data.maintenanceMessageFr.size() <= 1000)) &&
+        (!('maintenanceScheduledStartAt' in data) || data.maintenanceScheduledStartAt == null || isValidNonNegTimestampOrNumber(data.maintenanceScheduledStartAt)) &&
+        (!('maintenanceEstimatedEndAt' in data) || data.maintenanceEstimatedEndAt == null || isValidNonNegTimestampOrNumber(data.maintenanceEstimatedEndAt)) &&
+        (!('maintenanceProgressPercent' in data) || data.maintenanceProgressPercent == null || (data.maintenanceProgressPercent is number && data.maintenanceProgressPercent >= 0 && data.maintenanceProgressPercent <= 100)) &&
+        (!('maintenanceAllowAdmins' in data) || data.maintenanceAllowAdmins is bool) &&
+        (!('maintenanceAllowAnonymous' in data) || data.maintenanceAllowAnonymous is bool) &&
+        (!('maintenanceChecklist' in data) || (data.maintenanceChecklist is list && data.maintenanceChecklist.size() <= 20)) &&
+        (!('maintenanceAllowedEmailHashes' in data) || isValidSha256HashList(data.maintenanceAllowedEmailHashes)) &&
+        (!('maintenanceAllowedEmails' in data) || (data.maintenanceAllowedEmails is list && data.maintenanceAllowedEmails.size() <= 50)) &&
+        (!('maintenanceTargetPlatforms' in data) || (data.maintenanceTargetPlatforms is list && data.maintenanceTargetPlatforms.size() <= 5)) &&
+        (!('maintenanceSupportUrl' in data) || data.maintenanceSupportUrl == null || isValidOptionalUrl(data.maintenanceSupportUrl)) &&
+        (!('minAppVersion' in data) || (data.minAppVersion is string && data.minAppVersion.size() <= 24)) &&
+        (!('minVersionEnforceMode' in data) || data.minVersionEnforceMode in ['off', 'soft_nudge', 'hard_block']) &&
+        (!('minVersionUpdateUrl' in data) || data.minVersionUpdateUrl == null || isValidOptionalUrl(data.minVersionUpdateUrl));
+    }
+
     // Validate admin_config/global document (used on both create and update)
-    // Kept concise to stay well under Cloud Firestore's 1,000-expression evaluation limit
+    // Kept concise to stay safely under Cloud Firestore's 1,000-expression evaluation limit
     function isValidAdminGlobalConfig(data) {
       let allowedFields = [
         'maintenanceMode', 'maintenanceModeType', 'maintenanceTheme', 'maintenanceIcon',
@@ -990,7 +1106,7 @@ service cloud.firestore {
         'maintenanceProgressPercent', 'maintenanceProgressLabelAr', 'maintenanceProgressLabelEn', 'maintenanceProgressLabelFr',
         'maintenanceChecklist', 'maintenanceAllowAdmins', 'maintenanceAllowAnonymous',
         'maintenanceAllowOfflineBypass', 'maintenanceShowCountdown', 'maintenanceShowRefreshButton',
-        'maintenanceAllowedEmails', 'maintenanceTargetPlatforms',
+        'maintenanceAllowedEmailHashes', 'maintenanceAllowedEmails', 'maintenanceTargetPlatforms',
         'maintenanceSupportUrl', 'maintenanceSupportLabelAr', 'maintenanceSupportLabelEn', 'maintenanceSupportLabelFr',
         'minAppVersion', 'minVersionEnforceMode', 'minVersionUpdateUrl',
         'broadcastEnabled', 'broadcastId',
@@ -1011,24 +1127,16 @@ service cloud.firestore {
         hasRequiredFields(requiredFields) &&
         data.maintenanceMode is bool &&
         data.broadcastEnabled is bool &&
-        (!('minAppVersion' in data) || (data.minAppVersion is string && data.minAppVersion.size() <= 24)) &&
-        (!('maintenanceSupportUrl' in data) || data.maintenanceSupportUrl == null || isValidOptionalUrl(data.maintenanceSupportUrl)) &&
-        (!('minVersionUpdateUrl' in data) || data.minVersionUpdateUrl == null || isValidOptionalUrl(data.minVersionUpdateUrl)) &&
-        (!('broadcastCtaTarget' in data) || data.broadcastCtaTarget == null || (
-          data.get('broadcastCtaAction', 'none') == 'external_url'
-            ? isValidOptionalUrl(data.broadcastCtaTarget)
-            : (data.broadcastCtaTarget is string && data.broadcastCtaTarget.size() <= 500)
-        )) &&
-        (!('maintenanceChecklist' in data) || (data.maintenanceChecklist is list && data.maintenanceChecklist.size() <= 20)) &&
-        (!('maintenanceAllowedEmails' in data) || (data.maintenanceAllowedEmails is list && data.maintenanceAllowedEmails.size() <= 50)) &&
-        (!('maintenanceTargetPlatforms' in data) || (data.maintenanceTargetPlatforms is list && data.maintenanceTargetPlatforms.size() <= 5)) &&
-        (!('broadcastTargetPlatforms' in data) || (data.broadcastTargetPlatforms is list && data.broadcastTargetPlatforms.size() <= 5)) &&
-        (!('broadcastTargetLocales' in data) || (data.broadcastTargetLocales is list && data.broadcastTargetLocales.size() <= 5)) &&
+        isValidAdminMaintenanceFields(data) &&
+        isValidAdminBroadcastFields(data) &&
         (!('featureFlags' in data) || isValidFeatureFlagsMap(data.featureFlags)) &&
         (!('siteControl' in data) || isValidSiteControlMap(data.siteControl)) &&
         isValidPositiveTimestampOrNumber(data.updatedAt) &&
-        data.updatedBy is string &&
-        data.updatedBy.lower() == request.auth.token.email.lower();
+        validStringLength(data.updatedBy, 1, 120) &&
+        (
+          !data.updatedBy.matches('.*@.*') ||
+          data.updatedBy.lower() == request.auth.token.email.lower()
+        );
     }
 
     // Validate admin_audit_logs/{logId} immutable forensic entry (used on create)
@@ -1294,12 +1402,13 @@ service cloud.firestore {
 
       allow create: if isRootAdmin() &&
         isValidAdminEmailId(adminEmail) &&
-        isValidAdminRole(request.resource.data, adminEmail);
+        isValidAdminRole(request.resource.data, adminEmail) &&
+        request.resource.data.addedBy.lower() == request.auth.token.email.lower();
 
       allow update: if isRootAdmin() &&
         isValidAdminEmailId(adminEmail) &&
         resource != null &&
-        areImmutableFieldsUnchanged(['email', 'createdAt']) &&
+        areImmutableFieldsUnchanged(['email', 'createdAt', 'addedBy']) &&
         isValidAdminRole(request.resource.data, adminEmail);
 
       // Root admin record cannot be deleted
@@ -1324,8 +1433,8 @@ service cloud.firestore {
         resource != null &&
         (
           hasAdminPermission('canManageConfig') || (
-            hasAdminPermission('canSendBroadcasts') &&
-            isBroadcastOnlyConfigDiff(request.resource.data, resource.data)
+            isBroadcastOnlyConfigDiff(request.resource.data, resource.data) &&
+            hasAdminPermission('canSendBroadcasts')
           )
         ) &&
         isValidAdminGlobalConfig(request.resource.data);

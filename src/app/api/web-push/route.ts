@@ -30,10 +30,16 @@ const allowPushGet = createBoundedRateLimiter({
   maxBuckets: 2000,
 });
 
-const allowPushPost = createBoundedRateLimiter({
+const allowPushPostByIp = createBoundedRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 40,
+  maxBuckets: 2000,
+});
+
+const allowPushPostByUid = createBoundedRateLimiter({
   windowMs: 60_000,
   maxRequests: 20,
-  maxBuckets: 2000,
+  maxBuckets: 4000,
 });
 
 function buildPushHeaders(corsOrigin: string | null): Record<string, string> {
@@ -107,9 +113,12 @@ const PostRequestSchema = z.discriminatedUnion('action', [
 // Keyed by `${ownerUid}::${endpoint}` so callers can never cancel or overwrite another user's timers
 interface ActiveSubscriptionTimers {
   ownerUid: string;
+  clientIp: string;
   timers: Set<ReturnType<typeof setTimeout>>;
 }
 const MAX_SUBSCRIPTION_TIMERS = 500;
+const MAX_TIMERS_PER_UID = 3;
+const MAX_TIMERS_PER_IP = 10;
 const subscriptionTimers = new Map<string, ActiveSubscriptionTimers>();
 
 function buildTimerKey(ownerUid: string, endpoint: string): string {
@@ -128,11 +137,35 @@ function clearTimersForOwnerEndpoint(ownerUid: string, endpoint: string) {
 
 function armInProcessPushTimers(
   ownerUid: string,
+  clientIp: string,
   subscription: WebPushSubscriptionPayload,
   alerts: z.infer<typeof ScheduledPushItemSchema>[],
   locale: 'ar' | 'fr' | 'en'
 ): number {
   clearTimersForOwnerEndpoint(ownerUid, subscription.endpoint);
+
+  // Enforce per-UID and per-IP caps so one attacker cannot evict legitimate users' timers
+  let uidCount = 0;
+  let ipCount = 0;
+  let oldestUidKey: string | null = null;
+  for (const [k, entry] of subscriptionTimers.entries()) {
+    if (entry.ownerUid === ownerUid) {
+      uidCount++;
+      if (!oldestUidKey) oldestUidKey = k;
+    }
+    if (clientIp !== 'unknown' && entry.clientIp === clientIp) {
+      ipCount++;
+    }
+  }
+  if (uidCount >= MAX_TIMERS_PER_UID && oldestUidKey) {
+    const old = subscriptionTimers.get(oldestUidKey);
+    old?.timers.forEach((t) => clearTimeout(t));
+    subscriptionTimers.delete(oldestUidKey);
+  }
+  if (clientIp !== 'unknown' && ipCount >= MAX_TIMERS_PER_IP) {
+    return -1;
+  }
+
   const now = Date.now();
   const maxHorizonMs = 48 * 3600_000;
   const timerKey = buildTimerKey(ownerUid, subscription.endpoint);
@@ -183,7 +216,7 @@ function armInProcessPushTimers(
         subscriptionTimers.delete(oldestKey);
       }
     }
-    subscriptionTimers.set(timerKey, { ownerUid, timers: timerSet });
+    subscriptionTimers.set(timerKey, { ownerUid, clientIp, timers: timerSet });
   }
   return timerSet.size;
 }
@@ -240,8 +273,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let ownerUid = `ip:${resolveTrustedClientIp(req)}`;
-  if (process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim()) {
+  const clientIp = resolveTrustedClientIp(req);
+  const hasFirebaseProject = Boolean(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim());
+  if (!hasFirebaseProject && process.env.NODE_ENV === 'production') {
+    return NextResponse.json(
+      { ok: false, error: 'auth_service_unconfigured' },
+      { status: 503, headers: resHeaders }
+    );
+  }
+
+  if (!allowPushPostByIp(`ip:${clientIp}`)) {
+    return NextResponse.json(
+      { ok: false, error: 'Too many push requests, please wait a moment.' },
+      { status: 429, headers: resHeaders }
+    );
+  }
+
+  let ownerUid = `ip:${clientIp}`;
+  if (hasFirebaseProject) {
     const authResult = await verifyFirebaseBearerToken(req, { allowAnonymous: true });
     if (!authResult.ok) {
       return NextResponse.json(
@@ -250,13 +299,12 @@ export async function POST(req: NextRequest) {
       );
     }
     ownerUid = authResult.user.uid;
-  }
-
-  if (!allowPushPost(ownerUid)) {
-    return NextResponse.json(
-      { ok: false, error: 'Too many push requests, please wait a moment.' },
-      { status: 429, headers: resHeaders }
-    );
+    if (!allowPushPostByUid(`uid:${ownerUid}`)) {
+      return NextResponse.json(
+        { ok: false, error: 'Too many push requests, please wait a moment.' },
+        { status: 429, headers: resHeaders }
+      );
+    }
   }
 
   const bodyRead = await readJsonBodyWithByteLimit(req, MAX_PUSH_BODY_BYTES);
@@ -362,7 +410,13 @@ export async function POST(req: NextRequest) {
         { status: 501, headers: resHeaders }
       );
     }
-    const armedCount = armInProcessPushTimers(ownerUid, data.subscription, data.alerts, locale);
+    const armedCount = armInProcessPushTimers(ownerUid, clientIp, data.subscription, data.alerts, locale);
+    if (armedCount < 0) {
+      return NextResponse.json(
+        { ok: false, armedCount: 0, error: 'too_many_active_subscriptions_for_ip' },
+        { status: 429, headers: resHeaders }
+      );
+    }
     return NextResponse.json(
       { ok: true, armedCount, mode: 'in_process_node' },
       { status: 200, headers: resHeaders }

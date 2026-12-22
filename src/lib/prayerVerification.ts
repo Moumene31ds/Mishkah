@@ -177,14 +177,29 @@ export async function verifyScheduleAgainstOfficialReference(params: {
     const tzParam = schedule.coordinates.timeZone
       ? `&timezonestring=${encodeURIComponent(schedule.coordinates.timeZone)}`
       : '';
-    const settingsParam = mapping.methodSettings
-      ? `&methodSettings=${encodeURIComponent(mapping.methodSettings)}`
+    // Pass actual CustomAngles instead of hardcoded 18,null,17
+    const effectiveMethodSettings =
+      schedule.method === 'CustomAngles'
+        ? `${schedule.precisionConfig?.customFajrAngle ?? 18},null,${schedule.precisionConfig?.customIshaAngle ?? 17}`
+        : mapping.methodSettings;
+    const settingsParam = effectiveMethodSettings
+      ? `&methodSettings=${encodeURIComponent(effectiveMethodSettings)}`
       : '';
+    // Pass latitudeAdjustmentMethod so high-latitude summer comparisons do not produce false 10-30m diffs
+    const latAdjCode =
+      Math.abs(schedule.coordinates.latitude) >= 48
+        ? schedule.highLatitudeRule === 'seventhOfTheNight'
+          ? 2
+          : schedule.highLatitudeRule === 'twilightAngle'
+            ? 3
+            : 1
+        : 0;
+    const latAdjParam = latAdjCode > 0 ? `&latitudeAdjustmentMethod=${latAdjCode}` : '';
     const url = `https://api.aladhan.com/v1/timings/${dd}-${mm}-${yyyy}?latitude=${encodeURIComponent(
       schedule.coordinates.latitude.toFixed(5)
     )}&longitude=${encodeURIComponent(
       schedule.coordinates.longitude.toFixed(5)
-    )}&method=${mapping.id}&school=${school}${tzParam}${settingsParam}`;
+    )}&method=${mapping.id}&school=${school}${tzParam}${settingsParam}${latAdjParam}`;
 
     const res = await fetch(url, { signal: ctrl.signal });
     if (!res.ok) return null;

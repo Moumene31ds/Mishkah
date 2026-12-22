@@ -44,8 +44,8 @@ export type GpsProgressStage =
   | 'reverse_geocoding'
   | 'completed';
 
-const KAABA_LAT = 21.422487;
-const KAABA_LON = 39.826206;
+const KAABA_LAT = 21.4225241;
+const KAABA_LON = 39.8261818;
 
 export const DEFAULT_LOCATION_RECORD: GeoLocationRecord = {
   cityAr: 'مكة المكرمة',
@@ -242,16 +242,28 @@ export function inferRegionalProfile(
   let recommendedMethod: CalculationMethodId = city.recommendedMethod;
   let countryAr = city.countryAr;
   const hasRealDeviceTz = Boolean(deviceTz && deviceTz !== 'UTC');
-  // Only adopt deviceTz for distant unknown coordinates if longitude is reasonably close to device UTC offset
+  // Only adopt deviceTz for distant unknown coordinates if longitude wraps reasonably close to device UTC offset
   const deviceOffsetHours = -new Date().getTimezoneOffset() / 60;
   const expectedDeviceLon = deviceOffsetHours * 15;
-  const lonNearDeviceTz = Math.abs(lon - expectedDeviceLon) <= 35;
+  let lonDelta = Math.abs(lon - expectedDeviceLon);
+  if (lonDelta > 180) lonDelta = 360 - lonDelta;
+  const lonNearDeviceTz = lonDelta <= 35;
+
+  // Estimate solar UTC-offset IANA zone (Etc/GMT±N has inverted sign by POSIX spec) when far from any preset city
+  const approxUtcOffset = Math.max(-12, Math.min(14, Math.round(lon / 15)));
+  const estimatedSolarTz =
+    approxUtcOffset === 0
+      ? 'UTC'
+      : `Etc/GMT${approxUtcOffset > 0 ? '-' : '+'}${Math.abs(approxUtcOffset)}`;
+
   let timeZone =
     distanceKm <= 65
       ? city.timeZone
       : hasRealDeviceTz && lonNearDeviceTz
         ? deviceTz
-        : city.timeZone;
+        : distanceKm <= 450
+          ? city.timeZone
+          : estimatedSolarTz;
 
   // Classify regions strictly from geographic coordinates (never from deviceTz)
   const inMainlandEurope = lat >= 36.2 && lat <= 71.0 && lon >= -10.0 && lon <= 40.0;
@@ -361,7 +373,7 @@ async function tryOnlineReverseGeocode(
       reverseGeocodeCache.set(cacheKey, val);
       return val;
     }
-    reverseGeocodeCache.set(cacheKey, null);
+    // Do not permanently cache null results (transient missing city fields)
     return null;
   } catch {
     return null;
@@ -389,7 +401,7 @@ export async function acquireHighPrecisionLocation(
   locale: AppLocale = 'ar'
 ): Promise<GeoLocationRecord> {
   const L = (ar: string, fr: string, en: string) =>
-    locale === 'fr' ? fr : locale === 'en' ? en : ar;
+    locale === 'fr' ? fr : locale === 'ar' || locale === 'ur' ? ar : en;
   const nativePermDeniedMsg = L(
     'تم رفض صلاحية الموقع — يرجى تفعيل إذن الموقع الجغرافي من إعدادات الجهاز.',
     'Autorisation de localisation refusée — veuillez activer le GPS dans les paramètres.',
@@ -640,12 +652,12 @@ export async function acquireHighPrecisionLocation(
 
   onStage?.('completed');
   return {
-    cityAr: (locale === 'ar' || locale === 'ur' ? onlineName?.cityName : undefined) || regional.cityAr,
-    countryAr: (locale === 'ar' || locale === 'ur' ? onlineName?.countryName : undefined) || regional.countryAr,
+    cityAr: (locale === 'ar' ? onlineName?.cityName : undefined) || regional.cityAr,
+    countryAr: (locale === 'ar' ? onlineName?.countryName : undefined) || regional.countryAr,
     cityFr: (locale === 'fr' ? onlineName?.cityName : undefined) || regional.cityFr,
     countryFr: (locale === 'fr' ? onlineName?.countryName : undefined) || regional.countryFr,
-    cityEn: (locale !== 'ar' && locale !== 'ur' && locale !== 'fr' ? onlineName?.cityName : undefined) || regional.cityEn,
-    countryEn: (locale !== 'ar' && locale !== 'ur' && locale !== 'fr' ? onlineName?.countryName : undefined) || regional.countryEn,
+    cityEn: (locale !== 'ar' && locale !== 'fr' ? onlineName?.cityName : undefined) || regional.cityEn,
+    countryEn: (locale !== 'ar' && locale !== 'fr' ? onlineName?.countryName : undefined) || regional.countryEn,
     latitude: lat,
     longitude: lon,
     altitudeMeters: raw.altitude ?? regional.altitudeMeters,

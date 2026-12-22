@@ -5,6 +5,8 @@
  * Pure procedural Web Audio API synthesis (zero network audio files required, 100% offline).
  */
 
+import { setSharedAudioSourceActive } from '@/lib/sharedAudioSession';
+
 export type SoundChannelId =
   | 'rain'
   | 'wind'
@@ -144,18 +146,21 @@ class SakinahAudioEngine {
     window.addEventListener('mishkah-stop-sakinah', () => {
       if (this.playing) this.stop();
     });
+    // Resume interrupted AudioContext after iOS phone calls / Siri / app switch
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && this.playing && this.ctx) {
+          const stateStr = this.ctx.state as string;
+          if (stateStr === 'suspended' || stateStr === 'interrupted') {
+            void this.ctx.resume().catch(() => {});
+          }
+        }
+      });
+    }
   }
 
   private setIOSAudioSessionType(type: 'playback' | 'ambient') {
-    if (typeof navigator === 'undefined') return;
-    try {
-      const nav = navigator as Navigator & { audioSession?: { type: string } };
-      if (nav.audioSession && nav.audioSession.type !== type) {
-        nav.audioSession.type = type;
-      }
-    } catch {
-      // Ignore on browsers without W3C AudioSession API
-    }
+    setSharedAudioSourceActive('sakinah', type === 'playback');
   }
 
   private notify() {

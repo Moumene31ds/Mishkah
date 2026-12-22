@@ -277,8 +277,8 @@ export function createHifzCard(
     intervalDays: 0,
     repetitions: 0,
     nextReviewDateKey: todayDateKey,
-    lastReviewedAt: Date.now(),
-    lastGrade: 4,
+    lastReviewedAt: 0,
+    lastGrade: 0 as HifzGrade,
     totalReviews: 0,
     masteryLevel: 'new',
   };
@@ -296,9 +296,25 @@ export function gradeHifzCardSM2(
   let intervalDays = Number.isFinite(card.intervalDays) ? Math.max(0, card.intervalDays) : 0;
   let repetitions = Number.isFinite(card.repetitions) ? Math.max(0, Math.floor(card.repetitions)) : 0;
 
+  // Guard against same-day / early duplicate grading exploiting interval promotion
+  const alreadyReviewedToday =
+    card.totalReviews > 0 &&
+    card.lastReviewedAt > 0 &&
+    card.nextReviewDateKey > todayDateKey &&
+    grade >= 3;
+
+  if (alreadyReviewedToday) {
+    return {
+      ...card,
+      lastReviewedAt: Date.now(),
+      lastGrade: grade,
+    };
+  }
+
   if (grade < 3) {
     repetitions = 0;
-    intervalDays = 1;
+    // Lapsed card (grade === 0) stays due TODAY for immediate re-learning; grade 1-2 due tomorrow
+    intervalDays = grade === 0 ? 0 : 1;
     // Bounded lapse EF penalty (-0.2 max) avoids SM-2 "ease hell" on a single forgotten ayah
     easinessFactor = Math.max(1.3, Number((easinessFactor - 0.2).toFixed(2)));
   } else {
@@ -357,7 +373,8 @@ export function computeHifzStats(
   const surahAyahSets = new Map<number, Set<number>>();
   let dueTodayCount = 0;
   let matureCardsCount = 0;
-  let efSum = 0;
+  let reviewedCardsCount = 0;
+  let passedCardsCount = 0;
 
   for (const card of cards) {
     if (!card.nextReviewDateKey || card.nextReviewDateKey <= todayDateKey) {
@@ -366,7 +383,12 @@ export function computeHifzStats(
     if (card.masteryLevel === 'mature') {
       matureCardsCount += 1;
     }
-    efSum += Number.isFinite(card.easinessFactor) ? card.easinessFactor : 2.5;
+    if (card.totalReviews > 0) {
+      reviewedCardsCount += 1;
+      if (card.lastGrade >= 3) {
+        passedCardsCount += 1;
+      }
+    }
 
     const isRetained = card.repetitions >= 1 || (card.totalReviews > 0 && card.lastGrade >= 3);
     if (!isRetained) continue;
@@ -406,11 +428,10 @@ export function computeHifzStats(
       juzTotals[j] > 0 ? Math.min(100, Math.round((juzDone[j] / juzTotals[j]) * 100)) : 0;
   }
 
-  const avgEf = efSum / cards.length;
-  const averageRetentionPct = Math.max(
-    55,
-    Math.min(100, Math.round(62 + ((avgEf - 1.3) / 1.7) * 38))
-  );
+  const averageRetentionPct =
+    reviewedCardsCount === 0
+      ? 0
+      : Math.round((passedCardsCount / reviewedCardsCount) * 100);
 
   return {
     totalCards: cards.length,

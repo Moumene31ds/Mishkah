@@ -139,6 +139,7 @@ export interface IslamicOccasion {
   isFastingRecommended: boolean;
   isRamadan: boolean;
   isLaylatAlQadrCandidate: boolean;
+  hijriDay?: number;
 }
 
 export interface MoonAstronomy {
@@ -699,9 +700,15 @@ export function computeSolarPrecisionTelemetry(
 } {
   const rad = Math.PI / 180;
   const deg = 180 / Math.PI;
-  const start = new Date(Date.UTC(date.getUTCFullYear(), 0, 0));
-  const dayOfYear = Math.floor((date.getTime() - start.getTime()) / 86400000);
-  const gamma = ((2 * Math.PI) / 365) * (dayOfYear - 1);
+  const start = new Date(date.getFullYear(), 0, 0);
+  const diffMs =
+    date.getTime() -
+    start.getTime() +
+    (start.getTimezoneOffset() - date.getTimezoneOffset()) * 60_000;
+  const dayOfYear = Math.max(1, Math.min(366, Math.floor(diffMs / 86400000)));
+  const yr = date.getFullYear();
+  const isLeapYear = (yr % 4 === 0 && yr % 100 !== 0) || yr % 400 === 0;
+  const gamma = ((2 * Math.PI) / (isLeapYear ? 366 : 365)) * (dayOfYear - 1);
 
   const eqTime =
     229.18 *
@@ -1101,6 +1108,7 @@ export function detectIslamicOccasions(
       isFastingRecommended: false,
       isRamadan: false,
       isLaylatAlQadrCandidate: false,
+      hijriDay: hijri.day,
     });
   }
 
@@ -1126,6 +1134,7 @@ export function detectIslamicOccasions(
       isFastingRecommended: hijri.day <= 9,
       isRamadan: false,
       isLaylatAlQadrCandidate: false,
+      hijriDay: hijri.day,
     });
   }
 
@@ -1138,6 +1147,7 @@ export function detectIslamicOccasions(
       isFastingRecommended: false,
       isRamadan: false,
       isLaylatAlQadrCandidate: false,
+      hijriDay: hijri.day,
     });
   }
 
@@ -1155,6 +1165,7 @@ export function detectIslamicOccasions(
       isFastingRecommended: true,
       isRamadan: false,
       isLaylatAlQadrCandidate: false,
+      hijriDay: hijri.day,
     });
   }
 
@@ -1167,6 +1178,7 @@ export function detectIslamicOccasions(
       isFastingRecommended: true,
       isRamadan: false,
       isLaylatAlQadrCandidate: false,
+      hijriDay: hijri.day,
     });
   }
 
@@ -1180,6 +1192,7 @@ export function detectIslamicOccasions(
       isFastingRecommended: true,
       isRamadan: false,
       isLaylatAlQadrCandidate: false,
+      hijriDay: hijri.day,
     });
   }
 
@@ -1209,6 +1222,25 @@ export function computeSolarWindows(
   const sunriseMs = prayers.sunrise.getTime();
   const dhuhrMs = prayers.dhuhr.getTime();
   const maghribMs = prayers.maghrib.getTime();
+
+  // Guard unresolved polar Invalid Date (NaN) so NaN never leaks into UI percentages or solar windows
+  if (!Number.isFinite(sunriseMs) || !Number.isFinite(dhuhrMs) || !Number.isFinite(maghribMs)) {
+    const safeNow = new Date(Number.isFinite(t) ? t : Date.now());
+    return {
+      duhaStart: safeNow,
+      duhaEnd: safeNow,
+      zawalStart: safeNow,
+      zawalEnd: safeNow,
+      postSunriseProhibitedEnd: safeNow,
+      preMaghribProhibitedStart: safeNow,
+      isDuhaActive: false,
+      isZawalProhibited: false,
+      isSunriseProhibited: false,
+      isPreSunsetProhibited: false,
+      isDaytime: false,
+      daylightProgressPct: 0,
+    };
+  }
 
   // Sharia window for Salat al-Duha: ~15 mins after sunrise until ~10 mins before Dhuhr (Zawal)
   const duhaStartMs = sunriseMs + 15 * 60 * 1000;
@@ -1528,9 +1560,55 @@ export function getLocalizedOccasion(
       : { title: 'The White Days (13th–15th)', badge: 'Prophetic Fasting', description: 'Full-moon nights whose fast carries the reward of fasting the whole month.' };
   }
   if (occ.id === 'ashura') {
+    const isTasua = (occ.hijriDay ?? hijriDay) === 9;
     return locale === 'fr'
-      ? { title: 'Jour de ‘Âchourâ (10 Mouharram)', badge: 'Jeûne Recommandé', description: 'Le jeûne de ‘Âchourâ expie les péchés mineurs de l’année écoulée.' }
-      : { title: 'Day of Ashura (10 Muharram)', badge: 'Recommended Fast', description: 'Fasting Ashura expiates the sins of the preceding year.' };
+      ? {
+          title: isTasua ? 'Jour de Tâsou‘â (9 Mouharram)' : 'Jour de ‘Âchourâ (10 Mouharram)',
+          badge: 'Jeûne Recommandé',
+          description: isTasua
+            ? 'Il est recommandé de jeûner le 9e jour de Mouharram avec ‘Âchourâ.'
+            : 'Le jeûne de ‘Âchourâ expie les péchés mineurs de l’année écoulée.',
+        }
+      : locale === 'tr'
+        ? {
+            title: isTasua ? 'Tasua Günü (9 Muharrem)' : 'Aşure Günü (10 Muharrem)',
+            badge: 'Müekked Oruç',
+            description: isTasua
+              ? 'Aşure ile birlikte 9 Muharrem orucunu tutmak sünnettir.'
+              : 'Aşure orucu geçmiş yılın günahlarına kefarettir.',
+          }
+        : locale === 'id'
+          ? {
+              title: isTasua ? 'Hari Tasu’a (9 Muharram)' : 'Hari Asyura (10 Muharram)',
+              badge: 'Puasa Sunnah',
+              description: isTasua
+                ? 'Disunnahkan berpuasa 9 Muharram mengiringi Asyura.'
+                : 'Puasa Asyura menghapus dosa tahun sebelumnya.',
+            }
+          : locale === 'ur'
+            ? {
+                title: occ.titleAr,
+                badge: occ.badgeAr,
+                description: occ.descriptionAr,
+              }
+            : {
+                title: isTasua ? 'Day of Tasu’a (9 Muharram)' : 'Day of Ashura (10 Muharram)',
+                badge: 'Recommended Fast',
+                description: isTasua
+                  ? 'It is recommended to fast the 9th of Muharram alongside Ashura.'
+                  : 'Fasting Ashura expiates the sins of the preceding year.',
+              };
+  }
+  if (occ.id === 'tashreeq') {
+    return locale === 'fr'
+      ? { title: 'Jours de Tachrîq (11–13)', badge: 'Takbîr & Gratitude', description: 'Jours de manger, boire et invoquer abondamment Allah.' }
+      : locale === 'tr'
+        ? { title: 'Teşrik Günleri (11–13 Zilhicce)', badge: 'Tekbir & Şükür', description: 'Yeme, içme ve Allah’ı çokça zikretme günleri.' }
+        : locale === 'id'
+          ? { title: 'Hari Tasyrik (11–13 Dzulhijjah)', badge: 'Takbir & Syukur', description: 'Hari makan, minum, dan memperbanyak dzikir kepada Allah.' }
+          : locale === 'ur'
+            ? { title: occ.titleAr, badge: occ.badgeAr, description: occ.descriptionAr }
+            : { title: 'Days of Tashreeq (11th–13th)', badge: 'Takbir & Remembrance', description: 'Days of eating, drinking, and abundant remembrance of Allah.' };
   }
   if (occ.id === 'monday-sunnah' || occ.id === 'thursday-sunnah') {
     const isMon = occ.id === 'monday-sunnah';
@@ -1658,6 +1736,26 @@ export function computePrayerSnapshot(options: {
     eveningHijriDate.getDate()
   );
 
+  // In Umm al-Qura jurisprudence, Ramadan nights (120m Isha) always begin at Maghrib
+  // regardless of the user's UI Hijri rollover display toggle.
+  const ummAlQuraNightDate = new Date(
+    localCal.year,
+    localCal.month - 1,
+    localCal.day + hijriOffset + 1,
+    12,
+    0,
+    0
+  );
+  const ummAlQuraNightHijri = safeToHijri(
+    ummAlQuraNightDate.getFullYear(),
+    ummAlQuraNightDate.getMonth() + 1,
+    ummAlQuraNightDate.getDate()
+  );
+  const isRamadanNightForUmmAlQura =
+    options.method === 'UmmAlQura'
+      ? ummAlQuraNightHijri.hm === 9
+      : eveningHijriRaw.hm === 9;
+
   const resolvedAdjustments: PrayerMinuteAdjustments = {
     ...DEFAULT_PRAYER_ADJUSTMENTS,
     ...(options.adjustments || {}),
@@ -1668,7 +1766,7 @@ export function computePrayerSnapshot(options: {
     latitude: options.latitude,
     highLatitudeRule: resolvedHighLat,
     adjustments: resolvedAdjustments,
-    isRamadan: eveningHijriRaw.hm === 9,
+    isRamadan: isRamadanNightForUmmAlQura,
     customFajrAngle: precision.customFajrAngle,
     customIshaAngle: precision.customIshaAngle,
     shafaqRule: precision.shafaqRule,
@@ -1930,7 +2028,11 @@ export function computePrayerSnapshot(options: {
   if (Number.isFinite(options.latitude) && Number.isFinite(options.longitude)) {
     const dLatKaaba = Math.abs(options.latitude - 21.4225241);
     const dLonKaaba = Math.abs(options.longitude - 39.8261818);
-    if (dLatKaaba < 0.001 && dLonKaaba < 0.001) {
+    // Antipode of Kaaba (-21.4225241, -140.1738182): great-circle bearing is undefined/unstable
+    const dLatAntipode = Math.abs(options.latitude + 21.4225241);
+    let dLonAntipode = Math.abs(options.longitude - -140.1738182);
+    if (dLonAntipode > 180) dLonAntipode = 360 - dLonAntipode;
+    if ((dLatKaaba < 0.001 && dLonKaaba < 0.001) || (dLatAntipode < 0.01 && dLonAntipode < 0.01)) {
       qiblaBearing = 0;
     } else if (options.latitude >= 89.999) {
       qiblaBearing = 180;
@@ -2108,7 +2210,9 @@ export function generateMonthlyPrayerSchedule(
     rawTimes.maghrib = refined.maghrib;
     rawTimes.isha = refined.isha;
     const times = rawTimes;
-    const sunnah = new SunnahTimes(times);
+    const validForSunnah =
+      Number.isFinite(times.maghrib.getTime()) && Number.isFinite(times.fajr.getTime());
+    const sunnah = validForSunnah ? new SunnahTimes(times) : null;
     const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
       d.getDate()
     ).padStart(2, '0')}`;
@@ -2124,8 +2228,8 @@ export function generateMonthlyPrayerSchedule(
       asr: times.asr.getTime(),
       maghrib: times.maghrib.getTime(),
       isha: times.isha.getTime(),
-      lastThird: sunnah.lastThirdOfTheNight.getTime(),
-      middleOfTheNight: sunnah.middleOfTheNight.getTime(),
+      lastThird: sunnah ? sunnah.lastThirdOfTheNight.getTime() : NaN,
+      middleOfTheNight: sunnah ? sunnah.middleOfTheNight.getTime() : NaN,
       hijriYear: h.hy,
       hijriMonth: h.hm,
       hijriDay: h.hd,
@@ -2148,11 +2252,12 @@ export function refreshSnapshotTick(
   const nextPrayerMs = base.nextPrayer.time.getTime();
   const baseCal = getCalendarPartsInTimeZone(new Date(base.timestamp), base.coordinates.timeZone);
   const nowCal = getCalendarPartsInTimeZone(now, base.coordinates.timeZone);
-  // Crossed next prayer, unresolved polar NaN, midnight boundary, or 60s elapsed -> trigger full astronomical recompute
+  // Crossed next prayer, unresolved polar NaN, backward clock jump (NTP sync), midnight boundary, or 60s elapsed
   if (
     !Number.isFinite(nextPrayerMs) ||
     nowMs >= nextPrayerMs ||
-    Math.abs(nowMs - base.timestamp) >= 60_000 ||
+    nowMs < base.timestamp - 500 ||
+    nowMs - base.timestamp >= 60_000 ||
     baseCal.day !== nowCal.day ||
     baseCal.month !== nowCal.month ||
     baseCal.year !== nowCal.year
@@ -2163,6 +2268,16 @@ export function refreshSnapshotTick(
   const remainingMs = Math.max(0, nextPrayerMs - nowMs);
   const elapsedSinceBase = Math.max(0, nowMs - base.timestamp);
   const nextFastingMs = Math.max(0, base.ramadanFasting.remainingMs - elapsedSinceBase);
+  const updatedProgressRatio =
+    base.nextPrayer.progressRatio < 0.9999 && base.nextPrayer.remainingMs > 0
+      ? Math.min(
+          1,
+          Math.max(
+            base.nextPrayer.progressRatio,
+            1 - remainingMs / (base.nextPrayer.remainingMs / (1 - base.nextPrayer.progressRatio))
+          )
+        )
+      : base.nextPrayer.progressRatio;
 
   return {
     ...base,
@@ -2170,6 +2285,7 @@ export function refreshSnapshotTick(
     nextPrayer: {
       ...base.nextPrayer,
       remainingMs,
+      progressRatio: updatedProgressRatio,
       formattedCountdown: formatCountdown(remainingMs),
     },
     ramadanFasting: {

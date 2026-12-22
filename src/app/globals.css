@@ -479,6 +479,17 @@
   animation: mishkah-dust-drift 11s ease-in-out infinite alternate;
 }
 
+@keyframes mishkah-aurora-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.62;
+  }
+  50% {
+    transform: translate3d(2%, -1.5%, 0) scale(1.06);
+    opacity: 0.9;
+  }
+}
+
 .mishkah-overlay-aurora {
   background:
     radial-gradient(ellipse 65% 42% at 22% 18%, rgba(45, 212, 191, 0.28), transparent 65%),
@@ -599,6 +610,15 @@ input[type="range"]::-moz-range-thumb {
   button,
   [role="button"] {
     border-color: rgba(255, 255, 255, 0.42) !important;
+  }
+
+  [data-theme="light"] .mobile-sheet-frame,
+  [data-theme="light"] button,
+  [data-theme="light"] [role="button"],
+  .mishkah-light .mobile-sheet-frame,
+  .mishkah-light button,
+  .mishkah-light [role="button"] {
+    border-color: rgba(15, 23, 42, 0.45) !important;
   }
 }
 
@@ -1152,22 +1172,25 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
-/* iOS Accessibility: Reduce Transparency preference */
+/* Cross-platform Accessibility: Reduce Transparency preference */
 @media (prefers-reduced-transparency: reduce) {
-  .ios-device .mishkah-liquid-dock,
-  .ios-device .ios-glass-surface,
-  .ios-device .ios-dynamic-island,
-  .ios-device .mishkah-ios-install-toast {
+  .mishkah-liquid-dock,
+  .ios-glass-surface,
+  .ios-dynamic-island,
+  .mishkah-ios-install-toast,
+  .mobile-sheet-frame {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
     background: rgba(12, 16, 28, 0.96) !important;
     border-color: rgba(255, 255, 255, 0.28) !important;
   }
 
-  [data-theme="light"].ios-device .mishkah-liquid-dock,
-  .mishkah-light.ios-device .mishkah-liquid-dock,
-  [data-theme="light"].ios-device .mishkah-ios-install-toast,
-  .mishkah-light.ios-device .mishkah-ios-install-toast {
+  [data-theme="light"] .mishkah-liquid-dock,
+  .mishkah-light .mishkah-liquid-dock,
+  [data-theme="light"] .mishkah-ios-install-toast,
+  .mishkah-light .mishkah-ios-install-toast,
+  [data-theme="light"] .mobile-sheet-frame,
+  .mishkah-light .mobile-sheet-frame {
     background: rgba(248, 250, 252, 0.97) !important;
     border-color: rgba(15, 23, 42, 0.16) !important;
   }
@@ -1205,86 +1228,4 @@ input[type="range"]::-moz-range-thumb {
 [data-screen-profile="tv"] body {
   overflow: hidden;
   cursor: default;
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-/* Sacred Backdrop Studio — GPU Ken Burns & Animated Spiritual Overlays */
-@keyframes mishkah-ken-burns-kf {
-  0%, 100% {
-    transform: scale(1.04) translate3d(0, 0, 0);
-  }
-  50% {
-    transform: scale(1.12) translate3d(-1.5%, -1%, 0);
-  }
-}
-
-.mishkah-ken-burns {
-  will-change: transform;
-  animation: mishkah-ken-burns-kf 34s ease-in-out infinite;
-}
-
-@keyframes mishkah-stars-twinkle {
-  0%, 100% { opacity: 0.48; }
-  50% { opacity: 0.9; }
-}
-
-.mishkah-overlay-stars {
-  background-image:
-    radial-gradient(1.5px 1.5px at 12% 18%, rgba(255, 255, 240, 0.95), transparent 60%),
-    radial-gradient(2px 2px at 28% 36%, rgba(224, 242, 254, 0.9), transparent 60%),
-    radial-gradient(1.2px 1.2px at 44% 12%, rgba(254, 243, 199, 0.85), transparent 60%),
-    radial-gradient(1.8px 1.8px at 66% 26%, rgba(255, 255, 255, 0.95), transparent 60%),
-    radial-gradient(1.4px 1.4px at 82% 16%, rgba(254, 249, 195, 0.85), transparent 60%),
-    radial-gradient(1.6px 1.6px at 90% 42%, rgba(224, 242, 254, 0.9), transparent 60%),
-    radial-gradient(1.2px 1.2px at 18% 58%, rgba(255, 255, 255, 0.7), transparent 60%),
-    radial-gradient(1.8px 1.8px at 74% 52%, rgba(254, 243, 199, 0.75), transparent 60%),
-    radial-gradient(1.4px 1.4px at 54% 40%, rgba(255, 255, 255, 0.8), transparent 60%);
-  animation: mishkah-stars-twinkle 5.5s ease-in-out infinite;
-}
-
-@keyframes mishkah-dust-drift {
-  0% { transform: translate3d(0, 12px, 0); opacity: 0.4; }
-  50% { transform: translate3d(10px, -14px, 0); opacity: 0.88; }
-  100% { transform: translate3d(-6px, -30px, 0); opacity: 0.35; }
-}
-
-.mishkah-overlay-gold-dust {
-  background-image:
-    radial-gradient(3px 3px at 16% 72%, rgba(253, 230, 138, 0.75), transparent 65%),
-    radial-gradient(2.5px 2.5px at 34% 44%, rgba(251, 191, 36, 0.65), transparent 65%),
-    radial-gradient(4px 4px at 58% 66%, rgba(254, 243, 199, 0.7), transparent 65%),
-    radial-gradient(2.5px 2.5px at 78% 34%, rgba(251, 191, 36, 0.65), transparent 65%),
-    radial-gradient(3.5px 3.5px at 88% 76%, rgba(253, 230, 138, 0.7), transparent 65%),
-    radial-gradient(2px 2px at 46% 24%, rgba(254, 249, 195, 0.75), transparent 65%);
-  animation: mishkah-dust-drift 11s ease-in-out infinite alternate;
-}
-
-.mishkah-overlay-aurora {
-  background:
-    radial-gradient(ellipse 65% 42% at 22% 18%, rgba(45, 212, 191, 0.28), transparent 65%),
-    radial-gradient(ellipse 60% 38% at 78% 26%, rgba(167, 139, 250, 0.24), transparent 65%),
-    radial-gradient(ellipse 70% 40% at 50% 82%, rgba(56, 189, 248, 0.18), transparent 70%);
-  animation: mishkah-aurora-drift 20s ease-in-out infinite;
-}
-
-@keyframes mishkah-rays-sway {
-  0%, 100% { transform: rotate(-4deg) translate3d(-2%, 0, 0); opacity: 0.45; }
-  50% { transform: rotate(3deg) translate3d(2%, 0, 0); opacity: 0.78; }
-}
-
-.mishkah-overlay-rays {
-  background:
-    linear-gradient(122deg, transparent 15%, rgba(254, 243, 199, 0.18) 28%, transparent 38%),
-    linear-gradient(132deg, transparent 42%, rgba(255, 251, 235, 0.14) 52%, transparent 62%),
-    linear-gradient(118deg, transparent 68%, rgba(253, 230, 138, 0.16) 76%, transparent 86%);
-  transform-origin: top center;
-  animation: mishkah-rays-sway 14s ease-in-out infinite;
-}
-
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
 }

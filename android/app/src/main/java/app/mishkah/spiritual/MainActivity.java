@@ -1857,13 +1857,19 @@ public class MainActivity extends BridgeActivity {
                     ? pkgInfo.getLongVersionCode()
                     : pkgInfo.versionCode;
                 File cachedApk = getCachedUpdateApkFile();
-                obj.put("versionName", pkgInfo.versionName != null ? pkgInfo.versionName : "6.3.0");
+                obj.put("versionName", pkgInfo.versionName != null ? pkgInfo.versionName : BuildConfig.VERSION_NAME);
                 obj.put("versionCode", vCode);
                 obj.put("packageName", getPackageName());
                 obj.put("canInstallPackages", canRequestPackageInstallsInternal());
-                obj.put("cachedApkReady", cachedApk.exists() && cachedApk.length() > 0L);
+                String persistedSha = (lastVerifiedApkSha256 != null && !lastVerifiedApkSha256.isEmpty())
+                    ? lastVerifiedApkSha256
+                    : getSharedPreferences(OTA_PREFS_NAME, MODE_PRIVATE).getString("last_verified_apk_sha256", "");
+                if ((lastVerifiedApkSha256 == null || lastVerifiedApkSha256.isEmpty()) && persistedSha != null && persistedSha.matches("^[0-9a-f]{64}$")) {
+                    lastVerifiedApkSha256 = persistedSha;
+                }
+                obj.put("cachedApkReady", cachedApk.exists() && cachedApk.length() > 0L && persistedSha != null && persistedSha.matches("^[0-9a-f]{64}$"));
                 obj.put("cachedApkSize", cachedApk.exists() ? cachedApk.length() : 0L);
-                obj.put("cachedApkSha256", lastVerifiedApkSha256 != null ? lastVerifiedApkSha256 : "");
+                obj.put("cachedApkSha256", persistedSha != null ? persistedSha : "");
                 obj.put("otaSupported", true);
                 obj.put("parallelApkStreams", PARALLEL_APK_STREAMS);
                 obj.put("activeOtaVersion", getActiveOtaVersionInternal());
@@ -1940,7 +1946,12 @@ public class MainActivity extends BridgeActivity {
                 return false;
             }
             if (lastVerifiedApkSha256 == null || !lastVerifiedApkSha256.matches("^[0-9a-f]{64}$")) {
-                return false;
+                String savedSha = getSharedPreferences(OTA_PREFS_NAME, MODE_PRIVATE).getString("last_verified_apk_sha256", "");
+                if (savedSha != null && savedSha.matches("^[0-9a-f]{64}$")) {
+                    lastVerifiedApkSha256 = savedSha;
+                } else {
+                    return false;
+                }
             }
             if (!canRequestPackageInstallsInternal()) {
                 openInstallPackagesSettings();
@@ -2077,6 +2088,10 @@ public class MainActivity extends BridgeActivity {
                     }
                 }
                 lastVerifiedApkSha256 = "";
+                getSharedPreferences(OTA_PREFS_NAME, MODE_PRIVATE)
+                    .edit()
+                    .remove("last_verified_apk_sha256")
+                    .apply();
                 return true;
             } catch (Throwable ignored) {
                 return false;
@@ -2708,6 +2723,10 @@ public class MainActivity extends BridgeActivity {
             }
 
             lastVerifiedApkSha256 = computedSha256;
+            getSharedPreferences(OTA_PREFS_NAME, MODE_PRIVATE)
+                .edit()
+                .putString("last_verified_apk_sha256", computedSha256)
+                .apply();
             dispatchUpdateProgressEvent(
                 "ready",
                 100,
@@ -2762,13 +2781,12 @@ public class MainActivity extends BridgeActivity {
             String host = uri.getHost();
             if (host == null) return false;
             String h = host.toLowerCase(Locale.US);
-            return h.equals("mishkah-five.vercel.app")
+            return h.equals("mishkah-six.vercel.app")
                 || h.equals("github.com")
                 || h.equals("raw.githubusercontent.com")
                 || h.equals("objects.githubusercontent.com")
                 || h.equals("release-assets.githubusercontent.com")
-                || h.equals("firebasestorage.googleapis.com")
-                || h.endsWith(".vercel.app");
+                || h.equals("firebasestorage.googleapis.com");
         } catch (Throwable ignored) {
             return false;
         }
@@ -2864,6 +2882,7 @@ public class MainActivity extends BridgeActivity {
             }
             AssetManager am = getAssets();
             copyAssetTreeToDir(am, "public/audio", new File(targetDir, "audio"));
+            copyAssetTreeToDir(am, "public/backdrops", new File(targetDir, "backdrops"));
             copyAssetTreeToDir(am, "public/data", new File(targetDir, "data"));
             copyAssetTreeToDir(am, "public/icons", new File(targetDir, "icons"));
 

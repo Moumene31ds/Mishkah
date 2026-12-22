@@ -376,18 +376,23 @@ function normalizeManifestPayload(
     },
     changelog: rawChangelog
       .filter((item) => item && (item.ar || item.en || item.fr))
-      .map((item) => ({
-        type:
-          item.type === 'security' ||
-          item.type === 'fix' ||
-          item.type === 'improvement' ||
-          item.type === 'performance'
-            ? item.type
-            : 'feature',
-        ar: item.ar || item.en || item.fr || '',
-        fr: item.fr || item.en || item.ar || '',
-        en: item.en || item.fr || item.ar || '',
-      })),
+      .map((item) => {
+        const rawType = String(item.type || '');
+        return {
+          type:
+            rawType === 'security' ||
+            rawType === 'fix' ||
+            rawType === 'improvement' ||
+            rawType === 'performance'
+              ? rawType
+              : rawType === 'perf'
+                ? 'performance'
+                : 'feature',
+          ar: item.ar || item.en || item.fr || '',
+          fr: item.fr || item.en || item.ar || '',
+          en: item.en || item.fr || item.ar || '',
+        };
+      }),
     android: {
       apkUrl: String(androidObj.apkUrl || ''),
       storeUrl: String(androidObj.storeUrl || ''),

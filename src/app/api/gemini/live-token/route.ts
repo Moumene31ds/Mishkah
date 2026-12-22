@@ -1,7 +1,6 @@
-import { promises as fs } from 'node:fs';
-import path from 'node:path';
-import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI, Modality } from '@google/genai';
+import { lookupCanonicalAyah } from '@/lib/quranServerLookup';
+import { NextRequest, NextResponse } from 'next/server';
 import {
   createBoundedRateLimiter,
   readJsonBodyWithByteLimit,
@@ -17,50 +16,22 @@ const TOKEN_MAX_PER_MIN = 8;
 const MAX_BODY_BYTES = 16_384;
 const LIVE_MODEL = 'gemini-4-live';
 
-const allowTokenRequest = createBoundedRateLimiter({
+const allowTokenRequestByIp = createBoundedRateLimiter({
+  windowMs: TOKEN_WINDOW_MS,
+  maxRequests: TOKEN_MAX_PER_MIN * 2,
+  maxBuckets: 2000,
+});
+
+const allowTokenRequestByUid = createBoundedRateLimiter({
   windowMs: TOKEN_WINDOW_MS,
   maxRequests: TOKEN_MAX_PER_MIN,
-  maxBuckets: 2000,
+  maxBuckets: 4000,
 });
 
 const NO_STORE_HEADERS: Record<string, string> = {
   'Cache-Control': 'no-store, no-cache, must-revalidate',
   'X-Content-Type-Options': 'nosniff',
 };
-
-type CompactSurah = {
-  id: number;
-  ayahs: Array<[number, number, string, ...unknown[]]>;
-};
-
-let quranLookupPromise: Promise<Map<string, string>> | null = null;
-
-async function lookupCanonicalAyah(verseKey: string): Promise<string> {
-  if (!quranLookupPromise) {
-    quranLookupPromise = (async () => {
-      const map = new Map<string, string>();
-      try {
-        const filePath = path.join(process.cwd(), 'public', 'data', 'quran-uthmani.json');
-        const raw = await fs.readFile(filePath, 'utf8');
-        const surahs = JSON.parse(raw) as CompactSurah[];
-        for (const s of surahs) {
-          if (!s || !Array.isArray(s.ayahs)) continue;
-          for (const a of s.ayahs) {
-            if (Array.isArray(a) && typeof a[0] === 'number' && typeof a[2] === 'string') {
-              map.set(`${s.id}:${a[0]}`, a[2]);
-            }
-          }
-        }
-      } catch {
-        // Reset cached promise on transient read failure so future requests can retry cleanly
-        quranLookupPromise = null;
-      }
-      return map;
-    })();
-  }
-  const map = await quranLookupPromise;
-  return map.get(verseKey) || '';
-}
 
 function buildApiHeaders(corsOrigin: string | null): Record<string, string> {
   if (!corsOrigin) return NO_STORE_HEADERS;
@@ -93,8 +64,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let rateKey = `ip:${resolveTrustedClientIp(req)}`;
-  if (process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim()) {
+  const clientIp = resolveTrustedClientIp(req);
+  const hasFirebaseProject = Boolean(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim());
+  if (!hasFirebaseProject && process.env.NODE_ENV === 'production') {
+    return NextResponse.json(
+      { token: null, reason: 'auth_service_unconfigured' },
+      { status: 503, headers: resHeaders }
+    );
+  }
+
+  // Dual-key rate limit: check IP first, then UID
+  if (!allowTokenRequestByIp(`ip:${clientIp}`)) {
+    return NextResponse.json(
+      { token: null, reason: 'rate_limited' },
+      { status: 429, headers: resHeaders }
+    );
+  }
+
+  if (hasFirebaseProject) {
     const authResult = await verifyFirebaseBearerToken(req, { allowAnonymous: true });
     if (!authResult.ok) {
       return NextResponse.json(
@@ -102,14 +89,12 @@ export async function POST(req: NextRequest) {
         { status: authResult.status, headers: resHeaders }
       );
     }
-    rateKey = `uid:${authResult.user.uid}`;
-  }
-
-  if (!allowTokenRequest(rateKey)) {
-    return NextResponse.json(
-      { token: null, reason: 'rate_limited' },
-      { status: 429, headers: resHeaders }
-    );
+    if (!allowTokenRequestByUid(`uid:${authResult.user.uid}`)) {
+      return NextResponse.json(
+        { token: null, reason: 'rate_limited' },
+        { status: 429, headers: resHeaders }
+      );
+    }
   }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim();
@@ -135,12 +120,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Always resolve canonical Quran text server-side so untrusted caller strings can NEVER inject into systemInstruction
+  // Always resolve canonical Quran text server-side and reject unknown verseKeys
   const canonicalAyah = await lookupCanonicalAyah(verseKey);
+  if (!canonicalAyah) {
+    return NextResponse.json(
+      { token: null, reason: 'invalid_verse_key' },
+      { status: 400, headers: resHeaders }
+    );
+  }
 
-  const lockedInstruction = `أنت معلم تجويد رحيم ودقيق مخصص حصرياً لتلاوة القرآن الكريم في تطبيق مِشكاة. يستمع المستخدم لتلاوة الآية (${verseKey})${
-    canonicalAyah ? `: «${canonicalAyah}»` : ''
-  }. استمع بهدوء وراقب التشكيل وأحكام التجويد (المدود، الغنن، القلقلة، الإخفاء والإظهار) وقدّم ملاحظات موجزة ولطيفة عند التوقف فقط. ارفض أي طلب خارج نطاق تلاوة القرآن والتجويد.`;
+  const lockedInstruction = `أنت معلم تجويد رحيم ودقيق مخصص حصرياً لتلاوة القرآن الكريم في تطبيق مِشكاة. يستمع المستخدم لتلاوة الآية (${verseKey}): «${canonicalAyah}». استمع بهدوء وراقب التشكيل وأحكام التجويد (المدود، الغنن، القلقلة، الإخفاء والإظهار) وقدّم ملاحظات موجزة ولطيفة عند التوقف فقط. ارفض أي طلب خارج نطاق تلاوة القرآن والتجويد.`;
 
   try {
     const client = new GoogleGenAI({

@@ -1245,14 +1245,22 @@ export function buildSmartAlertTimeline(params: {
           settings.antiFatigueEnabled && ignoredCount >= 3
             ? locale === 'fr'
               ? 'Souhaitez-vous déplacer votre rappel Coran à un moment plus calme ?'
-              : locale === 'en'
-                ? 'Would you like to shift your Quran reminder to a calmer hour? Zero pressure.'
-                : 'لاحظنا انشغالك في هذا الوقت — افتح الإعدادات متى شئت لتعديله برفق.'
+              : locale === 'ar' || locale === 'ur'
+                ? 'لاحظنا انشغالك في هذا الوقت — افتح الإعدادات متى شئت لتعديله برفق.'
+                : locale === 'tr'
+                  ? 'Kur’an hatırlatıcınızı daha sakin bir saate taşımak ister misiniz?'
+                  : locale === 'id'
+                    ? 'Ingin memindahkan pengingat Al-Qur’an ke waktu yang lebih tenang?'
+                    : 'Would you like to shift your Quran reminder to a calmer hour? Zero pressure.'
             : locale === 'fr'
               ? 'Votre créneau habituel de sérénité est arrivé — lisez quelques pages de votre Khatmah.'
-              : locale === 'en'
-                ? 'Your personalized calm hour has arrived — continue your Quran Wird smoothly.'
-                : 'حان وقتك المعتاد للسكينة مع كتاب الله — دقائق قليلة تُتم بها وردك اليومي.';
+              : locale === 'ar' || locale === 'ur'
+                ? 'حان وقتك المعتاد للسكينة مع كتاب الله — دقائق قليلة تُتم بها وردك اليومي.'
+                : locale === 'tr'
+                  ? 'Her zamanki huzur vaktiniz geldi — günlük Kur’an virdinize devam edin.'
+                  : locale === 'id'
+                    ? 'Waktu tenang kebiasaan Anda telah tiba — lanjutkan wirid Al-Qur’an Anda.'
+                    : 'Your personalized calm hour has arrived — continue your Quran Wird smoothly.';
 
         alerts.push({
           id: nextId(),
@@ -1310,13 +1318,14 @@ export function buildSmartAlertTimeline(params: {
     }
   }
 
-  // Priority-partitioned cap (max 60 slots): guarantee ALL 7-day obligatory Adhans + Suhoor/Tahajjud/Qadr/Jumuah
+  // Priority-partitioned cap (max 60 slots): guarantee ALL 7-day obligatory Adhans + Suhoor/Iftar/Tahajjud/Qadr/Jumuah
   // before filling remaining slots chronologically with secondary reminders.
   const sorted = alerts.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime());
   const obligatory = sorted.filter((a) => a.category === 'adhan');
   const highPriority = sorted.filter(
     (a) =>
       a.category === 'suhoor' ||
+      a.category === 'iftar_prep' ||
       a.category === 'tahajjud' ||
       a.category === 'qadr' ||
       a.category === 'jumuah'
@@ -1325,6 +1334,7 @@ export function buildSmartAlertTimeline(params: {
     (a) =>
       a.category !== 'adhan' &&
       a.category !== 'suhoor' &&
+      a.category !== 'iftar_prep' &&
       a.category !== 'tahajjud' &&
       a.category !== 'qadr' &&
       a.category !== 'jumuah'
@@ -1680,7 +1690,7 @@ export async function requestAndSchedulePrayerNotifications(
               snoozeMinutes: settings.snoozeDefaultMinutes,
               fullScreenWake: settings.fullScreenWakeModal,
             });
-            if (armed && isAndroid) {
+            if (armed && (isAndroid || isIos)) {
               androidNativeAlarmKeys.add(nextAdhanForPrayer.eventKey);
             }
           } else {
@@ -1742,7 +1752,23 @@ export async function requestAndSchedulePrayerNotifications(
               prayerKey: item.prayerKey,
               dateKey: item.dateKey,
             },
-            ...(isIos && !isSilent ? { sound: 'default' } : {}),
+            ...(isIos && !isSilent
+              ? {
+                  sound:
+                    item.soundMode === 'short_takbir'
+                      ? 'takbir-short.mp3'
+                      : item.soundMode === 'crystal_chime' || item.soundMode === 'custom_ringtone'
+                        ? customToneMeta.rawSoundFile || 'default'
+                        : item.prayerKey === 'fajr' && settings.fajrSpecialAdhan
+                          ? fajrSoundFile
+                          : item.prayerKey
+                            ? getSafeMuezzinChannelIds(
+                                settings.perPrayer[item.prayerKey as FivePrayerKey]?.customMuezzinId ||
+                                  settings.muezzinId
+                              ).adhanSoundFile
+                            : 'default',
+                }
+              : {}),
           };
         });
 
@@ -1754,9 +1780,13 @@ export async function requestAndSchedulePrayerNotifications(
         exactAlarmState !== 'granted'
           ? locale === 'fr'
             ? ' (Activez « Alarmes exactes » pour une précision à la seconde).'
-            : locale === 'en'
-              ? ' (Enable Exact Alarms in Android settings for zero-delay Adhan).'
-              : ' (يُنصح بتفعيل «المنبّه الدقيق Exact Alarm» أدناه لمنع تأخير الأذان).'
+            : locale === 'ar' || locale === 'ur'
+              ? ' (يُنصح بتفعيل «المنبّه الدقيق Exact Alarm» أدناه لمنع تأخير الأذان).'
+              : locale === 'tr'
+                ? ' (Sıfır gecikmeli ezan için Android ayarlarından Tam Alarmları etkinleştirin).'
+                : locale === 'id'
+                  ? ' (Aktifkan Alarm Akurat di pengaturan Android agar azan tepat waktu).'
+                  : ' (Enable Exact Alarms in Android settings for zero-delay Adhan).'
           : '';
 
       return {

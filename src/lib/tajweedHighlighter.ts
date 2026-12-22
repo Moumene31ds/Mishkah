@@ -12,17 +12,21 @@ export interface TajweedSegment {
   rule: TajweedRuleKind;
 }
 
-const COMBINING_MARKS_RE = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08F0-\u08F2]/;
+// Separate Quranic combining marks from pause/waqf signs (\u06D6-\u06DC) so waqf marks never break bare-Noon Ikhfa
+const COMBINING_MARKS_RE = /[\u0610-\u061A\u064B-\u065F\u0670\u06DF-\u06ED\u08F0-\u08F2]/;
+const WAQF_MARKS_RE = /[\u06D6-\u06DC]/;
 const QALQALAH_LETTERS = new Set(['ق', 'ط', 'ب', 'ج', 'د']);
 const SUKUN_CHARS = ['\u0652', '\u06E1']; // Standard sukun + Quranic jazm head-of-khah
 const SHADDAH = '\u0651';
 const MADDAH = '\u0653';
 const DAGGER_ALIF = '\u0670';
+const SMALL_HIGH_ROUNDED_ZERO = '\u06DF'; // Silent orthographic letter marker (e.g., قَالُوا۟, أُو۟لَٰٓئِكَ)
+const SMALL_WAW_YA = ['\u06E5', '\u06E6']; // Madd Silah
 const IQLAB_HIGH_MEEM = '\u06E2';
 const SEQUENTIAL_TANWEEN_LOW_MEEM = '\u06ED';
 const TANWEEN_CHARS = ['\u064B', '\u064C', '\u064D', '\u08F0', '\u08F1', '\u08F2'];
 const HARAKAT_OR_CONSONANT_MARKS = [
-  '\u064E', '\u064F', '\u0650', '\u0651', '\u0652', '\u06E1',
+  '\u064E', '\u064F', '\u0650', '\u0651', '\u0652', '\u06E1', SMALL_HIGH_ROUNDED_ZERO,
   ...TANWEEN_CHARS,
 ];
 const IZHAR_THROAT_LETTERS = 'ءأإآؤئهعحغخ';
@@ -36,9 +40,12 @@ interface GraphemeCluster {
 function splitArabicClusters(word: string): GraphemeCluster[] {
   const clusters: GraphemeCluster[] = [];
   for (const ch of word) {
-    if (COMBINING_MARKS_RE.test(ch) && clusters.length > 0) {
+    if ((COMBINING_MARKS_RE.test(ch) || WAQF_MARKS_RE.test(ch)) && clusters.length > 0) {
       const last = clusters[clusters.length - 1];
-      last.marks += ch;
+      // Keep waqf signs on raw text for rendering, but exclude from grammatical `marks` so bare Noon Ikhfa stays accurate
+      if (!WAQF_MARKS_RE.test(ch)) {
+        last.marks += ch;
+      }
       last.raw += ch;
     } else {
       clusters.push({ base: ch, marks: '', raw: ch });
@@ -68,6 +75,7 @@ export function tokenizeWordTajweed(
 
   const rules: TajweedRuleKind[] = clusters.map((c, idx) => {
     const isLastLetter = idx === clusters.length - 1;
+    const prevCluster = idx > 0 ? clusters[idx - 1] : null;
     const nextCluster = idx + 1 < clusters.length ? clusters[idx + 1] : null;
     const nextBase = nextCluster ? nextCluster.base : nextWordFirstBase;
 
@@ -79,26 +87,49 @@ export function tokenizeWordTajweed(
       !hasAnyChar(nextCluster.marks, HARAKAT_OR_CONSONANT_MARKS);
     const effectiveNextBase = isSilentCarrierAfterTanween ? nextWordFirstBase : nextBase;
 
-    // 1. Madd Obligatory / Elongated (Maddah sign ٓ, or Dagger Alif / unvoweled Madd letter before Hamza)
+    // Detect if THIS cluster itself is a silent Tanween-carrier Alif/Ya (never Madd!)
+    const isSelfSilentTanweenCarrier =
+      isLastLetter &&
+      (c.base === 'ا' || c.base === 'ى') &&
+      prevCluster !== null &&
+      hasAnyChar(prevCluster.marks, TANWEEN_CHARS) &&
+      !c.marks.includes(MADDAH);
+
+    // 1. Madd Obligatory / Elongated (Maddah sign ٓ, or unvoweled Madd letter / Dagger Alif / Small Waw-Ya before Hamza)
     if (c.marks.includes(MADDAH) || c.base === 'آ') {
       return 'madd';
     }
+    const isSilentRoundedZero = c.marks.includes(SMALL_HIGH_ROUNDED_ZERO);
     const isUnvoweledMaddLetter =
+      !isSilentRoundedZero &&
+      !isSelfSilentTanweenCarrier &&
       (c.base === 'ا' || c.base === 'و' || c.base === 'ي' || c.base === 'ى') &&
       !hasAnyChar(c.marks, HARAKAT_OR_CONSONANT_MARKS);
+    const hasSmallWawYa = hasAnyChar(c.marks, SMALL_WAW_YA);
     if (
-      (c.marks.includes(DAGGER_ALIF) || isUnvoweledMaddLetter) &&
+      (c.marks.includes(DAGGER_ALIF) || isUnvoweledMaddLetter || hasSmallWawYa) &&
       (nextBase === 'ء' || nextBase === 'أ' || nextBase === 'إ' || nextBase === 'ئ' || nextBase === 'ؤ')
     ) {
       return 'madd';
     }
-    if (c.marks.includes(DAGGER_ALIF)) {
+    // Natural 2-count Madd Silah (small waw/ya) highlighted cleanly, while avoiding false Madd on Dagger Alif in non-Hamza words
+    if (hasSmallWawYa && !isSilentRoundedZero) {
       return 'madd';
     }
 
     // 2. Ghunnah (Noon or Meem Mushaddadah نّ / مّ)
     if ((c.base === 'ن' || c.base === 'م') && c.marks.includes(SHADDAH)) {
       return 'ghunnah';
+    }
+
+    // 2B. Meem Sakinah rules: Ikhfa Shafawi (م before ب) and Idgham Shafawi (م before م)
+    if (
+      c.base === 'م' &&
+      c.marks.length === 0 &&
+      (nextBase === 'ب' || nextBase === 'م') &&
+      (!isLastLetter || Boolean(nextWordFirstBase))
+    ) {
+      return nextBase === 'م' ? 'ghunnah' : 'ikhfa';
     }
 
     // 3. Iqlab / Ikhfa / Idgham
@@ -130,6 +161,18 @@ export function tokenizeWordTajweed(
 
     return 'normal';
   });
+
+  // Protect Arabic Lam-Alif (لا) ligature from splitting across separate <span> elements in WebKit/Safari
+  for (let i = 0; i < clusters.length - 1; i++) {
+    if (
+      clusters[i].base === 'ل' &&
+      (clusters[i + 1].base === 'ا' || clusters[i + 1].base === 'أ' || clusters[i + 1].base === 'إ' || clusters[i + 1].base === 'آ') &&
+      rules[i] === 'normal' &&
+      rules[i + 1] === 'madd'
+    ) {
+      rules[i] = 'madd';
+    }
+  }
 
   // Merge adjacent identical rules into contiguous spans
   const merged: TajweedSegment[] = [];
@@ -164,7 +207,7 @@ export function renderTajweedWord(
   let nextFirstBase = '';
   if (nextWord) {
     for (const ch of nextWord) {
-      if (!COMBINING_MARKS_RE.test(ch) && ch !== 'ٱ') {
+      if (!COMBINING_MARKS_RE.test(ch) && !WAQF_MARKS_RE.test(ch) && ch !== 'ٱ') {
         nextFirstBase = ch;
         break;
       }

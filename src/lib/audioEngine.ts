@@ -1,4 +1,5 @@
 import { MUEZZINS, type MuezzinProfile, type QuranReciterProfile } from '@/data/muezzins';
+import { setSharedAudioSourceActive } from '@/lib/sharedAudioSession';
 import {
   triggerNativeHapticTap,
   triggerNativeMilestoneHaptic,
@@ -249,14 +250,13 @@ class MishkahAudioEngine {
    * - `'ambient'`: Mixes gently with system audio and respects the Silent Switch when idle.
    */
   private setIOSAudioSessionType(type: 'playback' | 'ambient' | 'auto') {
-    if (typeof navigator === 'undefined') return;
-    try {
-      const nav = navigator as Navigator & { audioSession?: { type: string } };
-      if (nav.audioSession && nav.audioSession.type !== type) {
-        nav.audioSession.type = type;
-      }
-    } catch {
-      // Ignore on browsers without W3C AudioSession API
+    setSharedAudioSourceActive('adhan', type === 'playback' && this.isAdhanPlaying);
+    setSharedAudioSourceActive('quran', type === 'playback' && this.isQuranPlaying);
+    setSharedAudioSourceActive('ambient', type === 'playback' && this.isAmbientRunning);
+    if (type === 'auto') {
+      setSharedAudioSourceActive('adhan', false);
+      setSharedAudioSourceActive('quran', false);
+      setSharedAudioSourceActive('ambient', false);
     }
   }
 
@@ -812,6 +812,11 @@ class MishkahAudioEngine {
         audio.onended = () => {
           this.stopAdhan();
         };
+        audio.onerror = () => {
+          if (this.adhanElement === audio) {
+            this.stopAdhan();
+          }
+        };
 
         const limitMs = options?.maxDurationMs ?? (fullLength ? null : 30000);
         if (limitMs !== null) {
@@ -1193,7 +1198,6 @@ class MishkahAudioEngine {
     if (this.quranDecksPrimed || this.isQuranPlaying) return;
     const decks = this.ensureQuranDecks();
     if (!decks) return;
-    this.quranDecksPrimed = true;
     for (const deck of decks) {
       if (deck.src && deck.src !== SILENT_AUDIO_DATA_URI) continue;
       deck.muted = true;
@@ -1201,6 +1205,7 @@ class MishkahAudioEngine {
       void deck
         .play()
         .then(() => {
+          this.quranDecksPrimed = true;
           if (deck.src === SILENT_AUDIO_DATA_URI) {
             deck.pause();
             deck.src = '';
@@ -2053,6 +2058,9 @@ class MishkahAudioEngine {
     this.stopAdhan();
     this.stopQuranAyah(false);
     this.stopAmbient();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('mishkah-stop-sakinah'));
+    }
     this.emit();
   }
 

@@ -6,6 +6,7 @@ import {
   TadabburResponseSchema,
   TajweedAnalysisSchema,
 } from '@/lib/aiCompanion';
+import { AUDIO_MIME_MAP, lookupCanonicalAyah } from '@/lib/quranServerLookup';
 import {
   createBoundedRateLimiter,
   readJsonBodyWithByteLimit,
@@ -22,28 +23,17 @@ const MAX_REQUEST_BYTES = 5_000_000;
 const MAX_AUDIO_BASE64_LEN = 4_500_000;
 const PER_MODEL_TIMEOUT_MS = 18_000;
 
-const allowGeminiRequest = createBoundedRateLimiter({
+const allowGeminiRequestByIp = createBoundedRateLimiter({
   windowMs: RATE_WINDOW_MS,
-  maxRequests: RATE_MAX_REQUESTS,
+  maxRequests: RATE_MAX_REQUESTS * 2,
   maxBuckets: 2000,
 });
 
-// Canonical Gemini Interactions API AudioContentMimeType allowlist
-const AUDIO_MIME_MAP: Record<string, string> = {
-  'audio/webm': 'audio/webm',
-  'audio/ogg': 'audio/ogg',
-  'audio/wav': 'audio/wav',
-  'audio/x-wav': 'audio/wav',
-  'audio/mpeg': 'audio/mpeg',
-  'audio/mp3': 'audio/mp3',
-  'audio/m4a': 'audio/m4a',
-  'audio/x-m4a': 'audio/m4a',
-  'audio/mp4': 'audio/m4a', // Safari MediaRecorder outputs audio/mp4; Gemini expects audio/m4a
-  'audio/aac': 'audio/aac',
-  'audio/flac': 'audio/flac',
-  'audio/opus': 'audio/opus',
-  'audio/aiff': 'audio/aiff',
-};
+const allowGeminiRequestByUid = createBoundedRateLimiter({
+  windowMs: RATE_WINDOW_MS,
+  maxRequests: RATE_MAX_REQUESTS,
+  maxBuckets: 4000,
+});
 
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, no-cache, must-revalidate',
@@ -300,9 +290,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Require verified Firebase Auth ID token (supports both Anonymous & Google Firebase users)
-    let rateKey = `ip:${resolveTrustedClientIp(req)}`;
-    if (process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim()) {
+    // Fail-closed in production when Firebase Auth is not configured
+    const clientIp = resolveTrustedClientIp(req);
+    const hasFirebaseProject = Boolean(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim());
+    if (!hasFirebaseProject && process.env.NODE_ENV === 'production') {
+      return NextResponse.json(
+        { source: 'fallback', data: null, error: 'auth_service_unconfigured' },
+        { status: 503, headers: resHeaders }
+      );
+    }
+
+    // Dual-key rate limiting: check BOTH IP and UID buckets so anonymous UID minting cannot bypass IP limits
+    if (!allowGeminiRequestByIp(`ip:${clientIp}`)) {
+      return NextResponse.json(
+        { source: 'fallback', data: null, error: 'rate_limited' },
+        { status: 429, headers: resHeaders }
+      );
+    }
+
+    if (hasFirebaseProject) {
       const authResult = await verifyFirebaseBearerToken(req, { allowAnonymous: true });
       if (!authResult.ok) {
         return NextResponse.json(
@@ -310,14 +316,12 @@ export async function POST(req: NextRequest) {
           { status: authResult.status, headers: resHeaders }
         );
       }
-      rateKey = `uid:${authResult.user.uid}`;
-    }
-
-    if (!allowGeminiRequest(rateKey)) {
-      return NextResponse.json(
-        { source: 'fallback', data: null, error: 'rate_limited' },
-        { status: 429, headers: resHeaders }
-      );
+      if (!allowGeminiRequestByUid(`uid:${authResult.user.uid}`)) {
+        return NextResponse.json(
+          { source: 'fallback', data: null, error: 'rate_limited' },
+          { status: 429, headers: resHeaders }
+        );
+      }
     }
 
     const bodyRead = await readJsonBodyWithByteLimit(req, MAX_REQUEST_BYTES);
@@ -350,7 +354,10 @@ export async function POST(req: NextRequest) {
     if (body.task === 'tadabbur') {
       const rawVerseKey = (body.payload.verseKey || '1:1').slice(0, 16);
       const verseKey = /^\d{1,3}:\d{1,3}$/.test(rawVerseKey) ? rawVerseKey : '1:1';
-      const ayahText = sanitizePromptText(body.payload.ayahText || '', 1400);
+      const canonicalAyah = await lookupCanonicalAyah(verseKey);
+      const ayahText = canonicalAyah
+        ? sanitizePromptText(canonicalAyah, 1400)
+        : sanitizePromptText(body.payload.ayahText || '', 600);
       const wordText = body.payload.wordText ? sanitizePromptText(body.payload.wordText, 80) : '';
       const locale = body.payload.locale || 'ar';
       const langDirective = resolveLangDirective(locale, 'tadabbur');
@@ -382,9 +389,12 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.task === 'tajweed') {
-      const expectedAyah = sanitizePromptText(body.payload.expectedAyah || '', 1400);
       const rawVerseKey = (body.payload.verseKey || '1:1').slice(0, 16);
       const verseKey = /^\d{1,3}:\d{1,3}$/.test(rawVerseKey) ? rawVerseKey : '1:1';
+      const canonicalAyah = await lookupCanonicalAyah(verseKey);
+      const expectedAyah = canonicalAyah
+        ? sanitizePromptText(canonicalAyah, 1400)
+        : sanitizePromptText(body.payload.expectedAyah || '', 600);
       const audioBase64 = body.payload.audioBase64?.trim() || undefined;
       const transcriptHint = sanitizePromptText(body.payload.transcriptHint || '', 1400);
       const locale = body.payload.locale || 'ar';

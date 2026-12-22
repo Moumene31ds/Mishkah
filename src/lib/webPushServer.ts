@@ -24,7 +24,7 @@ export interface WebPushNotificationMessage {
 
 interface StoredVapidKeyPair {
   publicKey: string;
-  privateJwk: crypto.JsonWebKey;
+  privateJwk: JsonWebKey;
   subject: string;
 }
 
@@ -329,10 +329,11 @@ export async function sendWebPushNotification(
 
     if (!res.ok) {
       const text = await res.text().catch(() => '');
+      console.warn('[Mishkah WebPush] upstream gateway error:', res.status, text.slice(0, 200));
       return {
         ok: false,
         status: res.status,
-        error: text.slice(0, 200) || `Push gateway returned HTTP ${res.status}`,
+        error: `PUSH_GATEWAY_HTTP_${res.status}`,
       };
     }
 

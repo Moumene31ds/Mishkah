@@ -113,7 +113,8 @@ void main() {
   float coreGlow = 0.0;
   float outerAura = 0.0;
 
-  if (uHasCustomBg < 0.5 || uBgAtmoMix > 0.001) {
+  // Skip full dark cosmos computation when Light Mode is completely opaque and no custom backdrop is active (~50% GPU savings)
+  if (uLightMode < 0.995 && (uHasCustomBg < 0.5 || uBgAtmoMix > 0.001)) {
     // Base vertical atmospheric gradient
     float skyMix = smoothstep(-0.55, 0.65, pShift.y);
     col = mix(uColorDeep, uColorMid, skyMix * 0.82);

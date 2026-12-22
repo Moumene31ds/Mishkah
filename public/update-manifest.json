@@ -1,47 +1,53 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-22T10:27:02.519Z",
+  "generatedAt": "2026-12-22T12:15:00.000Z",
   "channels": {
     "stable": {
-      "version": "7.6.2",
-      "versionCode": 762,
+      "version": "7.7.0",
+      "versionCode": 770,
       "channel": "stable",
-      "releasedAt": "2026-12-22T10:27:00.709Z",
+      "releasedAt": "2026-12-22T12:15:00.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.6.2 — صور فوتوغرافية حقيقية بدقة 4K UHD للمقدسات",
-        "fr": "Mishkah v7.6.2 — Photographies réelles 4K UHD des sanctuaires",
-        "en": "Mishkah v7.6.2 — True 4K UHD Sacred Photography"
+        "ar": "تحديث مِشكاة v7.7.0 — الإصلاح والتطوير الشامل (10 موجات)",
+        "fr": "Mishkah v7.7.0 — Refonte sécurité, performance & précision (10 vagues)",
+        "en": "Mishkah v7.7.0 — Comprehensive 10-Wave Security, Engine & Performance Overhaul"
       },
       "summary": {
-        "ar": "ترقية جميع المعالم الإسلامية الـ١٩ إلى صور فوتوغرافية حقيقية فائقة الدقة 4K UHD (3840×2160 بالعرض و2160×3840 / 1440×2560 بالطول) دون ضغط إضافي، مع ترقية خامة انكسار الزجاج السائل WebGL2 إلى 2048px.",
-        "fr": "19 sanctuaires islamiques promus en véritables photographies 4K UHD (3840×2160 et 2160×3840 / 1440×2560) sans compression supplémentaire, avec réfraction WebGL2 affinée à 2048px.",
-        "en": "All 19 sacred Islamic landmarks upgraded to true 4K UHD real photographs (3840×2160 landscape and 2160×3840 / 1440×2560 portrait) with zero extra compression and sharpened 2048px WebGL2 glass refraction."
+        "ar": "تحديث رئيسي يضم تحصينات أمنية في مسارات API وقواعد Firestore، إصلاح استعادة WebGL2 وخفض كلفة الوضع النهاري بنسبة 50%، ترقية حاسبة المواريث للكسور الدقيقة BigInt وإضافة الورثة الجدد، تحسين التجويد والحفظ والصوت والإشعارات، تقليص حجم التحديث الهوائي OTA بنسبة 93.8% (من 28.9 MB إلى 1.80 MB)، وإضافة اختبارات آلية وبوابة CI.",
+        "fr": "Mise à jour majeure renforçant la sécurité API/Firestore, corrigeant la récupération WebGL2 (-50% GPU en mode clair), passant Mirath en fractions exactes BigInt avec héritiers étendus, améliorant Tajweed/Hifz/Audio/Notifications, réduisant l'OTA de 93,8% (28,9 Mo à 1,80 Mo) et ajoutant une suite de tests CI.",
+        "en": "Major overhaul hardening APIs and Firestore rules, fixing WebGL2 context recovery with ~50% Light Mode GPU savings, upgrading Mirath to exact BigInt rationals with extended heirs, fixing Tajweed/Hifz/Audio/Notifications, slashing OTA size by 93.8% (28.9 MB to 1.80 MB), and adding automated tests & CI."
       },
       "changelog": [
         {
-          "type": "feat",
-          "ar": "١٩ صورة فوتوغرافية حقيقية بدقة 4K UHD بالعرض (3840×2160) و١٩ نسخة عمودية (6 بدقة 2160×3840 و13 بدقة 1440×2560) محفوظة بدون أي ضغط إضافي للحرمين والأقصى وقباء وعرفات وحراء والأموي والشيخ زايد والأزهر والأزرق وسمرقند وقرطبة والقرويين والقيروان.",
-          "fr": "19 photos réelles 4K UHD paysage (3840×2160) et 19 versions portrait (6 en 2160×3840, 13 en 1440×2560) sans compression supplémentaire.",
-          "en": "19 real 4K UHD landscape photos (3840×2160) and 19 portrait versions (6 at 2160×3840 and 13 at 1440×2560) preserved with zero extra compression."
+          "type": "security",
+          "ar": "تحصين مسارات Gemini وWeb Push بحدود طلبات مزدوجة (IP+UID) وإغلاق آمن في الإنتاج، منع تزوير ترويسات IP، إصلاح المسح الطارئ لمفتاح Gemini القديم، زيادة إنتروبيا رموز المجالس إلى 45 بت، تشديد firestore.rules، وتضييق قائمة النطاقات الموثوقة في Android OTA.",
+          "fr": "Limitation double clé (IP+UID), mode fail-closed en production, anti-spoofing IP, correctif wipe clé Gemini, codes Majlis 45 bits, durcissement firestore.rules et allowlist OTA stricte.",
+          "en": "Dual-key IP+UID rate limiting, fail-closed prod auth, platform-gated IP headers, legacy Gemini key wipe fix, 45-bit Majlis codes, hardened firestore.rules, and strict Android OTA host allowlist."
         },
         {
-          "type": "perf",
-          "ar": "رفع دقة خامة انكسار الزجاج السائل (WebGL2) من 1024px إلى 2048px مع جودة إعادة تحجيم high لإبراز تفاصيل صور 4K داخل العدسة والبطاقات.",
-          "fr": "Texture de réfraction WebGL2 portée de 1024px à 2048px avec filtrage haute qualité pour restituer la netteté 4K.",
-          "en": "WebGL2 optical refraction texture upgraded from 1024px to 2048px with high-quality resampling for razor-sharp 4K glass clarity."
+          "type": "performance",
+          "ar": "تقليص حجم حزمة التحديث الهوائي OTA بنسبة 93.8% (من 28.9 MB إلى 1.80 MB)، خفض استهلاك GPU في الوضع النهاري ~50%، إزالة Layout Thrashing في WebGL2، وحذف حزم three/@react-three/fiber غير المستخدمة.",
+          "fr": "OTA réduit de 93,8% (28,9 Mo à 1,80 Mo), -50% GPU en mode clair, suppression du layout thrashing WebGL2 et nettoyage de dépendances inutilisées.",
+          "en": "Slashed OTA bundle by 93.8% (28.9 MB to 1.80 MB), cut Light Mode shader cost ~50%, eliminated WebGL2 per-frame layout thrashing, and removed unused three/@react-three/fiber deps."
         },
         {
-          "type": "feat",
-          "ar": "إظهار شارة الدقة 4K UHD على بطاقات الصور وتحديث وصف استوديو الخلفيات ليعكس المجموعة الفوتوغرافية الكاملة.",
-          "fr": "Badges 4K UHD ajoutés sur les cartes photo et mise à jour de l’en-tête du Studio.",
-          "en": "Added 4K UHD quality badges on photo cards and updated Backdrop Studio header counts."
+          "type": "feature",
+          "ar": "ترقية حاسبة المواريث لحساب كسور BigInt الدقيقة مع أصل المسألة والعول وإضافة الإخوة لأم ولأب والجد الصحيح والجدات وأولاد الابن والأعمام.",
+          "fr": "Calculateur Mirath exact en fractions BigInt avec base/‘Awl et héritiers étendus (utérins, consanguins, grands-parents, petits-enfants, oncles).",
+          "en": "Upgraded Mirath calculator to exact BigInt rationals with base/‘Awl and extended heirs (maternal/paternal siblings, grandparents, son's children, uncles)."
+        },
+        {
+          "type": "fix",
+          "ar": "إصلاح استعادة سياق WebGL2، أخطاء React 19 StrictMode، أحكام الميم الساكنة والصفر المستدير وربط (لا) في التجويد، منع استغلال تقييم الحفظ SM-2 في نفس اليوم، وتنسيق iOS audioSession بين القرآن والسكينة.",
+          "fr": "Correction récupération WebGL2, React 19 StrictMode, règles Tajweed (Mim Sakinah, ۟, ligature لا), anti-abus SM-2 Hifz et session audio iOS partagée.",
+          "en": "Fixed WebGL2 context recovery, React 19 StrictMode, Tajweed rules (Meem Sakinah, ۟, لا ligature), Hifz SM-2 same-day guard, and shared iOS audioSession coordination."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.6.2/Mishkah-v7.6.2.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.7.0/Mishkah-v7.7.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
         "sha256": "c0f09ea48c7e020e58a31613bacfc9382e94056ae0129563009ae2a82cb5d9db",
         "fileSizeBytes": 67730711,
@@ -53,43 +59,43 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.6.2",
+        "swVersion": "mishkah-v7.7.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.6.2.zip",
-        "sha256": "97a220ee608efc5cbba3f52914563e54d3954df30212876b8e07f218b3ecb1ef",
-        "fileSizeBytes": 28943839,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.7.0.zip",
+        "sha256": "9783f1652f9e9d2e36a53676973a0f646e0f0e214be371fef0f11df6b1d484ca",
+        "fileSizeBytes": 2080259,
         "minNativeVersionCode": 710
       }
     },
     "beta": {
-      "version": "7.6.2",
-      "versionCode": 762,
+      "version": "7.7.0",
+      "versionCode": 770,
       "channel": "beta",
-      "releasedAt": "2026-12-22T10:27:02.519Z",
+      "releasedAt": "2026-12-22T12:15:00.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v7.6.2)",
-        "fr": "Canal Bêta Mishkah (v7.6.2)",
-        "en": "Mishkah Beta Channel (v7.6.2)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.7.0)",
+        "fr": "Canal Bêta Mishkah (v7.7.0)",
+        "en": "Mishkah Beta Channel (v7.7.0)"
       },
       "summary": {
-        "ar": "أنت على أحدث إصدار متاح في القناة التجريبية v7.6.2 — ١٩ صورة فوتوغرافية حقيقية بدقة 4K UHD وخامة انكسار WebGL2 بدقة 2048px.",
-        "fr": "Vous utilisez la dernière version disponible sur le canal Bêta v7.6.2.",
-        "en": "You are on the latest available build in the Beta channel v7.6.2."
+        "ar": "أنت على أحدث إصدار v7.7.0 — تحصينات أمنية، أداء WebGL2، حاسبة مواريث BigInt، وتحديث هوائي رشيق بحجم 1.80 MB.",
+        "fr": "Dernière version Bêta v7.7.0 — sécurité, WebGL2, Mirath BigInt et OTA 1,80 Mo.",
+        "en": "Latest Beta build v7.7.0 — security hardening, WebGL2 performance, BigInt Mirath, and 1.80 MB OTA bundle."
       },
       "changelog": [
         {
-          "type": "feat",
-          "ar": "١٩ صورة فوتوغرافية حقيقية بدقة 4K UHD بالعرض والطول دون ضغط إضافي، خامة WebGL2 بدقة 2048px، وشارات 4K UHD في الاستوديو (v7.6.2).",
-          "fr": "19 photographies réelles 4K UHD sans compression supplémentaire, texture WebGL2 2048px et badges 4K UHD (v7.6.2).",
-          "en": "19 true 4K UHD sacred photos without extra compression, 2048px WebGL2 texture, and 4K UHD badges (v7.6.2)."
+          "type": "security",
+          "ar": "جميع تحسينات وإصلاحات الموجات العشر في الإصدار v7.7.0.",
+          "fr": "Toutes les améliorations et corrections des 10 vagues dans v7.7.0.",
+          "en": "All 10-wave improvements and fixes included in v7.7.0."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.6.2/Mishkah-v7.6.2.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.7.0/Mishkah-v7.7.0.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
         "sha256": "c0f09ea48c7e020e58a31613bacfc9382e94056ae0129563009ae2a82cb5d9db",
         "fileSizeBytes": 67730711,
@@ -101,13 +107,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.6.2",
+        "swVersion": "mishkah-v7.7.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.6.2.zip",
-        "sha256": "97a220ee608efc5cbba3f52914563e54d3954df30212876b8e07f218b3ecb1ef",
-        "fileSizeBytes": 28943839,
+        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.7.0.zip",
+        "sha256": "9783f1652f9e9d2e36a53676973a0f646e0f0e214be371fef0f11df6b1d484ca",
+        "fileSizeBytes": 2080259,
         "minNativeVersionCode": 710
       }
     }

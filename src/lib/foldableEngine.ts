@@ -171,7 +171,7 @@ export function detectFoldableHardwareMetrics(): FoldableHardwareMetrics {
 
   // 4. Galaxy Z Flip FlexWindow / Z Fold narrow Cover Display geometry
   const isTinySquareCover = Math.max(w, h) <= 460 && Math.min(w, h) >= 240;
-  const isNarrowFoldCover = w <= 368 && h >= 680 && aspect < 0.48;
+  const isNarrowFoldCover = w <= 368 && h >= 650 && aspect < 0.49;
   if (isTinySquareCover || isNarrowFoldCover || nativeMeta?.isCoverCompact) {
     return {
       hardwareDetected: isTinySquareCover || isFoldModelUa || Boolean(nativeMeta?.isCoverCompact),

@@ -615,9 +615,16 @@ export async function analyzeRecitationStructured(params: {
         : loc === 'en'
           ? 'Write encouragementAr, ruleNameAr, and guidanceAr in English inside the JSON schema.'
           : 'أجب بلغة عربية واضحة، ملتزمًا بمخطط JSON.';
-    const baseMime = ((params.mimeType || 'audio/webm').split(';')[0] || 'audio/webm')
+    const rawBaseMime = ((params.mimeType || 'audio/webm').split(';')[0] || 'audio/webm')
       .trim()
       .toLowerCase();
+    // Safari MediaRecorder produces audio/mp4; Gemini expects audio/m4a
+    const baseMime =
+      rawBaseMime === 'audio/mp4' || rawBaseMime === 'audio/x-m4a'
+        ? 'audio/m4a'
+        : rawBaseMime === 'audio/x-wav'
+          ? 'audio/wav'
+          : rawBaseMime;
     const promptText = `استمع/قيّم تلاوة المستخدم للآية (${params.verseKey}):\n<expected_ayah>${params.expectedAyah}</expected_ayah>\n${params.audioBase64 ? 'حلل التسجيل الصوتي المرفق بأمانة ودقة حقيقية من حيث مطابقة الكلمات والتشكيل وأحكام التجويد (المدود، الغنة، القلقلة، الإخفاء، التفخيم والترقيق). إذا كان التسجيل صامتاً أو لا يطابق الآية فاذكر ذلك بأمانة ودرجة دقيقة.' : `النص المسموع من المستخدم:\n<transcript>${realTranscript}</transcript>\nقارن بدقة بينه وبين الآية المرجعية واذكر ملاحظات التجويد والتشكيل بأسلوب مشجع ولطيف.`}`;
 
     const directTajweed = await runDirectClientGeminiJson({

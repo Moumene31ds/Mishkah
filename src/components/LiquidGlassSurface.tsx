@@ -1,7 +1,7 @@
 'use client';
 
 import React, { memo, useCallback, useEffect, useId, useMemo, useRef } from 'react';
-import { useLiquidGlass } from '@/components/LiquidGlassProvider';
+import { useLiquidGlassSurface } from '@/components/LiquidGlassProvider';
 
 interface LiquidGlassSurfaceProps {
   children: React.ReactNode;
@@ -36,7 +36,7 @@ export const LiquidGlassSurface = memo(function LiquidGlassSurface({
     registerPanel,
     unregisterPanel,
     setPanelHover,
-  } = useLiquidGlass();
+  } = useLiquidGlassSurface();
 
   const useCssGlass = liteMode || webglContextLost;
   const isModalLayer = layerOrder >= 3;

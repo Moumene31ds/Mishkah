@@ -133,7 +133,13 @@ export function useTVSpatialNavigation({
   useEffect(() => {
     if (!enabled || typeof window === 'undefined') return;
 
-    const getRoot = (): HTMLElement | Document => containerRef?.current ?? document;
+    const getRoot = (): HTMLElement | Document => {
+      if (containerRef?.current) return containerRef.current;
+      // Scope TV D-Pad inside the topmost open modal/dialog so focus never escapes to the background
+      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]');
+      if (dialogs.length > 0) return dialogs[dialogs.length - 1];
+      return document;
+    };
 
     const ensureInitialFocus = () => {
       const root = getRoot();
@@ -152,10 +158,10 @@ export function useTVSpatialNavigation({
     const rafId = window.requestAnimationFrame(ensureInitialFocus);
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Allow typing normally if an input/textarea is focused
+      // Allow typing normally if an input/textarea/contenteditable is focused
       const activeEl = document.activeElement as HTMLElement | null;
       const tag = activeEl?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea') {
+      if (tag === 'input' || tag === 'textarea' || activeEl?.isContentEditable) {
         if (e.key === 'Escape') {
           activeEl?.blur();
           callbacksRef.current.onBack?.();
@@ -232,8 +238,15 @@ export function useTVSpatialNavigation({
         return;
       }
 
-      // OK / Select / Enter
-      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Select') {
+      // OK / Select / Enter (including Android TV / Tizen / webOS DPadCenter & keyCode 23)
+      if (
+        e.key === 'Enter' ||
+        e.key === ' ' ||
+        e.key === 'Select' ||
+        e.key === 'DPadCenter' ||
+        e.key === 'OK' ||
+        e.keyCode === 23
+      ) {
         if (activeEl && activeEl.matches?.(FOCUSABLE_SELECTOR)) {
           e.preventDefault();
           if (callbacksRef.current.soundFeedback) {
