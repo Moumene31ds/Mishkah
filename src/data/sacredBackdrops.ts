@@ -1078,10 +1078,11 @@ export const SACRED_BACKDROP_TEMPLATES: SacredBackdropTemplate[] = [
 ];
 
 export const REMOTE_BACKDROP_ORIGIN = 'https://mishkah-six.vercel.app';
+export const REMOTE_BACKDROP_CACHE_BUST = 'v=782';
 
 export function resolveRemoteBackdropUrl(localPath: string | null | undefined): string | null {
   if (!localPath || !localPath.startsWith('/backdrops/')) return null;
-  return `${REMOTE_BACKDROP_ORIGIN}${localPath}`;
+  return `${REMOTE_BACKDROP_ORIGIN}${localPath}?${REMOTE_BACKDROP_CACHE_BUST}`;
 }
 
 /**

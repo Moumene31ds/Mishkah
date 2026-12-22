@@ -1,7 +1,7 @@
 import type { ExpoConfig, ConfigContext } from 'expo/config';
 
-const APP_VERSION = '7.8.1';
-const IOS_BUILD_NUMBER = '781';
+const APP_VERSION = '7.8.2';
+const IOS_BUILD_NUMBER = '782';
 const BUNDLE_ID = 'app.mishkah.spiritual';
 const APP_GROUP_ID = 'group.app.mishkah.spiritual';
 
