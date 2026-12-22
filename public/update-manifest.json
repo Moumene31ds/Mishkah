@@ -63,7 +63,7 @@
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.10.0.zip",
+        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.10.0.zip",
         "sha256": "2f3868b313e1c0e8243083101a646fa5cd1a6ef27d5b0414d53cdfc5a4f6c565",
         "fileSizeBytes": 2087347,
         "minNativeVersionCode": 710
@@ -111,7 +111,7 @@
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://mishkah-six.vercel.app/ota/mishkah-ota-v7.10.0.zip",
+        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.10.0.zip",
         "sha256": "2f3868b313e1c0e8243083101a646fa5cd1a6ef27d5b0414d53cdfc5a4f6c565",
         "fileSizeBytes": 2087347,
         "minNativeVersionCode": 710
