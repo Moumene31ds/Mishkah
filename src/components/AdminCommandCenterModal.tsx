@@ -165,6 +165,8 @@ interface AdminCommandCenterModalProps {
   onConfigUpdated?: (config: GlobalAdminConfig) => void;
   themeMode?: 'dark' | 'light';
   onToggleThemeMode?: () => void;
+  adminRamadanPreview?: boolean;
+  onToggleAdminRamadanPreview?: () => void;
 }
 
 const SESSION_TIMEOUT_SEC = 15 * 60; // 15 minutes auto-lock
@@ -192,6 +194,8 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
   onConfigUpdated,
   themeMode,
   onToggleThemeMode,
+  adminRamadanPreview = false,
+  onToggleAdminRamadanPreview,
 }: AdminCommandCenterModalProps) {
   const { locale } = useI18n();
   const detectedLight = useIsLightMode();
@@ -2392,6 +2396,23 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                               {L('تغييرات معلّقة', 'Non publié', 'Pending Edits')}
                             </span>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => setTab('site')}
+                            className={`px-2.5 py-0.5 rounded-full font-black border transition ${
+                              globalConfig.siteControl?.ramadanModeOverride === 'force_on'
+                                ? 'bg-amber-400/25 border-amber-300/55 text-amber-100'
+                                : adminRamadanPreview
+                                  ? 'bg-rose-500/20 border-rose-400/45 text-rose-100'
+                                  : 'bg-white/5 border-white/15 text-white/70 hover:text-white hover:bg-white/10'
+                            }`}
+                          >
+                            {globalConfig.siteControl?.ramadanModeOverride === 'force_on'
+                              ? L('🌙 رمضان: مُفعّل للجميع', '🌙 Ramadan: LIVE', '🌙 Ramadan: LIVE')
+                              : adminRamadanPreview
+                                ? L('🌙 رمضان: معاينة فقط', '🌙 Ramadan: Aperçu', '🌙 Ramadan: Preview')
+                                : L('🌙 رمضان: متوقف (تحكم)', '🌙 Ramadan: Off', '🌙 Ramadan: Off')}
+                          </button>
                         </div>
                         <button
                           type="button"
@@ -3276,6 +3297,8 @@ export const AdminCommandCenterModal = React.memo(function AdminCommandCenterMod
                         onSaveFullConfig={handleSaveConfig}
                         onQuickApplyConfig={handleQuickToggleConfig}
                         onJumpToConfigStudio={() => setTab('config')}
+                        adminRamadanPreview={adminRamadanPreview}
+                        onToggleAdminRamadanPreview={onToggleAdminRamadanPreview}
                       />
                     </m.div>
                   )}

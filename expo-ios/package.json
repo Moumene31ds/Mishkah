@@ -1,6 +1,6 @@
 {
   "name": "mishkah-expo-ios",
-  "version": "7.11.1",
+  "version": "7.12.0",
   "private": true,
   "main": "expo-router/entry",
   "description": "مِشكاة iOS — نسخة Expo SDK 58 الأصلية بتصميم Liquid Glass الرسمي من آبل (expo-glass-effect + NativeTabs)، الجزيرة التفاعلية، المصحف والتجويد أوفلاين، القبلة الحية، الأذكار، وStandBy",

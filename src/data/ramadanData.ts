@@ -1,0 +1,439 @@
+export type RamadanThemeId = 'royal-gold' | 'emerald-lantern' | 'laylatul-qadr';
+
+export interface RamadanThemePresetMeta {
+  id: RamadanThemeId;
+  nameAr: string;
+  nameFr: string;
+  nameEn: string;
+  descAr: string;
+  descFr: string;
+  descEn: string;
+  swatchPrimary: string;
+  swatchSecondary: string;
+  swatchBg: string;
+  accentClass: string;
+}
+
+export const RAMADAN_THEME_PRESETS: readonly RamadanThemePresetMeta[] = [
+  {
+    id: 'royal-gold',
+    nameAr: 'الذهب الملكي',
+    nameFr: 'Or Royal',
+    nameEn: 'Royal Gold',
+    descAr: 'هالة كهرمانية دافئة بفوانيس ذهبية ولمعان نجوم السحر',
+    descFr: 'Aura ambrée chaleureuse avec lanternes dorées et étoiles',
+    descEn: 'Warm amber aura with golden lanterns and twinkling suhoor stars',
+    swatchPrimary: '#fbbf24',
+    swatchSecondary: '#f59e0b',
+    swatchBg: '#1c1306',
+    accentClass: 'from-amber-400 via-yellow-300 to-amber-500',
+  },
+  {
+    id: 'emerald-lantern',
+    nameAr: 'زمرد القبة',
+    nameFr: 'Émeraude du Dôme',
+    nameEn: 'Emerald Lantern',
+    descAr: 'سكينة زمردية مستوحاة من قبة المسجد النبوي مع وهج ذهبي هادئ',
+    descFr: 'Sérénité émeraude inspirée du dôme prophétique et reflets dorés',
+    descEn: 'Nabawi dome emerald serenity paired with soft golden filigree',
+    swatchPrimary: '#34d399',
+    swatchSecondary: '#fbbf24',
+    swatchBg: '#062018',
+    accentClass: 'from-emerald-400 via-teal-300 to-amber-300',
+  },
+  {
+    id: 'laylatul-qadr',
+    nameAr: 'ليلة القدر',
+    nameFr: 'Laylat Al-Qadr',
+    nameEn: 'Laylatul Qadr',
+    descAr: 'سماء نيلية روحانية تتلألأ فيها النجوم الفضية والذهبية للعشر الأواخر',
+    descFr: 'Ciel indigo spirituel constellé d’étoiles d’or et d’argent',
+    descEn: 'Deep celestial indigo sky glowing with silver-gold stardust',
+    swatchPrimary: '#a78bfa',
+    swatchSecondary: '#fcd34d',
+    swatchBg: '#0f0a28',
+    accentClass: 'from-indigo-400 via-violet-300 to-amber-200',
+  },
+];
+
+export interface RamadanChecklistItem {
+  id: string;
+  labelAr: string;
+  labelFr: string;
+  labelEn: string;
+  points: number;
+  emoji: string;
+}
+
+export const RAMADAN_DAILY_CHECKLIST_ITEMS: readonly RamadanChecklistItem[] = [
+  {
+    id: 'fasting',
+    labelAr: 'إتمام صيام اليوم بإخلاص',
+    labelFr: 'Jeûne du jour accompli',
+    labelEn: 'Completed today’s fast',
+    points: 20,
+    emoji: '🌙',
+  },
+  {
+    id: 'suhoor',
+    labelAr: 'السحور ولو بجرعة ماء',
+    labelFr: 'Suhoor béni pris',
+    labelEn: 'Blessed Suhoor meal',
+    points: 10,
+    emoji: '🥣',
+  },
+  {
+    id: 'fajr',
+    labelAr: 'صلاة الفجر في وقتها',
+    labelFr: 'Prière de Fajr à l’heure',
+    labelEn: 'Fajr prayer on time',
+    points: 15,
+    emoji: '🌅',
+  },
+  {
+    id: 'quran_juz',
+    labelAr: 'ورد القرآن (جزء أو أكثر)',
+    labelFr: 'Wird du Coran (1 Juz+)',
+    labelEn: 'Quran Wird (1+ Juz)',
+    points: 20,
+    emoji: '📖',
+  },
+  {
+    id: 'taraweeh',
+    labelAr: 'صلاة التراويح',
+    labelFr: 'Prière de Tarawih',
+    labelEn: 'Taraweeh prayer',
+    points: 15,
+    emoji: '🕌',
+  },
+  {
+    id: 'qiyam_witr',
+    labelAr: 'القيام والوتر في جوف الليل',
+    labelFr: 'Qiyam & Witr nocturne',
+    labelEn: 'Night Qiyam & Witr',
+    points: 15,
+    emoji: '✨',
+  },
+  {
+    id: 'sadaqah',
+    labelAr: 'صدقة اليوم ولو بالقليل',
+    labelFr: 'Aumône (Sadaqah) du jour',
+    labelEn: 'Daily charity (Sadaqah)',
+    points: 10,
+    emoji: '🤲',
+  },
+  {
+    id: 'iftar_feed',
+    labelAr: 'تفطير صائم أو إدخال سرور',
+    labelFr: 'Partager un Iftar',
+    labelEn: 'Feed a fasting person',
+    points: 10,
+    emoji: '🌴',
+  },
+  {
+    id: 'adhkar',
+    labelAr: 'أذكار الصباح والمساء والدعاء',
+    labelFr: 'Adhkar matin/soir & Duas',
+    labelEn: 'Morning/evening Adhkar & Dua',
+    points: 10,
+    emoji: '📿',
+  },
+];
+
+export interface RamadanJuzEntry {
+  juz: number;
+  nameAr: string;
+  startSurahAr: string;
+  startSurahEn: string;
+  startPage: number;
+}
+
+export const RAMADAN_JUZ_LIST: readonly RamadanJuzEntry[] = [
+  { juz: 1, nameAr: 'الم', startSurahAr: 'الفاتحة', startSurahEn: 'Al-Fatihah', startPage: 1 },
+  { juz: 2, nameAr: 'سيقول', startSurahAr: 'البقرة', startSurahEn: 'Al-Baqarah', startPage: 22 },
+  { juz: 3, nameAr: 'تلك الرسل', startSurahAr: 'البقرة', startSurahEn: 'Al-Baqarah', startPage: 42 },
+  { juz: 4, nameAr: 'لن تنالوا', startSurahAr: 'آل عمران', startSurahEn: 'Ali Imran', startPage: 62 },
+  { juz: 5, nameAr: 'والمحصنات', startSurahAr: 'النساء', startSurahEn: 'An-Nisa', startPage: 82 },
+  { juz: 6, nameAr: 'لا يحب الله', startSurahAr: 'النساء', startSurahEn: 'An-Nisa', startPage: 102 },
+  { juz: 7, nameAr: 'وإذا سمعوا', startSurahAr: 'المائدة', startSurahEn: 'Al-Ma’idah', startPage: 121 },
+  { juz: 8, nameAr: 'ولو أننا', startSurahAr: 'الأنعام', startSurahEn: 'Al-An’am', startPage: 142 },
+  { juz: 9, nameAr: 'قال الملأ', startSurahAr: 'الأعراف', startSurahEn: 'Al-A’raf', startPage: 162 },
+  { juz: 10, nameAr: 'واعلموا', startSurahAr: 'الأنفال', startSurahEn: 'Al-Anfal', startPage: 182 },
+  { juz: 11, nameAr: 'يعتذرون', startSurahAr: 'التوبة', startSurahEn: 'At-Tawbah', startPage: 201 },
+  { juz: 12, nameAr: 'وما من دابة', startSurahAr: 'هود', startSurahEn: 'Hud', startPage: 222 },
+  { juz: 13, nameAr: 'وما أبرئ', startSurahAr: 'يوسف', startSurahEn: 'Yusuf', startPage: 242 },
+  { juz: 14, nameAr: 'ربما', startSurahAr: 'الحجر', startSurahEn: 'Al-Hijr', startPage: 262 },
+  { juz: 15, nameAr: 'سبحان الذي', startSurahAr: 'الإسراء', startSurahEn: 'Al-Isra', startPage: 282 },
+  { juz: 16, nameAr: 'قال ألم', startSurahAr: 'الكهف', startSurahEn: 'Al-Kahf', startPage: 302 },
+  { juz: 17, nameAr: 'اقترب للناس', startSurahAr: 'الأنبياء', startSurahEn: 'Al-Anbiya', startPage: 322 },
+  { juz: 18, nameAr: 'قد أفلح', startSurahAr: 'المؤمنون', startSurahEn: 'Al-Mu’minun', startPage: 342 },
+  { juz: 19, nameAr: 'وقال الذين', startSurahAr: 'الفرقان', startSurahEn: 'Al-Furqan', startPage: 362 },
+  { juz: 20, nameAr: 'أمن خلق', startSurahAr: 'النمل', startSurahEn: 'An-Naml', startPage: 382 },
+  { juz: 21, nameAr: 'اتل ما أوحي', startSurahAr: 'العنكبوت', startSurahEn: 'Al-Ankabut', startPage: 402 },
+  { juz: 22, nameAr: 'ومن يقنت', startSurahAr: 'الأحزاب', startSurahEn: 'Al-Ahzab', startPage: 422 },
+  { juz: 23, nameAr: 'وما لي', startSurahAr: 'يس', startSurahEn: 'Ya-Sin', startPage: 442 },
+  { juz: 24, nameAr: 'فمن أظلم', startSurahAr: 'الزمر', startSurahEn: 'Az-Zumar', startPage: 462 },
+  { juz: 25, nameAr: 'إليه يرد', startSurahAr: 'فصلت', startSurahEn: 'Fussilat', startPage: 482 },
+  { juz: 26, nameAr: 'حم', startSurahAr: 'الأحقاف', startSurahEn: 'Al-Ahqaf', startPage: 502 },
+  { juz: 27, nameAr: 'قال فما خطبكم', startSurahAr: 'الذاريات', startSurahEn: 'Adh-Dhariyat', startPage: 522 },
+  { juz: 28, nameAr: 'قد سمع الله', startSurahAr: 'المجادلة', startSurahEn: 'Al-Mujadila', startPage: 542 },
+  { juz: 29, nameAr: 'تبارك الذي', startSurahAr: 'الملك', startSurahEn: 'Al-Mulk', startPage: 562 },
+  { juz: 30, nameAr: 'عمّ', startSurahAr: 'النبأ', startSurahEn: 'An-Naba', startPage: 582 },
+];
+
+export interface RamadanDailyDua {
+  day: number;
+  themeAr: string;
+  themeEn: string;
+  arabic: string;
+  fr: string;
+  en: string;
+}
+
+export const RAMADAN_30_DUAS: readonly RamadanDailyDua[] = [
+  { day: 1, themeAr: 'الاستفتاح والقبول', themeEn: 'Opening & Acceptance', arabic: 'اللهم اجعل صيامنا فيه صيام الصائمين، وقيامنا فيه قيام القائمين، وتقبله منا يا أرحم الراحمين.', fr: 'Ô Allah, fais que notre jeûne et nos prières soient acceptés avec sincérité.', en: 'O Allah, make our fast and night prayers sincere and accepted by You.' },
+  { day: 2, themeAr: 'القرب والرضا', themeEn: 'Closeness & Pleasure', arabic: 'اللهم قربنا فيه إلى مرضاتك، وجنبنا فيه من سخطك ونقماتك، ووفقنا فيه لطاعتك.', fr: 'Ô Allah, rapproche-nous de Ta satisfaction et éloigne-nous de Ton mécontentement.', en: 'O Allah, bring us closer to Your pleasure and protect us from Your displeasure.' },
+  { day: 3, themeAr: 'الهدى والفهم', themeEn: 'Guidance & Wisdom', arabic: 'اللهم ارزقنا فيه الذهن والتنبيه، وباعدنا فيه من السفاهة والتمويه، وافتح لنا أبواب حكمتك.', fr: 'Ô Allah, accorde-nous la lucidité, la sagesse et la compréhension de Ta religion.', en: 'O Allah, grant us clarity, awareness, and open for us the doors of Your wisdom.' },
+  { day: 4, themeAr: 'حلاوة الذكر', themeEn: 'Sweetness of Dhikr', arabic: 'اللهم قونا فيه على إقامة أمرك، وأذقنا فيه حلاوة ذكرك، وأوزعنا فيه لأداء شكرك.', fr: 'Ô Allah, fortifie-nous dans Ton obéissance et fais-nous goûter la douceur du dhikr.', en: 'O Allah, strengthen us in obeying You and let us taste the sweetness of remembering You.' },
+  { day: 5, themeAr: 'المغفرة', themeEn: 'Forgiveness', arabic: 'اللهم اجعلنا فيه من المستغفرين، ومن عبادك الصالحين القانتين، ومن أوليائك المقربين.', fr: 'Ô Allah, compte-nous parmi ceux qui implorent le pardon et Tes serviteurs pieux.', en: 'O Allah, place us among those who seek forgiveness and among Your righteous servants.' },
+  { day: 6, themeAr: 'الستر والعافية', themeEn: 'Protection & Wellbeing', arabic: 'اللهم استر عوراتنا وآمن روعاتنا، واعفُ عنا وعافنا في ديننا ودنيانا وآخرتنا.', fr: 'Ô Allah, couvre nos défauts, apaise nos craintes et accorde-nous le bien-être.', en: 'O Allah, conceal our faults, calm our fears, and grant us wellbeing in both worlds.' },
+  { day: 7, themeAr: 'الثبات', themeEn: 'Steadfastness', arabic: 'اللهم يا مقلب القلوب ثبت قلوبنا على دينك، ووفقنا لقيام ليله وصيام نهاره إيماناً واحتساباً.', fr: 'Ô Allah, Celui qui tourne les cœurs, affermis nos cœurs sur Ta religion.', en: 'O Turner of hearts, keep our hearts firm upon Your religion and sincere devotion.' },
+  { day: 8, themeAr: 'الرحمة الواسعة', themeEn: 'Vast Mercy', arabic: 'اللهم ارزقنا فيه رحمة الأيتام، وإطعام الطعام، وإفشاء السلام، وصحبة الكرام.', fr: 'Ô Allah, inspire-nous la miséricorde, le partage de la nourriture et la paix.', en: 'O Allah, grant us mercy toward orphans, generosity in feeding others, and spreading peace.' },
+  { day: 9, themeAr: 'نصيب من الرحمة', themeEn: 'Portion of Mercy', arabic: 'اللهم اجعل لنا فيه نصيباً من رحمتك الواسعة، واهدنا فيه لبراهينك الساطعة.', fr: 'Ô Allah, accorde-nous une part abondante de Ta vaste miséricorde et Ta lumière.', en: 'O Allah, grant us a share of Your vast mercy and guide us by Your radiant proofs.' },
+  { day: 10, themeAr: 'التوكل', themeEn: 'Reliance (Tawakkul)', arabic: 'اللهم اجعلنا فيه من المتوكلين عليك، والفائزين لديك، والمقربين إليك بإحسانك.', fr: 'Ô Allah, fais de nous des serviteurs confiants en Toi et victorieux par Ta grâce.', en: 'O Allah, make us among those who rely wholly upon You and attain Your nearness.' },
+  { day: 11, themeAr: 'حب الإحسان', themeEn: 'Love of Goodness', arabic: 'اللهم حبّب إلينا فيه الإحسان، وكرّه إلينا فيه الفسوق والعصيان، يا غياث المستغيثين.', fr: 'Ô Allah, fais-nous aimer la bienfaisance et détester le péché et la désobéissance.', en: 'O Allah, make us love goodness and dislike transgression and disobedience.' },
+  { day: 12, themeAr: 'القناعة والعفاف', themeEn: 'Contentment & Modesty', arabic: 'اللهم زينا فيه بالستر والعفاف، واسترنا فيه بلباس القنوع والكفاف، واحملنا على العدل والإنصاف.', fr: 'Ô Allah, pare-nous de pudeur, de contentement et d’équité dans toute chose.', en: 'O Allah, adorn us with dignity, contentment, and fairness in all our affairs.' },
+  { day: 13, themeAr: 'طهارة القلب', themeEn: 'Purity of Heart', arabic: 'اللهم طهرنا فيه من الذنوب والأدران، وصبّرنا فيه على كائنات الأقدار، ووفقنا للتقى.', fr: 'Ô Allah, purifie nos cœurs de tout péché et accorde-nous la patience et la piété.', en: 'O Allah, purify our hearts from sins and grant us patience and righteousness.' },
+  { day: 14, themeAr: 'تجاوز الزلات', themeEn: 'Overlooking Slips', arabic: 'اللهم لا تؤاخذنا فيه بالعثرات، وأقلنا فيه من الخطايا والهفوات، يا عزّ المسلمين.', fr: 'Ô Allah, ne nous tiens pas rigueur de nos faux pas et pardonne nos erreurs.', en: 'O Allah, do not hold us to account for our slips and pardon our shortcomings.' },
+  { day: 15, themeAr: 'منتصف الشهر', themeEn: 'Mid-Ramadan Renewal', arabic: 'اللهم ارزقنا فيه طاعة الخاشعين، واشرح صدورنا بإنابة المخبتين، بأمانك يا أمان الخائفين.', fr: 'Ô Allah, accorde-nous l’humilité des dévots et apaise nos poitrines par Ta sérénité.', en: 'O Allah, grant us the devotion of the humble and open our hearts in sincere repentance.' },
+  { day: 16, themeAr: 'صحبة الأخيار', themeEn: 'Righteous Company', arabic: 'اللهم وفقنا فيه لموافقة الأبرار، وجنبنا فيه مرافقة الأشرار، وآونا برحمتك إلى دار القرار.', fr: 'Ô Allah, associe-nous aux pieux et protège-nous des mauvaises compagnies.', en: 'O Allah, guide us to the company of the righteous and shelter us in Your mercy.' },
+  { day: 17, themeAr: 'يوم الفرقان وبدر', themeEn: 'Day of Badr & Victory', arabic: 'اللهم اهدنا فيه لصالح الأعمال، واقضِ لنا فيه الحوائج والآمال، يا من لا يحتاج إلى التفسير والسؤال.', fr: 'Ô Allah, guide-nous vers les meilleures œuvres et exauce nos vœux sincères.', en: 'O Allah, guide us to righteous deeds and fulfill our noble hopes and needs.' },
+  { day: 18, themeAr: 'نور الأسحار', themeEn: 'Light of Dawn', arabic: 'اللهم نبهنا فيه لبركات أسحاره، ونور قلوبنا بضياء أنواره، يا منور قلوب العارفين.', fr: 'Ô Allah, éveille-nous aux bénédictions de l’aube et illumine nos cœurs.', en: 'O Allah, awaken us to the blessings of dawn and illuminate our hearts with its light.' },
+  { day: 19, themeAr: 'البركات والخيرات', themeEn: 'Abundant Blessings', arabic: 'اللهم وفر فيه حظنا من بركاته، وسهل سبيلنا إلى خيراته، ولا تحرمنا قبول حسناته.', fr: 'Ô Allah, multiplie notre part de ses bénédictions et facilite-nous le bien.', en: 'O Allah, increase our share of its blessings and smooth our path to good deeds.' },
+  { day: 20, themeAr: 'دخول العشر الأواخر', themeEn: 'Entering the Last 10', arabic: 'اللهم افتح لنا فيه أبواب الجنان، وأغلق عنا أبواب النيران، ووفقنا لتلاوة القرآن.', fr: 'Ô Allah, ouvre-nous les portes du Paradis et facilite-nous la récitation du Coran.', en: 'O Allah, open for us the gates of Paradise and bless us with devotion to the Quran.' },
+  { day: 21, themeAr: 'أولى الليالي الوترية', themeEn: 'First Odd Night', arabic: 'اللهم إنك عفو تحب العفو فاعفُ عنا، واكتب لنا نصيباً وافراً من قيام ليلة القدر.', fr: 'Ô Allah, Tu es Pardonneur et Tu aimes le pardon, pardonne-nous.', en: 'O Allah, You are Most Forgiving and love to forgive, so forgive us.' },
+  { day: 22, themeAr: 'أبواب الفضل', themeEn: 'Gates of Grace', arabic: 'اللهم افتح لنا فيه أبواب فضلك، وأنزل علينا فيه بركاتك، ووفقنا لموجبات مرضاتك.', fr: 'Ô Allah, ouvre les portes de Ta grâce et fais descendre sur nous Tes bénédictions.', en: 'O Allah, open the doors of Your bounty and send down Your blessings upon us.' },
+  { day: 23, themeAr: 'ليلة الوتر ٢٣', themeEn: 'Odd Night 23', arabic: 'اللهم اغسلنا فيه من الذنوب، وطهرنا فيه من العيوب، وامتحن قلوبنا بتقوى القلوب.', fr: 'Ô Allah, lave-nous de nos péchés et purifie nos cœurs de toute faiblesse.', en: 'O Allah, wash away our sins, purify our faults, and fill our hearts with taqwa.' },
+  { day: 24, themeAr: 'الرضا والسكينة', themeEn: 'Serenity & Refuge', arabic: 'اللهم إنا نسألك فيه ما يرضيك، ونعوذ بك مما يؤذيك، والتوفيق فيه لأن نطيعك ولا نعصيك.', fr: 'Ô Allah, nous Te demandons ce qui Te plaît et cherchons refuge contre tout mal.', en: 'O Allah, we ask You for all that pleases You and seek refuge from what displeases You.' },
+  { day: 25, themeAr: 'ليلة الوتر ٢٥', themeEn: 'Odd Night 25', arabic: 'اللهم اجعلنا فيه من عتقائك من النار، واكتب لنا السعادة والفلاح في الدنيا والدار الآخرة.', fr: 'Ô Allah, affranchis-nous du Feu et accorde-nous la réussite ici-bas et dans l’au-delà.', en: 'O Allah, free us from the Fire and grant us success in this life and the Hereafter.' },
+  { day: 26, themeAr: 'العمل المشكور', themeEn: 'Accepted Efforts', arabic: 'اللهم اجعل سعينا فيه مشكوراً، وذنبنا فيه مغفوراً، وعملنا فيه مقبولاً، وعيبنا فيه مستوراً.', fr: 'Ô Allah, rends nos efforts récompensés, nos péchés pardonnés et nos œuvres acceptées.', en: 'O Allah, make our striving appreciated, our sins forgiven, and our deeds accepted.' },
+  { day: 27, themeAr: 'ليلة القدر المرجوة', themeEn: 'Night of Power (27th)', arabic: 'اللهم إنك عفو كريم تحب العفو فاعفُ عنا، اللهم بلغنا ليلة القدر واكتبنا فيها من المقبولين.', fr: 'Ô Allah, Généreux et Pardonneur, accorde-nous la bénédiction de Laylat Al-Qadr.', en: 'O Allah, Most Forgiving and Generous, let us attain Laylatul Qadr and be accepted.' },
+  { day: 28, themeAr: 'النوافل والوفاء', themeEn: 'Devotion & Fulfillment', arabic: 'اللهم وفر حظنا فيه من النوافل، وأكرمنا بإحضار المسائل، وقرّب وسيلتنا إليك يا رب العالمين.', fr: 'Ô Allah, augmente notre part dans les actes surérogatoires et rapproche-nous de Toi.', en: 'O Allah, bless our voluntary prayers and draw us closer to Your mercy.' },
+  { day: 29, themeAr: 'ختام الرحمة', themeEn: 'Closing Mercy', arabic: 'اللهم غشّنا فيه بالرحمة، وارزقنا التوفيق والعصمة، وطهر قلوبنا من غياهب التهمة.', fr: 'Ô Allah, enveloppe-nous de Ta miséricorde et protège-nous de tout égarement.', en: 'O Allah, envelop us in Your mercy, protect us, and keep our hearts pure and serene.' },
+  { day: 30, themeAr: 'وداع رمضان والقبول', themeEn: 'Farewell & Acceptance', arabic: 'اللهم اجعل صيامنا فيه بالشكر والقبول، وأعد علينا رمضان أعواماً عديدة وأزمنة مديدة في خير وعافية.', fr: 'Ô Allah, accepte notre jeûne et permets-nous de revivre de nombreux Ramadans bénis.', en: 'O Allah, accept our Ramadan with mercy and allow us to witness many more in health and faith.' },
+];
+
+export interface RamadanEssentialDua {
+  id: string;
+  titleAr: string;
+  titleFr: string;
+  titleEn: string;
+  arabic: string;
+  fr: string;
+  en: string;
+  sourceAr: string;
+}
+
+export const RAMADAN_ESSENTIAL_DUAS: readonly RamadanEssentialDua[] = [
+  {
+    id: 'iftar',
+    titleAr: 'دعاء الإفطار المأثور',
+    titleFr: 'Dua de rupture du jeûne (Iftar)',
+    titleEn: 'Authentic Iftar Dua',
+    arabic: 'ذَهَبَ الظَّمَأُ وَابْتَلَّتِ الْعُرُوقُ، وَثَبَتَ الْأَجْرُ إِنْ شَاءَ اللَّهُ.',
+    fr: 'La soif est partie, les veines sont abreuvées et la récompense est assurée si Allah le veut.',
+    en: 'The thirst is gone, the veins are moistened, and the reward is confirmed, if Allah wills.',
+    sourceAr: 'رواه أبو داود وحسّنه الألباني',
+  },
+  {
+    id: 'qadr',
+    titleAr: 'دعاء ليلة القدر',
+    titleFr: 'Dua de Laylat Al-Qadr',
+    titleEn: 'Laylatul Qadr Dua',
+    arabic: 'اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي.',
+    fr: 'Ô Allah, Tu es Pardonneur et Tu aimes le pardon, pardonne-moi.',
+    en: 'O Allah, You are Most Forgiving and You love to forgive, so forgive me.',
+    sourceAr: 'رواه الترمذي وابن ماجه وصححه الألباني',
+  },
+  {
+    id: 'suhoor',
+    titleAr: 'دعاء السحور والنية',
+    titleFr: 'Rappel du Suhoor',
+    titleEn: 'Suhoor Remembrance',
+    arabic: 'اللهم بارك لنا في سحورنا، وأعنّا على الصيام والقيام وغض البصر وحفظ اللسان.',
+    fr: 'Ô Allah, bénis notre Suhoor et aide-nous à jeûner et prier avec sincérité.',
+    en: 'O Allah, bless our Suhoor and help us fast, pray, and guard our hearts and tongues.',
+    sourceAr: 'دعاء مأثور المعنى (النية محلها القلب)',
+  },
+  {
+    id: 'hilal',
+    titleAr: 'دعاء رؤية الهلال',
+    titleFr: 'Dua à la vue du croissant',
+    titleEn: 'Sighting the Crescent Dua',
+    arabic: 'اللَّهُمَّ أَهِلَّهُ عَلَيْنَا بِالْيُمْنِ وَالْإِيمَانِ، وَالسَّلَامَةِ وَالْإِسْلَامِ، رَبِّي وَرَبُّكَ اللَّهُ.',
+    fr: 'Ô Allah, fais apparaître ce croissant avec bénédiction, foi, paix et soumission.',
+    en: 'O Allah, bring this crescent over us with blessing, faith, safety, and Islam. My Lord and your Lord is Allah.',
+    sourceAr: 'رواه الترمذي وأحمد',
+  },
+  {
+    id: 'qunoot',
+    titleAr: 'دعاء القنوت في الوتر والتراويح',
+    titleFr: 'Dua Al-Qunoot (Witr)',
+    titleEn: 'Qunoot Supplication (Witr)',
+    arabic: 'اللَّهُمَّ اهْدِنِي فِيمَنْ هَدَيْتَ، وَعَافِنِي فِيمَنْ عَافَيْتَ، وَتَوَلَّنِي فِيمَنْ تَوَلَّيْتَ، وَبَارِكْ لِي فِيمَا أَعْطَيْتَ، وَقِنِي شَرَّ مَا قَضَيْتَ.',
+    fr: 'Ô Allah, guide-moi parmi ceux que Tu as guidés, préserve-moi parmi ceux que Tu as préservés...',
+    en: 'O Allah, guide me among those You have guided, grant me wellbeing among those You have healed, and bless what You have given.',
+    sourceAr: 'رواه أبو داود والترمذي والنسائي',
+  },
+];
+
+export interface LaylatulQadrStage {
+  id: string;
+  timeAr: string;
+  timeEn: string;
+  titleAr: string;
+  titleFr: string;
+  titleEn: string;
+  actionAr: string;
+  actionFr: string;
+  actionEn: string;
+}
+
+export const LAYLATUL_QADR_SCHEDULE: readonly LaylatulQadrStage[] = [
+  { id: 'maghrib', timeAr: 'المغرب', timeEn: 'Maghrib', titleAr: 'تجديد النية والإفطار اليسير', titleFr: 'Intention & Iftar léger', titleEn: 'Renew Intention & Light Iftar', actionAr: 'إفطار معتدل، صلاة المغرب جماعة، وأذكار المساء.', actionFr: 'Iftar modéré, prière du Maghrib et Adhkar du soir.', actionEn: 'Break fast lightly, pray Maghrib, and read evening Adhkar.' },
+  { id: 'isha', timeAr: 'العشاء', timeEn: 'Isha', titleAr: 'صلاة العشاء والتراويح بخشوع', titleFr: 'Isha & Tarawih recueillis', titleEn: 'Isha & Mindful Taraweeh', actionAr: 'لا تُفرّط في العشاء جماعة فقد قال ﷺ كأنما قام نصف الليل.', actionFr: 'Prier Isha en congrégation équivaut à la moitié de la nuit.', actionEn: 'Praying Isha in congregation counts as half the night in worship.' },
+  { id: 'quran', timeAr: 'منتصف الليل', timeEn: 'Mid-Night', titleAr: 'مجلس تلاوة وتدبّر', titleFr: 'Récitation & méditation', titleEn: 'Quran Recitation & Tadabbur', actionAr: 'قراءة أجزاء هادئة مع تدبّر آيات الرحمة والمغفرة.', actionFr: 'Lisez paisiblement en méditant les versets de miséricorde.', actionEn: 'Recite calmly and reflect on verses of mercy and forgiveness.' },
+  { id: 'charity', timeAr: 'قبل الثلث الأخير', timeEn: 'Pre-Tahajjud', titleAr: 'صدقة سرية وذكر خاشع', titleFr: 'Sadaqah discrète & Dhikr', titleEn: 'Hidden Charity & Dhikr', actionAr: 'تصدّق ولو بدينار أو رسالة طيبة لعلّها توافق ألف شهر.', actionFr: 'Une aumône cette nuit peut valoir mieux que mille mois.', actionEn: 'Give secret charity; it may fall on a night better than 1,000 months.' },
+  { id: 'tahajjud', timeAr: 'الثلث الأخير', timeEn: 'Last Third', titleAr: 'القيام ودعاء «اللهم إنك عفو»', titleFr: 'Qiyam & invocation sincère', titleEn: 'Tahajjud & Heartfelt Dua', actionAr: 'إطالة السجود والدعاء لنفسك وأهلك والأمة الإسلامية.', actionFr: 'Prolongez la prosternation et multipliez les invocations.', actionEn: 'Lengthen sujood and pour out heartfelt dua for yourself and the Ummah.' },
+  { id: 'suhoor', timeAr: 'الأسحار - الفجر', timeEn: 'Dawn - Fajr', titleAr: 'الاستغفار بالأسحار وصلاة الفجر', titleFr: 'Istighfar à l’aube & Fajr', titleEn: 'Dawn Istighfar & Fajr', actionAr: '«وبالأسحار هم يستغفرون» ثم السحور وصلاة الفجر في وقتها.', actionFr: 'Demandez pardon avant l’aube puis accomplissez le Fajr.', actionEn: 'Seek forgiveness at dawn, have Suhoor, and pray Fajr on time.' },
+];
+
+export interface RamadanFiqhCard {
+  id: string;
+  emoji: string;
+  titleAr: string;
+  titleFr: string;
+  titleEn: string;
+  bodyAr: string;
+  bodyFr: string;
+  bodyEn: string;
+}
+
+export const RAMADAN_FIQH_SUNNAH_CARDS: readonly RamadanFiqhCard[] = [
+  { id: 'suhoor_blessing', emoji: '🥣', titleAr: 'بركة السحور', titleFr: 'Bénédiction du Suhoor', titleEn: 'Blessing of Suhoor', bodyAr: 'قال ﷺ: «تسحّروا فإن في السحور بركة» — ويستحب تأخيره إلى قبيل الفجر ولو بجرعة ماء.', bodyFr: 'Prenez le Suhoor car il contient une bénédiction ; il est recommandé de le retarder.', bodyEn: 'The Prophet ﷺ encouraged Suhoor for its blessing, delayed close to Fajr.' },
+  { id: 'hasten_iftar', emoji: '🌴', titleAr: 'تعجيل الفطر', titleFr: 'Hâter l’Iftar', titleEn: 'Hastening the Iftar', bodyAr: 'السنة تعجيل الإفطار فور تحقق غروب الشمس على رطب أو تمر أو ماء قبل صلاة المغرب.', bodyFr: 'Rompez le jeûne dès le coucher du soleil avec des dattes ou de l’eau.', bodyEn: 'It is Sunnah to break fast promptly at sunset with dates or water.' },
+  { id: 'non_breakers', emoji: '💧', titleAr: 'لا تُفسد الصيام', titleFr: 'Ce qui ne rompt pas le jeûne', titleEn: 'Non-Breakers of Fast', bodyAr: 'الأكل أو الشرب ناسياً، السواك، قطرة العين والأذن، واستعمال معجون الأسنان مع الاحتراز من البلع.', bodyFr: 'Manger par oubli, le siwak, les gouttes oculaires et se brosser les dents sans avaler.', bodyEn: 'Eating/drinking forgetfully, miswak, eye drops, and toothpaste without swallowing.' },
+  { id: 'travel_sick', emoji: '🧳', titleAr: 'رخصة المريض والمسافر', titleFr: 'Dispense maladie/voyage', titleEn: 'Traveler & Sick Exemption', bodyAr: 'أباح الله للمريض والمسافر الفطر مع قضاء الأيام بعد رمضان، وتُطعم عن العجز الدائم فدية مسكين.', bodyFr: 'Le malade et le voyageur peuvent reporter le jeûne et rattraper les jours plus tard.', bodyEn: 'Travelers and the ill may break fast and make up days later; permanent inability pays Fidyah.' },
+  { id: 'odd_nights', emoji: '✨', titleAr: 'تحرّي العشر الأواخر', titleFr: 'Les 10 dernières nuits', titleEn: 'Last 10 Odd Nights', bodyAr: 'تُلتمس ليلة القدر في الليالي الوترية من العشر الأواخر (٢١، ٢٣، ٢٥، ٢٧، ٢٩) وهي خير من ألف شهر.', bodyFr: 'Recherchez Laylat Al-Qadr dans les nuits impaires : 21, 23, 25, 27 et 29.', bodyEn: 'Seek Laylatul Qadr in the odd nights (21, 23, 25, 27, 29), better than 1,000 months.' },
+  { id: 'itikaf', emoji: '🕌', titleAr: 'سنة الاعتكاف', titleFr: 'Sunnah de l’I’tikaf', titleEn: 'Sunnah of I’tikaf', bodyAr: 'كان النبي ﷺ يعتكف العشر الأواخر من رمضان تفرغاً للعبادة والذكر والتلاوة وإحياء الليل.', bodyFr: 'Le Prophète ﷺ faisait l’I’tikaf durant les dix derniers jours pour se consacrer à Allah.', bodyEn: 'The Prophet ﷺ observed I’tikaf during the last 10 nights for focused worship.' },
+  { id: 'zakat_fitr', emoji: '🌾', titleAr: 'وقت زكاة الفطر', titleFr: 'Moment de Zakat Al-Fitr', titleEn: 'Timing of Zakat al-Fitr', bodyAr: 'تجب صاعاً من طعام عن كل مسلم؛ أفضل وقتها قبل صلاة العيد، وتجوز قبل العيد بيوم أو يومين.', bodyFr: 'À verser idéalement avant la prière de l’Aïd, possible un ou deux jours avant.', bodyEn: 'Obligatory for each Muslim; best paid before Eid prayer, allowed 1–2 days earlier.' },
+  { id: 'shawwal', emoji: '🌙', titleAr: 'ستّ من شوال', titleFr: 'Les 6 jours de Shawwal', titleEn: 'Six Days of Shawwal', bodyAr: '«من صام رمضان ثم أتبعه ستاً من شوال كان كصيام الدهر» — يُبدأ بها بعد يوم عيد الفطر.', bodyFr: 'Jeûner 6 jours de Shawwal après Ramadan équivaut à jeûner toute l’année.', bodyEn: 'Fasting Ramadan followed by 6 days of Shawwal equals fasting the entire year.' },
+];
+
+export interface RamadanBadgeMeta {
+  id: string;
+  emoji: string;
+  titleAr: string;
+  titleFr: string;
+  titleEn: string;
+  descAr: string;
+  descFr: string;
+  descEn: string;
+}
+
+export const RAMADAN_BADGES: readonly RamadanBadgeMeta[] = [
+  { id: 'first_fast', emoji: '🌅', titleAr: 'بداية مباركة', titleFr: 'Début Béni', titleEn: 'Blessed Start', descAr: 'تسجيل أول يوم صيام', descFr: 'Premier jour de jeûne', descEn: 'Log your first fasted day' },
+  { id: 'suhoor_keeper', emoji: '🥣', titleAr: 'صاحب السحور', titleFr: 'Gardien du Suhoor', titleEn: 'Suhoor Keeper', descAr: 'تسجيل 5 وجبات سحور', descFr: '5 Suhoors enregistrés', descEn: 'Log 5 blessed Suhoors' },
+  { id: 'quran_7', emoji: '📖', titleAr: 'أنيس القرآن', titleFr: 'Ami du Coran', titleEn: 'Quran Companion', descAr: 'إتمام 7 أجزاء أو أكثر', descFr: '7 Juz complétés', descEn: 'Complete 7+ Juz' },
+  { id: 'khatmah_master', emoji: '👑', titleAr: 'فارس الختمة', titleFr: 'Maître de Khatmah', titleEn: 'Khatmah Master', descAr: 'إتمام 30 جزءاً كاملة', descFr: '30 Juz complétés', descEn: 'Complete all 30 Juz' },
+  { id: 'taraweeh_knight', emoji: '🕌', titleAr: 'قائم التراويح', titleFr: 'Fidèle du Tarawih', titleEn: 'Taraweeh Knight', descAr: 'إتمام 40 ركعة تراويح', descFr: '40 Rak’ahs accomplies', descEn: 'Log 40+ Taraweeh rak’ahs' },
+  { id: 'qadr_seeker', emoji: '✨', titleAr: 'طالب ليلة القدر', titleFr: 'Chercheur d’Al-Qadr', titleEn: 'Qadr Seeker', descAr: '100 تسبيحة «اللهم إنك عفو»', descFr: '100 invocations d’Al-Qadr', descEn: '100× Laylatul Qadr dua' },
+  { id: 'sadaqah_giver', emoji: '🤲', titleAr: 'اليد المعطاءة', titleFr: 'Main Généreuse', titleEn: 'Generous Hand', descAr: 'التصدّق في 5 أيام مختلفة', descFr: '5 jours de Sadaqah', descEn: 'Give charity on 5 days' },
+  { id: 'ramadan_champion', emoji: '🌙', titleAr: 'همة رمضان العالية', titleFr: 'Champion de Ramadan', titleEn: 'Ramadan Champion', descAr: 'تحقيق 500+ نقطة عبادة', descFr: '500+ points de dévotion', descEn: 'Earn 500+ worship points' },
+];
+
+export interface RamadanCardTemplate {
+  id: 'golden_lantern' | 'haram_crescent' | 'laylatul_qadr' | 'eid_mubarak';
+  nameAr: string;
+  nameFr: string;
+  nameEn: string;
+  bgStart: string;
+  bgMid: string;
+  bgEnd: string;
+  accent: string;
+  textColor: string;
+}
+
+export const RAMADAN_CARD_TEMPLATES: readonly RamadanCardTemplate[] = [
+  {
+    id: 'golden_lantern',
+    nameAr: 'فانوس الذهب الملكي',
+    nameFr: 'Lanterne Or Royal',
+    nameEn: 'Royal Gold Lantern',
+    bgStart: '#1f1505',
+    bgMid: '#3a2408',
+    bgEnd: '#0f0a03',
+    accent: '#fbbf24',
+    textColor: '#fef3c7',
+  },
+  {
+    id: 'haram_crescent',
+    nameAr: 'هلال الروضة الزمردي',
+    nameFr: 'Croissant Émeraude',
+    nameEn: 'Emerald Crescent',
+    bgStart: '#041f18',
+    bgMid: '#0b3d2e',
+    bgEnd: '#03120e',
+    accent: '#6ee7b7',
+    textColor: '#ecfdf5',
+  },
+  {
+    id: 'laylatul_qadr',
+    nameAr: 'نور ليلة القدر',
+    nameFr: 'Nuit d’Al-Qadr',
+    nameEn: 'Laylatul Qadr Glow',
+    bgStart: '#0a0720',
+    bgMid: '#1e164a',
+    bgEnd: '#050412',
+    accent: '#fcd34d',
+    textColor: '#f5f3ff',
+  },
+  {
+    id: 'eid_mubarak',
+    nameAr: 'بهجة العيد المبارك',
+    nameFr: 'Joie de l’Aïd',
+    nameEn: 'Eid Celebration',
+    bgStart: '#081b2d',
+    bgMid: '#0f3654',
+    bgEnd: '#050f1a',
+    accent: '#fde68a',
+    textColor: '#f0f9ff',
+  },
+];
+
+export const RAMADAN_CARD_GREETINGS: readonly string[] = [
+  'رمضان كريم ومبارك، تقبّل الله طاعاتكم',
+  'مبارك عليكم الشهر، أعاده الله عليكم بالخير والبركات',
+  'أهلاً رمضان — شهر القرآن والرحمة والمغفرة',
+  'تقبّل الله منا ومنكم الصيام والقيام وصالح الأعمال',
+  'عيد فطر مبارك، كل عام وأنتم إلى الله أقرب',
+];
+
+export interface ZakatFitrCurrencyOption {
+  code: string;
+  labelAr: string;
+  labelEn: string;
+  defaultUnit: number;
+}
+
+export const ZAKAT_FITR_CURRENCIES: readonly ZakatFitrCurrencyOption[] = [
+  { code: 'DZD', labelAr: 'دينار جزائري (DZD)', labelEn: 'Algerian Dinar (DZD)', defaultUnit: 170 },
+  { code: 'SAR', labelAr: 'ريال سعودي (SAR)', labelEn: 'Saudi Riyal (SAR)', defaultUnit: 25 },
+  { code: 'AED', labelAr: 'درهم إماراتي (AED)', labelEn: 'UAE Dirham (AED)', defaultUnit: 25 },
+  { code: 'EGP', labelAr: 'جنيه مصري (EGP)', labelEn: 'Egyptian Pound (EGP)', defaultUnit: 40 },
+  { code: 'MAD', labelAr: 'درهم مغربي (MAD)', labelEn: 'Moroccan Dirham (MAD)', defaultUnit: 20 },
+  { code: 'TND', labelAr: 'دينار تونسي (TND)', labelEn: 'Tunisian Dinar (TND)', defaultUnit: 10 },
+  { code: 'EUR', labelAr: 'يورو (EUR)', labelEn: 'Euro (EUR)', defaultUnit: 7 },
+  { code: 'USD', labelAr: 'دولار أمريكي (USD)', labelEn: 'US Dollar (USD)', defaultUnit: 10 },
+  { code: 'GBP', labelAr: 'جنيه إسترليني (GBP)', labelEn: 'British Pound (GBP)', defaultUnit: 5 },
+];

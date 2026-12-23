@@ -1759,3 +1759,143 @@ input[type="range"]::-moz-range-thumb {
   overflow: hidden;
   cursor: default;
 }
+
+/* ============================================================================
+   Ramadan Mega Edition — Atmospheric Design Tokens & Animations
+   STRICTLY DORMANT until [data-ramadan="true"] is activated from Admin Panel.
+   ============================================================================ */
+[data-ramadan="true"] {
+  --mishkah-focus-ring: #fbbf24;
+  --lg-prism-left: rgba(251, 191, 36, 0.34);
+  --lg-prism-right: rgba(245, 158, 11, 0.28);
+  --lg-active-lens-ring: rgba(251, 191, 36, 0.56);
+  --ramadan-accent: #fbbf24;
+  --ramadan-accent-soft: rgba(251, 191, 36, 0.16);
+  --ramadan-accent-border: rgba(251, 191, 36, 0.42);
+  --ramadan-glow: rgba(251, 191, 36, 0.24);
+}
+
+[data-ramadan="true"][data-ramadan-theme="emerald-lantern"] {
+  --mishkah-focus-ring: #34d399;
+  --lg-prism-left: rgba(52, 211, 153, 0.30);
+  --lg-prism-right: rgba(251, 191, 36, 0.28);
+  --lg-active-lens-ring: rgba(52, 211, 153, 0.54);
+  --ramadan-accent: #34d399;
+  --ramadan-accent-soft: rgba(52, 211, 153, 0.16);
+  --ramadan-accent-border: rgba(52, 211, 153, 0.44);
+  --ramadan-glow: rgba(52, 211, 153, 0.24);
+}
+
+[data-ramadan="true"][data-ramadan-theme="laylatul-qadr"] {
+  --mishkah-focus-ring: #c4b5fd;
+  --lg-prism-left: rgba(167, 139, 250, 0.32);
+  --lg-prism-right: rgba(252, 211, 77, 0.28);
+  --lg-active-lens-ring: rgba(196, 181, 253, 0.54);
+  --ramadan-accent: #c4b5fd;
+  --ramadan-accent-soft: rgba(167, 139, 250, 0.16);
+  --ramadan-accent-border: rgba(196, 181, 253, 0.44);
+  --ramadan-glow: rgba(167, 139, 250, 0.26);
+}
+
+[data-ramadan="true"][data-theme="light"],
+[data-ramadan="true"].mishkah-light {
+  --mishkah-focus-ring: #b45309;
+  --lg-active-lens: rgba(245, 158, 11, 0.14);
+  --lg-active-lens-ring: rgba(217, 119, 6, 0.42);
+  --ramadan-accent: #b45309;
+  --ramadan-accent-soft: rgba(245, 158, 11, 0.14);
+  --ramadan-accent-border: rgba(217, 119, 6, 0.38);
+  --ramadan-glow: rgba(245, 158, 11, 0.16);
+}
+
+[data-ramadan="true"] .mishkah-liquid-dock {
+  border-color: var(--ramadan-accent-border);
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.35),
+    0 0 28px var(--ramadan-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+
+@keyframes ramadan-lantern-sway {
+  0%, 100% { transform: rotate(-3.2deg); }
+  50% { transform: rotate(3.2deg); }
+}
+
+@keyframes ramadan-lantern-sway-alt {
+  0%, 100% { transform: rotate(2.6deg); }
+  50% { transform: rotate(-2.8deg); }
+}
+
+@keyframes ramadan-flame-pulse {
+  0%, 100% { opacity: 0.72; transform: scale(0.95); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+@keyframes ramadan-star-twinkle {
+  0%, 100% { opacity: 0.22; transform: scale(0.8); }
+  50% { opacity: 0.92; transform: scale(1.18); }
+}
+
+@keyframes ramadan-gold-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes ramadan-crescent-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+.ramadan-lantern-sway {
+  transform-origin: top center;
+  animation: ramadan-lantern-sway 5.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ramadan-lantern-sway-alt {
+  transform-origin: top center;
+  animation: ramadan-lantern-sway-alt 6.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.ramadan-flame-pulse {
+  transform-origin: center;
+  animation: ramadan-flame-pulse 2.4s ease-in-out infinite;
+}
+
+.ramadan-star-twinkle {
+  animation: ramadan-star-twinkle 3.8s ease-in-out infinite;
+}
+
+.ramadan-crescent-float {
+  animation: ramadan-crescent-float 4.6s ease-in-out infinite;
+}
+
+.ramadan-gold-border {
+  border-color: var(--ramadan-accent-border);
+  box-shadow: 0 0 24px var(--ramadan-glow);
+}
+
+.ramadan-shimmer-bar {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(251, 191, 36, 0.35) 30%,
+    rgba(254, 243, 199, 0.78) 50%,
+    rgba(251, 191, 36, 0.35) 70%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: ramadan-gold-shimmer 4.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ramadan-lantern-sway,
+  .ramadan-lantern-sway-alt,
+  .ramadan-flame-pulse,
+  .ramadan-star-twinkle,
+  .ramadan-crescent-float,
+  .ramadan-shimmer-bar {
+    animation: none !important;
+  }
+}

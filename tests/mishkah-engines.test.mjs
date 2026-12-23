@@ -36,11 +36,17 @@ const {
   resolvePrayerAdhanSound,
   buildSmartAlertTimeline,
 } = require(path.join(outRoot, 'lib/notifications.js'));
+const {
+  DEFAULT_RAMADAN_STATE,
+  isRamadanEditionEnabled,
+  computeZakatFitrTotal,
+  computeRamadanStats,
+} = require(path.join(outRoot, 'lib/ramadanEngine.js'));
 
 // ===== Version Sync =====
-test('appVersion matches v7.11.1 release', () => {
-  assert.equal(APP_VERSION, '7.11.1');
-  assert.equal(APP_VERSION_CODE, 7111);
+test('appVersion matches v7.12.0 release', () => {
+  assert.equal(APP_VERSION, '7.12.0');
+  assert.equal(APP_VERSION_CODE, 7120);
 });
 
 // ===== Mirath Engine (Exact BigInt Rational + Extended Fiqh Heirs) =====
@@ -522,4 +528,63 @@ test('Notifications: buildSmartAlertTimeline assigns Fajr channel ONLY to Fajr A
     assert.equal(a.category, 'adhan');
     assert.equal(a.prayerKey, 'fajr');
   }
+});
+
+// ===== Massive Ramadan Edition (Admin-Gated) =====
+test('Ramadan Edition: strictly dormant unless Admin force_on or Admin preview', () => {
+  // Default 'auto' and 'force_off' stay OFF for regular users and even admins without preview
+  assert.equal(isRamadanEditionEnabled(undefined, false, false), false);
+  assert.equal(isRamadanEditionEnabled('auto', false, false), false);
+  assert.equal(isRamadanEditionEnabled('force_off', false, false), false);
+  assert.equal(isRamadanEditionEnabled('auto', true, false), false);
+  assert.equal(isRamadanEditionEnabled('force_off', true, false), false);
+
+  // Non-admin user can NEVER enable preview locally
+  assert.equal(isRamadanEditionEnabled('auto', false, true), false);
+  assert.equal(isRamadanEditionEnabled('force_off', false, true), false);
+
+  // Authenticated admin CAN preview privately
+  assert.equal(isRamadanEditionEnabled('auto', true, true), true);
+
+  // Global admin activation enables for everyone
+  assert.equal(isRamadanEditionEnabled('force_on', false, false), true);
+  assert.equal(isRamadanEditionEnabled('force_on', true, false), true);
+});
+
+test('Ramadan Edition: computeZakatFitrTotal and computeRamadanStats unlock badges accurately', () => {
+  assert.equal(computeZakatFitrTotal(4, 170), 680);
+  assert.equal(computeZakatFitrTotal(0, 25), 0);
+  assert.equal(computeZakatFitrTotal(3, 7.5), 22.5);
+
+  const stats = computeRamadanStats({
+    ...DEFAULT_RAMADAN_STATE,
+    dayLogs: {
+      1: { completedItems: ['fasting', 'suhoor', 'sadaqah'], taraweehRakahs: 20, taraweehAtMosque: true, qiyamRakahs: 0, witrRakahs: 0 },
+      2: { completedItems: ['fasting', 'suhoor', 'sadaqah'], taraweehRakahs: 20, taraweehAtMosque: true, qiyamRakahs: 0, witrRakahs: 0 },
+      3: { completedItems: ['fasting', 'suhoor', 'sadaqah'], taraweehRakahs: 0, taraweehAtMosque: false, qiyamRakahs: 0, witrRakahs: 0 },
+      4: { completedItems: ['fasting', 'suhoor', 'sadaqah'], taraweehRakahs: 0, taraweehAtMosque: false, qiyamRakahs: 0, witrRakahs: 0 },
+      5: { completedItems: ['fasting', 'suhoor', 'sadaqah'], taraweehRakahs: 0, taraweehAtMosque: false, qiyamRakahs: 0, witrRakahs: 0 },
+    },
+    khatmah: {
+      targetCount: 1,
+      completedJuz: [1, 2, 3, 4, 5, 6, 7],
+      extraPagesRead: 0,
+    },
+    qadrCounterTotal: 100,
+    sadaqahDays: [1, 2, 3, 4, 5],
+  });
+
+  assert.equal(stats.daysFasted, 5);
+  assert.equal(stats.suhoorDays, 5);
+  assert.equal(stats.completedJuzCount, 7);
+  assert.equal(stats.totalTaraweehRakahs, 40);
+  assert.equal(stats.taraweehNights, 2);
+  assert.equal(stats.sadaqahDaysCount, 5);
+  assert.ok(stats.unlockedBadgeIds.includes('first_fast'));
+  assert.ok(stats.unlockedBadgeIds.includes('suhoor_keeper'));
+  assert.ok(stats.unlockedBadgeIds.includes('quran_7'));
+  assert.ok(stats.unlockedBadgeIds.includes('taraweeh_knight'));
+  assert.ok(stats.unlockedBadgeIds.includes('qadr_seeker'));
+  assert.ok(stats.unlockedBadgeIds.includes('sadaqah_giver'));
+  assert.ok(!stats.unlockedBadgeIds.includes('khatmah_master'));
 });

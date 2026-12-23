@@ -235,6 +235,28 @@ const FirstRunOnboardingOverlay = dynamic(
   () => import('@/components/FirstRunOnboardingOverlay').then((m) => m.FirstRunOnboardingOverlay),
   { ssr: false }
 );
+const RamadanEffectsOverlay = dynamic(
+  () => import('@/components/RamadanEffectsOverlay').then((m) => m.RamadanEffectsOverlay),
+  { ssr: false }
+);
+const RamadanHomeBanner = dynamic(
+  () => import('@/components/RamadanHomeBanner').then((m) => m.RamadanHomeBanner),
+  { ssr: false }
+);
+const RamadanMegaHubModal = dynamic(
+  () => import('@/components/RamadanMegaHubModal').then((m) => m.RamadanMegaHubModal),
+  { ssr: false }
+);
+import {
+  DEFAULT_RAMADAN_STATE,
+  getAdminRamadanPreview,
+  isRamadanEditionEnabled,
+  loadRamadanState,
+  saveRamadanState,
+  setAdminRamadanPreview,
+  type RamadanEditionState,
+  type RamadanHubTab,
+} from '@/lib/ramadanEngine';
 import { getNativePlatform } from '@/lib/nativeBridge';
 import {
   DEFAULT_GLOBAL_ADMIN_CONFIG_LITE as DEFAULT_GLOBAL_ADMIN_CONFIG,
@@ -379,7 +401,8 @@ type ActiveSheet =
   | 'admin'
   | 'sakinah_sanctuary'
   | 'dua_wird_academy'
-  | 'studio_journal_cosmic';
+  | 'studio_journal_cosmic'
+  | 'ramadan';
 
 const PHASE_DAILY_REFLECTIONS: Record<
   PrayerPhase,
@@ -3638,6 +3661,75 @@ function MishkahWorkspace() {
 
   // Enforce Admin Remote Feature Flags & Full Site Control for non-admin clients
   const siteControl = globalAdminConfig.siteControl;
+
+  // Massive Ramadan Edition State — STRICTLY DORMANT until activated from Admin Panel
+  const [ramadanState, setRamadanState] = useState<RamadanEditionState>(DEFAULT_RAMADAN_STATE);
+  const [ramadanHubTab, setRamadanHubTab] = useState<RamadanHubTab>('today');
+  const [adminRamadanPreview, setAdminRamadanPreviewState] = useState(false);
+
+  useEffect(() => {
+    if (!mounted) return;
+    setRamadanState(loadRamadanState());
+    setAdminRamadanPreviewState(getAdminRamadanPreview());
+  }, [mounted]);
+
+  const handleUpdateRamadanState = useCallback(
+    (updater: (prev: RamadanEditionState) => RamadanEditionState) => {
+      setRamadanState((prev) => {
+        const next = updater(prev);
+        saveRamadanState(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleToggleAdminRamadanPreview = useCallback(() => {
+    setAdminRamadanPreviewState((prev) => {
+      const next = !prev;
+      setAdminRamadanPreview(next);
+      return next;
+    });
+  }, []);
+
+  const isRamadanEditionActive =
+    mounted &&
+    isRamadanEditionEnabled(
+      siteControl?.ramadanModeOverride,
+      isAdminUser,
+      adminRamadanPreview
+    );
+  const isAdminRamadanPreviewOnly =
+    isRamadanEditionActive && siteControl?.ramadanModeOverride !== 'force_on';
+
+  const handleOpenRamadanHub = useCallback((initialTab: RamadanHubTab = 'today') => {
+    setRamadanHubTab(initialTab);
+    setActiveSheet('ramadan');
+  }, []);
+
+  // Sync [data-ramadan] root CSS attributes ONLY when Ramadan Edition is active
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    if (isRamadanEditionActive) {
+      root.setAttribute('data-ramadan', 'true');
+      root.setAttribute('data-ramadan-theme', ramadanState.themePreset);
+    } else {
+      root.removeAttribute('data-ramadan');
+      root.removeAttribute('data-ramadan-theme');
+    }
+    return () => {
+      root.removeAttribute('data-ramadan');
+      root.removeAttribute('data-ramadan-theme');
+    };
+  }, [isRamadanEditionActive, ramadanState.themePreset]);
+
+  // Close Ramadan Hub if Admin disables Ramadan Edition remotely
+  useEffect(() => {
+    if (!isRamadanEditionActive && activeSheet === 'ramadan') {
+      setActiveSheet('none');
+    }
+  }, [isRamadanEditionActive, activeSheet]);
   useEffect(() => {
     if (!mounted || isAdminUser) return;
     const flags = globalAdminConfig.featureFlags;
@@ -4110,6 +4202,15 @@ function MishkahWorkspace() {
     >
       {/* Dual-Pass WebGL Optical Refraction Engine (or Lite CSS Fallback) */}
       <LiquidGlassCanvas paused={isPinScreenVisible} modalOpen={activeSheet !== 'none'} />
+
+      {/* Ramadan Atmospheric Effects Overlay (lazy-loaded & rendered ONLY when activated in Admin Panel) */}
+      {isRamadanEditionActive && !isPinScreenVisible && (
+        <RamadanEffectsOverlay
+          themePreset={ramadanState.themePreset}
+          intensity={ramadanState.effectsIntensity}
+          liteMode={liteMode}
+        />
+      )}
 
       {!isPinScreenVisible && (
         <>
@@ -4702,6 +4803,19 @@ function MishkahWorkspace() {
                     )}
                   </button>
 
+                  {isRamadanEditionActive && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenRamadanHub('today')}
+                      aria-label={L('استوديو نسخة رمضان الكبرى', 'Studio Édition Ramadan', 'Ramadan Mega Studio')}
+                      title={L('استوديو نسخة رمضان الكبرى', 'Studio Édition Ramadan', 'Ramadan Mega Studio')}
+                      className="h-8 px-2.5 rounded-full bg-gradient-to-r from-amber-500/30 to-yellow-400/20 hover:from-amber-500/40 hover:to-yellow-400/30 border border-amber-300/55 inline-flex items-center justify-center gap-1 text-amber-100 font-black text-[11px] transition touch-manipulation"
+                    >
+                      <MoonStar className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      <span className="hidden md:inline">{L('رمضان', 'Ramadan', 'Ramadan')}</span>
+                    </button>
+                  )}
+
                   {isAdminUser && (
                     <button
                       type="button"
@@ -5166,6 +5280,17 @@ function MishkahWorkspace() {
               </div>
             )}
 
+            {/* Ramadan Home Command Banner (lazy-loaded & rendered ONLY when activated in Admin Panel) */}
+            {isRamadanEditionActive && !focusMode && (
+              <RamadanHomeBanner
+                schedule={schedule}
+                ramadanState={ramadanState}
+                isAdminPreviewOnly={isAdminRamadanPreviewOnly}
+                onOpenHub={handleOpenRamadanHub}
+                onQuickOpenQuran={handleOpenQuran}
+              />
+            )}
+
             {/* Compact Prayer Tracker Progress + Active Iqama Countdown */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-[11px]">
               <div className="mishkah-liquid-pill inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-white/90">
@@ -5576,6 +5701,33 @@ function MishkahWorkspace() {
           onConfigUpdated={handleAdminConfigUpdated}
           themeMode={themeMode}
           onToggleThemeMode={handleToggleThemeMode}
+          adminRamadanPreview={adminRamadanPreview}
+          onToggleAdminRamadanPreview={handleToggleAdminRamadanPreview}
+        />
+      )}
+
+      {isRamadanEditionActive && activeSheet === 'ramadan' && (
+        <RamadanMegaHubModal
+          open
+          onClose={handleCloseSheet}
+          initialTab={ramadanHubTab}
+          schedule={schedule}
+          location={{
+            latitude: location.latitude,
+            longitude: location.longitude,
+            altitudeMeters: location.altitudeMeters,
+            cityAr: location.cityAr,
+            timeZone: location.timeZone,
+          }}
+          method={method}
+          madhab={madhab}
+          highLatitudeRule={resolvedHighLatRule}
+          prayerAdjustments={prayerAdjustments}
+          precisionConfig={precisionConfig}
+          ramadanState={ramadanState}
+          onUpdateRamadanState={handleUpdateRamadanState}
+          onOpenQuran={handleOpenQuran}
+          isAdminPreviewOnly={isAdminRamadanPreviewOnly}
         />
       )}
 

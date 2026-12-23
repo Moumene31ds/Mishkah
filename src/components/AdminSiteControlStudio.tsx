@@ -40,6 +40,8 @@ interface AdminSiteControlStudioProps {
     successMsg: string
   ) => Promise<void>;
   onJumpToConfigStudio: () => void;
+  adminRamadanPreview?: boolean;
+  onToggleAdminRamadanPreview?: () => void;
 }
 
 type StudioSection = 'control' | 'announcement_templates' | 'maintenance_templates';
@@ -599,6 +601,8 @@ export const AdminSiteControlStudio = React.memo(function AdminSiteControlStudio
   onSaveFullConfig,
   onQuickApplyConfig,
   onJumpToConfigStudio,
+  adminRamadanPreview = false,
+  onToggleAdminRamadanPreview,
 }: AdminSiteControlStudioProps) {
   const [section, setSection] = useState<StudioSection>('control');
   const [annCategory, setAnnCategory] = useState<AnnouncementCategory>('all');
@@ -762,6 +766,131 @@ export const AdminSiteControlStudio = React.memo(function AdminSiteControlStudio
       {/* ==================== SECTION 1: FULL SITE CONTROL ==================== */}
       {section === 'control' && (
         <div className="space-y-5">
+          {/* 1.0 Ramadan Mega Edition Command Card (Dormant by default — Admin Activation Only) */}
+          <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-amber-500/15 via-slate-950/75 to-emerald-500/10 border border-amber-300/35 shadow-lg space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="space-y-0.5">
+                <h3 className="text-sm sm:text-base font-black text-amber-100 flex items-center gap-2">
+                  <MoonStar className="w-4 h-4 text-amber-300" />
+                  {L('مركز قيادة نسخة رمضان الضخمة', 'Centre Édition Ramadan Géante', 'Ramadan Mega Edition Command Center')}
+                </h3>
+                <p className="text-[11px] text-white/65">
+                  {L(
+                    'النسخة متوقفة تماماً لدى المستخدمين افتراضياً ولا تظهر إلا عند تفعيلها من هنا. يمكنك معاينتها محلياً قبل النشر للجميع.',
+                    'Désactivée par défaut pour tous les utilisateurs. Activez-la globalement ici ou testez en aperçu admin.',
+                    'Strictly dormant for users by default. Activate globally here or test privately with Admin Preview.'
+                  )}
+                </p>
+              </div>
+
+              <span
+                className={`px-3 py-1 rounded-full text-[11px] font-black border whitespace-nowrap ${
+                  sc.ramadanModeOverride === 'force_on'
+                    ? 'bg-emerald-500/20 border-emerald-300/50 text-emerald-100'
+                    : adminRamadanPreview
+                      ? 'bg-rose-500/20 border-rose-300/50 text-rose-100'
+                      : 'bg-white/10 border-white/15 text-white/75'
+                }`}
+              >
+                {sc.ramadanModeOverride === 'force_on'
+                  ? L('🟢 مُفعّلة للجميع (LIVE)', '🟢 ACTIVE POUR TOUS', '🟢 LIVE FOR ALL USERS')
+                  : adminRamadanPreview
+                    ? L('👁 معاينة المدير فقط', '👁 Aperçu Admin seul', '👁 Admin Preview Only')
+                    : L('⚪ متوقفة حالياً', '⚪ En veille', '⚪ Dormant (Off)')}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+              <button
+                type="button"
+                disabled={!canManageConfig || configSaving}
+                onClick={() =>
+                  void onQuickApplyConfig(
+                    (prev) => ({
+                      ...prev,
+                      siteControl: {
+                        ...(prev.siteControl || DEFAULT_SITE_CONTROL_CONFIG),
+                        ramadanModeOverride: 'force_on',
+                        seasonalBadgeText: '🌙 رمضان كريم',
+                        accentColorOverride: 'gold',
+                        featuredDhikrAr: 'اللهم إنك عفو تحب العفو فاعفُ عنا',
+                        featuredDhikrTarget: 33,
+                      },
+                    }),
+                    L('تم تفعيل نسخة رمضان الضخمة لجميع المستخدمين 🌙', 'Édition Ramadan activée pour tous 🌙', 'Ramadan Mega Edition is now LIVE for all users 🌙')
+                  )
+                }
+                className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500/35 to-yellow-500/25 hover:from-amber-500/45 hover:to-yellow-500/35 border border-amber-300/55 text-amber-50 font-black transition disabled:opacity-50"
+              >
+                🌙 {L('تفعيل نسخة رمضان للجميع', 'Activer pour tous', 'Launch Ramadan (All)')}
+              </button>
+
+              <button
+                type="button"
+                disabled={!canManageConfig || configSaving}
+                onClick={() =>
+                  void onQuickApplyConfig(
+                    (prev) => ({
+                      ...prev,
+                      siteControl: {
+                        ...(prev.siteControl || DEFAULT_SITE_CONTROL_CONFIG),
+                        ramadanModeOverride: 'force_on',
+                        seasonalBadgeText: '✨ العشر الأواخر',
+                        accentColorOverride: 'gold',
+                        featuredDhikrAr: 'اللهم إنك عفو كريم تحب العفو فاعفُ عنا',
+                        featuredDhikrTarget: 100,
+                      },
+                    }),
+                    L('تم تفعيل وضع العشر الأواخر وليلة القدر ✨', 'Mode 10 dernières nuits activé ✨', 'Last 10 Nights / Al-Qadr mode LIVE ✨')
+                  )
+                }
+                className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-violet-500/30 to-amber-500/25 hover:from-violet-500/40 hover:to-amber-500/35 border border-violet-300/50 text-violet-50 font-black transition disabled:opacity-50"
+              >
+                ✨ {L('وضع العشر الأواخر', '10 Dernières Nuits', 'Last 10 Nights Mode')}
+              </button>
+
+              <button
+                type="button"
+                disabled={!canManageConfig || configSaving}
+                onClick={() =>
+                  void onQuickApplyConfig(
+                    (prev) => ({
+                      ...prev,
+                      siteControl: {
+                        ...(prev.siteControl || DEFAULT_SITE_CONTROL_CONFIG),
+                        ramadanModeOverride: 'auto',
+                        seasonalBadgeText: '',
+                        accentColorOverride: '',
+                        featuredDhikrAr: '',
+                      },
+                    }),
+                    L('تم إيقاف نسخة رمضان والعودة للوضع العادي', 'Édition Ramadan désactivée', 'Ramadan Edition disabled & reset to dormant')
+                  )
+                }
+                className="px-3.5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-rose-500/20 border border-white/15 hover:border-rose-300/40 text-white/90 font-bold transition disabled:opacity-50"
+              >
+                ⏸ {L('إيقاف والعودة للعادي', 'Désactiver (Normal)', 'Disable / Reset')}
+              </button>
+
+              {onToggleAdminRamadanPreview && (
+                <button
+                  type="button"
+                  onClick={onToggleAdminRamadanPreview}
+                  className={`px-3.5 py-2.5 rounded-xl border font-black transition inline-flex items-center justify-center gap-1.5 ${
+                    adminRamadanPreview
+                      ? 'bg-rose-500/25 border-rose-300/55 text-rose-50'
+                      : 'bg-sky-500/20 hover:bg-sky-500/30 border-sky-300/40 text-sky-100'
+                  }`}
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  {adminRamadanPreview
+                    ? L('إيقاف المعاينة المحلية', 'Stopper l’aperçu', 'Stop Admin Preview')
+                    : L('معاينة للمدير فقط', 'Aperçu Admin seul', 'Admin-Only Preview')}
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* 1A. Branding, Seasonal Identity & Live Visual Atmosphere */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Branding & Seasonal Identity */}

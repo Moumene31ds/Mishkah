@@ -35,6 +35,8 @@ const tsconfig = {
     path.join(root, 'src/lib/notifications.ts'),
     path.join(root, 'src/lib/adminServerAuth.ts'),
     path.join(root, 'src/lib/appVersion.ts'),
+    path.join(root, 'src/lib/ramadanEngine.ts'),
+    path.join(root, 'src/data/ramadanData.ts'),
     path.join(root, 'src/data/muezzins.ts'),
     path.join(root, 'src/data/translations.ts'),
     path.join(root, 'src/data/translationsExtra.ts'),
