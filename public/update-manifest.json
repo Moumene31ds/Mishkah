@@ -1,37 +1,37 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-23T15:59:22.462Z",
+  "generatedAt": "2026-12-23T17:36:56.000Z",
   "channels": {
     "stable": {
-      "version": "7.11.1",
-      "versionCode": 7111,
+      "version": "7.12.0",
+      "versionCode": 7120,
       "channel": "stable",
-      "releasedAt": "2026-12-23T15:59:20.715Z",
+      "releasedAt": "2026-12-23T17:36:56.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.11.1 — إشعارات دقيقة تماماً وأذان الفجر المخصوص للفجر فقط",
-        "fr": "Mishkah v7.11.1 — Notifications exactes à la seconde & Adhan du Fajr strictement réservé",
-        "en": "Mishkah v7.11.1 — Exact-Time Notifications & Fajr-Only Dedicated Adhan"
+        "ar": "تحديث مِشكاة v7.12.0 — نسخة رمضان الضخمة (مُفعّلة من لوحة الإدارة فقط)",
+        "fr": "Mishkah v7.12.0 — Édition Géante Ramadan (contrôlée depuis le panneau Admin)",
+        "en": "Mishkah v7.12.0 — Massive Ramadan Edition (Admin-Panel Activated)"
       },
       "summary": {
-        "ar": "تحسين دقة وصول الإشعارات بالمللي ثانية عبر الويب وAndroid وiOS مع تفعيل المنبّه الدقيق (Exact Alarm)، وحصر أذان الفجر المخصوص («الصلاة خير من النوم») في صلاة الفجر فقط ومنعه في باقي الصلوات.",
-        "fr": "Livraison exacte à la milliseconde sur Web, Android et iOS avec alarmes exactes renforcées, et restriction stricte de l’Adhan spécial du Fajr uniquement à la prière du Fajr.",
-        "en": "Millisecond-accurate foreground delivery, hardened exact alarms across Web/Android/iOS, and strict Fajr-only enforcement for the dedicated Fajr Adhan across audio routing and UI pickers."
+        "ar": "تجهيز نسخة رمضان الضخمة بالكامل مع استوديو من 8 تبويبات، إمساكية 30 يوماً فلكية، وتأثيرات الفوانيس والنجوم الرمضانية. تبقى متوقفة افتراضياً لدى المستخدمين ولا تُفعّل إلا من لوحة الإدارة.",
+        "fr": "Édition complète Ramadan avec un studio en 8 onglets, Imsakiyah astronomique sur 30 jours et effets de lanternes et d’étoiles. Désactivée par défaut et activable uniquement depuis le panneau Admin.",
+        "en": "Full Massive Ramadan Edition featuring an 8-tab Ramadan Studio, 30-day astronomical Imsakiyah, and lantern/starlight visual effects. Strictly dormant by default and activated only from the Admin Panel."
       },
       "changelog": [
         {
-          "type": "fix",
-          "ar": "وصول الإشعارات في وقتها المحدد تماماً: استبدال الفحص الدوري بمجدول دقيق بالمللي ثانية، وتفعيل isExactNotification وallowWhileIdle للتنبيهات الحساسة للوقت، وإضافة USE_EXACT_ALARM وترقية منبّه الغفوة إلى AlarmManager.setAlarmClock على Android.",
-          "fr": "Notifications exactement à l’heure : ordonnanceur milliseconde au premier plan, isExactNotification + allowWhileIdle pour les alertes sensibles au temps, USE_EXACT_ALARM et AlarmManager.setAlarmClock pour le rappel sur Android.",
-          "en": "Exact-time notification delivery: replaced coarse polling with a millisecond-accurate foreground scheduler, enabled isExactNotification and allowWhileIdle for time-sensitive alerts, added Android USE_EXACT_ALARM and upgraded snooze alarms to setAlarmClock."
+          "type": "feature",
+          "ar": "استوديو نسخة رمضان الكبرى (8 تبويبات): جدول العبادة اليومي، إمساكية 30 يوماً الفلكية، مخطط الختمة الكبرى، متتبع التراويح والقيام، العشر الأواخر وليلة القدر، 30 دعاء يومياً مع فقه الصيام، حاسبة زكاة الفطر والقضاء والصدقة، ومصمم بطاقات التهنئة PNG والأوسمة.",
+          "fr": "Studio Ramadan en 8 onglets : suivi quotidien, Imsakiyah astronomique 30 jours, planificateur Khatmah, Tarawih & Qiyam, 10 dernières nuits & Al-Qadr, 30 Duas & Fiqh, Zakat Al-Fitr/Qada/Sadaqah, et créateur de cartes PNG + badges.",
+          "en": "8-tab Ramadan Mega Studio: daily worship checklist & heatmap, 30-day astronomical Imsakiyah, Khatmah planner, Taraweeh & Qiyam counter, Last 10 Nights & Laylatul Qadr, 30 Daily Duas & Fiqh, Zakat al-Fitr/Qada/Charity, and PNG greeting card studio + badges."
         },
         {
-          "type": "fix",
-          "ar": "حصر أذان الفجر المخصوص في صلاة الفجر فقط: إضافة resolvePrayerAdhanSound() وحماية تلقائية في Android Receiver وiOS ومنع اختياره كمؤذن عام أو للصلوات الأربع الأخرى مع تنظيف الإعدادات القديمة.",
-          "fr": "Adhan du Fajr strictement réservé au Fajr : resolvePrayerAdhanSound(), garde native Android/iOS, nettoyage des anciens réglages et filtrage dans les sélecteurs de muezzin.",
-          "en": "Fajr-only dedicated Adhan enforcement: unified resolvePrayerAdhanSound(), native Android/iOS guards, automatic sanitization of legacy settings, and UI picker restrictions."
+          "type": "feature",
+          "ar": "تأثيرات رمضانية قابلة للتفعيل فقط من لوحة الإدارة: فوانيس متأرجحة ونجوم متلألئة و3 ثيمات (الذهب الملكي، زمرد القبة، ليلة القدر)، مع زر معاينة خاص بالمدير فقط قبل النشر لجميع المستخدمين.",
+          "fr": "Effets visuels Ramadan activables uniquement depuis l’Admin : lanternes animées, étoiles, 3 thèmes (Or Royal, Émeraude, Laylat Al-Qadr) et mode Aperçu Admin privé.",
+          "en": "Admin-gated Ramadan visual effects: swaying SVG lanterns, twinkling stars, 3 themes (Royal Gold, Emerald Lantern, Laylatul Qadr), plus a private Admin-Only Preview toggle."
         }
       ],
       "android": {
@@ -47,39 +47,39 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.11.1",
+        "swVersion": "mishkah-v7.12.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.11.1.zip",
-        "sha256": "ef8219f07e149bd267eb9dfa2f71d2b22b3f0b481ab564665f431c30bc8dd4f0",
-        "fileSizeBytes": 2101588,
+        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.12.0.zip",
+        "sha256": "c920198645af2eee9694f17372d3e0c6044a86dc676b54c60bbb42cd6e46b53e",
+        "fileSizeBytes": 2137441,
         "minNativeVersionCode": 710
       }
     },
     "beta": {
-      "version": "7.11.1",
-      "versionCode": 7111,
+      "version": "7.12.0",
+      "versionCode": 7120,
       "channel": "beta",
-      "releasedAt": "2026-12-23T15:59:22.463Z",
+      "releasedAt": "2026-12-23T17:36:56.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v7.11.1)",
-        "fr": "Canal Bêta Mishkah (v7.11.1)",
-        "en": "Mishkah Beta Channel (v7.11.1)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.12.0)",
+        "fr": "Canal Bêta Mishkah (v7.12.0)",
+        "en": "Mishkah Beta Channel (v7.12.0)"
       },
       "summary": {
-        "ar": "أحدث إصدار تجريبي v7.11.1 — إشعارات دقيقة تماماً في وقتها وحصر أذان الفجر المخصوص في صلاة الفجر فقط.",
-        "fr": "Dernière version Bêta v7.11.1 — notifications exactes à la seconde et Adhan du Fajr strictement réservé au Fajr.",
-        "en": "Latest Beta build v7.11.1 — exact-time notification delivery and Fajr-only dedicated Adhan enforcement."
+        "ar": "أحدث تحديث فوري OTA v7.12.0 — نسخة رمضان الضخمة متوقفة افتراضياً وقابلة للتفعيل من لوحة الإدارة فقط.",
+        "fr": "Dernière mise à jour OTA v7.12.0 — Édition Géante Ramadan désactivée par défaut et contrôlée depuis l’Admin.",
+        "en": "Latest OTA update v7.12.0 — Massive Ramadan Edition dormant by default and activated only from the Admin Panel."
       },
       "changelog": [
         {
-          "type": "fix",
-          "ar": "جدولة دقيقة للإشعارات ومنبّهات Android الأصلية، وحصر أذان الفجر المخصوص في صلاة الفجر فقط عبر جميع المنصات (نجاح 22/22 اختباراً).",
-          "fr": "Planification exacte des notifications et alarmes natives Android, avec Adhan du Fajr strictement réservé au Fajr sur toutes les plateformes (22/22 tests).",
-          "en": "Exact-time notification scheduling and Android alarms with Fajr-only dedicated Adhan enforcement across all platforms (22/22 tests passing)."
+          "type": "feature",
+          "ar": "إضافة استوديو نسخة رمضان الكبرى (8 تبويبات) والتأثيرات البصرية الرمضانية مع تحكم كامل من لوحة الإدارة ومعاينة خاصة بالمدير.",
+          "fr": "Ajout du Studio Ramadan (8 onglets) et des effets visuels avec contrôle complet et aperçu privé depuis le panneau Admin.",
+          "en": "Added the 8-tab Ramadan Mega Studio and visual effects with full Admin-Panel controls and private admin preview."
         }
       ],
       "android": {
@@ -95,13 +95,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.11.1",
+        "swVersion": "mishkah-v7.12.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.11.1.zip",
-        "sha256": "ef8219f07e149bd267eb9dfa2f71d2b22b3f0b481ab564665f431c30bc8dd4f0",
-        "fileSizeBytes": 2101588,
+        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.12.0.zip",
+        "sha256": "c920198645af2eee9694f17372d3e0c6044a86dc676b54c60bbb42cd6e46b53e",
+        "fileSizeBytes": 2137441,
         "minNativeVersionCode": 710
       }
     }
