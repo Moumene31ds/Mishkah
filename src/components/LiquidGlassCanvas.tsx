@@ -523,8 +523,29 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     resize();
 
     let contextLostFlag = false;
-    let cachedLensRect: { left: number; top: number; width: number; height: number } | null = null;
-    const cachedPanelRects = new WeakMap<HTMLElement, { left: number; top: number; right: number; bottom: number; width: number; height: number }>();
+    let cachedLensRect: {
+      left: number;
+      top: number;
+      width: number;
+      height: number;
+      inScroller: boolean;
+    } | null = null;
+    const cachedPanelRects = new WeakMap<
+      HTMLElement,
+      {
+        left: number;
+        top: number;
+        right: number;
+        bottom: number;
+        width: number;
+        height: number;
+        inScroller: boolean;
+      }
+    >();
+    let scrollEl = document.querySelector('.app-scroll-content') as HTMLElement | null;
+    let baselineScrollTop = scrollEl ? scrollEl.scrollTop : 0;
+    let currentScrollTop = baselineScrollTop;
+    let scrollSettleTimer: number | null = null;
     let rectsDirty = true;
     let lastScrollMs = -1000;
     let lastFboDrawMs = 0;
@@ -658,12 +679,12 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       // ==================== PASS 1: COSMOS / BACKDROP -> FBO ====================
       const needFboRedraw =
         !fboInitialized ||
-        !isScrolling ||
         customBgUploaded ||
-        hasTiltDelta ||
-        crescentPulseRef.current > 0.02 ||
-        Math.abs(targetLight - smoothedLight) > 0.01 ||
-        nowMs - lastFboDrawMs >= 33;
+        (!isScrolling &&
+          (hasTiltDelta ||
+            crescentPulseRef.current > 0.02 ||
+            Math.abs(targetLight - smoothedLight) > 0.01 ||
+            nowMs - lastFboDrawMs >= 33));
       if (needFboRedraw) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
         gl.viewport(0, 0, fboW, fboH);
@@ -725,13 +746,24 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
-      // Refresh cached DOM rects only when layout/scroll changed (eliminates per-frame layout thrashing)
+      // Refresh cached DOM rects only when layout changed or scroll settled (zero forced layout during scroll)
       if (rectsDirty) {
         rectsDirty = false;
+        if (!scrollEl || !scrollEl.isConnected) {
+          scrollEl = document.querySelector('.app-scroll-content') as HTMLElement | null;
+        }
+        baselineScrollTop = scrollEl ? scrollEl.scrollTop : 0;
+        currentScrollTop = baselineScrollTop;
         const lEl = lensElRef.current;
         if (lEl && lEl.isConnected) {
           const r = lEl.getBoundingClientRect();
-          cachedLensRect = { left: r.left, top: r.top, width: r.width, height: r.height };
+          cachedLensRect = {
+            left: r.left,
+            top: r.top,
+            width: r.width,
+            height: r.height,
+            inScroller: Boolean(scrollEl && scrollEl.contains(lEl)),
+          };
         } else {
           cachedLensRect = null;
         }
@@ -745,10 +777,13 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
               bottom: r.bottom,
               width: r.width,
               height: r.height,
+              inScroller: Boolean(scrollEl && scrollEl.contains(p.el)),
             });
           }
         });
       }
+
+      const scrollDeltaY = currentScrollTop - baselineScrollTop;
 
       // Pass 2A: Central Optical Liquid Glass Lens
       const lensEl = lensElRef.current;
@@ -756,12 +791,19 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
         let rect = cachedLensRect;
         if (!rect) {
           const r = lensEl.getBoundingClientRect();
-          rect = { left: r.left, top: r.top, width: r.width, height: r.height };
+          rect = {
+            left: r.left,
+            top: r.top,
+            width: r.width,
+            height: r.height,
+            inScroller: Boolean(scrollEl && scrollEl.contains(lensEl)),
+          };
           cachedLensRect = rect;
         }
+        const lensTop = rect.inScroller ? rect.top - scrollDeltaY : rect.top;
         if (rect.width > 10 && rect.height > 10) {
           const cx = (rect.left + rect.width * 0.5) / vw;
-          const cy = 1 - (rect.top + rect.height * 0.5) / vh;
+          const cy = 1 - (lensTop + rect.height * 0.5) / vh;
           const sx = rect.width / vw;
           const sy = rect.height / vh;
           gl.useProgram(lensProg);
@@ -815,21 +857,24 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
               bottom: r.bottom,
               width: r.width,
               height: r.height,
+              inScroller: Boolean(scrollEl && scrollEl.contains(panel.el)),
             };
             cachedPanelRects.set(panel.el, rect);
           }
+          const panelTop = rect.inScroller ? rect.top - scrollDeltaY : rect.top;
+          const panelBottom = rect.inScroller ? rect.bottom - scrollDeltaY : rect.bottom;
           if (
             rect.width < 8 ||
             rect.height < 8 ||
-            rect.bottom < 0 ||
-            rect.top > vh ||
+            panelBottom < 0 ||
+            panelTop > vh ||
             rect.right < 0 ||
             rect.left > vw
           ) {
             continue;
           }
           const cx = (rect.left + rect.width * 0.5) / vw;
-          const cy = 1 - (rect.top + rect.height * 0.5) / vh;
+          const cy = 1 - (panelTop + rect.height * 0.5) / vh;
           gl.uniform2f(uUi.uCenter, cx, cy);
           gl.uniform2f(uUi.uSize, rect.width / vw, rect.height / vh);
           gl.uniform2f(uUi.uPixelSize, rect.width, rect.height);
@@ -891,9 +936,24 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     }
 
     const onScroll = () => {
-      rectsDirty = true;
+      if (!scrollEl || !scrollEl.isConnected) {
+        scrollEl = document.querySelector('.app-scroll-content') as HTMLElement | null;
+      }
+      if (scrollEl) {
+        currentScrollTop = scrollEl.scrollTop;
+      } else {
+        rectsDirty = true;
+      }
       lastScrollMs = performance.now();
       kickLoop();
+      if (scrollSettleTimer !== null) {
+        window.clearTimeout(scrollSettleTimer);
+      }
+      scrollSettleTimer = window.setTimeout(() => {
+        scrollSettleTimer = null;
+        rectsDirty = true;
+        kickLoop();
+      }, 160);
     };
 
     window.addEventListener('resize', onResize, { passive: true });
@@ -909,6 +969,10 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       if (clearRafRef.current !== null) {
         window.cancelAnimationFrame(clearRafRef.current);
         clearRafRef.current = null;
+      }
+      if (scrollSettleTimer !== null) {
+        window.clearTimeout(scrollSettleTimer);
+        scrollSettleTimer = null;
       }
       resizeObserver?.disconnect();
       window.removeEventListener('resize', onResize);

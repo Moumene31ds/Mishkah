@@ -352,6 +352,7 @@
     -webkit-backdrop-filter: saturate(210%) contrast(1.06) blur(7px);
     backdrop-filter: saturate(210%) contrast(1.06) blur(7px);
     border: 1px solid rgba(255, 255, 255, 0.30);
+    contain: layout style;
     box-shadow:
       inset 0 1px 0.5px rgba(255, 255, 255, 0.56),
       inset 0 -1px 1px rgba(255, 255, 255, 0.12),
@@ -1052,7 +1053,7 @@ input[type="range"]::-moz-range-thumb {
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
-  will-change: scroll-position;
+  contain: layout style;
   padding-bottom: calc(104px + var(--safe-bottom));
   padding-left: var(--safe-left);
   padding-right: var(--safe-right);
@@ -1859,13 +1860,13 @@ input[type="range"]::-moz-range-thumb {
 }
 
 @keyframes ramadan-gold-shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% { transform: translate3d(-100%, 0, 0); }
+  100% { transform: translate3d(100%, 0, 0); }
 }
 
 @keyframes ramadan-crescent-float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-4px); }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -4px, 0); }
 }
 
 .ramadan-lantern-sway {
@@ -1898,24 +1899,36 @@ input[type="range"]::-moz-range-thumb {
   box-shadow: 0 0 24px var(--ramadan-glow);
 }
 
-.ramadan-shimmer-bar {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(251, 191, 36, 0.35) 30%,
-    rgba(254, 243, 199, 0.78) 50%,
-    rgba(251, 191, 36, 0.35) 70%,
-    transparent 100%
-  );
-  background-size: 200% 100%;
-  animation: ramadan-gold-shimmer 4.5s linear infinite;
+@layer components {
+  .ramadan-shimmer-bar {
+    position: relative;
+    overflow: hidden;
+    background: rgba(251, 191, 36, 0.14);
+  }
+
+  .ramadan-shimmer-bar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(251, 191, 36, 0.45) 35%,
+      rgba(254, 243, 199, 0.85) 50%,
+      rgba(251, 191, 36, 0.45) 65%,
+      transparent 100%
+    );
+    transform: translate3d(-100%, 0, 0);
+    animation: ramadan-gold-shimmer 4.5s linear infinite;
+    will-change: transform;
+  }
 }
 
 @keyframes ramadan-mote-rise {
-  0% { transform: translateY(24px) scale(0.7); opacity: 0; }
+  0% { transform: translate3d(0, 24px, 0) scale(0.7); opacity: 0; }
   25% { opacity: 0.72; }
   75% { opacity: 0.5; }
-  100% { transform: translateY(-110px) scale(1.1); opacity: 0; }
+  100% { transform: translate3d(0, -110px, 0) scale(1.1); opacity: 0; }
 }
 
 .ramadan-mote {
@@ -1929,7 +1942,7 @@ input[type="range"]::-moz-range-thumb {
   .ramadan-flame-pulse,
   .ramadan-star-twinkle,
   .ramadan-crescent-float,
-  .ramadan-shimmer-bar,
+  .ramadan-shimmer-bar::after,
   .ramadan-mote {
     animation: none !important;
   }

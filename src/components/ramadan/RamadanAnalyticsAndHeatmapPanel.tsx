@@ -47,10 +47,17 @@ export const RamadanAnalyticsAndHeatmapPanel = React.memo(function RamadanAnalyt
   const activeReflection = ramadanState.reflectionsByDay?.[selectedDay];
 
   const cardSurface = isLight
-    ? 'bg-white/75 border-amber-600/20 text-slate-900'
+    ? 'bg-white/90 border-amber-600/20 text-slate-900 shadow-sm'
     : 'bg-white/[0.04] border-white/10 text-white';
   const mutedText = isLight ? 'text-slate-600' : 'text-white/65';
   const accentText = isLight ? 'text-amber-800' : 'text-amber-300';
+  const emeraldText = isLight ? 'text-emerald-700' : 'text-emerald-400';
+  const skyText = isLight ? 'text-sky-700' : 'text-sky-400';
+  const violetText = isLight ? 'text-violet-700' : 'text-violet-300';
+  const progressTrackCls = isLight ? 'bg-slate-200/90' : 'bg-white/10';
+  const ghostBtnCls = isLight
+    ? 'border-slate-300 bg-white/85 hover:bg-slate-100 text-slate-800'
+    : 'border-white/15 bg-white/[0.06] hover:bg-white/15 text-white';
 
   const handleExportJson = () => {
     audioEngine.playSoftUiTap(false);
@@ -144,7 +151,7 @@ export const RamadanAnalyticsAndHeatmapPanel = React.memo(function RamadanAnalyt
               {analytics.rank.progressPct}%
             </span>
           </div>
-          <div className="h-2.5 rounded-full bg-white/10 overflow-hidden">
+          <div className={`h-2.5 rounded-full overflow-hidden ${progressTrackCls}`}>
             <div
               className="h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-300 to-emerald-400 transition-all duration-500"
               style={{ width: `${analytics.rank.progressPct}%` }}
@@ -167,7 +174,7 @@ export const RamadanAnalyticsAndHeatmapPanel = React.memo(function RamadanAnalyt
 
         <div className="md:col-span-6 grid grid-cols-2 gap-2.5">
           <div className={`rounded-2xl p-3.5 border flex flex-col justify-between ${cardSurface}`}>
-            <div className="flex items-center gap-1.5 text-amber-400">
+            <div className={`flex items-center gap-1.5 ${accentText}`}>
               <Flame className="w-4 h-4" />
               <span className="text-[11px] font-bold">{L('سلسلة الصيام الحالية', 'Série actuelle', 'Current Streak')}</span>
             </div>
@@ -177,7 +184,7 @@ export const RamadanAnalyticsAndHeatmapPanel = React.memo(function RamadanAnalyt
             </p>
           </div>
           <div className={`rounded-2xl p-3.5 border flex flex-col justify-between ${cardSurface}`}>
-            <div className="flex items-center gap-1.5 text-emerald-400">
+            <div className={`flex items-center gap-1.5 ${emeraldText}`}>
               <Sparkles className="w-4 h-4" />
               <span className="text-[11px] font-bold">{L('أطول سلسلة ثبات', 'Meilleure série', 'Longest Streak')}</span>
             </div>
@@ -187,13 +194,13 @@ export const RamadanAnalyticsAndHeatmapPanel = React.memo(function RamadanAnalyt
             </p>
           </div>
           <div className={`rounded-2xl p-3 border text-center ${cardSurface}`}>
-            <p className="font-mono text-lg font-black text-sky-400">
+            <p className={`font-mono text-lg font-black ${skyText}`}>
               💧 {formatLocalizedNumber(analytics.totalHydrationCups, locale)}
             </p>
             <p className={`text-[10px] font-bold ${mutedText}`}>{L('أكواب الماء', 'Verres d’eau', 'Water Cups')}</p>
           </div>
           <div className={`rounded-2xl p-3 border text-center ${cardSurface}`}>
-            <p className="font-mono text-lg font-black text-violet-300">
+            <p className={`font-mono text-lg font-black ${violetText}`}>
               ✍️ {formatLocalizedNumber(analytics.totalReflections, locale)}
             </p>
             <p className={`text-[10px] font-bold ${mutedText}`}>{L('خواطر مسجّلة', 'Réflexions', 'Reflections')}</p>
@@ -267,7 +274,17 @@ export const RamadanAnalyticsAndHeatmapPanel = React.memo(function RamadanAnalyt
                 </p>
               )}
             </div>
-            <span className={`px-2.5 py-1 rounded-full font-bold border ${activeCell.fasted ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300' : 'border-white/15 opacity-70'}`}>
+            <span
+              className={`px-2.5 py-1 rounded-full font-bold border ${
+                activeCell.fasted
+                  ? isLight
+                    ? 'bg-emerald-500/15 border-emerald-600/40 text-emerald-800'
+                    : 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
+                  : isLight
+                    ? 'border-slate-300 text-slate-600'
+                    : 'border-white/15 opacity-70'
+              }`}
+            >
               {activeCell.fasted ? L('صائم ✓', 'Jeûné ✓', 'Fasted ✓') : L('غير مسجل', 'Non coché', 'Not logged')}
             </span>
           </div>
@@ -289,7 +306,7 @@ export const RamadanAnalyticsAndHeatmapPanel = React.memo(function RamadanAnalyt
                 </span>
                 <span className="font-mono">{ax.value}%</span>
               </div>
-              <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+              <div className={`h-2 rounded-full overflow-hidden ${progressTrackCls}`}>
                 <div
                   className={`h-full rounded-full bg-gradient-to-r ${ax.color} transition-all duration-500`}
                   style={{ width: `${ax.value}%` }}
@@ -320,7 +337,11 @@ export const RamadanAnalyticsAndHeatmapPanel = React.memo(function RamadanAnalyt
             <button
               type="button"
               onClick={handleExportJson}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 font-bold"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-bold transition ${
+                isLight
+                  ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-600/45 text-amber-950'
+                  : 'bg-amber-400/20 hover:bg-amber-400/30 border-amber-300/45 text-amber-100'
+              }`}
             >
               <Download className="w-3.5 h-3.5" />
               {L('تصدير JSON', 'Exporter JSON', 'Export JSON')}
@@ -328,7 +349,11 @@ export const RamadanAnalyticsAndHeatmapPanel = React.memo(function RamadanAnalyt
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 font-bold"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-bold transition ${
+                isLight
+                  ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-600/45 text-emerald-950'
+                  : 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/45 text-emerald-100'
+              }`}
             >
               <Upload className="w-3.5 h-3.5" />
               {L('استيراد ملف', 'Importer', 'Import File')}
@@ -336,7 +361,7 @@ export const RamadanAnalyticsAndHeatmapPanel = React.memo(function RamadanAnalyt
             <button
               type="button"
               onClick={() => setShowPasteBox((v) => !v)}
-              className="px-3 py-1.5 rounded-xl border border-white/15 hover:bg-white/10 font-bold"
+              className={`px-3 py-1.5 rounded-xl border font-bold transition ${ghostBtnCls}`}
             >
               {L('لصق يدوي', 'Coller JSON', 'Paste JSON')}
             </button>
@@ -364,7 +389,11 @@ export const RamadanAnalyticsAndHeatmapPanel = React.memo(function RamadanAnalyt
             <button
               type="button"
               onClick={() => applyImportedRaw(pasteText)}
-              className="px-4 py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-400/45 text-xs font-black"
+              className={`px-4 py-1.5 rounded-xl border text-xs font-black transition ${
+                isLight
+                  ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-600/45 text-emerald-950'
+                  : 'bg-emerald-500/25 hover:bg-emerald-500/35 border-emerald-400/45 text-emerald-100'
+              }`}
             >
               {L('تطبيق الاستعادة', 'Restaurer maintenant', 'Restore Now')}
             </button>
@@ -375,8 +404,12 @@ export const RamadanAnalyticsAndHeatmapPanel = React.memo(function RamadanAnalyt
           <p
             className={`text-xs font-bold rounded-xl px-3 py-2 border ${
               statusMsg.kind === 'ok'
-                ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
-                : 'bg-rose-500/15 border-rose-400/40 text-rose-300'
+                ? isLight
+                  ? 'bg-emerald-50 border-emerald-400/50 text-emerald-800'
+                  : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+                : isLight
+                  ? 'bg-rose-50 border-rose-400/50 text-rose-800'
+                  : 'bg-rose-500/15 border-rose-400/40 text-rose-300'
             }`}
           >
             {statusMsg.text}

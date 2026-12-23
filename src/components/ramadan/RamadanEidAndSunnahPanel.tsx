@@ -59,13 +59,23 @@ export const RamadanEidAndSunnahPanel = React.memo(function RamadanEidAndSunnahP
   const currency = ramadanState.zakatFitr.currencyCode || 'DZD';
 
   const cardSurface = isLight
-    ? 'bg-white/75 border-amber-600/20 text-slate-900'
+    ? 'bg-white/90 border-amber-600/20 text-slate-900 shadow-sm'
     : 'bg-white/[0.04] border-white/10 text-white';
   const mutedText = isLight ? 'text-slate-600' : 'text-white/65';
   const accentText = isLight ? 'text-amber-800' : 'text-amber-300';
+  const emeraldText = isLight ? 'text-emerald-700' : 'text-emerald-400';
+  const ghostBtnCls = isLight
+    ? 'border-slate-300 bg-white/85 hover:bg-slate-100 text-slate-800'
+    : 'border-white/15 bg-white/10 hover:bg-white/20 text-white';
+  const pillActiveCls = isLight
+    ? 'bg-amber-500/20 border-amber-600/50 text-amber-950 shadow-sm'
+    : 'bg-amber-400/25 border-amber-300/60 text-amber-100';
+  const emeraldActiveCls = isLight
+    ? 'bg-emerald-500/15 border-emerald-600/45 text-emerald-950'
+    : 'bg-emerald-500/20 border-emerald-400/45 text-emerald-100';
   const inputCls = isLight
-    ? 'bg-white/90 border-slate-300 text-slate-900'
-    : 'bg-slate-950/75 border-white/15 text-white';
+    ? 'bg-white border-slate-300 text-slate-900 placeholder:text-slate-400'
+    : 'bg-slate-950/75 border-white/15 text-white placeholder:text-white/40';
 
   const addSadaqahEntry = () => {
     const num = Math.max(0, Number(amount) || 0);
@@ -178,7 +188,7 @@ export const RamadanEidAndSunnahPanel = React.memo(function RamadanEidAndSunnahP
           <button
             type="button"
             onClick={addSadaqahEntry}
-            className="sm:col-span-2 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-amber-400/25 hover:bg-amber-400/35 border border-amber-300/50 font-black"
+            className={`sm:col-span-2 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl border font-black transition ${pillActiveCls}`}
           >
             <Plus className="w-3.5 h-3.5" />
             {L('تسجيل', 'Ajouter', 'Add')}
@@ -219,7 +229,7 @@ export const RamadanEidAndSunnahPanel = React.memo(function RamadanEidAndSunnahP
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono font-black text-emerald-400">
+                    <span className={`font-mono font-black ${emeraldText}`}>
                       {entry.amount > 0 ? `${entry.amount} ${currency}` : '✓'}
                     </span>
                     <button
@@ -247,7 +257,7 @@ export const RamadanEidAndSunnahPanel = React.memo(function RamadanEidAndSunnahP
           <button
             type="button"
             onClick={copyTakbeerat}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold"
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${ghostBtnCls}`}
           >
             {copiedTakbeer ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
             {copiedTakbeer ? L('تم النسخ', 'Copié', 'Copied') : L('نسخ', 'Copier', 'Copy')}
@@ -277,7 +287,7 @@ export const RamadanEidAndSunnahPanel = React.memo(function RamadanEidAndSunnahP
           <button
             type="button"
             onClick={() => setTakbeerCount(0)}
-            className="p-2 rounded-full border border-white/15 hover:bg-white/10"
+            className={`p-2 rounded-full border transition ${ghostBtnCls}`}
             aria-label={L('تصفير', 'Réinitialiser', 'Reset')}
           >
             <RotateCcw className="w-4 h-4" />
@@ -305,9 +315,9 @@ export const RamadanEidAndSunnahPanel = React.memo(function RamadanEidAndSunnahP
                 onClick={() => toggleEidItem(item.id)}
                 className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-start transition ${
                   done
-                    ? 'bg-emerald-500/20 border-emerald-400/45'
+                    ? emeraldActiveCls
                     : isLight
-                      ? 'bg-white/70 border-slate-200'
+                      ? 'bg-white/80 border-slate-200'
                       : 'bg-white/[0.03] border-white/10'
                 }`}
               >
@@ -316,7 +326,7 @@ export const RamadanEidAndSunnahPanel = React.memo(function RamadanEidAndSunnahP
                   <span className="truncate">{L(item.labelAr, item.labelFr, item.labelEn)}</span>
                 </span>
                 {done ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className={`w-4 h-4 shrink-0 ${emeraldText}`} />
                 ) : (
                   <span className="w-4 h-4 rounded-full border border-current opacity-35 shrink-0" />
                 )}
@@ -356,9 +366,11 @@ export const RamadanEidAndSunnahPanel = React.memo(function RamadanEidAndSunnahP
                 onClick={() => toggleShawwalDay(d)}
                 className={`py-3 rounded-2xl border text-center transition font-bold ${
                   done
-                    ? 'bg-emerald-500/25 border-emerald-400/55 shadow'
+                    ? isLight
+                      ? 'bg-emerald-500/15 border-emerald-600/45 text-emerald-950 shadow-sm'
+                      : 'bg-emerald-500/25 border-emerald-400/55 shadow'
                     : isLight
-                      ? 'bg-white/70 border-slate-300/60'
+                      ? 'bg-white/80 border-slate-300/70'
                       : 'bg-white/[0.04] border-white/10'
                 }`}
               >

@@ -3883,7 +3883,8 @@ function MishkahWorkspace() {
     !focusMode &&
     activeSheet !== 'none' &&
     activeSheet !== 'standby' &&
-    activeSheet !== 'spotlight';
+    activeSheet !== 'spotlight' &&
+    activeSheet !== 'ramadan';
 
   const memoizedPrayerCardsGrid = useMemo(
     () => (
@@ -6038,6 +6039,7 @@ function MishkahWorkspace() {
       !liveUpdateState.isMandatory &&
       activeSheet !== 'standby' &&
       activeSheet !== 'spotlight' &&
+      activeSheet !== 'ramadan' &&
       activeSheet !== 'admin' &&
       activeSheet !== 'updates' &&
       (isAdminUser || siteControl?.showBottomDock !== false) && (

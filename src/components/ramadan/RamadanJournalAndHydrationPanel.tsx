@@ -85,13 +85,23 @@ export const RamadanJournalAndHydrationPanel = React.memo(function RamadanJourna
     ramadanState.reflectionsByDay?.[selectedDay] ?? EMPTY_REFLECTION;
 
   const cardSurface = isLight
-    ? 'bg-white/75 border-amber-600/20 text-slate-900'
+    ? 'bg-white/90 border-amber-600/20 text-slate-900 shadow-sm'
     : 'bg-white/[0.04] border-white/10 text-white';
   const mutedText = isLight ? 'text-slate-600' : 'text-white/65';
   const accentText = isLight ? 'text-amber-800' : 'text-amber-300';
+  const skyText = isLight ? 'text-sky-700' : 'text-sky-400';
+  const ghostBtnCls = isLight
+    ? 'border-slate-300 bg-white/85 hover:bg-slate-100 text-slate-800'
+    : 'border-white/15 bg-white/[0.06] hover:bg-white/15 text-white';
+  const pillActiveCls = isLight
+    ? 'bg-amber-500/20 border-amber-600/50 text-amber-950 shadow-sm'
+    : 'bg-amber-400/25 border-amber-300/60 text-amber-100';
+  const pillInactiveCls = isLight
+    ? 'border-slate-300 bg-white/75 text-slate-700 hover:bg-amber-50 hover:border-amber-400/60'
+    : 'border-white/15 text-white/75 hover:bg-white/10 hover:text-white';
   const inputCls = isLight
-    ? 'bg-white/90 border-slate-300 text-slate-900'
-    : 'bg-slate-950/75 border-white/15 text-white';
+    ? 'bg-white border-slate-300 text-slate-900 placeholder:text-slate-400'
+    : 'bg-slate-950/75 border-white/15 text-white placeholder:text-white/40';
 
   const setHydration = (nextCups: number) => {
     audioEngine.playSoftUiTap(false);
@@ -185,7 +195,13 @@ export const RamadanJournalAndHydrationPanel = React.memo(function RamadanJourna
         <p className={`text-xs leading-relaxed ${mutedText}`}>
           {L(phaseMeta.bodyAr, phaseMeta.bodyFr, phaseMeta.bodyEn)}
         </p>
-        <p className="text-xs font-bold px-3 py-2 rounded-xl bg-emerald-500/12 border border-emerald-400/30">
+        <p
+          className={`text-xs font-bold px-3 py-2 rounded-xl border ${
+            isLight
+              ? 'bg-emerald-50 border-emerald-400/40 text-emerald-900'
+              : 'bg-emerald-500/12 border-emerald-400/30 text-emerald-100'
+          }`}
+        >
           🌿 {L(phaseMeta.sunnahAr, phaseMeta.sunnahFr, phaseMeta.sunnahEn)}
         </p>
       </div>
@@ -203,7 +219,7 @@ export const RamadanJournalAndHydrationPanel = React.memo(function RamadanJourna
           <button
             type="button"
             onClick={() => onSelectDay(Math.max(1, selectedDay - 1))}
-            className="p-1.5 rounded-lg border border-white/15 hover:bg-white/10"
+            className={`p-1.5 rounded-lg border transition ${ghostBtnCls}`}
           >
             <Minus className="w-3.5 h-3.5" />
           </button>
@@ -221,7 +237,7 @@ export const RamadanJournalAndHydrationPanel = React.memo(function RamadanJourna
           <button
             type="button"
             onClick={() => onSelectDay(Math.min(30, selectedDay + 1))}
-            className="p-1.5 rounded-lg border border-white/15 hover:bg-white/10"
+            className={`p-1.5 rounded-lg border transition ${ghostBtnCls}`}
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
@@ -232,15 +248,15 @@ export const RamadanJournalAndHydrationPanel = React.memo(function RamadanJourna
       <div className={`rounded-2xl p-4 border space-y-3 ${cardSurface}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-black flex items-center gap-2">
-            <Droplets className="w-4 h-4 text-sky-400" />
+            <Droplets className={`w-4 h-4 ${skyText}`} />
             {L('متتبع الترطيب والماء (8 أكواب)', 'Suivi Hydratation (8 verres)', '8-Cup Hydration Tracker')}
           </h3>
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-sm font-black text-sky-400">{cupsToday}/8</span>
+            <span className={`font-mono text-sm font-black ${skyText}`}>{cupsToday}/8</span>
             <button
               type="button"
               onClick={() => setHydration(cupsToday - 1)}
-              className="p-1.5 rounded-lg border border-white/15 hover:bg-white/10"
+              className={`p-1.5 rounded-lg border transition ${ghostBtnCls}`}
               aria-label="-1"
             >
               <Minus className="w-3.5 h-3.5" />
@@ -248,14 +264,22 @@ export const RamadanJournalAndHydrationPanel = React.memo(function RamadanJourna
             <button
               type="button"
               onClick={() => setHydration(cupsToday + 1)}
-              className="px-2.5 py-1 rounded-lg bg-sky-500/25 border border-sky-400/45 text-xs font-black"
+              className={`px-2.5 py-1 rounded-lg border text-xs font-black transition ${
+                isLight
+                  ? 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-500/45 text-sky-900'
+                  : 'bg-sky-500/25 hover:bg-sky-500/35 border-sky-400/45 text-sky-100'
+              }`}
             >
               +1
             </button>
             <button
               type="button"
               onClick={() => setHydration(0)}
-              className="p-1.5 rounded-lg border border-white/15 hover:bg-rose-500/20"
+              className={`p-1.5 rounded-lg border transition ${
+                isLight
+                  ? 'border-slate-300 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700'
+                  : 'border-white/15 hover:bg-rose-500/20 text-white'
+              }`}
               aria-label={L('تصفير', 'Réinitialiser', 'Reset')}
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -273,9 +297,11 @@ export const RamadanJournalAndHydrationPanel = React.memo(function RamadanJourna
                 onClick={() => setHydration(filled && cupsToday === cup ? cup - 1 : cup)}
                 className={`py-2.5 rounded-xl border text-center transition font-mono text-xs font-bold ${
                   filled
-                    ? 'bg-sky-500/30 border-sky-300/60 text-sky-100 shadow'
+                    ? isLight
+                      ? 'bg-sky-500/20 border-sky-500/55 text-sky-950 shadow-sm'
+                      : 'bg-sky-500/30 border-sky-300/60 text-sky-100 shadow'
                     : isLight
-                      ? 'bg-slate-100 border-slate-300/60 text-slate-500'
+                      ? 'bg-slate-100 border-slate-300/70 text-slate-500'
                       : 'bg-white/[0.03] border-white/10 text-white/40'
                 }`}
               >
@@ -314,7 +340,7 @@ export const RamadanJournalAndHydrationPanel = React.memo(function RamadanJourna
                   patchReflection({ mood: m.id });
                 }}
                 className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
-                  active ? 'bg-amber-400/25 border-amber-300/60' : 'border-white/15 opacity-75 hover:opacity-100'
+                  active ? pillActiveCls : pillInactiveCls
                 }`}
               >
                 {m.emoji} {L(m.ar, m.fr, m.en)}
@@ -385,7 +411,7 @@ export const RamadanJournalAndHydrationPanel = React.memo(function RamadanJourna
           <button
             type="button"
             onClick={addFamilyMember}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400/25 hover:bg-amber-400/35 border border-amber-300/50 font-black"
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-black transition ${pillActiveCls}`}
           >
             <UserPlus className="w-3.5 h-3.5" />
             {L('إضافة', 'Ajouter', 'Add')}
@@ -442,8 +468,12 @@ export const RamadanJournalAndHydrationPanel = React.memo(function RamadanJourna
                             : [...cur.fastedDays, selectedDay].sort((a, b) => a - b),
                         }))
                       }
-                      className={`px-2.5 py-1 rounded-full border ${
-                        fastedSelected ? 'bg-emerald-500/25 border-emerald-400/50' : 'border-white/15 opacity-75'
+                      className={`px-2.5 py-1 rounded-full border transition ${
+                        fastedSelected
+                          ? isLight
+                            ? 'bg-emerald-500/15 border-emerald-600/45 text-emerald-900'
+                            : 'bg-emerald-500/25 border-emerald-400/50 text-emerald-100'
+                          : pillInactiveCls
                       }`}
                     >
                       {fastedSelected ? L(`صام ي${selectedDay} ✓`, `Jeûné J${selectedDay} ✓`, `Fasted D${selectedDay} ✓`) : L(`صيام ي${selectedDay}`, `Jeûner J${selectedDay}`, `Fast D${selectedDay}`)}
@@ -451,7 +481,7 @@ export const RamadanJournalAndHydrationPanel = React.memo(function RamadanJourna
                     <button
                       type="button"
                       onClick={() => updateFamilyMember(m.id, (cur) => ({ ...cur, stars: cur.stars + 1 }))}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/40"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border transition ${pillActiveCls}`}
                     >
                       <Star className="w-3 h-3" /> +1
                     </button>
@@ -463,7 +493,11 @@ export const RamadanJournalAndHydrationPanel = React.memo(function RamadanJourna
                           juzCompleted: Math.min(30, cur.juzCompleted + 1),
                         }))
                       }
-                      className="px-2.5 py-1 rounded-full bg-sky-500/20 border border-sky-400/40"
+                      className={`px-2.5 py-1 rounded-full border transition ${
+                        isLight
+                          ? 'bg-sky-500/15 border-sky-500/40 text-sky-900'
+                          : 'bg-sky-500/20 border-sky-400/40 text-sky-100'
+                      }`}
                     >
                       📖 +1 {L('جزء', 'Juz', 'Juz')}
                     </button>

@@ -220,6 +220,7 @@ export const RamadanEffectsOverlay = React.memo(function RamadanEffectsOverlay({
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-10 overflow-hidden select-none"
+      style={{ contain: 'layout paint style', transform: 'translate3d(0, 0, 0)' }}
     >
       {/* Top Celestial Ambient Aura */}
       <div

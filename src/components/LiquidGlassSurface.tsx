@@ -3,6 +3,20 @@
 import React, { memo, useCallback, useEffect, useId, useMemo, useRef } from 'react';
 import { useLiquidGlassSurface } from '@/components/LiquidGlassProvider';
 
+let lastGlobalScrollMs = -1000;
+let scrollListenerAttached = false;
+function ensureGlobalScrollTracker() {
+  if (scrollListenerAttached || typeof window === 'undefined') return;
+  scrollListenerAttached = true;
+  window.addEventListener(
+    'scroll',
+    () => {
+      lastGlobalScrollMs = performance.now();
+    },
+    { passive: true, capture: true }
+  );
+}
+
 interface LiquidGlassSurfaceProps {
   children: React.ReactNode;
   className?: string;
@@ -95,6 +109,8 @@ export const LiquidGlassSurface = memo(function LiquidGlassSurface({
 
   const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'touch') return;
+    ensureGlobalScrollTracker();
+    if (performance.now() - lastGlobalScrollMs < 140) return;
     pointerPosRef.current = { x: e.clientX, y: e.clientY };
     if (pointerRafRef.current !== null) return;
     pointerRafRef.current = window.requestAnimationFrame(() => {

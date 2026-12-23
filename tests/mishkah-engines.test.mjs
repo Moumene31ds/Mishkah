@@ -51,9 +51,9 @@ const {
 } = require(path.join(outRoot, 'lib/ramadanEngine.js'));
 
 // ===== Version Sync =====
-test('appVersion matches v7.13.0 release', () => {
-  assert.equal(APP_VERSION, '7.13.0');
-  assert.equal(APP_VERSION_CODE, 7130);
+test('appVersion matches v7.13.1 release', () => {
+  assert.equal(APP_VERSION, '7.13.1');
+  assert.equal(APP_VERSION_CODE, 7131);
 });
 
 // ===== Mirath Engine (Exact BigInt Rational + Extended Fiqh Heirs) =====

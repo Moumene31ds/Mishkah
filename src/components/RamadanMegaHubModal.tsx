@@ -25,7 +25,6 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { RamadanAnalyticsAndHeatmapPanel } from '@/components/ramadan/RamadanAnalyticsAndHeatmapPanel';
 import { RamadanJournalAndHydrationPanel } from '@/components/ramadan/RamadanJournalAndHydrationPanel';
 import { RamadanEidAndSunnahPanel } from '@/components/ramadan/RamadanEidAndSunnahPanel';
@@ -441,13 +440,32 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
   );
 
   const cardSurface = isLight
-    ? 'bg-white/75 border-amber-600/20 text-slate-900'
+    ? 'bg-white/90 border-amber-600/20 text-slate-900 shadow-sm'
     : 'bg-white/[0.04] border-white/10 text-white';
+  const subSurface = isLight
+    ? 'bg-amber-50/75 border-amber-600/20 text-slate-900'
+    : 'bg-slate-950/45 border-white/10 text-white';
+  const ghostBtnCls = isLight
+    ? 'border-slate-300 bg-white/85 hover:bg-slate-100 text-slate-800'
+    : 'border-white/15 bg-white/[0.06] hover:bg-white/15 text-white';
+  const pillInactiveCls = isLight
+    ? 'border-slate-300 bg-white/75 text-slate-700 hover:bg-amber-50 hover:border-amber-400/60'
+    : 'border-white/15 text-white/75 hover:bg-white/10 hover:text-white';
+  const pillActiveCls = isLight
+    ? 'bg-amber-500/20 border-amber-600/50 text-amber-950 shadow-sm'
+    : 'bg-amber-400/25 border-amber-300/60 text-amber-100';
+  const emeraldActiveCls = isLight
+    ? 'bg-emerald-500/15 border-emerald-600/45 text-emerald-950'
+    : 'bg-emerald-500/20 border-emerald-400/45 text-emerald-100';
+  const progressTrackCls = isLight ? 'bg-slate-200/90' : 'bg-white/10';
+  const dividerCls = isLight ? 'border-slate-200' : 'border-white/10';
   const mutedText = isLight ? 'text-slate-600' : 'text-white/65';
   const accentText = isLight ? 'text-amber-800' : 'text-amber-300';
+  const emeraldText = isLight ? 'text-emerald-700' : 'text-emerald-400';
+  const roseText = isLight ? 'text-rose-700' : 'text-rose-400';
   const inputCls = isLight
-    ? 'bg-white/90 border-slate-300 text-slate-900'
-    : 'bg-slate-950/75 border-white/15 text-white';
+    ? 'bg-white border-slate-300 text-slate-900 placeholder:text-slate-400'
+    : 'bg-slate-950/75 border-white/15 text-white placeholder:text-white/40';
 
   const TABS: Array<{ id: RamadanHubTab; label: string; Icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'today', label: L('اليوم والعبادة', 'Aujourd’hui', 'Today'), Icon: Sun },
@@ -469,27 +487,35 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
       role="dialog"
       aria-modal="true"
       aria-label={L('استوديو نسخة رمضان الكبرى', 'Studio Édition Ramadan', 'Ramadan Mega Edition Studio')}
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center mishkah-modal-backdrop safe-modal-inset p-2 sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      className={`fixed inset-0 z-[95] flex flex-col w-full h-[100dvh] overflow-hidden mishkah-surface-adaptive ${
+        isLight
+          ? 'bg-gradient-to-br from-[#fdfbf7] via-[#f8fafc] to-[#f1f5f9] text-slate-900'
+          : 'bg-gradient-to-br from-[#050814] via-[#090f22] to-[#050915] text-white'
+      }`}
     >
-      <LiquidGlassSurface
-        radiusPx={28}
-        layerOrder={3}
-        className="w-full max-w-5xl mobile-sheet-frame flex flex-col overflow-hidden border ramadan-gold-border shadow-2xl"
-      >
-        {/* Top Shimmer */}
-        <div className="ramadan-shimmer-bar h-[2px] w-full shrink-0" />
+      {/* Top Shimmer */}
+      <div className="ramadan-shimmer-bar h-[2px] w-full shrink-0" />
 
-        {/* Header */}
-        <div
-          className={`px-4 sm:px-6 py-3.5 border-b flex items-center justify-between gap-3 shrink-0 ${
-            isLight ? 'border-amber-600/15 bg-amber-50/70' : 'border-white/10 bg-slate-950/55'
-          }`}
-        >
+      {/* Header */}
+      <div
+        className={`pb-3.5 border-b shrink-0 ${
+          isLight ? 'border-amber-600/20 bg-white/85 backdrop-blur-md' : 'border-white/10 bg-slate-950/70 backdrop-blur-md'
+        }`}
+        style={{
+          paddingTop: 'max(0.85rem, var(--safe-top))',
+          paddingLeft: 'max(1rem, var(--safe-left))',
+          paddingRight: 'max(1rem, var(--safe-right))',
+        }}
+      >
+        <div className="w-full max-w-6xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400/30 to-yellow-600/20 border border-amber-300/45 flex items-center justify-center shrink-0">
+            <div
+              className={`w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 ${
+                isLight
+                  ? 'bg-gradient-to-br from-amber-200/70 to-amber-100 border-amber-500/40'
+                  : 'bg-gradient-to-br from-amber-400/30 to-yellow-600/20 border-amber-300/45'
+              }`}
+            >
               <MoonStar className={`w-5 h-5 ${accentText}`} />
             </div>
             <div className="min-w-0">
@@ -498,7 +524,13 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                   {L('استوديو نسخة رمضان الكبرى', 'Studio Édition Ramadan', 'Ramadan Mega Studio')}
                 </h2>
                 {isAdminPreviewOnly && (
-                  <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-[10px] font-bold text-rose-200">
+                  <span
+                    className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${
+                      isLight
+                        ? 'bg-rose-100 border-rose-300 text-rose-800'
+                        : 'bg-rose-500/20 border-rose-400/40 text-rose-200'
+                    }`}
+                  >
                     {L('معاينة المدير فقط', 'Aperçu Admin', 'Admin Preview')}
                   </span>
                 )}
@@ -519,20 +551,26 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
             aria-label={L('إغلاق', 'Fermer', 'Close')}
             className={`w-9 h-9 rounded-full flex items-center justify-center border transition shrink-0 ${
               isLight
-                ? 'bg-white/80 hover:bg-white border-slate-300 text-slate-800'
+                ? 'bg-white hover:bg-slate-100 border-slate-300 text-slate-800'
                 : 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
             }`}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
+      </div>
 
-        {/* 8-Tab Navigation Strip */}
-        <div
-          className={`px-3 sm:px-5 py-2.5 border-b overflow-x-auto flex items-center gap-1.5 shrink-0 ${
-            isLight ? 'border-amber-600/15 bg-white/60' : 'border-white/10 bg-slate-950/35'
-          }`}
-        >
+      {/* Navigation Tab Strip */}
+      <div
+        className={`py-2.5 border-b overflow-x-auto no-scrollbar shrink-0 ${
+          isLight ? 'border-amber-600/15 bg-amber-50/45' : 'border-white/10 bg-slate-950/45'
+        }`}
+        style={{
+          paddingLeft: 'max(1rem, var(--safe-left))',
+          paddingRight: 'max(1rem, var(--safe-right))',
+        }}
+      >
+        <div className="w-full max-w-6xl mx-auto flex items-center gap-1.5">
           {TABS.map(({ id, label, Icon }) => {
             const active = activeTab === id;
             return (
@@ -545,7 +583,9 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap border transition shrink-0 ${
                   active
-                    ? 'bg-gradient-to-r from-amber-500/30 to-yellow-400/20 border-amber-300/60 shadow'
+                    ? isLight
+                      ? 'bg-amber-500/20 border-amber-600/50 text-amber-950 shadow-sm'
+                      : 'bg-gradient-to-r from-amber-500/30 to-yellow-400/20 border-amber-300/60 text-amber-100 shadow'
                     : isLight
                       ? 'bg-transparent hover:bg-amber-500/10 border-transparent text-slate-700'
                       : 'bg-transparent hover:bg-white/10 border-transparent text-white/70'
@@ -557,9 +597,21 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
             );
           })}
         </div>
+      </div>
 
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto mobile-sheet-scroll mobile-sheet-bottom-pad py-4 space-y-4">
+      {/* Scrollable Content */}
+      <div
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+        style={{ WebkitOverflowScrolling: 'touch' }}
+      >
+        <div
+          className="w-full max-w-6xl mx-auto pt-4 space-y-4"
+          style={{
+            paddingLeft: 'max(0.875rem, var(--safe-left))',
+            paddingRight: 'max(0.875rem, var(--safe-right))',
+            paddingBottom: 'max(3.5rem, calc(var(--safe-bottom) + 2.5rem))',
+          }}
+        >
           {/* ============ TAB 1: TODAY & WORSHIP ============ */}
           {activeTab === 'today' && (
             <div className="space-y-4">
@@ -593,7 +645,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     <button
                       type="button"
                       onClick={() => setSelectedDay((d) => Math.max(1, d - 1))}
-                      className="p-1.5 rounded-lg border border-white/15 hover:bg-white/10"
+                      className={`p-1.5 rounded-lg border transition ${ghostBtnCls}`}
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
@@ -611,7 +663,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     <button
                       type="button"
                       onClick={() => setSelectedDay((d) => Math.min(30, d + 1))}
-                      className="p-1.5 rounded-lg border border-white/15 hover:bg-white/10"
+                      className={`p-1.5 rounded-lg border transition ${ghostBtnCls}`}
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
@@ -628,22 +680,22 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                         onClick={() => toggleDayChecklistItem(item.id)}
                         className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-start transition ${
                           checked
-                            ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-100'
+                            ? emeraldActiveCls
                             : isLight
-                              ? 'bg-white/70 border-slate-200 hover:border-amber-400/50 text-slate-800'
+                              ? 'bg-white/80 border-slate-200 hover:border-amber-500/50 text-slate-800'
                               : 'bg-white/[0.03] border-white/10 hover:border-amber-300/35 text-white/85'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="text-base shrink-0">{item.emoji}</span>
-                          <span className={`text-xs font-bold truncate ${checked && isLight ? 'text-emerald-900' : ''}`}>
+                          <span className="text-xs font-bold truncate">
                             {L(item.labelAr, item.labelFr, item.labelEn)}
                           </span>
                         </div>
                         <span className="inline-flex items-center gap-1 shrink-0">
                           <span className="text-[10px] font-mono opacity-70">+{item.points}</span>
                           {checked ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                            <CheckCircle2 className={`w-4 h-4 ${emeraldText}`} />
                           ) : (
                             <span className="w-4 h-4 rounded-full border border-current opacity-35" />
                           )}
@@ -665,19 +717,19 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     const isSelected = day === selectedDay;
                     const intensityCls =
                       count === 0
-                        ? isLight ? 'bg-slate-200/70' : 'bg-white/[0.05]'
+                        ? isLight ? 'bg-slate-200/75 border-slate-300/70' : 'bg-white/[0.05] border-white/10'
                         : count <= 3
-                          ? 'bg-amber-500/30 border-amber-400/40'
+                          ? isLight ? 'bg-amber-200/65 border-amber-400/60' : 'bg-amber-500/30 border-amber-400/40'
                           : count <= 6
-                            ? 'bg-amber-400/55 border-amber-300/60'
-                            : 'bg-emerald-500/55 border-emerald-300/70';
+                            ? isLight ? 'bg-amber-300/70 border-amber-500/60' : 'bg-amber-400/55 border-amber-300/60'
+                            : isLight ? 'bg-emerald-200/80 border-emerald-500/60' : 'bg-emerald-500/55 border-emerald-300/70';
                     return (
                       <button
                         key={day}
                         type="button"
                         onClick={() => setSelectedDay(day)}
                         className={`rounded-xl py-2 px-1 border text-center transition ${intensityCls} ${
-                          isSelected ? 'ring-2 ring-amber-300 scale-[1.03]' : 'border-white/10'
+                          isSelected ? (isLight ? 'ring-2 ring-amber-500 scale-[1.03]' : 'ring-2 ring-amber-300 scale-[1.03]') : ''
                         }`}
                       >
                         <p className="font-mono text-xs font-black">{day}</p>
@@ -711,8 +763,8 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                         }}
                         className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
                           ramadanState.effectsIntensity === level
-                            ? 'bg-amber-400/25 border-amber-300/60'
-                            : 'border-white/15 opacity-70 hover:opacity-100'
+                            ? pillActiveCls
+                            : pillInactiveCls
                         }`}
                       >
                         {label}
@@ -728,6 +780,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                       <button
                         key={preset.id}
                         type="button"
+                        data-keep-white="true"
                         onClick={() => {
                           audioEngine.playSoftUiTap(false);
                           onUpdateRamadanState((prev) => ({
@@ -736,9 +789,15 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                           }));
                         }}
                         className={`p-3 rounded-2xl border text-start transition ${
-                          active ? 'border-amber-300/75 ring-2 ring-amber-400/40' : 'border-white/10 hover:border-white/25'
+                          active
+                            ? isLight
+                              ? 'border-amber-500 ring-2 ring-amber-400/60'
+                              : 'border-amber-300/75 ring-2 ring-amber-400/40'
+                            : isLight
+                              ? 'border-slate-300/70 hover:border-amber-400'
+                              : 'border-white/10 hover:border-white/25'
                         }`}
-                        style={{ backgroundColor: `${preset.swatchBg}cc` }}
+                        style={{ backgroundColor: `${preset.swatchBg}e6` }}
                       >
                         <div className="flex items-center justify-between gap-2 mb-1.5">
                           <span className="text-xs font-black text-white">
@@ -758,7 +817,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                 </div>
 
                 {/* Golden Pre-Iftar Moment Settings */}
-                <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className={`pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-xs ${dividerCls}`}>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className={`font-bold ${mutedText}`}>
                       {L('تنبيه الساعة الذهبية قبل الإفطار:', 'Alerte pré-Iftar:', 'Pre-Iftar Alert:')}
@@ -773,8 +832,8 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                         }}
                         className={`px-2.5 py-1 rounded-full font-mono font-bold border transition ${
                           ramadanState.preIftarAlertMinutes === m
-                            ? 'bg-amber-400/25 border-amber-300/60'
-                            : 'border-white/15 opacity-70 hover:opacity-100'
+                            ? pillActiveCls
+                            : pillInactiveCls
                         }`}
                       >
                         -{m} {L('د', 'min', 'm')}
@@ -788,7 +847,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                         audioEngine.playSoftUiTap(false);
                         onPreviewIftarMoment();
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 font-bold"
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border font-bold transition ${pillActiveCls}`}
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       {L('معاينة لحظة الإفطار', 'Aperçu Iftar', 'Preview Iftar Moment')}
@@ -854,7 +913,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                   <button
                     type="button"
                     onClick={handleCopyImsakiyah}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-xs font-bold"
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold transition ${pillActiveCls}`}
                   >
                     {copiedKey === 'imsakiyah' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     {copiedKey === 'imsakiyah'
@@ -864,7 +923,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                   <button
                     type="button"
                     onClick={handleDownloadImsakiyahCsv}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold"
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold transition ${ghostBtnCls}`}
                   >
                     <Download className="w-3.5 h-3.5" />
                     CSV
@@ -872,7 +931,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                   <button
                     type="button"
                     onClick={handleDownloadImsakiyahIcs}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-bold"
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold transition ${emeraldActiveCls}`}
                   >
                     <CalendarDays className="w-3.5 h-3.5" />
                     {L('تقويم .ics', 'Calendrier .ics', 'Calendar .ics')}
@@ -880,7 +939,11 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                   <button
                     type="button"
                     onClick={handleDownloadImsakiyahPoster}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500/30 to-yellow-400/25 hover:brightness-110 border border-amber-300/50 text-xs font-bold"
+                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold transition ${
+                      isLight
+                        ? 'bg-gradient-to-r from-amber-500 to-yellow-400 border-amber-500/50 text-slate-950 hover:brightness-105'
+                        : 'bg-gradient-to-r from-amber-500/30 to-yellow-400/25 hover:brightness-110 border-amber-300/50 text-amber-100'
+                    }`}
                   >
                     <ImageIcon className="w-3.5 h-3.5" />
                     {L('ملصق HD', 'Affiche PNG', 'HD Poster')}
@@ -894,12 +957,12 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     <tr className="font-black">
                       <th className="py-2.5 px-2">{L('اليوم', 'Jour', 'Day')}</th>
                       <th className="py-2.5 px-2">{L('التاريخ', 'Date', 'Date')}</th>
-                      <th className="py-2.5 px-2 text-amber-400">{L('الإمساك', 'Imsak', 'Imsak')}</th>
+                      <th className={`py-2.5 px-2 ${accentText}`}>{L('الإمساك', 'Imsak', 'Imsak')}</th>
                       <th className="py-2.5 px-2">{L('الفجر', 'Fajr', 'Fajr')}</th>
                       <th className="py-2.5 px-2 hidden sm:table-cell">{L('الشروق', 'Lever', 'Sunrise')}</th>
                       <th className="py-2.5 px-2 hidden md:table-cell">{L('الظهر', 'Dhuhr', 'Dhuhr')}</th>
                       <th className="py-2.5 px-2 hidden md:table-cell">{L('العصر', 'Asr', 'Asr')}</th>
-                      <th className="py-2.5 px-2 text-emerald-400">{L('المغرب / الإفطار', 'Iftar', 'Iftar')}</th>
+                      <th className={`py-2.5 px-2 ${emeraldText}`}>{L('المغرب / الإفطار', 'Iftar', 'Iftar')}</th>
                       <th className="py-2.5 px-2">{L('العشاء', 'Isha', 'Isha')}</th>
                       <th className="py-2.5 px-2">{L('مدة الصيام', 'Durée', 'Duration')}</th>
                     </tr>
@@ -922,12 +985,12 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                           {row.day} {row.isOddLastTen ? '✨' : ''}
                         </td>
                         <td className={`py-2 px-2 ${mutedText}`}>{row.weekdayLabel}</td>
-                        <td className="py-2 px-2 font-mono font-bold text-amber-400">{row.imsakTime}</td>
+                        <td className={`py-2 px-2 font-mono font-bold ${accentText}`}>{row.imsakTime}</td>
                         <td className="py-2 px-2 font-mono">{row.fajrTime}</td>
                         <td className="py-2 px-2 font-mono hidden sm:table-cell opacity-75">{row.sunriseTime}</td>
                         <td className="py-2 px-2 font-mono hidden md:table-cell opacity-75">{row.dhuhrTime}</td>
                         <td className="py-2 px-2 font-mono hidden md:table-cell opacity-75">{row.asrTime}</td>
-                        <td className="py-2 px-2 font-mono font-black text-emerald-400">{row.maghribTime}</td>
+                        <td className={`py-2 px-2 font-mono font-black ${emeraldText}`}>{row.maghribTime}</td>
                         <td className="py-2 px-2 font-mono">{row.ishaTime}</td>
                         <td className="py-2 px-2 font-mono opacity-85">{row.fastingDurationLabel}</td>
                       </tr>
@@ -970,8 +1033,8 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                         }}
                         className={`px-3 py-1 rounded-full text-xs font-black border transition ${
                           ramadanState.khatmah.targetCount === cnt
-                            ? 'bg-amber-400/25 border-amber-300/60'
-                            : 'border-white/15 opacity-70 hover:opacity-100'
+                            ? pillActiveCls
+                            : pillInactiveCls
                         }`}
                       >
                         {cnt}×
@@ -983,7 +1046,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                         onClose();
                         onOpenQuran();
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/45 text-xs font-black"
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-black transition ${emeraldActiveCls}`}
                     >
                       <BookOpen className="w-3.5 h-3.5" />
                       {L('فتح المصحف', 'Ouvrir Coran', 'Open Mushaf')}
@@ -996,7 +1059,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     <span>{L('التقدم الإجمالي', 'Progression globale', 'Overall Progress')}</span>
                     <span className={`font-mono ${accentText}`}>{stats.completedJuzCount}/30 ({khatmahPct}%)</span>
                   </div>
-                  <div className="h-2.5 w-full rounded-full bg-white/10 overflow-hidden">
+                  <div className={`h-2.5 w-full rounded-full overflow-hidden ${progressTrackCls}`}>
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-300 to-emerald-400 transition-all duration-500"
                       style={{ width: `${khatmahPct}%` }}
@@ -1006,23 +1069,23 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
 
                 {/* Adaptive Smart Pacing Card */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center">
-                  <div className={`rounded-xl p-2.5 border ${isLight ? 'bg-amber-50/75 border-amber-500/20' : 'bg-slate-950/45 border-white/10'}`}>
+                  <div className={`rounded-xl p-2.5 border ${subSurface}`}>
                     <p className={`text-[10px] font-bold ${mutedText}`}>{L('المطلوب يومياً الآن', 'Pages / jour', 'Needed / Day')}</p>
                     <p className={`font-mono text-base font-black ${accentText}`}>{khatmahPacing.pagesPerDayNeeded}</p>
                   </div>
-                  <div className={`rounded-xl p-2.5 border ${isLight ? 'bg-amber-50/75 border-amber-500/20' : 'bg-slate-950/45 border-white/10'}`}>
+                  <div className={`rounded-xl p-2.5 border ${subSurface}`}>
                     <p className={`text-[10px] font-bold ${mutedText}`}>{L('بعد كل صلاة', 'Par prière', 'Per Prayer')}</p>
-                    <p className="font-mono text-base font-black text-emerald-400">{khatmahPacing.pagesPerPrayerNeeded}</p>
+                    <p className={`font-mono text-base font-black ${emeraldText}`}>{khatmahPacing.pagesPerPrayerNeeded}</p>
                   </div>
-                  <div className={`rounded-xl p-2.5 border ${isLight ? 'bg-amber-50/75 border-amber-500/20' : 'bg-slate-950/45 border-white/10'}`}>
+                  <div className={`rounded-xl p-2.5 border ${subSurface}`}>
                     <p className={`text-[10px] font-bold ${mutedText}`}>{L('حالة الوتيرة', 'Statut', 'Pace Status')}</p>
                     <p
                       className={`text-xs font-black mt-0.5 ${
                         khatmahPacing.status === 'ahead'
-                          ? 'text-emerald-400'
+                          ? emeraldText
                           : khatmahPacing.status === 'behind'
-                            ? 'text-rose-400'
-                            : 'text-amber-300'
+                            ? roseText
+                            : accentText
                       }`}
                     >
                       {khatmahPacing.status === 'ahead'
@@ -1032,7 +1095,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                           : L('على المسار ✓', 'À jour ✓', 'On Track ✓')}
                     </p>
                   </div>
-                  <div className={`rounded-xl p-2.5 border ${isLight ? 'bg-amber-50/75 border-amber-500/20' : 'bg-slate-950/45 border-white/10'}`}>
+                  <div className={`rounded-xl p-2.5 border ${subSurface}`}>
                     <p className={`text-[10px] font-bold ${mutedText}`}>{L('توقّع الختم', 'Fin estimée', 'Est. Finish')}</p>
                     <p className="font-mono text-sm font-black">
                       {L(`يوم ${khatmahPacing.projectedCompletionDay}`, `J${khatmahPacing.projectedCompletionDay}`, `Day ${khatmahPacing.projectedCompletionDay}`)}
@@ -1051,7 +1114,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                       onClick={() => toggleJuz(j.juz)}
                       className={`p-2.5 rounded-2xl border text-start transition ${
                         done
-                          ? 'bg-emerald-500/22 border-emerald-400/50'
+                          ? emeraldActiveCls
                           : cardSurface
                       }`}
                     >
@@ -1059,7 +1122,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                         <span className="font-mono text-xs font-black">
                           {L(`جزء ${j.juz}`, `Juz ${j.juz}`, `Juz ${j.juz}`)}
                         </span>
-                        {done && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
+                        {done && <CheckCircle2 className={`w-4 h-4 shrink-0 ${emeraldText}`} />}
                       </div>
                       <p className="text-xs font-bold truncate">{j.nameAr}</p>
                       <p className={`text-[10px] truncate ${mutedText}`}>
@@ -1104,10 +1167,10 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                           audioEngine.playSoftUiTap(false);
                           onUpdateRamadanState((prev) => ({ ...prev, taraweehTarget: t }));
                         }}
-                        className={`px-2.5 py-1 rounded-full text-xs font-mono font-bold border ${
+                        className={`px-2.5 py-1 rounded-full text-xs font-mono font-bold border transition ${
                           ramadanState.taraweehTarget === t
-                            ? 'bg-amber-400/25 border-amber-300/60'
-                            : 'border-white/15 opacity-70'
+                            ? pillActiveCls
+                            : pillInactiveCls
                         }`}
                       >
                         {t}
@@ -1117,7 +1180,13 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                 </div>
 
                 {/* Live Interactive Rak'ah Counter */}
-                <div className="flex flex-col items-center justify-center py-4 gap-3 rounded-2xl bg-slate-950/35 border border-amber-300/20">
+                <div
+                  className={`flex flex-col items-center justify-center py-4 gap-3 rounded-2xl border ${
+                    isLight
+                      ? 'bg-amber-50/85 border-amber-500/30 text-slate-900'
+                      : 'bg-slate-950/35 border-amber-300/20 text-white'
+                  }`}
+                >
                   <p className={`text-xs font-bold ${mutedText}`}>
                     {L('اضغط لإضافة ركعتين (تسليمة واحدة)', 'Touchez pour ajouter 2 rak’ahs', 'Tap to add 2 rak’ahs')}
                   </p>
@@ -1128,7 +1197,11 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                         taraweehRakahs: Math.min(40, selectedDayLog.taraweehRakahs + 2),
                       })
                     }
-                    className="w-32 h-32 rounded-full bg-gradient-to-br from-amber-400/30 via-yellow-500/20 to-amber-600/30 border-2 border-amber-300/65 flex flex-col items-center justify-center shadow-xl active:scale-95 transition"
+                    className={`w-32 h-32 rounded-full border-2 flex flex-col items-center justify-center shadow-xl active:scale-95 transition ${
+                      isLight
+                        ? 'bg-gradient-to-br from-amber-200/80 via-yellow-100 to-amber-300/60 border-amber-500/70 text-amber-950'
+                        : 'bg-gradient-to-br from-amber-400/30 via-yellow-500/20 to-amber-600/30 border-amber-300/65 text-white'
+                    }`}
                   >
                     <span className="font-mono text-4xl font-black tabular-nums">
                       {selectedDayLog.taraweehRakahs}
@@ -1146,14 +1219,14 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                           taraweehRakahs: Math.max(0, selectedDayLog.taraweehRakahs - 2),
                         })
                       }
-                      className="px-3 py-1.5 rounded-full border border-white/15 text-xs font-bold hover:bg-white/10"
+                      className={`px-3 py-1.5 rounded-full border text-xs font-bold transition ${ghostBtnCls}`}
                     >
                       -2
                     </button>
                     <button
                       type="button"
                       onClick={() => updateDayPrayerLog({ taraweehRakahs: ramadanState.taraweehTarget })}
-                      className="px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-xs font-bold"
+                      className={`px-3 py-1.5 rounded-full border text-xs font-bold transition ${emeraldActiveCls}`}
                     >
                       {L(`إتمام ${ramadanState.taraweehTarget}`, `Compléter ${ramadanState.taraweehTarget}`, `Complete ${ramadanState.taraweehTarget}`)}
                     </button>
@@ -1162,7 +1235,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                       onClick={() =>
                         updateDayPrayerLog({ taraweehAtMosque: !selectedDayLog.taraweehAtMosque })
                       }
-                      className="px-3 py-1.5 rounded-full bg-amber-400/15 border border-amber-300/35 text-xs font-bold"
+                      className={`px-3 py-1.5 rounded-full border text-xs font-bold transition ${pillActiveCls}`}
                     >
                       {selectedDayLog.taraweehAtMosque
                         ? L('🕌 في المسجد', '🕌 Mosquée', '🕌 At Mosque')
@@ -1171,7 +1244,11 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     <button
                       type="button"
                       onClick={() => updateDayPrayerLog({ taraweehRakahs: 0 })}
-                      className="p-1.5 rounded-full border border-white/15 hover:bg-rose-500/20"
+                      className={`p-1.5 rounded-full border transition ${
+                        isLight
+                          ? 'border-slate-300 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700'
+                          : 'border-white/15 hover:bg-rose-500/20 text-white'
+                      }`}
                       aria-label={L('تصفير', 'Réinitialiser', 'Reset')}
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
@@ -1253,10 +1330,12 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                       onClick={() =>
                         onUpdateRamadanState((prev) => ({ ...prev, qadrCounterTarget: tgt }))
                       }
-                      className={`px-2.5 py-1 rounded-full text-xs font-mono font-bold border ${
+                      className={`px-2.5 py-1 rounded-full text-xs font-mono font-bold border transition ${
                         ramadanState.qadrCounterTarget === tgt
-                          ? 'bg-violet-500/30 border-amber-300/55'
-                          : 'border-white/15 opacity-70'
+                          ? isLight
+                            ? 'bg-violet-500/20 border-violet-500/50 text-violet-950'
+                            : 'bg-violet-500/30 border-amber-300/55 text-violet-100'
+                          : pillInactiveCls
                       }`}
                     >
                       {tgt}
@@ -1272,7 +1351,11 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                       qadrCounterTotal: prev.qadrCounterTotal + 1,
                     }));
                   }}
-                  className="mx-auto w-36 h-36 rounded-full bg-gradient-to-br from-violet-500/30 via-indigo-500/25 to-amber-400/25 border-2 border-amber-300/60 flex flex-col items-center justify-center shadow-2xl active:scale-95 transition"
+                  className={`mx-auto w-36 h-36 rounded-full border-2 flex flex-col items-center justify-center shadow-2xl active:scale-95 transition ${
+                    isLight
+                      ? 'bg-gradient-to-br from-violet-200/80 via-indigo-100 to-amber-200/70 border-violet-500/60 text-indigo-950'
+                      : 'bg-gradient-to-br from-violet-500/30 via-indigo-500/25 to-amber-400/25 border-amber-300/60 text-white'
+                  }`}
                 >
                   <span className="font-mono text-4xl font-black tabular-nums">
                     {ramadanState.qadrCounterTotal}
@@ -1281,7 +1364,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     {L('اضغط للذكر', 'Touchez', 'Tap to recite')}
                   </span>
                 </button>
-                <div className="max-w-xs mx-auto h-1.5 rounded-full bg-white/15 overflow-hidden">
+                <div className={`max-w-xs mx-auto h-1.5 rounded-full overflow-hidden ${progressTrackCls}`}>
                   <div
                     className="h-full bg-gradient-to-r from-violet-400 to-amber-300 transition-all"
                     style={{ width: `${qadrProgressPct}%` }}
@@ -1325,12 +1408,16 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                               : [...prev.lastTenChecklistDone, item.id],
                           }));
                         }}
-                        className={`flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-bold ${
-                          done ? 'bg-emerald-500/20 border-emerald-400/45' : 'border-white/10'
+                        className={`flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-bold transition ${
+                          done
+                            ? emeraldActiveCls
+                            : isLight
+                              ? 'bg-white/80 border-slate-200 text-slate-800 hover:border-amber-400/60'
+                              : 'border-white/10 text-white/85 hover:border-white/25'
                         }`}
                       >
                         <span>{L(item.labelAr, item.labelFr, item.labelEn)}</span>
-                        {done && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
+                        {done && <CheckCircle2 className={`w-4 h-4 ${emeraldText}`} />}
                       </button>
                     );
                   })}
@@ -1355,10 +1442,10 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                       key={id}
                       type="button"
                       onClick={() => setDuaSubView(id)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold border transition ${
                         duaSubView === id
-                          ? 'bg-amber-400/25 border-amber-300/60'
-                          : 'border-white/15 opacity-75'
+                          ? pillActiveCls
+                          : pillInactiveCls
                       }`}
                     >
                       {label}
@@ -1395,18 +1482,18 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                             <button
                               type="button"
                               onClick={() => toggleFavDua(key)}
-                              className="p-1.5 rounded-lg hover:bg-white/10"
+                              className={`p-1.5 rounded-lg transition ${isLight ? 'hover:bg-slate-100' : 'hover:bg-white/10'}`}
                               aria-label="Favorite"
                             >
-                              <Heart className={`w-3.5 h-3.5 ${fav ? 'fill-rose-400 text-rose-400' : 'opacity-60'}`} />
+                              <Heart className={`w-3.5 h-3.5 ${fav ? 'fill-rose-500 text-rose-500' : 'opacity-60'}`} />
                             </button>
                             <button
                               type="button"
                               onClick={() => copyText(dua.arabic, key)}
-                              className="p-1.5 rounded-lg hover:bg-white/10"
+                              className={`p-1.5 rounded-lg transition ${isLight ? 'hover:bg-slate-100' : 'hover:bg-white/10'}`}
                               aria-label="Copy"
                             >
-                              {copiedKey === key ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 opacity-60" />}
+                              {copiedKey === key ? <Check className={`w-3.5 h-3.5 ${emeraldText}`} /> : <Copy className="w-3.5 h-3.5 opacity-60" />}
                             </button>
                           </div>
                         </div>
@@ -1433,9 +1520,9 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                         <button
                           type="button"
                           onClick={() => copyText(dua.arabic, dua.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/15 text-[11px] font-bold hover:bg-white/10"
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition ${ghostBtnCls}`}
                         >
-                          {copiedKey === dua.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                          {copiedKey === dua.id ? <Check className={`w-3 h-3 ${emeraldText}`} /> : <Copy className="w-3 h-3" />}
                           {L('نسخ', 'Copier', 'Copy')}
                         </button>
                       </div>
@@ -1482,10 +1569,10 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                         zakatFitr: { ...prev.zakatFitr, paid: !prev.zakatFitr.paid },
                       }))
                     }
-                    className={`px-3 py-1 rounded-full text-xs font-bold border ${
+                    className={`px-3 py-1 rounded-full text-xs font-bold border transition ${
                       ramadanState.zakatFitr.paid
-                        ? 'bg-emerald-500/25 border-emerald-400/50 text-emerald-200'
-                        : 'border-white/15 opacity-80'
+                        ? emeraldActiveCls
+                        : pillInactiveCls
                     }`}
                   >
                     {ramadanState.zakatFitr.paid
@@ -1582,7 +1669,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                       ['fidyahDays', L('أيام الفدية', 'Fidyah', 'Fidyah Days')],
                     ] as const
                   ).map(([field, label]) => (
-                    <div key={field} className="rounded-2xl p-3 border border-white/10 space-y-2">
+                    <div key={field} className={`rounded-2xl p-3 border space-y-2 ${subSurface}`}>
                       <p className={`font-bold ${mutedText}`}>{label}</p>
                       <p className="font-mono text-xl font-black">{ramadanState.missedFasts[field]}</p>
                       <div className="flex items-center justify-center gap-1.5">
@@ -1597,7 +1684,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                               },
                             }))
                           }
-                          className="p-1 rounded-lg border border-white/15 hover:bg-white/10"
+                          className={`p-1 rounded-lg border transition ${ghostBtnCls}`}
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
@@ -1612,7 +1699,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                               },
                             }))
                           }
-                          className="p-1 rounded-lg border border-white/15 hover:bg-white/10"
+                          className={`p-1 rounded-lg border transition ${ghostBtnCls}`}
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -1649,8 +1736,10 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                         onClick={() => toggleSadaqahDay(day)}
                         className={`rounded-xl py-2 border text-xs font-mono font-bold transition ${
                           done
-                            ? 'bg-emerald-500/30 border-emerald-400/55 text-emerald-100'
-                            : 'border-white/10 opacity-70 hover:opacity-100'
+                            ? emeraldActiveCls
+                            : isLight
+                              ? 'bg-white/75 border-slate-200 text-slate-700 hover:border-amber-400'
+                              : 'border-white/10 opacity-70 hover:opacity-100'
                         }`}
                       >
                         {day}
@@ -1707,13 +1796,18 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                       <button
                         key={tpl.id}
                         type="button"
+                        data-keep-white="true"
                         onClick={() => setCardTemplateId(tpl.id)}
                         className={`p-2 rounded-xl border text-start transition ${
                           cardTemplateId === tpl.id
-                            ? 'border-amber-300/75 ring-2 ring-amber-400/35'
-                            : 'border-white/10 opacity-80'
+                            ? isLight
+                              ? 'border-amber-500 ring-2 ring-amber-400/60'
+                              : 'border-amber-300/75 ring-2 ring-amber-400/35'
+                            : isLight
+                              ? 'border-slate-300/70 opacity-90 hover:opacity-100'
+                              : 'border-white/10 opacity-80 hover:opacity-100'
                         }`}
-                        style={{ backgroundColor: `${tpl.bgMid}cc` }}
+                        style={{ backgroundColor: `${tpl.bgMid}e6` }}
                       >
                         <span className="font-bold text-white block truncate">
                           {L(tpl.nameAr, tpl.nameFr, tpl.nameEn)}
@@ -1728,10 +1822,10 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     <button
                       type="button"
                       onClick={() => setCardAspect('square')}
-                      className={`px-3 py-1 rounded-full border font-bold text-[11px] ${
+                      className={`px-3 py-1 rounded-full border font-bold text-[11px] transition ${
                         cardAspect === 'square'
-                          ? 'bg-amber-400/25 border-amber-300/60'
-                          : 'border-white/15 opacity-70'
+                          ? pillActiveCls
+                          : pillInactiveCls
                       }`}
                     >
                       1:1 (1080×1080)
@@ -1739,10 +1833,10 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     <button
                       type="button"
                       onClick={() => setCardAspect('story')}
-                      className={`px-3 py-1 rounded-full border font-bold text-[11px] ${
+                      className={`px-3 py-1 rounded-full border font-bold text-[11px] transition ${
                         cardAspect === 'story'
-                          ? 'bg-amber-400/25 border-amber-300/60'
-                          : 'border-white/15 opacity-70'
+                          ? pillActiveCls
+                          : pillInactiveCls
                       }`}
                     >
                       9:16 Story (1080×1920)
@@ -1809,7 +1903,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     <button
                       type="button"
                       onClick={() => void handleShareCard()}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 font-bold"
+                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border font-bold transition ${ghostBtnCls}`}
                     >
                       <Share2 className="w-4 h-4" />
                       {L('مشاركة البطاقة', 'Partager', 'Share')}
@@ -1822,12 +1916,18 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     <img
                       src={cardPreviewUrl}
                       alt={L('معاينة بطاقة رمضان', 'Aperçu carte Ramadan', 'Ramadan greeting card preview')}
-                      className={`rounded-2xl border border-amber-300/35 shadow-2xl object-cover ${
+                      className={`rounded-2xl border shadow-2xl object-cover ${
+                        isLight ? 'border-amber-500/40' : 'border-amber-300/35'
+                      } ${
                         cardAspect === 'story' ? 'w-[220px] aspect-[9/16]' : 'w-full max-w-[340px] aspect-square'
                       }`}
                     />
                   ) : (
-                    <div className="w-full max-w-[340px] aspect-square rounded-2xl border border-white/10 flex items-center justify-center text-xs opacity-60">
+                    <div
+                      className={`w-full max-w-[340px] aspect-square rounded-2xl border flex items-center justify-center text-xs ${
+                        isLight ? 'border-slate-300 bg-slate-100 text-slate-600' : 'border-white/10 text-white/60'
+                      }`}
+                    >
                       {L('جاري تجهيز المعاينة...', 'Génération...', 'Rendering preview...')}
                     </div>
                   )}
@@ -1853,8 +1953,12 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                         key={badge.id}
                         className={`rounded-2xl p-3 border text-center space-y-1 transition ${
                           unlocked
-                            ? 'bg-amber-400/18 border-amber-300/55 shadow'
-                            : 'border-white/10 opacity-50 grayscale'
+                            ? isLight
+                              ? 'bg-amber-50 border-amber-500/45 shadow-sm'
+                              : 'bg-amber-400/18 border-amber-300/55 shadow'
+                            : isLight
+                              ? 'bg-slate-100/80 border-slate-200 opacity-65 grayscale'
+                              : 'border-white/10 opacity-50 grayscale'
                         }`}
                       >
                         <p className="text-2xl">{badge.emoji}</p>
@@ -1870,7 +1974,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
             </div>
           )}
         </div>
-      </LiquidGlassSurface>
+      </div>
     </div>
   );
 });
