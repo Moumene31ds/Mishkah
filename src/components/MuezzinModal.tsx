@@ -55,6 +55,11 @@ import {
   requestAndSchedulePrayerNotifications,
   type NotificationSettings,
 } from '@/lib/notifications';
+import {
+  ADHAN_ACOUSTIC_PRESETS,
+  type AdhanAcousticPresetId,
+} from '@/lib/adhanCeremonyEngine';
+import type { FivePrayerKey } from '@/lib/offlineStore';
 
 interface MuezzinModalProps {
   open: boolean;
@@ -83,6 +88,7 @@ interface MuezzinModalProps {
   notificationSettings: NotificationSettings;
   onUpdateNotificationSettings: (next: NotificationSettings) => void;
   onOpenSmartAlerts?: () => void;
+  onPreviewAdhanCeremony?: () => void;
 }
 
 const PHASE_KEYS: Array<PrayerPhase | 'auto'> = [
@@ -122,6 +128,7 @@ export const MuezzinModal = React.memo(function MuezzinModal({
   notificationSettings,
   onUpdateNotificationSettings,
   onOpenSmartAlerts,
+  onPreviewAdhanCeremony,
 }: MuezzinModalProps) {
   const { locale, t, intlLocale } = useI18n();
   const [audioState, setAudioState] = useState(audioEngine.getState());
@@ -622,6 +629,131 @@ export const MuezzinModal = React.memo(function MuezzinModal({
               >
                 {fullLengthAdhan ? t.muezzinModal.playFull : t.muezzinModal.previewShort}
               </button>
+
+              {onPreviewAdhanCeremony && (
+                <button
+                  type="button"
+                  onClick={onPreviewAdhanCeremony}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 text-amber-100 transition"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>
+                    {locale === 'fr'
+                      ? 'Aperçu Cérémonie'
+                      : locale === 'en'
+                        ? 'Preview Ceremony'
+                        : 'معاينة طقوس الأذان'}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {/* Adhan Acoustic Profile Selector */}
+            <div className="p-3.5 rounded-2xl bg-white/5 border border-white/15 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-bold text-amber-100 inline-flex items-center gap-1.5">
+                  <Waves className="w-3.5 h-3.5 text-amber-300" />
+                  <span>
+                    {locale === 'fr'
+                      ? 'Profil acoustique de l’Adhan'
+                      : locale === 'en'
+                        ? 'Adhan Acoustic Profile'
+                        : 'الطابع الصوتي للأذان والتدرّج'}
+                  </span>
+                </div>
+                <span className="text-[10px] text-white/55 font-mono">
+                  {audioState.adhanAcousticPreset || 'natural'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {ADHAN_ACOUSTIC_PRESETS.map((preset) => {
+                  const active = (audioState.adhanAcousticPreset || 'natural') === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => audioEngine.setAdhanAcousticPreset(preset.id as AdhanAcousticPresetId)}
+                      className={`p-2.5 rounded-xl border text-start transition ${
+                        active
+                          ? 'bg-amber-400/20 border-amber-300/50 text-amber-50'
+                          : 'bg-white/[0.04] border-white/10 text-white/75 hover:bg-white/10'
+                      }`}
+                    >
+                      <div className="text-[11px] font-bold">
+                        {locale === 'fr' ? preset.labelFr : locale === 'en' ? preset.labelEn : preset.labelAr}
+                      </div>
+                      <div className="text-[10px] opacity-70 mt-0.5 line-clamp-1">
+                        {locale === 'fr' ? preset.descFr : locale === 'en' ? preset.descEn : preset.descAr}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Per-Prayer Muezzin Assignment Matrix */}
+            <div className="p-3.5 rounded-2xl bg-white/5 border border-white/15 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-bold text-white">
+                  {locale === 'fr'
+                    ? 'Assigner le muezzin par prière'
+                    : locale === 'en'
+                      ? 'Assign Selected Muezzin per Prayer'
+                      : 'تخصيص مؤذن مستقل لكل صلاة'}
+                </div>
+                <span className="text-[10px] text-amber-200/80">
+                  {getLocalizedMuezzin(
+                    MUEZZINS.find((m) => m.id === selectedMuezzinId) || MUEZZINS[0],
+                    locale
+                  ).name}
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as FivePrayerKey[]).map((pk) => {
+                  const assignedId = notificationSettings.perPrayer[pk]?.customMuezzinId;
+                  const isAssignedHere = assignedId === selectedMuezzinId;
+                  const assignedMeta = assignedId
+                    ? MUEZZINS.find((m) => m.id === assignedId)
+                    : null;
+                  return (
+                    <button
+                      key={pk}
+                      type="button"
+                      onClick={() => {
+                        const nextCustom = isAssignedHere ? undefined : selectedMuezzinId;
+                        onUpdateNotificationSettings({
+                          ...notificationSettings,
+                          perPrayer: {
+                            ...notificationSettings.perPrayer,
+                            [pk]: {
+                              ...notificationSettings.perPrayer[pk],
+                              customMuezzinId: nextCustom,
+                            },
+                          },
+                        });
+                      }}
+                      className={`p-2 rounded-xl border text-center transition ${
+                        isAssignedHere
+                          ? 'bg-emerald-400/20 border-emerald-300/50 text-emerald-100'
+                          : assignedId
+                            ? 'bg-amber-400/10 border-amber-300/30 text-amber-100'
+                            : 'bg-white/[0.04] border-white/10 text-white/75 hover:bg-white/10'
+                      }`}
+                    >
+                      <div className="text-[10px] font-bold">{getLocalizedPrayerName(pk, locale)}</div>
+                      <div className="text-[9px] opacity-70 truncate mt-0.5">
+                        {assignedMeta
+                          ? getLocalizedMuezzin(assignedMeta, locale).name.split(' ')[0]
+                          : locale === 'fr'
+                            ? 'Défaut'
+                            : locale === 'en'
+                              ? 'Default'
+                              : 'عام'}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Muezzin Profiles List */}

@@ -41,6 +41,7 @@ import {
   type PrayerScheduleSnapshot,
 } from '@/lib/prayerEngine';
 import {
+  analyzeNotificationScheduleHealth,
   applyNotificationPreset,
   buildSmartAlertTimeline,
   clearNotificationHistoryLog,
@@ -105,6 +106,7 @@ interface SmartNotificationsModalProps {
   onToggleIslandCapsule?: () => void;
   liveUpdateEnabled?: boolean;
   onToggleLiveUpdate?: () => void;
+  onPreviewAdhanCeremony?: () => void;
 }
 
 type StudioTab = 'overview' | 'prayers' | 'smart' | 'custom' | 'platforms' | 'context';
@@ -126,6 +128,7 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
   onToggleIslandCapsule,
   liveUpdateEnabled = true,
   onToggleLiveUpdate,
+  onPreviewAdhanCeremony,
 }: SmartNotificationsModalProps) {
   const { locale } = useI18n();
   const [tab, setTab] = useState<StudioTab>('overview');
@@ -241,6 +244,11 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
     const cutoff = Date.now() + 24 * 3600_000;
     return timeline.filter((a) => a.fireAt.getTime() <= cutoff);
   }, [timeline]);
+
+  const scheduleHealth = useMemo(
+    () => analyzeNotificationScheduleHealth(timeline, settings, locale),
+    [timeline, settings, locale]
+  );
 
   const hasOpenedRef = useRef(open);
   if (open) hasOpenedRef.current = true;
@@ -667,6 +675,93 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
 
             {tab === 'overview' && (
               <>
+                {/* Smart Schedule Health & Conflict Radar Card */}
+                <div className="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-white/[0.04] to-amber-500/10 border border-emerald-300/25 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-bold text-emerald-100">
+                      <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
+                      <span>
+                        {L(
+                          'رادار صحة الجدولة والتعارضات الذكية',
+                          'Radar de santé du planning intelligent',
+                          'Smart Schedule Health & Conflict Radar'
+                        )}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          scheduleHealth.healthGrade === 'excellent'
+                            ? 'bg-emerald-500/25 border-emerald-300/45 text-emerald-100'
+                            : scheduleHealth.healthGrade === 'good'
+                              ? 'bg-sky-500/25 border-sky-300/45 text-sky-100'
+                              : 'bg-amber-500/25 border-amber-300/45 text-amber-100'
+                        }`}
+                      >
+                        {scheduleHealth.healthGrade === 'excellent'
+                          ? L('ممتاز', 'Excellent', 'Excellent')
+                          : scheduleHealth.healthGrade === 'good'
+                            ? L('جيّد', 'Bon', 'Good')
+                            : L('يحتاج ضبط', 'À ajuster', 'Needs Tuning')}
+                      </span>
+                      {onPreviewAdhanCeremony && (
+                        <button
+                          type="button"
+                          onClick={onPreviewAdhanCeremony}
+                          className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-amber-100 transition"
+                        >
+                          {L('معاينة الأذان', 'Tester Adhan', 'Preview Adhan')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="p-2 rounded-xl bg-white/[0.05] border border-white/10">
+                      <div className="text-[10px] text-white/60">
+                        {L('التنبيه القادم', 'Prochaine', 'Next Alert')}
+                      </div>
+                      <div className="text-xs font-bold font-mono text-amber-200 mt-0.5" dir="ltr">
+                        {scheduleHealth.nextAlertInMinutes !== null
+                          ? `${scheduleHealth.nextAlertInMinutes}m`
+                          : '—'}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-white/[0.05] border border-white/10">
+                      <div className="text-[10px] text-white/60">
+                        {L('فرائض ٢٤س', 'Oblig. 24h', 'Oblig. 24h')}
+                      </div>
+                      <div className="text-xs font-bold font-mono text-emerald-200 mt-0.5">
+                        {scheduleHealth.obligatoryCount24h}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-white/[0.05] border border-white/10">
+                      <div className="text-[10px] text-white/60">
+                        {L('سنن وورد ٢٤س', 'Sounnah 24h', 'Sunnah 24h')}
+                      </div>
+                      <div className="text-xs font-bold font-mono text-sky-200 mt-0.5">
+                        {scheduleHealth.sunnahCount24h}
+                      </div>
+                    </div>
+                  </div>
+                  {scheduleHealth.conflicts.length > 0 && (
+                    <div className="space-y-1">
+                      {scheduleHealth.conflicts.map((c) => (
+                        <div
+                          key={c.code}
+                          className={`text-[10.5px] px-2.5 py-1.5 rounded-xl border flex items-center gap-1.5 ${
+                            c.severity === 'warn'
+                              ? 'bg-amber-500/15 border-amber-300/35 text-amber-100'
+                              : 'bg-sky-500/10 border-sky-300/25 text-sky-100'
+                          }`}
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{c.message}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 {/* One-Tap Smart Notification Profiles Strip */}
                 <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/15 space-y-2">
                   <div className="text-[11px] font-bold text-amber-200 flex items-center gap-1.5">
@@ -1311,6 +1406,66 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
             {tab === 'smart' && (
               <div className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <ToggleCard
+                    active={settings.afterPrayerAthkarAlert !== false}
+                    onClick={() =>
+                      onChangeSettings({
+                        ...settings,
+                        afterPrayerAthkarAlert: !(settings.afterPrayerAthkarAlert !== false),
+                      })
+                    }
+                    title={L('أذكار ما بعد الصلاة التلقائية (+١٢ د)', 'Athkar après chaque prière (+12m)', 'Auto Post-Prayer Athkar (+12m)')}
+                    desc={L(
+                      'تذكير لطيف بعد كل صلاة مفروضة لاختتامها بالتسبيح والأذكار.',
+                      'Rappel doux 12 min après chaque prière obligatoire.',
+                      'Gentle reminder 12 minutes after every obligatory prayer.'
+                    )}
+                  />
+
+                  <ToggleCard
+                    active={settings.streakGuardianAlert !== false}
+                    onClick={() =>
+                      onChangeSettings({
+                        ...settings,
+                        streakGuardianAlert: !(settings.streakGuardianAlert !== false),
+                      })
+                    }
+                    title={L('حارس سلسلة القراءة المسائي (٢٠:٣٠)', 'Gardien de série Coran (20:30)', 'Quran Streak Guardian (20:30)')}
+                    desc={L(
+                      'تذكير هادئ في المساء للحفاظ على استمرارية وردك القرآني اليومي.',
+                      'Rappel bienveillant le soir pour garder votre régularité.',
+                      'Calm evening nudge to keep your daily Quran reading streak alive.'
+                    )}
+                  />
+
+                  <div className="sm:col-span-2 p-3 rounded-2xl bg-white/[0.04] border border-white/15 space-y-2">
+                    <div className="text-[11px] font-bold text-amber-200">
+                      {L('أسلوب تصعيد التنبيه الذكي', 'Stratégie d’escalade des alertes', 'Smart Alert Escalation Policy')}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: 'instant', label: L('فوري ومباشر', 'Instantané', 'Instant') },
+                          { id: 'gentle_ramp', label: L('تدرّج هادئ', 'Progressif doux', 'Gentle Ramp') },
+                          { id: 'fajr_persistent', label: L('مُثابر للفجر', 'Persistant Fajr', 'Fajr Persistent') },
+                        ] as Array<{ id: NotificationEscalationMode; label: string }>
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => onChangeSettings({ ...settings, escalationMode: opt.id })}
+                          className={`px-3 py-1 rounded-full text-[11px] font-bold border transition ${
+                            (settings.escalationMode || 'gentle_ramp') === opt.id
+                              ? 'bg-emerald-500/25 border-emerald-300/50 text-emerald-100'
+                              : 'bg-white/5 border-white/15 text-white/75 hover:bg-white/10'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <ToggleCard
                     active={settings.jumuahOrchestrator}
                     onClick={() =>

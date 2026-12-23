@@ -1,5 +1,5 @@
-/* Mishkah Offline-First Service Worker v7.10.1 (Lean Shell Precache & Stale-While-Revalidate) */
-const VERSION = 'mishkah-v7.10.1';
+/* Mishkah Offline-First Service Worker v7.11.0 (Lean Shell Precache & Stale-While-Revalidate) */
+const VERSION = 'mishkah-v7.11.0';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_NAV = `nav-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;
@@ -432,7 +432,9 @@ self.addEventListener('notificationclick', (event) => {
     targetUrl = `/?action=mark-prayed&prayer=${encodeURIComponent(data.prayerKey)}`;
   } else if (action === 'snooze_5m') {
     targetUrl = `/?action=snooze-prayer&minutes=5&prayer=${encodeURIComponent(data.prayerKey || '')}`;
-  } else if (action === 'open_athkar') {
+  } else if (action === 'snooze_10m') {
+    targetUrl = `/?action=snooze-prayer&minutes=10&prayer=${encodeURIComponent(data.prayerKey || '')}`;
+  } else if (action === 'open_athkar' || action === 'open_dua_after_adhan') {
     targetUrl = '/?sheet=khatmah&athkar=afterPrayer';
   } else if (action === 'open_quran') {
     targetUrl = '/?sheet=quran';

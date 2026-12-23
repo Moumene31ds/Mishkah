@@ -2202,11 +2202,14 @@ function MishkahWorkspace() {
         hijriDate: formatLocalizedHijriDate(s.hijri, locale),
         cityName: locCity,
         muezzinName: locMuezzin,
+        iqamaMinutes: notifSettings.perPrayer[nextKey]?.iqamaMinutes ?? 15,
+        startedAtMs: Date.now(),
+        isFajr: nextKey === 'fajr',
       });
     };
     window.addEventListener('mishkah-preview-adhan-wake', onPreviewWake);
     return () => window.removeEventListener('mishkah-preview-adhan-wake', onPreviewWake);
-  }, [locale, selectedMuezzinId, location.countryAr, method, resolvedHighLatRule]);
+  }, [locale, selectedMuezzinId, location.countryAr, method, resolvedHighLatRule, notifSettings.perPrayer]);
 
   // Build 48-hour live foreground smart alert timeline (recomputed once per minute or on settings change)
   const minuteBucket = Math.floor(now.getTime() / 60_000);
@@ -2342,6 +2345,9 @@ function MishkahWorkspace() {
               hijriDate: formatLocalizedHijriDate(schedule.hijri, locale),
               cityName: schedule.coordinates.cityAr,
               muezzinName: MUEZZINS.find((m) => m.id === selectedMuezzinId)?.nameAr,
+              iqamaMinutes: notifSettings.perPrayer[alert.prayerKey]?.iqamaMinutes ?? 15,
+              startedAtMs: alert.fireAt.getTime(),
+              isFajr: alert.prayerKey === 'fajr',
             });
           }
           if (!mosqueQuietActiveNow) {
@@ -5265,6 +5271,9 @@ function MishkahWorkspace() {
           notificationSettings={notifSettings}
           onUpdateNotificationSettings={persistNotifSettings}
           onOpenSmartAlerts={handleOpenSmartAlertsFromMuezzin}
+          onPreviewAdhanCeremony={() => {
+            window.dispatchEvent(new CustomEvent('mishkah-preview-adhan-wake'));
+          }}
         />
       )}
 
@@ -5284,6 +5293,9 @@ function MishkahWorkspace() {
           onToggleIslandCapsule={handleToggleIslandCapsuleCb}
           liveUpdateEnabled={osConfig.liveUpdateEnabled}
           onToggleLiveUpdate={handleToggleLiveUpdateCb}
+          onPreviewAdhanCeremony={() => {
+            window.dispatchEvent(new CustomEvent('mishkah-preview-adhan-wake'));
+          }}
         />
       )}
 

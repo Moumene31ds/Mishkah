@@ -12,11 +12,29 @@ const { tokenizeWordTajweed } = require(path.join(outRoot, 'lib/tajweedHighlight
 const { createHifzCard, gradeHifzCardSM2, computeHifzStats } = require(path.join(outRoot, 'lib/hifzEngine.js'));
 const { createBoundedRateLimiter, resolveTrustedClientIp, resolveAllowedApiCorsOrigin } = require(path.join(outRoot, 'lib/adminServerAuth.js'));
 const { APP_VERSION, APP_VERSION_CODE } = require(path.join(outRoot, 'lib/appVersion.js'));
+const {
+  countArabicLetters,
+  computeHasanatFromText,
+  computeTeleprompterPxPerSec,
+  estimateReadingPace,
+  getLineHeightValue,
+  formatSessionClock,
+} = require(path.join(outRoot, 'lib/readingSessionEngine.js'));
+const {
+  getActiveAdhanPhrase,
+  computeIqamaCountdown,
+  ADHAN_FAJR_PHRASES,
+  ADHAN_STANDARD_PHRASES,
+} = require(path.join(outRoot, 'lib/adhanCeremonyEngine.js'));
+const {
+  evaluateAlertDeliveryPolicy,
+  analyzeNotificationScheduleHealth,
+} = require(path.join(outRoot, 'lib/notificationIntelligence.js'));
 
 // ===== Version Sync =====
-test('appVersion matches v7.10.1 release', () => {
-  assert.equal(APP_VERSION, '7.10.1');
-  assert.equal(APP_VERSION_CODE, 7101);
+test('appVersion matches v7.11.0 release', () => {
+  assert.equal(APP_VERSION, '7.11.0');
+  assert.equal(APP_VERSION_CODE, 7110);
 });
 
 // ===== Mirath Engine (Exact BigInt Rational + Extended Fiqh Heirs) =====
@@ -298,4 +316,126 @@ test('Security: bounded rate limiter & platform-gated IP resolution', () => {
   assert.equal(resolveAllowedApiCorsOrigin(noOriginCrossSite).allowed, false);
 
   process.env.NODE_ENV = origEnv;
+});
+
+// ===== Reading Session Engine =====
+test('ReadingSession: Arabic letter counting excludes diacritics and multiplies Hasanat by 10', () => {
+  const basmalah = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
+  const letters = countArabicLetters(basmalah);
+  assert.equal(letters, 19);
+  assert.equal(computeHasanatFromText(basmalah), 190);
+});
+
+test('ReadingSession: teleprompter speed bounds, line height & reading pace estimate', () => {
+  assert.equal(computeTeleprompterPxPerSec(0.1), 11);
+  assert.equal(computeTeleprompterPxPerSec(1), 22);
+  assert.equal(computeTeleprompterPxPerSec(99), 55);
+  assert.equal(getLineHeightValue('compact'), 1.9);
+  assert.equal(getLineHeightValue('spacious'), 2.75);
+  assert.equal(formatSessionClock(3665), '1:01:05');
+
+  const emptyPace = estimateReadingPace([]);
+  assert.equal(emptyPace.estimatedRemainingMinutes, 0);
+  const samplePace = estimateReadingPace(['واحد اثنان ثلاثة أربعة خمسة'], 100);
+  assert.equal(samplePace.remainingWords, 5);
+  assert.equal(samplePace.estimatedRemainingMinutes, 1);
+});
+
+// ===== Adhan Ceremony Engine =====
+test('AdhanCeremony: standard vs Fajr phrase mapping & Hayya Sunnah response', () => {
+  assert.equal(ADHAN_STANDARD_PHRASES.length, 8);
+  assert.equal(ADHAN_FAJR_PHRASES.length, 9);
+
+  const hayya = getActiveAdhanPhrase(0.6, false);
+  assert.equal(hayya.isHayya, true);
+  assert.match(hayya.responseAr, /لا حول/);
+
+  const fajrSpecial = getActiveAdhanPhrase(0.78, true);
+  assert.equal(fajrSpecial.isFajrSpecial, true);
+  assert.match(fajrSpecial.muezzinAr, /الصلاةُ خيرٌ من النوم/);
+});
+
+test('AdhanCeremony: Iqama countdown computes exact bounds and MM:SS', () => {
+  const start = 1_700_000_000_000;
+  const snap = computeIqamaCountdown(start, 15, start + 30_000);
+  assert.equal(snap.totalSeconds, 900);
+  assert.equal(snap.remainingSeconds, 870);
+  assert.equal(snap.formattedMMSS, '14:30');
+  assert.equal(snap.isComplete, false);
+
+  const done = computeIqamaCountdown(start, 15, start + 20 * 60_000);
+  assert.equal(done.remainingSeconds, 0);
+  assert.equal(done.isComplete, true);
+  assert.equal(done.formattedMMSS, '00:00');
+});
+
+// ===== Notification Intelligence Engine =====
+test('NotificationIntelligence: delivery policy respects mosque quiet, Fajr bypass & anti-fatigue', () => {
+  const mosqueOblig = evaluateAlertDeliveryPolicy({
+    category: 'adhan',
+    prayerKey: 'dhuhr',
+    isWithinQuietHours: false,
+    quietAllowFajr: true,
+    mosqueQuietActive: true,
+    pauseNonObligatoryActive: false,
+    antiFatigueEnabled: true,
+  });
+  assert.equal(mosqueOblig.action, 'downgrade_vibrate');
+
+  const fajrBypass = evaluateAlertDeliveryPolicy({
+    category: 'adhan',
+    prayerKey: 'fajr',
+    isWithinQuietHours: true,
+    quietAllowFajr: true,
+    mosqueQuietActive: false,
+    pauseNonObligatoryActive: true,
+    antiFatigueEnabled: true,
+  });
+  assert.equal(fajrBypass.action, 'deliver');
+  assert.equal(fajrBypass.recommendedEscalation, 'fajr_persistent');
+
+  const fatigue = evaluateAlertDeliveryPolicy({
+    category: 'habit_wird',
+    isWithinQuietHours: false,
+    quietAllowFajr: true,
+    mosqueQuietActive: false,
+    pauseNonObligatoryActive: false,
+    antiFatigueEnabled: true,
+    ignoredCount: 5,
+  });
+  assert.equal(fatigue.action, 'downgrade_vibrate');
+});
+
+test('NotificationIntelligence: schedule health detects disabled obligatory & clusters', () => {
+  const now = 1_700_000_000_000;
+  const timeline = [
+    { fireAt: new Date(now + 10 * 60_000), category: 'adhan', prayerKey: 'asr', title: 'Asr' },
+    { fireAt: new Date(now + 12 * 60_000), category: 'athkar', title: 'Athkar' },
+  ];
+  const health = analyzeNotificationScheduleHealth(
+    timeline,
+    {
+      enabled: true,
+      quietHoursEnabled: true,
+      quietStartHour: 23,
+      quietEndHour: 5,
+      quietAllowFajr: false,
+      perPrayer: {
+        fajr: { enabled: false, mode: 'full_adhan' },
+        dhuhr: { enabled: true, mode: 'full_adhan' },
+        asr: { enabled: true, mode: 'full_adhan' },
+        maghrib: { enabled: true, mode: 'full_adhan' },
+        isha: { enabled: true, mode: 'full_adhan' },
+      },
+    },
+    'ar',
+    now
+  );
+  assert.equal(health.obligatoryCount24h, 1);
+  assert.equal(health.sunnahCount24h, 1);
+  assert.equal(health.healthGrade, 'needs_tuning');
+  const codes = health.conflicts.map((c) => c.code);
+  assert.ok(codes.includes('disabled_obligatory'));
+  assert.ok(codes.includes('quiet_blocks_fajr'));
+  assert.ok(codes.includes('dense_cluster'));
 });

@@ -13,10 +13,13 @@ import {
   Download,
   Eye,
   EyeOff,
+  Flame,
   Gauge,
   Headphones,
   Languages,
   Layers,
+  Maximize2,
+  Minimize2,
   Moon,
   Palette,
   Pause,
@@ -30,6 +33,7 @@ import {
   Sparkles,
   Square,
   Star,
+  Timer,
   Trash2,
   X,
 } from 'lucide-react';
@@ -92,10 +96,25 @@ import {
 import { generateAyahShareCard } from '@/lib/shareCardGenerator';
 import { shareArtworkDataUrl } from '@/lib/nativeBridge';
 import { useI18n } from '@/lib/i18n';
+import { getTodayDateKey } from '@/lib/offlineStore';
+import {
+  computeTeleprompterPxPerSec,
+  countArabicLetters,
+  estimateReadingPace,
+  formatSessionClock,
+  getLineHeightValue,
+  loadDailyReadingProgress,
+  recordVersesReadProgress,
+  type DailyReadingProgress,
+  type MushafReadingTheme,
+  type ReadingLineHeightPreset,
+} from '@/lib/readingSessionEngine';
 
 type NavMode = 'surah' | 'page' | 'juz' | 'themes' | 'search' | 'bookmarks';
 type DisplayStyle = 'cards' | 'mushaf';
-type MushafTheme = 'glass' | 'sepia' | 'oled';
+type MushafTheme = MushafReadingTheme;
+
+const QIYAM_SPEED_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5] as const;
 
 const QURAN_THEMATIC_COLLECTIONS = [
   {
@@ -253,6 +272,18 @@ export const MushafReaderView = React.memo(function MushafReaderView({
   const [bookmarkFilterTag, setBookmarkFilterTag] = useState<QuranBookmarkTag | 'all'>('all');
   const [playbackRate, setPlaybackRate] = useState<0.75 | 1 | 1.25>(1);
   const [qiyamAutoScroll, setQiyamAutoScroll] = useState(false);
+  const [qiyamSpeed, setQiyamSpeed] = useState<number>(1);
+  const [lineHeightPreset, setLineHeightPreset] = useState<ReadingLineHeightPreset>('balanced');
+  const [focusMode, setFocusMode] = useState<boolean>(false);
+  const [ayahRulerEnabled, setAyahRulerEnabled] = useState<boolean>(false);
+  const [focusedVerseKey, setFocusedVerseKey] = useState<string | null>(null);
+  const [sessionSeconds, setSessionSeconds] = useState<number>(0);
+  const [sessionVersesRead, setSessionVersesRead] = useState<number>(0);
+  const [sessionHasanat, setSessionHasanat] = useState<number>(0);
+  const countedSessionVersesRef = useRef<Set<string>>(new Set());
+  const [dailyStats, setDailyStats] = useState<DailyReadingProgress>(() =>
+    loadDailyReadingProgress(getTodayDateKey())
+  );
 
   const [highlightVerseKey, setHighlightVerseKey] = useState<string | null>(null);
   const [quranFontSize, setQuranFontSize] = useState(26);
@@ -441,11 +472,32 @@ export const MushafReaderView = React.memo(function MushafReaderView({
       mushafTheme: 'glass' as MushafTheme,
       quranTajweedColors: true as boolean,
       quranInlineTafsir: false as boolean,
+      quranLineHeight: 'balanced' as ReadingLineHeightPreset,
+      quranAyahRuler: false as boolean,
+      quranQiyamSpeed: 1 as number,
     }).then((s) => {
       if (s.quranFontSize >= 20 && s.quranFontSize <= 36) setQuranFontSize(s.quranFontSize);
       if (QURAN_RECITERS.some((r) => r.id === s.quranReciterId)) setReciterId(s.quranReciterId);
-      if (s.mushafTheme === 'glass' || s.mushafTheme === 'sepia' || s.mushafTheme === 'oled') {
+      if (
+        s.mushafTheme === 'glass' ||
+        s.mushafTheme === 'sepia' ||
+        s.mushafTheme === 'oled' ||
+        s.mushafTheme === 'parchment'
+      ) {
         setMushafTheme(s.mushafTheme);
+      }
+      if (
+        s.quranLineHeight === 'compact' ||
+        s.quranLineHeight === 'balanced' ||
+        s.quranLineHeight === 'spacious'
+      ) {
+        setLineHeightPreset(s.quranLineHeight);
+      }
+      if (typeof s.quranAyahRuler === 'boolean') {
+        setAyahRulerEnabled(s.quranAyahRuler);
+      }
+      if (typeof s.quranQiyamSpeed === 'number' && s.quranQiyamSpeed >= 0.5 && s.quranQiyamSpeed <= 2.5) {
+        setQiyamSpeed(s.quranQiyamSpeed);
       }
       setTajweedColorsEnabled(Boolean(s.quranTajweedColors));
       setShowInlineTafsir(Boolean(s.quranInlineTafsir));
@@ -513,10 +565,17 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     };
   }, [showTranslation, navMode, selectedSurahId, verses, locale]);
 
-  // Qiyam gentle auto-scroll teleprompter (works seamlessly on both desktop inner pane and mobile sheet scroll)
+  // Qiyam silky rAF auto-scroll teleprompter (0.5x–2.5x speed, works on inner pane & mobile sheet)
   useEffect(() => {
     if (!qiyamAutoScroll) return;
-    const timer = window.setInterval(() => {
+    let rafId = 0;
+    let lastTs = performance.now();
+    let carry = 0;
+    const pxPerSec = computeTeleprompterPxPerSec(qiyamSpeed);
+
+    const tick = (nowTs: number) => {
+      const dtSec = Math.min(0.1, Math.max(0, (nowTs - lastTs) / 1000));
+      lastTs = nowTs;
       const innerEl = readerScrollRef.current;
       const scrollEl =
         innerEl && innerEl.scrollHeight > innerEl.clientHeight + 8
@@ -525,13 +584,84 @@ export const MushafReaderView = React.memo(function MushafReaderView({
       if (scrollEl) {
         if (scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 4) {
           setQiyamAutoScroll(false);
-        } else {
-          scrollEl.scrollTop += 1;
+          return;
+        }
+        carry += pxPerSec * dtSec;
+        if (carry >= 1) {
+          const step = Math.floor(carry);
+          scrollEl.scrollTop += step;
+          carry -= step;
         }
       }
-    }, 45);
-    return () => clearInterval(timer);
-  }, [qiyamAutoScroll]);
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [qiyamAutoScroll, qiyamSpeed]);
+
+  // Screen Wake Lock while reading in Focus Mode or Qiyam Auto-Scroll
+  useEffect(() => {
+    if (!isVisible || (!focusMode && !qiyamAutoScroll)) return;
+    if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+    let released = false;
+    let sentinel: { release: () => Promise<void> } | null = null;
+    const req = (
+      navigator as Navigator & {
+        wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+      }
+    ).wakeLock;
+    if (req) {
+      req
+        .request('screen')
+        .then((s) => {
+          if (released) {
+            void s.release().catch(() => {});
+          } else {
+            sentinel = s;
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      released = true;
+      if (sentinel) {
+        void sentinel.release().catch(() => {});
+      }
+    };
+  }, [isVisible, focusMode, qiyamAutoScroll]);
+
+  // Live reading session elapsed timer (only active while reader is visible)
+  useEffect(() => {
+    if (!isVisible) return;
+    const id = window.setInterval(() => {
+      setSessionSeconds((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isVisible]);
+
+  // Helper to record a verse read in session + persistent daily streak
+  const recordVerseReadForSession = useCallback((verse: QuranVerse) => {
+    if (countedSessionVersesRef.current.has(verse.verseKey)) return;
+    countedSessionVersesRef.current.add(verse.verseKey);
+    const letters = countArabicLetters(verse.textUthmani);
+    setSessionVersesRead((c) => c + 1);
+    setSessionHasanat((h) => h + letters * 10);
+    const updated = recordVersesReadProgress(getTodayDateKey(), 1, letters);
+    setDailyStats(updated);
+  }, []);
+
+  // Automatically record active audio-recited verses for Hasanat & daily streak
+  useEffect(() => {
+    if (!audioState.isQuranPlaying || !audioState.activeQuranVerseKey) return;
+    const activeV = verseByKeyRef.current.get(audioState.activeQuranVerseKey);
+    if (activeV) {
+      recordVerseReadForSession(activeV);
+      setFocusedVerseKey(activeV.verseKey);
+    }
+  }, [audioState.isQuranPlaying, audioState.activeQuranVerseKey, recordVerseReadForSession]);
 
   // Load active slice (Surah / Mushaf Page / Juz) — synchronous 0ms fast-path when index is prewarmed in RAM!
   useEffect(() => {
@@ -958,6 +1088,8 @@ export const MushafReaderView = React.memo(function MushafReaderView({
     const myReqId = ++tadabburReqIdRef.current;
     setTadabburLoading(true);
     setHighlightVerseKey(verse.verseKey);
+    setFocusedVerseKey(verse.verseKey);
+    recordVerseReadForSession(verse);
     void recordSpiritualActivityHour();
 
     const pos: LastReadPosition = {
@@ -1161,9 +1293,9 @@ export const MushafReaderView = React.memo(function MushafReaderView({
               : t.mushaf.tabBookmarks;
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-4">
+    <div className={focusMode ? 'space-y-3' : 'grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-4'}>
       {/* Mobile Compact Index Drawer Toggle (eliminates scrolling past 114 Surahs on phones) */}
-      <div className="lg:hidden space-y-2">
+      <div className={`${focusMode ? 'hidden' : 'lg:hidden'} space-y-2`}>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -1250,7 +1382,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
       </div>
 
       {/* Sidebar: Offline Status + Mode Navigation + Surah/Page/Juz Picker */}
-      <div className={`${mobileIndexOpen ? 'block' : 'hidden'} lg:block lg:col-span-4 space-y-3`}>
+      <div className={focusMode ? 'hidden' : `${mobileIndexOpen ? 'block' : 'hidden'} lg:block lg:col-span-4 space-y-3`}>
         {/* Offline Bundle Status */}
         <div className="p-3 rounded-2xl bg-white/5 border border-white/15 space-y-2">
           <div className="flex items-center justify-between text-xs">
@@ -1661,9 +1793,25 @@ export const MushafReaderView = React.memo(function MushafReaderView({
       </div>
 
       {/* Right Pane: Main Quran Uthmani Reader + Hifdh/Translation/Audio Controls + Tadabbur */}
-      <div className="lg:col-span-8 space-y-3">
+      <div className={focusMode ? 'space-y-3' : 'lg:col-span-8 space-y-3'}>
         {/* Top Toolbar */}
         <div className="p-3.5 rounded-2xl bg-white/5 border border-white/15 space-y-2.5">
+          {focusMode && (
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+              <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-200">
+                <Maximize2 className="w-3.5 h-3.5" />
+                <span>{L('وضع الخشوع — قراءة مركّزة بدون مشتّتات', 'Mode Focus — Lecture sereine', 'Focus Mode — Distraction-Free')}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFocusMode(false)}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-[11px] font-bold text-amber-100 transition"
+              >
+                <Minimize2 className="w-3.5 h-3.5" />
+                <span>{L('إنهاء الخشوع', 'Quitter', 'Exit Focus')}</span>
+              </button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="w-full flex flex-wrap items-center justify-between gap-2 pb-1">
               <div>
@@ -1678,7 +1826,8 @@ export const MushafReaderView = React.memo(function MushafReaderView({
                 const activePage = navMode === 'page' ? selectedPage : firstVerse?.pageNumber || 1;
                 const activeJuz = navMode === 'juz' ? selectedJuz : firstVerse?.juzNumber || 1;
                 const activeHizb = Math.min(60, Math.max(1, Math.ceil((activePage / 604) * 60)));
-                const estMin = Math.max(1, Math.round(verses.length * 0.25));
+                const paceEst = estimateReadingPace(verses.map((v) => v.textUthmani));
+                const estMin = Math.max(1, paceEst.estimatedRemainingMinutes || Math.round(verses.length * 0.25));
                 const progressPct = Math.min(100, Math.max(1, Math.round((activePage / 604) * 100)));
                 return (
                   <div className="flex flex-col items-end gap-1 min-w-[165px]">
@@ -1708,6 +1857,40 @@ export const MushafReaderView = React.memo(function MushafReaderView({
                 );
               })()}
             </div>
+
+            {/* Live Reading Session Telemetry Strip */}
+            {(navMode === 'surah' || navMode === 'page' || navMode === 'juz') && (
+              <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-[10px]">
+                <div className="flex flex-wrap items-center gap-2.5 text-white/85">
+                  <span className="inline-flex items-center gap-1 font-mono text-sky-200" dir="ltr">
+                    <Timer className="w-3 h-3" />
+                    {formatSessionClock(sessionSeconds)}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-emerald-200 font-bold">
+                    <Sparkles className="w-3 h-3" />
+                    <span>
+                      +{fmtNum(sessionHasanat)} {L('حسنة', 'Hassanat', 'Hasanat')}
+                    </span>
+                  </span>
+                  {sessionVersesRead > 0 && (
+                    <span className="text-white/70">
+                      {L(`${fmtNum(sessionVersesRead)} آية في الجلسة`, `${sessionVersesRead} v. lus`, `${sessionVersesRead} v. read`)}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-300/30 text-amber-100 font-bold">
+                    <Flame className="w-3 h-3 text-amber-300" />
+                    <span>
+                      {fmtNum(dailyStats.streakDays)} {L('يوم', 'j', 'd')}
+                    </span>
+                  </span>
+                  <span className="font-mono text-[10px] text-white/75" dir="ltr">
+                    {dailyStats.todayVersesRead}/{dailyStats.dailyGoalVerses}
+                  </span>
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-1.5">
               {/* Reading layout switcher */}
@@ -1822,26 +2005,122 @@ export const MushafReaderView = React.memo(function MushafReaderView({
                 </button>
               )}
 
-              {/* Qiyam Auto-Scroll Teleprompter */}
+              {/* Qiyam Auto-Scroll Teleprompter + Speed Stepper */}
+              <div className="inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/15 p-0.5 text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => setQiyamAutoScroll((v) => !v)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold transition ${
+                    qiyamAutoScroll
+                      ? 'bg-emerald-400/25 text-emerald-100'
+                      : 'text-white/75 hover:text-white'
+                  }`}
+                >
+                  <ScrollText className="w-3 h-3" />
+                  <span>{L('تمرير القيام', 'Défilement Qiyam', 'Qiyam Scroll')}</span>
+                </button>
+                {qiyamAutoScroll && (
+                  <div className="inline-flex items-center gap-0.5 pe-1" dir="ltr">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const idx = QIYAM_SPEED_STEPS.findIndex((s) => s >= qiyamSpeed);
+                        const next = QIYAM_SPEED_STEPS[Math.max(0, (idx < 0 ? 2 : idx) - 1)];
+                        setQiyamSpeed(next);
+                        void setSetting('quranQiyamSpeed', next);
+                      }}
+                      className="px-1.5 py-0.5 rounded-full hover:bg-white/15 text-emerald-100 font-bold"
+                      aria-label="Slower scroll"
+                    >
+                      −
+                    </button>
+                    <span className="font-mono text-[9.5px] text-emerald-200 min-w-[28px] text-center">
+                      {qiyamSpeed}x
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const idx = QIYAM_SPEED_STEPS.findIndex((s) => s >= qiyamSpeed);
+                        const next =
+                          QIYAM_SPEED_STEPS[Math.min(QIYAM_SPEED_STEPS.length - 1, (idx < 0 ? 2 : idx) + 1)];
+                        setQiyamSpeed(next);
+                        void setSetting('quranQiyamSpeed', next);
+                      }}
+                      className="px-1.5 py-0.5 rounded-full hover:bg-white/15 text-emerald-100 font-bold"
+                      aria-label="Faster scroll"
+                    >
+                      +
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Focus Mode (وضع الخشوع) */}
               <button
                 type="button"
-                onClick={() => setQiyamAutoScroll((v) => !v)}
+                onClick={() => setFocusMode((v) => !v)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border transition ${
-                  qiyamAutoScroll
-                    ? 'bg-emerald-400/25 border-emerald-300/45 text-emerald-100'
+                  focusMode
+                    ? 'bg-amber-400/25 border-amber-300/50 text-amber-100'
                     : 'bg-white/10 border-white/15 text-white/75 hover:text-white'
                 }`}
               >
-                <ScrollText className="w-3 h-3" />
-                <span>{L('تمرير القيام', 'Défilement Qiyam', 'Qiyam Scroll')}</span>
+                {focusMode ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
+                <span>{L('وضع الخشوع', 'Mode Focus', 'Focus')}</span>
               </button>
 
-              {/* Eye-Comfort Reading Theme (Glass / Warm Paper Sepia / AMOLED True Black) */}
+              {/* Ayah Focus Ruler (مسطرة التتبع) */}
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !ayahRulerEnabled;
+                  setAyahRulerEnabled(next);
+                  void setSetting('quranAyahRuler', next);
+                }}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border transition ${
+                  ayahRulerEnabled
+                    ? 'bg-amber-400/25 border-amber-300/50 text-amber-100'
+                    : 'bg-white/10 border-white/15 text-white/75 hover:text-white'
+                }`}
+              >
+                <Eye className="w-3 h-3" />
+                <span>{L('مسطرة التتبع', 'Règle visuelle', 'Ayah Ruler')}</span>
+              </button>
+
+              {/* Line Height Comfort Presets */}
+              <div className="inline-flex rounded-full bg-white/10 border border-white/15 p-0.5 text-[10px]">
+                {(
+                  [
+                    { id: 'compact', label: L('مضغوط', 'Serré', 'Tight') },
+                    { id: 'balanced', label: L('متوازن', 'Équil.', 'Bal.') },
+                    { id: 'spacious', label: L('مريح', 'Aéré', 'Wide') },
+                  ] as const
+                ).map((lh) => (
+                  <button
+                    key={lh.id}
+                    type="button"
+                    onClick={() => {
+                      setLineHeightPreset(lh.id);
+                      void setSetting('quranLineHeight', lh.id);
+                    }}
+                    className={`px-2 py-1 rounded-full font-bold transition ${
+                      lineHeightPreset === lh.id
+                        ? 'bg-sky-400/25 text-sky-100'
+                        : 'text-white/70 hover:text-white'
+                    }`}
+                  >
+                    {lh.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Eye-Comfort Reading Theme (Glass / Warm Paper Sepia / Madinah Parchment / AMOLED True Black) */}
               <div className="inline-flex rounded-full bg-white/10 border border-white/15 p-0.5 text-[10px]">
                 {(
                   [
                     { id: 'glass', label: L('زجاج', 'Verre', 'Glass') },
                     { id: 'sepia', label: L('ورقي', 'Sépia', 'Sepia') },
+                    { id: 'parchment', label: L('مديني', 'Médine', 'Madinah') },
                     { id: 'oled', label: 'OLED' },
                   ] as const
                 ).map((th) => (
@@ -2360,12 +2639,14 @@ export const MushafReaderView = React.memo(function MushafReaderView({
               else setSelectedPage((p) => Math.max(1, p - 1));
             }
           }}
-          className={`space-y-3 lg:max-h-[450px] lg:overflow-y-auto pe-0.5 rounded-2xl transition-colors ${
+          className={`space-y-3 ${focusMode ? 'lg:max-h-[68vh]' : 'lg:max-h-[450px]'} lg:overflow-y-auto pe-0.5 rounded-2xl transition-colors ${
             mushafTheme === 'oled'
               ? 'bg-black p-2 border border-white/10'
               : mushafTheme === 'sepia'
                 ? 'bg-[#2a2117]/95 p-2 border border-amber-200/25'
-                : 'mishkah-surface-adaptive'
+                : mushafTheme === 'parchment'
+                  ? 'bg-[#fbf5e6] text-[#2a1f12] p-2.5 border border-[#d9c394]/70 shadow-inner'
+                  : 'mishkah-surface-adaptive'
           }`}
         >
           {/* Offline Thematic Quran Explorer + All 15 Sajdah Verses */}
@@ -2639,24 +2920,36 @@ export const MushafReaderView = React.memo(function MushafReaderView({
                 /* Classic Continuous Flowing Mushaf View */
                 <div
                   dir="rtl"
-                  className="p-5 sm:p-6 rounded-2xl bg-amber-950/20 border border-amber-200/20 space-y-5"
+                  className={`p-5 sm:p-6 rounded-2xl border space-y-5 ${
+                    mushafTheme === 'parchment'
+                      ? 'bg-[#f6edd5] border-[#d3b982]/70 text-[#2a1f12]'
+                      : 'bg-amber-950/20 border-amber-200/20'
+                  }`}
                 >
                   {navMode === 'surah' && currentSurah.id !== 1 && currentSurah.id !== 9 && (
                     <div className="text-center py-2 border-b border-amber-200/15">
-                      <p className="font-quran text-2xl sm:text-3xl text-amber-100">
+                      <p className={`font-quran text-2xl sm:text-3xl ${mushafTheme === 'parchment' ? 'text-[#5b3d17]' : 'text-amber-100'}`}>
                         بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
                       </p>
                     </div>
                   )}
 
                   <div
-                    className="font-quran text-justify text-white leading-[2.45]"
-                    style={{ fontSize: `${quranFontSize}px` }}
+                    className={`font-quran text-justify ${mushafTheme === 'parchment' ? 'text-[#24190e]' : 'text-white'}`}
+                    style={{
+                      fontSize: `${quranFontSize}px`,
+                      lineHeight: getLineHeightValue(lineHeightPreset),
+                    }}
                   >
                     {renderedVerses.map((v, idx) => {
                       const isPlaying =
                         audioState.isQuranPlaying &&
                         audioState.activeQuranVerseKey === v.verseKey;
+                      const isRulerDimmed =
+                        ayahRulerEnabled &&
+                        focusedVerseKey !== null &&
+                        focusedVerseKey !== v.verseKey &&
+                        !isPlaying;
                       const isSurahStart = v.ayahNumber === 1 && navMode !== 'surah';
                       const sMeta = ALL_SURAHS_META[v.surahId - 1];
                       const isRevealed = revealedKeys.has(v.verseKey);
@@ -2672,6 +2965,7 @@ export const MushafReaderView = React.memo(function MushafReaderView({
                           isPlaying={isPlaying}
                           activeProgress={isPlaying ? audioState.quranProgress : 0}
                           isHighlighted={highlightVerseKey === v.verseKey}
+                          isRulerDimmed={isRulerDimmed}
                           isSurahStart={isSurahStart}
                           surahBannerTitle={sMeta ? surahLabel(sMeta) : ''}
                           visibleWordsLimit={visibleWordsLimit}
@@ -2714,6 +3008,12 @@ export const MushafReaderView = React.memo(function MushafReaderView({
                       ? inlineTafsirMap[v.verseKey]
                       : undefined;
 
+                    const isRulerDimmed =
+                      ayahRulerEnabled &&
+                      focusedVerseKey !== null &&
+                      focusedVerseKey !== v.verseKey &&
+                      !isPlaying;
+
                     return (
                       <MushafCardVerseItem
                         key={v.verseKey}
@@ -2722,6 +3022,9 @@ export const MushafReaderView = React.memo(function MushafReaderView({
                         isPlaying={isPlaying}
                         activeProgress={isPlaying ? audioState.quranProgress : 0}
                         isHighlighted={highlightVerseKey === v.verseKey}
+                        isRulerDimmed={isRulerDimmed}
+                        isParchment={mushafTheme === 'parchment'}
+                        lineHeightValue={getLineHeightValue(lineHeightPreset)}
                         isBookmarked={isBookmarked}
                         showSurahBanner={showSurahBanner}
                         surahBannerTitle={sMeta ? surahLabel(sMeta) : ''}
@@ -2773,6 +3076,7 @@ const MushafFlowVerseItem = React.memo(function MushafFlowVerseItem({
   isPlaying,
   activeProgress,
   isHighlighted,
+  isRulerDimmed = false,
   isSurahStart,
   surahBannerTitle,
   visibleWordsLimit,
@@ -2786,6 +3090,7 @@ const MushafFlowVerseItem = React.memo(function MushafFlowVerseItem({
   isPlaying: boolean;
   activeProgress: number;
   isHighlighted: boolean;
+  isRulerDimmed?: boolean;
   isSurahStart: boolean;
   surahBannerTitle: string;
   visibleWordsLimit: number;
@@ -2821,7 +3126,7 @@ const MushafFlowVerseItem = React.memo(function MushafFlowVerseItem({
             : isHighlighted
               ? 'bg-amber-400/20 text-amber-50'
               : ''
-        }`}
+        } ${isRulerDimmed ? 'opacity-45 hover:opacity-100' : ''}`}
       >
         {verse.words.map((w, wIdx) => {
           const blurWord = w.position > visibleWordsLimit;
@@ -2864,6 +3169,9 @@ const MushafCardVerseItem = React.memo(function MushafCardVerseItem({
   isPlaying,
   activeProgress,
   isHighlighted,
+  isRulerDimmed = false,
+  isParchment = false,
+  lineHeightValue = 2.3,
   isBookmarked,
   showSurahBanner,
   surahBannerTitle,
@@ -2893,6 +3201,9 @@ const MushafCardVerseItem = React.memo(function MushafCardVerseItem({
   isPlaying: boolean;
   activeProgress: number;
   isHighlighted: boolean;
+  isRulerDimmed?: boolean;
+  isParchment?: boolean;
+  lineHeightValue?: number;
   isBookmarked: boolean;
   showSurahBanner: boolean;
   surahBannerTitle: string;
@@ -2947,16 +3258,22 @@ const MushafCardVerseItem = React.memo(function MushafCardVerseItem({
           isPlaying
             ? 'bg-emerald-500/15 border-emerald-300/50 shadow-[0_0_24px_rgba(52,211,153,0.16)]'
             : isHighlighted
-              ? 'bg-amber-500/10 border-amber-300/45'
-              : 'bg-white/[0.04] border-white/10 hover:border-white/20'
-        }`}
+              ? isParchment
+                ? 'bg-amber-200/45 border-amber-600/45 ring-1 ring-amber-500/35'
+                : 'bg-amber-500/10 border-amber-300/45'
+              : isParchment
+                ? 'bg-[#f6edd5]/90 border-[#d6be88]/65 hover:border-[#b9964f]'
+                : 'bg-white/[0.04] border-white/10 hover:border-white/20'
+        } ${isRulerDimmed ? 'opacity-55 hover:opacity-100' : ''}`}
       >
         <div
           dir="rtl"
-          className={`flex flex-wrap items-baseline gap-x-2 gap-y-2 font-quran text-white transition ${
+          className={`flex flex-wrap items-baseline gap-x-2 gap-y-2 font-quran transition ${
+            isParchment ? 'text-[#24190e]' : 'text-white'
+          } ${
             isAnyBlurred ? 'cursor-pointer' : ''
           }`}
-          style={{ fontSize: `${quranFontSize}px`, lineHeight: 2.3 }}
+          style={{ fontSize: `${quranFontSize}px`, lineHeight: lineHeightValue }}
         >
           {verse.words.map((w, wIdx) => {
             const blurWord = w.position > visibleWordsLimit;

@@ -4,6 +4,7 @@ import {
   triggerNativeHapticTap,
   triggerNativeMilestoneHaptic,
 } from '@/lib/nativeBridge';
+import type { AdhanAcousticPresetId } from '@/lib/adhanCeremonyEngine';
 
 export type AdhanSourceKind = 'local' | 'stream' | 'synthesized' | null;
 
@@ -21,6 +22,7 @@ export type AmbientSceneId = 'haramain' | 'rain' | 'fajr' | 'desert';
 export type TasbihSoundMode = 'olive_wood' | 'aqiq_stone' | 'silent';
 
 const TASBIH_SOUND_STORAGE_KEY = 'mishkah_tasbih_sound_mode';
+const ADHAN_ACOUSTIC_PRESET_KEY = 'mishkah_adhan_acoustic_preset';
 
 export interface PlayQuranAyahParams extends QuranAyahPlaybackItem {
   repeatCount?: QuranRepeatCount;
@@ -48,6 +50,24 @@ class MishkahAudioEngine {
   private adhanCurrentTime = 0;
   private adhanDuration = 0;
   private adhanSourceKind: AdhanSourceKind = null;
+  private adhanAcousticPreset: AdhanAcousticPresetId = (() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = window.localStorage.getItem(ADHAN_ACOUSTIC_PRESET_KEY);
+        if (
+          stored === 'natural' ||
+          stored === 'haram_reverb' ||
+          stored === 'fajr_warm' ||
+          stored === 'crisp_outdoor'
+        ) {
+          return stored;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    return 'natural';
+  })();
 
   private quranElement: HTMLAudioElement | null = null;
   private quranDecks: [HTMLAudioElement, HTMLAudioElement] | null = null;
@@ -294,7 +314,12 @@ class MishkahAudioEngine {
       adhanVolume: this.adhanVolume,
       adhanCurrentTime: this.adhanCurrentTime,
       adhanDuration: this.adhanDuration,
+      adhanProgressRatio:
+        this.adhanDuration > 0
+          ? Math.min(1, Math.max(0, this.adhanCurrentTime / this.adhanDuration))
+          : 0,
       adhanSourceKind: this.adhanSourceKind,
+      adhanAcousticPreset: this.adhanAcousticPreset,
       isQuranPlaying: this.isQuranPlaying,
       activeQuranVerseKey: this.activeQuranVerseKey,
       activeSurahLabel: this.activeSurahLabel,
@@ -308,6 +333,30 @@ class MishkahAudioEngine {
       sleepTimerRemainingSec: this.sleepTimerRemainingSec,
       tasbihSoundMode: this.tasbihSoundMode,
     };
+  }
+
+  getAdhanAcousticPreset(): AdhanAcousticPresetId {
+    return this.adhanAcousticPreset;
+  }
+
+  setAdhanAcousticPreset(preset: AdhanAcousticPresetId) {
+    const valid: AdhanAcousticPresetId =
+      preset === 'natural' ||
+      preset === 'haram_reverb' ||
+      preset === 'fajr_warm' ||
+      preset === 'crisp_outdoor'
+        ? preset
+        : 'natural';
+    if (this.adhanAcousticPreset === valid) return;
+    this.adhanAcousticPreset = valid;
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(ADHAN_ACOUSTIC_PRESET_KEY, valid);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    this.emit();
   }
 
   getTasbihSoundMode(): TasbihSoundMode {
@@ -730,7 +779,7 @@ class MishkahAudioEngine {
     muezzin: MuezzinProfile,
     isFajr = false,
     fullLength = false,
-    options?: { fadeInSeconds?: number; maxDurationMs?: number }
+    options?: { fadeInSeconds?: number; maxDurationMs?: number; onEnded?: () => void }
   ): Promise<'local' | 'stream' | 'synthesized'> {
     this.stopQuranAyah();
     this.stopAdhan();
@@ -752,8 +801,14 @@ class MishkahAudioEngine {
       candidates.push({ url: streamCandidate, kind: 'stream' });
     }
 
-    const fadeSec = options?.fadeInSeconds ?? 0;
-    const startVol = fadeSec > 0 ? Math.min(0.15, this.adhanVolume) : this.adhanVolume;
+    const presetFade =
+      this.adhanAcousticPreset === 'fajr_warm'
+        ? 10
+        : this.adhanAcousticPreset === 'haram_reverb'
+          ? 2
+          : 0;
+    const fadeSec = options?.fadeInSeconds ?? presetFade;
+    const startVol = fadeSec > 0 ? Math.min(0.12, this.adhanVolume) : this.adhanVolume;
 
     for (const candidate of candidates) {
       try {
@@ -792,7 +847,8 @@ class MishkahAudioEngine {
               return;
             }
             const t = step / steps;
-            audio.volume = Math.min(targetVol, startVol + (targetVol - startVol) * t);
+            const curved = Math.pow(t, 1.6);
+            audio.volume = Math.min(targetVol, startVol + (targetVol - startVol) * curved);
           }, 100);
         }
 
@@ -811,6 +867,7 @@ class MishkahAudioEngine {
         };
         audio.onended = () => {
           this.stopAdhan();
+          options?.onEnded?.();
         };
         audio.onerror = () => {
           if (this.adhanElement === audio) {

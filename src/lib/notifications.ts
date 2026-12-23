@@ -20,6 +20,15 @@ import {
   scheduleNativeExactPrayerAlarm,
 } from '@/lib/osFeaturesEngine';
 import { syncIOSWebPushWindowIfSubscribed } from '@/lib/iosSafariEngine';
+export {
+  analyzeNotificationScheduleHealth,
+  evaluateAlertDeliveryPolicy,
+  type AlertDeliveryAction,
+  type AlertDeliveryDecision,
+  type AlertPolicyInput,
+  type NotificationScheduleHealth,
+  type ScheduleHealthConflict,
+} from '@/lib/notificationIntelligence';
 
 export type PrayerAlertSoundMode =
   | 'full_adhan'
@@ -227,6 +236,8 @@ export interface NotificationSettings {
   customReminders?: CustomSmartReminder[];
   pauseNonObligatoryUntilMs?: number | null;
   escalationMode?: NotificationEscalationMode;
+  afterPrayerAthkarAlert?: boolean;
+  streakGuardianAlert?: boolean;
   samsung: SamsungAdvancedSettings;
   iphone: IPhoneAdvancedSettings;
 }
@@ -299,6 +310,8 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   customReminders: [],
   pauseNonObligatoryUntilMs: null,
   escalationMode: 'gentle_ramp',
+  afterPrayerAthkarAlert: true,
+  streakGuardianAlert: true,
   samsung: DEFAULT_SAMSUNG_SETTINGS,
   iphone: DEFAULT_IPHONE_SETTINGS,
 };
@@ -334,6 +347,8 @@ export function mergeNotificationSettings(
         ? saved.pauseNonObligatoryUntilMs
         : null,
     escalationMode: saved.escalationMode || 'gentle_ramp',
+    afterPrayerAthkarAlert: saved.afterPrayerAthkarAlert ?? true,
+    streakGuardianAlert: saved.streakGuardianAlert ?? true,
     samsung: { ...DEFAULT_SAMSUNG_SETTINGS, ...(saved.samsung || {}) },
     iphone: { ...DEFAULT_IPHONE_SETTINGS, ...(saved.iphone || {}) },
   };
@@ -1318,6 +1333,83 @@ export function buildSmartAlertTimeline(params: {
           deepLinkUrl: '/?sheet=quran',
           dateKey: row.dateKey,
           eventKey: `${row.dateKey}-habit-wird`,
+        });
+      }
+    }
+
+    // 13b. Post-Prayer Athkar Reminder (12m after each obligatory prayer, days 0..1)
+    if (settings.afterPrayerAthkarAlert !== false && dayIdx <= 1) {
+      const prayerPairs: Array<{ key: FivePrayerKey; ms: number }> = [
+        { key: 'fajr', ms: row.fajr },
+        { key: 'dhuhr', ms: row.dhuhr },
+        { key: 'asr', ms: row.asr },
+        { key: 'maghrib', ms: row.maghrib },
+        { key: 'isha', ms: row.isha },
+      ];
+      for (const pair of prayerPairs) {
+        if (!settings.perPrayer[pair.key]?.enabled) continue;
+        const postMs = pair.ms + 12 * 60_000;
+        if (postMs <= nowMs) continue;
+        if (isWithinQuietHours(new Date(postMs), settings, tz)) continue;
+        const pName = getLocalizedPrayerName(pair.key, locale);
+        alerts.push({
+          id: nextId(),
+          fireAt: new Date(postMs),
+          category: 'athkar',
+          prayerKey: pair.key,
+          title:
+            locale === 'fr'
+              ? `Athkar après ${pName}`
+              : locale === 'en'
+                ? `Post-Prayer Athkar — ${pName}`
+                : `أذكار ما بعد صلاة ${pName}`,
+          body:
+            locale === 'fr'
+              ? 'Quelques instants de tasbîh et d’istighfâr pour sceller votre prière.'
+              : locale === 'en'
+                ? 'Seal your prayer with authentic prophetic remembrance and Tasbih.'
+                : 'أستغفر الله (٣ مرات) — اختم صلاتك بالأذكار النبوية المباركة.',
+          channelId: ATHKAR_CHANNEL_ID,
+          soundMode: 'gentle_chime',
+          actionTypeId: 'WIRD_ACTIONS',
+          deepLinkUrl: '/?sheet=khatmah&athkar=afterPrayer',
+          dateKey: row.dateKey,
+          eventKey: `${row.dateKey}-after-athkar-${pair.key}`,
+        });
+      }
+    }
+
+    // 13c. Reading Streak Guardian Alert (20:30 local time, days 0..2)
+    if (settings.streakGuardianAlert !== false && dayIdx <= 2) {
+      const ishaDate = new Date(row.isha);
+      const ishaHour = getHourInTimeZone(ishaDate, tz);
+      const ishaMin = getMinuteInTimeZone(ishaDate, tz);
+      const guardMs =
+        row.isha + (20 - ishaHour) * 3600_000 + (30 - ishaMin) * 60_000;
+      const guardDate = new Date(guardMs);
+      if (guardMs > nowMs && !isWithinQuietHours(guardDate, settings, tz)) {
+        alerts.push({
+          id: nextId(),
+          fireAt: guardDate,
+          category: 'habit_wird',
+          title:
+            locale === 'fr'
+              ? 'Protégez votre série de lecture du Coran'
+              : locale === 'en'
+                ? 'Quran Streak Guardian — Keep Your Flame Alive'
+                : 'حارس سلسلة القراءة — حافظ على نور وردك اليوم',
+          body:
+            locale === 'fr'
+              ? 'Cinq minutes avant le sommeil suffisent pour préserver votre régularité.'
+              : locale === 'en'
+                ? 'Just a few verses tonight will preserve your daily Quran reading streak.'
+                : 'دقائق يسيرة من التلاوة الآن تحافظ على سلسلة قراءتك اليومية المباركة.',
+          channelId: SMART_SPIRITUAL_CHANNEL_ID,
+          soundMode: 'gentle_chime',
+          actionTypeId: 'WIRD_ACTIONS',
+          deepLinkUrl: '/?sheet=quran',
+          dateKey: row.dateKey,
+          eventKey: `${row.dateKey}-streak-guardian`,
         });
       }
     }
