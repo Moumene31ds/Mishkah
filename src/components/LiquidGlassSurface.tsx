@@ -30,6 +30,8 @@ export const LiquidGlassSurface = memo(function LiquidGlassSurface({
 }: LiquidGlassSurfaceProps) {
   const id = useId();
   const ref = useRef<HTMLDivElement | null>(null);
+  const pointerRafRef = useRef<number | null>(null);
+  const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
   const {
     glassMode,
     liteMode,
@@ -81,21 +83,42 @@ export const LiquidGlassSurface = memo(function LiquidGlassSurface({
     [id, setPanelHover]
   );
 
+  useEffect(() => {
+    return () => {
+      if (pointerRafRef.current !== null) {
+        window.cancelAnimationFrame(pointerRafRef.current);
+        pointerRafRef.current = null;
+      }
+      pointerPosRef.current = null;
+    };
+  }, []);
+
   const handlePointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'touch') return;
-    const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const xPct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-    const yPct = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-    el.style.setProperty('--lg-mx', `${xPct.toFixed(1)}%`);
-    el.style.setProperty('--lg-my', `${yPct.toFixed(1)}%`);
+    pointerPosRef.current = { x: e.clientX, y: e.clientY };
+    if (pointerRafRef.current !== null) return;
+    pointerRafRef.current = window.requestAnimationFrame(() => {
+      pointerRafRef.current = null;
+      const pos = pointerPosRef.current;
+      const el = ref.current;
+      if (!pos || !el) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const xPct = Math.max(0, Math.min(100, ((pos.x - rect.left) / rect.width) * 100));
+      const yPct = Math.max(0, Math.min(100, ((pos.y - rect.top) / rect.height) * 100));
+      el.style.setProperty('--lg-mx', `${xPct.toFixed(1)}%`);
+      el.style.setProperty('--lg-my', `${yPct.toFixed(1)}%`);
+    });
   }, []);
 
   const handlePointerLeave = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.pointerType === 'mouse') {
+        if (pointerRafRef.current !== null) {
+          window.cancelAnimationFrame(pointerRafRef.current);
+          pointerRafRef.current = null;
+        }
+        pointerPosRef.current = null;
         setPanelHover(id, false);
         ref.current?.style.removeProperty('--lg-mx');
         ref.current?.style.removeProperty('--lg-my');

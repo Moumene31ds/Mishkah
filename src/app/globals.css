@@ -1052,6 +1052,7 @@ input[type="range"]::-moz-range-thumb {
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
+  will-change: scroll-position;
   padding-bottom: calc(104px + var(--safe-bottom));
   padding-left: var(--safe-left);
   padding-right: var(--safe-right);
@@ -1096,6 +1097,8 @@ input[type="range"]::-moz-range-thumb {
   gap: 2px;
   box-sizing: border-box;
   overflow: hidden;
+  transform: translate3d(0, 0, 0);
+  contain: layout style;
   transition: background-color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
 }
 

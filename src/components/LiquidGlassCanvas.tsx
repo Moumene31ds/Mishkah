@@ -150,6 +150,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     crescentPulseRef,
     lensElRef,
     panelsRef,
+    panelsVersionRef,
   } = useLiquidGlass();
 
   const [mounted, setMounted] = useState(false);
@@ -473,6 +474,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     let fboH = 0;
     let canvasW = 0;
     let canvasH = 0;
+    let fboInitialized = false;
     let rafId: number | null = null;
     let disposed = false;
     let lastDrawMs = 0;
@@ -509,6 +511,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       if (nextFW !== fboW || nextFH !== fboH) {
         fboW = nextFW;
         fboH = nextFH;
+        fboInitialized = false;
         gl.bindTexture(gl.TEXTURE_2D, fboTex);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, fboW, fboH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
@@ -523,6 +526,9 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     let cachedLensRect: { left: number; top: number; width: number; height: number } | null = null;
     const cachedPanelRects = new WeakMap<HTMLElement, { left: number; top: number; right: number; bottom: number; width: number; height: number }>();
     let rectsDirty = true;
+    let lastScrollMs = -1000;
+    let lastFboDrawMs = 0;
+    let lastPanelsVersion = -1;
     const markRectsDirty = () => {
       rectsDirty = true;
     };
@@ -556,19 +562,27 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
         return;
       }
 
-      // Smoothly interpolate tilt & check interactivity for adaptive 24fps vs 60fps pacing
+      if (panelsVersionRef.current !== lastPanelsVersion) {
+        lastPanelsVersion = panelsVersionRef.current;
+        rectsDirty = true;
+      }
+
+      // Smoothly interpolate tilt & check interactivity for adaptive 24fps vs native vsync pacing
       const tilt = tiltRef.current;
       const hasTiltDelta =
         Math.abs(tilt.targetX - tilt.currentX) > 0.02 || Math.abs(tilt.targetY - tilt.currentY) > 0.02;
       const hasActiveRipple = ripplesRef.current.length > 0;
       const targetLight = isLightThemeRef.current ? 1 : 0;
+      const isScrolling = nowMs - lastScrollMs < 200;
       const isInteractive =
+        isScrolling ||
+        rectsDirty ||
         hasActiveRipple ||
         hasTiltDelta ||
         lensHoverRef.current > 0.05 ||
         crescentPulseRef.current > 0.02 ||
         Math.abs(targetLight - smoothedLight) > 0.01;
-      const minGapMs = isInteractive ? 16 : 42; // 60fps interactive, 24fps idle
+      const minGapMs = isInteractive ? 0 : 42; // native vsync interactive/scroll, 24fps idle
 
       if (lastDrawMs > 0 && nowMs - lastDrawMs < minGapMs) {
         rafId = window.requestAnimationFrame(drawFrame);
@@ -581,8 +595,10 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       elapsedSec += dt;
 
       // Upload pending downscaled custom wallpaper texture if dirty
+      let customBgUploaded = false;
       if (customBgMetaRef.current.dirty) {
         customBgMetaRef.current.dirty = false;
+        customBgUploaded = true;
         const src = customBgMetaRef.current.pendingUpload;
         if (src) {
           try {
@@ -640,41 +656,53 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       bindQuadAttribs();
 
       // ==================== PASS 1: COSMOS / BACKDROP -> FBO ====================
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      gl.viewport(0, 0, fboW, fboH);
-      gl.disable(gl.BLEND);
-      gl.useProgram(cosmosProg);
+      const needFboRedraw =
+        !fboInitialized ||
+        !isScrolling ||
+        customBgUploaded ||
+        hasTiltDelta ||
+        crescentPulseRef.current > 0.02 ||
+        Math.abs(targetLight - smoothedLight) > 0.01 ||
+        nowMs - lastFboDrawMs >= 33;
+      if (needFboRedraw) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.viewport(0, 0, fboW, fboH);
+        gl.disable(gl.BLEND);
+        gl.useProgram(cosmosProg);
 
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, customTex);
-      gl.uniform1i(uCosmos.uCustomBg, 0);
-      gl.uniform1f(uCosmos.uTime, elapsedSec);
-      gl.uniform2f(uCosmos.uResolution, vw, vh);
-      gl.uniform2f(uCosmos.uTilt, tilt.currentX, tilt.currentY);
-      gl.uniform1f(uCosmos.uSolarElevation, atmosphereRef.current.solarElevationNorm);
-      gl.uniform1f(uCosmos.uLunarIllumination, atmosphereRef.current.lunarIlluminationNorm);
-      gl.uniform1f(uCosmos.uLightMode, smoothedLight);
-      gl.uniform3fv(uCosmos.uColorDeep, pal.colorDeep);
-      gl.uniform3fv(uCosmos.uColorMid, pal.colorMid);
-      gl.uniform3fv(uCosmos.uColorGlow, pal.colorGlow);
-      gl.uniform3fv(uCosmos.uColorAccent, pal.colorAccent);
-      gl.uniform1f(uCosmos.uCrescentPulse, crescentPulseRef.current);
-      gl.uniform1f(uCosmos.uHasCustomBg, hasCustomBg ? 1 : 0);
-      gl.uniform1f(uCosmos.uBgAspect, customBgMetaRef.current.aspect);
-      gl.uniform1f(uCosmos.uBgDim, bgCfg.dim);
-      gl.uniform1f(uCosmos.uBgBlur, bgCfg.blur);
-      gl.uniform1f(uCosmos.uBgAtmoMix, bgCfg.atmosphereMix);
-      gl.uniform1f(uCosmos.uBgBrightness, bgCfg.brightness ?? 1);
-      gl.uniform1f(uCosmos.uBgContrast, bgCfg.contrast ?? 1);
-      gl.uniform1f(uCosmos.uBgSaturation, bgCfg.saturation ?? 1);
-      gl.uniform1f(uCosmos.uBgWarmth, bgCfg.warmth ?? 0);
-      gl.uniform1f(uCosmos.uBgVignette, bgCfg.vignette ?? 0.18);
-      gl.uniform2f(uCosmos.uBgFocal, (bgCfg.focalX ?? 50) / 100, 1 - (bgCfg.focalY ?? 50) / 100);
-      gl.uniform1f(uCosmos.uBgParallax, bgCfg.parallaxStrength ?? 0.35);
-      const scrimRgb = resolveScrimColorRgb(bgCfg.scrimTone, smoothedLight > 0.5);
-      gl.uniform3f(uCosmos.uBgScrimColor, scrimRgb[0] / 255, scrimRgb[1] / 255, scrimRgb[2] / 255);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, customTex);
+        gl.uniform1i(uCosmos.uCustomBg, 0);
+        gl.uniform1f(uCosmos.uTime, elapsedSec);
+        gl.uniform2f(uCosmos.uResolution, vw, vh);
+        gl.uniform2f(uCosmos.uTilt, tilt.currentX, tilt.currentY);
+        gl.uniform1f(uCosmos.uSolarElevation, atmosphereRef.current.solarElevationNorm);
+        gl.uniform1f(uCosmos.uLunarIllumination, atmosphereRef.current.lunarIlluminationNorm);
+        gl.uniform1f(uCosmos.uLightMode, smoothedLight);
+        gl.uniform3fv(uCosmos.uColorDeep, pal.colorDeep);
+        gl.uniform3fv(uCosmos.uColorMid, pal.colorMid);
+        gl.uniform3fv(uCosmos.uColorGlow, pal.colorGlow);
+        gl.uniform3fv(uCosmos.uColorAccent, pal.colorAccent);
+        gl.uniform1f(uCosmos.uCrescentPulse, crescentPulseRef.current);
+        gl.uniform1f(uCosmos.uHasCustomBg, hasCustomBg ? 1 : 0);
+        gl.uniform1f(uCosmos.uBgAspect, customBgMetaRef.current.aspect);
+        gl.uniform1f(uCosmos.uBgDim, bgCfg.dim);
+        gl.uniform1f(uCosmos.uBgBlur, bgCfg.blur);
+        gl.uniform1f(uCosmos.uBgAtmoMix, bgCfg.atmosphereMix);
+        gl.uniform1f(uCosmos.uBgBrightness, bgCfg.brightness ?? 1);
+        gl.uniform1f(uCosmos.uBgContrast, bgCfg.contrast ?? 1);
+        gl.uniform1f(uCosmos.uBgSaturation, bgCfg.saturation ?? 1);
+        gl.uniform1f(uCosmos.uBgWarmth, bgCfg.warmth ?? 0);
+        gl.uniform1f(uCosmos.uBgVignette, bgCfg.vignette ?? 0.18);
+        gl.uniform2f(uCosmos.uBgFocal, (bgCfg.focalX ?? 50) / 100, 1 - (bgCfg.focalY ?? 50) / 100);
+        gl.uniform1f(uCosmos.uBgParallax, bgCfg.parallaxStrength ?? 0.35);
+        const scrimRgb = resolveScrimColorRgb(bgCfg.scrimTone, smoothedLight > 0.5);
+        gl.uniform3f(uCosmos.uBgScrimColor, scrimRgb[0] / 255, scrimRgb[1] / 255, scrimRgb[2] / 255);
 
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        fboInitialized = true;
+        lastFboDrawMs = nowMs;
+      }
 
       // ==================== PASS 2: SCREEN COMPOSITE ====================
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -862,8 +890,14 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       resizeObserver.observe(document.body);
     }
 
+    const onScroll = () => {
+      rectsDirty = true;
+      lastScrollMs = performance.now();
+      kickLoop();
+    };
+
     window.addEventListener('resize', onResize, { passive: true });
-    window.addEventListener('scroll', markRectsDirty, { passive: true, capture: true });
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
     document.addEventListener('visibilitychange', onVisibility);
     kickLoop();
 
@@ -878,7 +912,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       }
       resizeObserver?.disconnect();
       window.removeEventListener('resize', onResize);
-      window.removeEventListener('scroll', markRectsDirty, { capture: true } as EventListenerOptions);
+      window.removeEventListener('scroll', onScroll, { capture: true } as EventListenerOptions);
       document.removeEventListener('visibilitychange', onVisibility);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.removeEventListener('webglcontextrestored', onContextRestored);
@@ -903,6 +937,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
     crescentPulseRef,
     lensElRef,
     panelsRef,
+    panelsVersionRef,
   ]);
 
   const circadianGradient = useMemo(() => {
@@ -953,8 +988,8 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
   const nativeBackdropLayer = (
     <div
       aria-hidden="true"
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
-      style={{ background: circadianGradient }}
+      className="fixed inset-0 z-0 pointer-events-none overflow-hidden transform-gpu"
+      style={{ background: circadianGradient, contain: 'strict' }}
     >
       {showNativePhotoBackdrop && displayBackgroundUrl && (
         <>
@@ -1031,7 +1066,7 @@ export const LiquidGlassCanvas = memo(function LiquidGlassCanvas({
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className={`fixed inset-0 w-full h-full z-[1] pointer-events-none ${
+        className={`fixed inset-0 w-full h-full z-[1] pointer-events-none transform-gpu ${
           webglContextLost || (modalOpen && showNativePhotoBackdrop) ? 'opacity-0' : ''
         }`}
       />
