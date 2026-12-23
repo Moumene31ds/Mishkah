@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-23T15:48:21.956Z",
+  "generatedAt": "2026-12-23T15:59:22.462Z",
   "channels": {
     "stable": {
       "version": "7.11.1",
       "versionCode": 7111,
       "channel": "stable",
-      "releasedAt": "2026-12-23T15:48:21.537Z",
+      "releasedAt": "2026-12-23T15:59:20.715Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
@@ -37,8 +37,8 @@
       "android": {
         "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.11.1/Mishkah-v7.11.1.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "",
-        "fileSizeBytes": 0,
+        "sha256": "a7bce0d8b800f23560ba29c8a4a66cb38cd739f09572df411efbb1416401c3c1",
+        "fileSizeBytes": 74989882,
         "minSdk": 24
       },
       "ios": {
@@ -61,7 +61,7 @@
       "version": "7.11.1",
       "versionCode": 7111,
       "channel": "beta",
-      "releasedAt": "2026-12-23T15:48:21.956Z",
+      "releasedAt": "2026-12-23T15:59:22.463Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
@@ -85,8 +85,8 @@
       "android": {
         "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.11.1/Mishkah-v7.11.1.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
-        "sha256": "",
-        "fileSizeBytes": 0,
+        "sha256": "a7bce0d8b800f23560ba29c8a4a66cb38cd739f09572df411efbb1416401c3c1",
+        "fileSizeBytes": 74989882,
         "minSdk": 24
       },
       "ios": {
