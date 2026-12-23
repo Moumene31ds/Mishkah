@@ -34,7 +34,29 @@ const THEME_VISUALS: Record<
     glow: 'rgba(167, 139, 250, 0.46)',
     star: '#ede9fe',
   },
+  'makkah-marble': {
+    aura: 'radial-gradient(ellipse 78% 44% at 50% 0%, rgba(253, 230, 138, 0.18) 0%, rgba(212, 175, 55, 0.08) 46%, transparent 76%)',
+    primary: '#fde68a',
+    glow: 'rgba(212, 175, 55, 0.42)',
+    star: '#fffbeb',
+  },
+  'andalus-sapphire': {
+    aura: 'radial-gradient(ellipse 78% 44% at 50% 0%, rgba(56, 189, 248, 0.20) 0%, rgba(251, 191, 36, 0.07) 48%, transparent 78%)',
+    primary: '#38bdf8',
+    glow: 'rgba(56, 189, 248, 0.42)',
+    star: '#e0f2fe',
+  },
 };
+
+const GOLDEN_MOTES = [
+  { x: '11%', y: '72%', size: 4, delay: '0s' },
+  { x: '24%', y: '66%', size: 3, delay: '1.4s' },
+  { x: '37%', y: '78%', size: 5, delay: '2.7s' },
+  { x: '51%', y: '70%', size: 3, delay: '0.8s' },
+  { x: '66%', y: '76%', size: 4, delay: '3.2s' },
+  { x: '79%', y: '68%', size: 3, delay: '1.9s' },
+  { x: '90%', y: '74%', size: 5, delay: '4.1s' },
+];
 
 const STAR_COORDS = [
   { x: '7%', y: '10%', size: 10, delay: '0s', fourPoint: true },
@@ -286,6 +308,25 @@ export const RamadanEffectsOverlay = React.memo(function RamadanEffectsOverlay({
           )}
         </span>
       ))}
+
+      {/* Subtle Rising Golden Dust Motes (full intensity only) */}
+      {!liteMode &&
+        intensity === 'full' &&
+        GOLDEN_MOTES.map((m, idx) => (
+          <span
+            key={`mote-${idx}`}
+            className="ramadan-mote absolute rounded-full"
+            style={{
+              left: m.x,
+              top: m.y,
+              width: `${m.size}px`,
+              height: `${m.size}px`,
+              backgroundColor: visual.primary,
+              boxShadow: `0 0 10px ${visual.primary}`,
+              animationDelay: m.delay,
+            }}
+          />
+        ))}
     </div>
   );
 });

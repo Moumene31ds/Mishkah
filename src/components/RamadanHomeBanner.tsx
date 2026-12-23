@@ -2,20 +2,28 @@
 
 import React, { useMemo } from 'react';
 import {
+  BarChart3,
   BookOpen,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Droplets,
+  Flame,
   MoonStar,
+  PenLine,
   Sparkles,
   SunMedium,
 } from 'lucide-react';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import {
+  computeFastingJourneyPhase,
+  computeKhatmahPacingPlan,
+  computeRamadanAnalytics,
   computeRamadanStats,
   type RamadanEditionState,
   type RamadanHubTab,
 } from '@/lib/ramadanEngine';
+import { RAMADAN_FASTING_PHASES } from '@/data/ramadanData';
 import { formatClockAr, type PrayerScheduleSnapshot } from '@/lib/prayerEngine';
 import { formatLocalizedNumber, useI18n } from '@/lib/i18n';
 import { useIsLightMode } from '@/lib/motionSystem';
@@ -42,10 +50,30 @@ export const RamadanHomeBanner = React.memo(function RamadanHomeBanner({
   const L = (ar: string, fr: string, en: string) => (isAr ? ar : isFr ? fr : en);
 
   const stats = useMemo(() => computeRamadanStats(ramadanState), [ramadanState]);
+  const analytics = useMemo(() => computeRamadanAnalytics(ramadanState), [ramadanState]);
 
   const ramadanDayNumber =
     schedule.hijri.month === 9 ? Math.max(1, Math.min(30, schedule.hijri.day)) : 1;
   const todayChecklistCount = ramadanState.dayLogs?.[ramadanDayNumber]?.completedItems?.length ?? 0;
+  const todayHydrationCups = ramadanState.hydrationByDay?.[ramadanDayNumber] ?? 0;
+
+  const pacing = useMemo(
+    () => computeKhatmahPacingPlan(ramadanState.khatmah, ramadanDayNumber),
+    [ramadanState.khatmah, ramadanDayNumber]
+  );
+
+  const fastingPhase = useMemo(
+    () =>
+      computeFastingJourneyPhase({
+        isFastingWindow: schedule.ramadanFasting.isFastingWindow,
+        fajrMs: schedule.prayers.fajr.getTime(),
+        maghribMs: schedule.prayers.maghrib.getTime(),
+        nowMs: schedule.timestamp,
+      }),
+    [schedule.ramadanFasting.isFastingWindow, schedule.prayers.fajr, schedule.prayers.maghrib, schedule.timestamp]
+  );
+  const phaseMeta =
+    RAMADAN_FASTING_PHASES.find((p) => p.id === fastingPhase.phaseId) ?? RAMADAN_FASTING_PHASES[0];
 
   const isFastingWindow = schedule.ramadanFasting.isFastingWindow;
   const imsakDate = useMemo(
@@ -190,18 +218,29 @@ export const RamadanHomeBanner = React.memo(function RamadanHomeBanner({
 
           {/* Mini Progress & Quick Jumps */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-            <div className={`flex flex-wrap items-center gap-3 text-[11px] font-bold ${mutedText}`}>
-              <span>
-                ✅ {formatLocalizedNumber(todayChecklistCount, locale)}/9{' '}
-                {L('مهام اليوم', 'tâches', 'today')}
+            <div className={`flex flex-wrap items-center gap-2.5 text-[11px] font-bold ${mutedText}`}>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-300/30">
+                <span>{phaseMeta.emoji}</span>
+                <span>{L(phaseMeta.titleAr, phaseMeta.titleFr, phaseMeta.titleEn)}</span>
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-amber-400">
+                <Flame className="w-3 h-3" />
+                {formatLocalizedNumber(analytics.currentFastingStreak, locale)}
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-sky-400">
+                <Droplets className="w-3 h-3" />
+                {formatLocalizedNumber(todayHydrationCups, locale)}/8
               </span>
               <span>
-                📖 {formatLocalizedNumber(stats.completedJuzCount, locale)}/30{' '}
-                {L('جزء', 'Juz', 'Juz')}
+                ✅ {formatLocalizedNumber(todayChecklistCount, locale)}/9
               </span>
               <span>
-                🕌 {formatLocalizedNumber(stats.totalTaraweehRakahs, locale)}{' '}
-                {L('ركعة', 'rak’ahs', 'rak’ahs')}
+                📖 {formatLocalizedNumber(stats.completedJuzCount, locale)}/30
+                {pacing.pagesPerPrayerNeeded > 0 && (
+                  <span className="opacity-75 ms-1">
+                    ({formatLocalizedNumber(pacing.pagesPerPrayerNeeded, locale)}{L('/صلاة', '/pr', '/pr')})
+                  </span>
+                )}
               </span>
             </div>
 
@@ -224,11 +263,27 @@ export const RamadanHomeBanner = React.memo(function RamadanHomeBanner({
               </button>
               <button
                 type="button"
-                onClick={() => onOpenHub('taraweeh')}
+                onClick={() => onOpenHub('journal')}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${chipBg}`}
               >
-                <MoonStar className="w-3 h-3" />
-                {L('التراويح', 'Tarawih', 'Taraweeh')}
+                <PenLine className="w-3 h-3" />
+                {L('اليوميات والماء', 'Journal', 'Journal')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenHub('analytics')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${chipBg}`}
+              >
+                <BarChart3 className="w-3 h-3" />
+                {L('التحليلات', 'Analyses', 'Analytics')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenHub('eid')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${chipBg}`}
+              >
+                <Sparkles className="w-3 h-3" />
+                {L('العيد وشوال', 'Aïd', 'Eid')}
               </button>
               <button
                 type="button"

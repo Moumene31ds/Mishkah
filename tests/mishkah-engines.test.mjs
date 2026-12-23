@@ -41,12 +41,19 @@ const {
   isRamadanEditionEnabled,
   computeZakatFitrTotal,
   computeRamadanStats,
+  computeFastingJourneyPhase,
+  computeKhatmahPacingPlan,
+  computeRamadanAnalytics,
+  generateImsakiyahCsv,
+  generateImsakiyahIcs,
+  exportRamadanStateJson,
+  parseRamadanStateJson,
 } = require(path.join(outRoot, 'lib/ramadanEngine.js'));
 
 // ===== Version Sync =====
-test('appVersion matches v7.12.0 release', () => {
-  assert.equal(APP_VERSION, '7.12.0');
-  assert.equal(APP_VERSION_CODE, 7120);
+test('appVersion matches v7.13.0 release', () => {
+  assert.equal(APP_VERSION, '7.13.0');
+  assert.equal(APP_VERSION_CODE, 7130);
 });
 
 // ===== Mirath Engine (Exact BigInt Rational + Extended Fiqh Heirs) =====
@@ -587,4 +594,130 @@ test('Ramadan Edition: computeZakatFitrTotal and computeRamadanStats unlock badg
   assert.ok(stats.unlockedBadgeIds.includes('qadr_seeker'));
   assert.ok(stats.unlockedBadgeIds.includes('sadaqah_giver'));
   assert.ok(!stats.unlockedBadgeIds.includes('khatmah_master'));
+});
+
+test('Ramadan Edition v7.13.0: pacing, fasting phase, analytics, CSV/ICS & backup round-trip', () => {
+  // Fasting journey phases
+  const fajrMs = Date.UTC(2026, 2, 1, 5, 0, 0);
+  const maghribMs = Date.UTC(2026, 2, 1, 18, 0, 0);
+  const goldenPhase = computeFastingJourneyPhase({
+    isFastingWindow: true,
+    fajrMs,
+    maghribMs,
+    nowMs: maghribMs - 30 * 60_000,
+  });
+  assert.equal(goldenPhase.phaseId, 'golden_pre_iftar');
+  assert.equal(goldenPhase.isGoldenPreIftarWindow, true);
+  assert.equal(goldenPhase.minutesToMaghrib, 30);
+
+  const iftarPhase = computeFastingJourneyPhase({
+    isFastingWindow: false,
+    fajrMs,
+    maghribMs,
+    nowMs: maghribMs + 15 * 60_000,
+  });
+  assert.equal(iftarPhase.phaseId, 'iftar_gratitude');
+
+  // Khatmah adaptive pacing
+  const aheadPlan = computeKhatmahPacingPlan(
+    { targetCount: 1, completedJuz: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], extraPagesRead: 0 },
+    5
+  );
+  assert.equal(aheadPlan.status, 'ahead');
+  assert.ok(aheadPlan.pagesPerDayNeeded > 0);
+  assert.ok(aheadPlan.pagesPerPrayerNeeded > 0);
+
+  const donePlan = computeKhatmahPacingPlan(
+    {
+      targetCount: 1,
+      completedJuz: Array.from({ length: 30 }, (_, i) => i + 1),
+      extraPagesRead: 0,
+    },
+    28
+  );
+  assert.equal(donePlan.pagesRemaining, 0);
+  assert.equal(donePlan.percentComplete, 100);
+
+  // Analytics & new badges (streak_7, hydration_master, reflection_scribe, shawwal_planner)
+  const dayLogs = {};
+  const hydrationByDay = {};
+  const reflectionsByDay = {};
+  for (let d = 1; d <= 7; d += 1) {
+    dayLogs[d] = {
+      completedItems: ['fasting', 'suhoor', 'quran_juz', 'adhkar', 'sadaqah'],
+      taraweehRakahs: 11,
+      taraweehAtMosque: true,
+      qiyamRakahs: 0,
+      witrRakahs: 0,
+    };
+    hydrationByDay[d] = 8;
+    reflectionsByDay[d] = {
+      mood: 'grateful',
+      gratitude: 'الحمد لله',
+      duaList: 'اللهم الثبات',
+      lesson: 'آية مؤثرة',
+    };
+  }
+  const richState = {
+    ...DEFAULT_RAMADAN_STATE,
+    themePreset: 'makkah-marble',
+    dayLogs,
+    hydrationByDay,
+    reflectionsByDay,
+    sadaqahLedger: [
+      { id: 's1', day: 1, category: 'iftar', amount: 500, note: 'إفطار', secret: true },
+    ],
+    shawwalFastedDays: [1, 2, 3, 4, 5, 6],
+  };
+
+  const stats = computeRamadanStats(richState);
+  assert.ok(stats.unlockedBadgeIds.includes('streak_7'));
+  assert.ok(stats.unlockedBadgeIds.includes('hydration_master'));
+  assert.ok(stats.unlockedBadgeIds.includes('reflection_scribe'));
+  assert.ok(stats.unlockedBadgeIds.includes('shawwal_planner'));
+
+  const analytics = computeRamadanAnalytics(richState);
+  assert.equal(analytics.longestFastingStreak, 7);
+  assert.equal(analytics.heatmap.length, 30);
+  assert.equal(analytics.totalHydrationCups, 56);
+  assert.equal(analytics.totalReflections, 7);
+  assert.equal(analytics.totalSadaqahAmount, 500);
+  assert.ok(analytics.rank.level >= 2);
+
+  // CSV & ICS export
+  const sampleRows = [
+    {
+      day: 1,
+      dateIso: '2026-02-18',
+      weekdayLabel: 'Wed',
+      imsakTime: '05:45',
+      fajrTime: '05:55',
+      sunriseTime: '07:20',
+      dhuhrTime: '13:02',
+      asrTime: '16:08',
+      maghribTime: '18:35',
+      ishaTime: '19:55',
+      fastingDurationMinutes: 760,
+      fastingDurationLabel: '12h 40m',
+      isOddLastTen: false,
+    },
+  ];
+  const csv = generateImsakiyahCsv(sampleRows, 'الجزائر');
+  assert.ok(csv.startsWith('\uFEFFCity,Day,Date'));
+  assert.ok(csv.includes('2026-02-18'));
+
+  const ics = generateImsakiyahIcs(sampleRows, 'الجزائر');
+  assert.ok(ics.includes('BEGIN:VCALENDAR'));
+  assert.ok(ics.includes('DTSTART:20260218T054500'));
+  assert.ok(ics.includes('DTSTART:20260218T183500'));
+  assert.ok(ics.includes('END:VCALENDAR'));
+
+  // JSON Backup & Restore round-trip + invalid rejection
+  const exported = exportRamadanStateJson(richState);
+  const restored = parseRamadanStateJson(exported);
+  assert.ok(restored !== null);
+  assert.equal(restored.themePreset, 'makkah-marble');
+  assert.equal(restored.hydrationByDay[1], 8);
+  assert.equal(restored.shawwalFastedDays.length, 6);
+  assert.equal(parseRamadanStateJson('not json{{{'), null);
 });

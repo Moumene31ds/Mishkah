@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
+  BarChart3,
   BookOpen,
   CalendarDays,
   Check,
@@ -14,6 +15,7 @@ import {
   Image as ImageIcon,
   Minus,
   MoonStar,
+  PenLine,
   Plus,
   RotateCcw,
   ScrollText,
@@ -24,6 +26,9 @@ import {
   X,
 } from 'lucide-react';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
+import { RamadanAnalyticsAndHeatmapPanel } from '@/components/ramadan/RamadanAnalyticsAndHeatmapPanel';
+import { RamadanJournalAndHydrationPanel } from '@/components/ramadan/RamadanJournalAndHydrationPanel';
+import { RamadanEidAndSunnahPanel } from '@/components/ramadan/RamadanEidAndSunnahPanel';
 import { audioEngine } from '@/lib/audioEngine';
 import { useI18n, formatLocalizedNumber } from '@/lib/i18n';
 import { useIsLightMode } from '@/lib/motionSystem';
@@ -49,9 +54,13 @@ import {
   ZAKAT_FITR_CURRENCIES,
 } from '@/data/ramadanData';
 import {
+  computeKhatmahPacingPlan,
   computeRamadanImsakiyah30Days,
   computeRamadanStats,
   computeZakatFitrTotal,
+  generateImsakiyahCsv,
+  generateImsakiyahIcs,
+  renderImsakiyahPosterDataUrl,
   renderRamadanGreetingCardDataUrl,
   type RamadanDayLog,
   type RamadanEditionState,
@@ -81,6 +90,7 @@ interface RamadanMegaHubModalProps {
   onUpdateRamadanState: (updater: (prev: RamadanEditionState) => RamadanEditionState) => void;
   onOpenQuran: () => void;
   isAdminPreviewOnly?: boolean;
+  onPreviewIftarMoment?: () => void;
 }
 
 const DEFAULT_DAY_LOG: RamadanDayLog = {
@@ -114,6 +124,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
   onUpdateRamadanState,
   onOpenQuran,
   isAdminPreviewOnly = false,
+  onPreviewIftarMoment,
 }: RamadanMegaHubModalProps) {
   const { locale, dir } = useI18n();
   const isLight = useIsLightMode();
@@ -138,6 +149,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
   );
   const [cardRecipient, setCardRecipient] = useState('');
   const [cardSender, setCardSender] = useState('');
+  const [cardAspect, setCardAspect] = useState<'square' | 'story'>('square');
   const [cardPreviewUrl, setCardPreviewUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -214,9 +226,10 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
       subtitle: cardSubtitle,
       senderName: cardSender,
       recipientName: cardRecipient,
+      aspectRatio: cardAspect,
     });
     setCardPreviewUrl(url);
-  }, [open, activeTab, cardTemplateId, cardGreeting, cardSubtitle, cardSender, cardRecipient]);
+  }, [open, activeTab, cardTemplateId, cardGreeting, cardSubtitle, cardSender, cardRecipient, cardAspect]);
 
   const filteredDailyDuas = useMemo(() => {
     const q = duaSearch.trim().toLowerCase();
@@ -342,6 +355,47 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
     copyText(header + lines.join('\n'), 'imsakiyah');
   };
 
+  const handleDownloadImsakiyahCsv = () => {
+    if (!imsakiyahRows.length) return;
+    audioEngine.playSoftUiTap(false);
+    const csv = generateImsakiyahCsv(imsakiyahRows, location.cityAr);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `mishkah-imsakiyah-${ramadanState.imsakiyahStartDateIso || 'ramadan'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadImsakiyahIcs = () => {
+    if (!imsakiyahRows.length) return;
+    audioEngine.playSoftUiTap(false);
+    const ics = generateImsakiyahIcs(imsakiyahRows, location.cityAr);
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `mishkah-imsakiyah-${ramadanState.imsakiyahStartDateIso || 'ramadan'}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadImsakiyahPoster = () => {
+    if (!imsakiyahRows.length) return;
+    audioEngine.playSoftUiTap(false);
+    const dataUrl = renderImsakiyahPosterDataUrl(
+      imsakiyahRows,
+      location.cityAr,
+      ramadanState.themePreset
+    );
+    if (!dataUrl) return;
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `mishkah-imsakiyah-poster-${ramadanState.imsakiyahStartDateIso || 'ramadan'}.png`;
+    a.click();
+  };
+
   const handleDownloadCard = () => {
     if (!cardPreviewUrl) return;
     audioEngine.playSoftUiTap(false);
@@ -376,6 +430,10 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
   );
 
   const pagesPerPrayer = Math.round(((604 * ramadanState.khatmah.targetCount) / 30) / 5);
+  const khatmahPacing = useMemo(
+    () => computeKhatmahPacingPlan(ramadanState.khatmah, selectedDay),
+    [ramadanState.khatmah, selectedDay]
+  );
   const khatmahPct = Math.round((stats.completedJuzCount / 30) * 100);
   const qadrCycle = ramadanState.qadrCounterTotal % ramadanState.qadrCounterTarget;
   const qadrProgressPct = Math.round(
@@ -397,8 +455,11 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
     { id: 'khatmah', label: L('الختمة الكبرى', 'Khatmah', 'Khatmah'), Icon: BookOpen },
     { id: 'taraweeh', label: L('التراويح والقيام', 'Tarawih', 'Taraweeh'), Icon: MoonStar },
     { id: 'qadr', label: L('العشر وليلة القدر', 'Al-Qadr', 'Laylatul Qadr'), Icon: Sparkles },
+    { id: 'journal', label: L('اليوميات والماء والعائلة', 'Journal & Famille', 'Journal & Water'), Icon: PenLine },
+    { id: 'analytics', label: L('التحليلات والنسخ', 'Analyses & Backup', 'Analytics'), Icon: BarChart3 },
     { id: 'duas', label: L('الأدعية والفقه', 'Duas & Fiqh', 'Duas & Fiqh'), Icon: ScrollText },
     { id: 'zakat', label: L('الزكاة والقضاء', 'Zakat & Qada', 'Zakat & Qada'), Icon: Coins },
+    { id: 'eid', label: L('الصدقات والعيد وشوال', 'Sadaqah & Aïd', 'Eid & Shawwal'), Icon: Heart },
     { id: 'cards', label: L('البطاقات والأوسمة', 'Cartes & Badges', 'Cards & Badges'), Icon: ImageIcon },
   ];
 
@@ -660,7 +721,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {RAMADAN_THEME_PRESETS.map((preset) => {
                     const active = ramadanState.themePreset === preset.id;
                     return (
@@ -694,6 +755,45 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                       </button>
                     );
                   })}
+                </div>
+
+                {/* Golden Pre-Iftar Moment Settings */}
+                <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`font-bold ${mutedText}`}>
+                      {L('تنبيه الساعة الذهبية قبل الإفطار:', 'Alerte pré-Iftar:', 'Pre-Iftar Alert:')}
+                    </span>
+                    {([5, 10, 15, 30] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          audioEngine.playSoftUiTap(false);
+                          onUpdateRamadanState((prev) => ({ ...prev, preIftarAlertMinutes: m }));
+                        }}
+                        className={`px-2.5 py-1 rounded-full font-mono font-bold border transition ${
+                          ramadanState.preIftarAlertMinutes === m
+                            ? 'bg-amber-400/25 border-amber-300/60'
+                            : 'border-white/15 opacity-70 hover:opacity-100'
+                        }`}
+                      >
+                        -{m} {L('د', 'min', 'm')}
+                      </button>
+                    ))}
+                  </div>
+                  {onPreviewIftarMoment && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioEngine.playSoftUiTap(false);
+                        onPreviewIftarMoment();
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 font-bold"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      {L('معاينة لحظة الإفطار', 'Aperçu Iftar', 'Preview Iftar Moment')}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -759,7 +859,31 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     {copiedKey === 'imsakiyah' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     {copiedKey === 'imsakiyah'
                       ? L('تم النسخ', 'Copié', 'Copied')
-                      : L('نسخ الجدول', 'Copier', 'Copy')}
+                      : L('نسخ', 'Copier', 'Copy')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadImsakiyahCsv}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadImsakiyahIcs}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-bold"
+                  >
+                    <CalendarDays className="w-3.5 h-3.5" />
+                    {L('تقويم .ics', 'Calendrier .ics', 'Calendar .ics')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadImsakiyahPoster}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500/30 to-yellow-400/25 hover:brightness-110 border border-amber-300/50 text-xs font-bold"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    {L('ملصق HD', 'Affiche PNG', 'HD Poster')}
                   </button>
                 </div>
               </div>
@@ -877,6 +1001,42 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                       className="h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-300 to-emerald-400 transition-all duration-500"
                       style={{ width: `${khatmahPct}%` }}
                     />
+                  </div>
+                </div>
+
+                {/* Adaptive Smart Pacing Card */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center">
+                  <div className={`rounded-xl p-2.5 border ${isLight ? 'bg-amber-50/75 border-amber-500/20' : 'bg-slate-950/45 border-white/10'}`}>
+                    <p className={`text-[10px] font-bold ${mutedText}`}>{L('المطلوب يومياً الآن', 'Pages / jour', 'Needed / Day')}</p>
+                    <p className={`font-mono text-base font-black ${accentText}`}>{khatmahPacing.pagesPerDayNeeded}</p>
+                  </div>
+                  <div className={`rounded-xl p-2.5 border ${isLight ? 'bg-amber-50/75 border-amber-500/20' : 'bg-slate-950/45 border-white/10'}`}>
+                    <p className={`text-[10px] font-bold ${mutedText}`}>{L('بعد كل صلاة', 'Par prière', 'Per Prayer')}</p>
+                    <p className="font-mono text-base font-black text-emerald-400">{khatmahPacing.pagesPerPrayerNeeded}</p>
+                  </div>
+                  <div className={`rounded-xl p-2.5 border ${isLight ? 'bg-amber-50/75 border-amber-500/20' : 'bg-slate-950/45 border-white/10'}`}>
+                    <p className={`text-[10px] font-bold ${mutedText}`}>{L('حالة الوتيرة', 'Statut', 'Pace Status')}</p>
+                    <p
+                      className={`text-xs font-black mt-0.5 ${
+                        khatmahPacing.status === 'ahead'
+                          ? 'text-emerald-400'
+                          : khatmahPacing.status === 'behind'
+                            ? 'text-rose-400'
+                            : 'text-amber-300'
+                      }`}
+                    >
+                      {khatmahPacing.status === 'ahead'
+                        ? L(`متقدم +${khatmahPacing.deltaPages} ص`, `En avance +${khatmahPacing.deltaPages}`, `Ahead +${khatmahPacing.deltaPages}`)
+                        : khatmahPacing.status === 'behind'
+                          ? L(`متأخر ${khatmahPacing.deltaPages} ص`, `En retard ${khatmahPacing.deltaPages}`, `Behind ${khatmahPacing.deltaPages}`)
+                          : L('على المسار ✓', 'À jour ✓', 'On Track ✓')}
+                    </p>
+                  </div>
+                  <div className={`rounded-xl p-2.5 border ${isLight ? 'bg-amber-50/75 border-amber-500/20' : 'bg-slate-950/45 border-white/10'}`}>
+                    <p className={`text-[10px] font-bold ${mutedText}`}>{L('توقّع الختم', 'Fin estimée', 'Est. Finish')}</p>
+                    <p className="font-mono text-sm font-black">
+                      {L(`يوم ${khatmahPacing.projectedCompletionDay}`, `J${khatmahPacing.projectedCompletionDay}`, `Day ${khatmahPacing.projectedCompletionDay}`)}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -1502,6 +1662,36 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
             </div>
           )}
 
+          {/* ============ TAB 5.5: JOURNAL, HYDRATION & FAMILY ============ */}
+          {activeTab === 'journal' && (
+            <RamadanJournalAndHydrationPanel
+              schedule={schedule}
+              ramadanState={ramadanState}
+              onUpdateRamadanState={onUpdateRamadanState}
+              selectedDay={selectedDay}
+              onSelectDay={setSelectedDay}
+            />
+          )}
+
+          {/* ============ TAB 5.6: ANALYTICS, HEATMAP & BACKUP ============ */}
+          {activeTab === 'analytics' && (
+            <RamadanAnalyticsAndHeatmapPanel
+              ramadanState={ramadanState}
+              onUpdateRamadanState={onUpdateRamadanState}
+              selectedDay={selectedDay}
+              onSelectDay={setSelectedDay}
+            />
+          )}
+
+          {/* ============ TAB 7.5: SADAQAH LEDGER, EID & SHAWWAL ============ */}
+          {activeTab === 'eid' && (
+            <RamadanEidAndSunnahPanel
+              ramadanState={ramadanState}
+              onUpdateRamadanState={onUpdateRamadanState}
+              selectedDay={selectedDay}
+            />
+          )}
+
           {/* ============ TAB 8: GREETING CARDS & BADGES ============ */}
           {activeTab === 'cards' && (
             <div className="space-y-4">
@@ -1512,7 +1702,7 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     {L('مصمم بطاقات التهنئة الرمضانية', 'Créateur de Cartes Ramadan', 'Ramadan Greeting Card Studio')}
                   </h3>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {RAMADAN_CARD_TEMPLATES.map((tpl) => (
                       <button
                         key={tpl.id}
@@ -1530,6 +1720,33 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                         </span>
                       </button>
                     ))}
+                  </div>
+
+                  {/* Aspect Ratio Toggle: Square vs Story */}
+                  <div className="flex items-center gap-2">
+                    <span className={mutedText}>{L('المقاس:', 'Format:', 'Size:')}</span>
+                    <button
+                      type="button"
+                      onClick={() => setCardAspect('square')}
+                      className={`px-3 py-1 rounded-full border font-bold text-[11px] ${
+                        cardAspect === 'square'
+                          ? 'bg-amber-400/25 border-amber-300/60'
+                          : 'border-white/15 opacity-70'
+                      }`}
+                    >
+                      1:1 (1080×1080)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCardAspect('story')}
+                      className={`px-3 py-1 rounded-full border font-bold text-[11px] ${
+                        cardAspect === 'story'
+                          ? 'bg-amber-400/25 border-amber-300/60'
+                          : 'border-white/15 opacity-70'
+                      }`}
+                    >
+                      9:16 Story (1080×1920)
+                    </button>
                   </div>
 
                   <label className="block space-y-1">
@@ -1585,7 +1802,9 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black"
                     >
                       <Download className="w-4 h-4" />
-                      {L('تحميل PNG (1080×1080)', 'Télécharger PNG', 'Download PNG')}
+                      {cardAspect === 'story'
+                        ? L('تحميل PNG (1080×1920)', 'Télécharger Story PNG', 'Download Story PNG')
+                        : L('تحميل PNG (1080×1080)', 'Télécharger PNG', 'Download PNG')}
                     </button>
                     <button
                       type="button"
@@ -1603,7 +1822,9 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     <img
                       src={cardPreviewUrl}
                       alt={L('معاينة بطاقة رمضان', 'Aperçu carte Ramadan', 'Ramadan greeting card preview')}
-                      className="w-full max-w-[340px] aspect-square rounded-2xl border border-amber-300/35 shadow-2xl object-cover"
+                      className={`rounded-2xl border border-amber-300/35 shadow-2xl object-cover ${
+                        cardAspect === 'story' ? 'w-[220px] aspect-[9/16]' : 'w-full max-w-[340px] aspect-square'
+                      }`}
                     />
                   ) : (
                     <div className="w-full max-w-[340px] aspect-square rounded-2xl border border-white/10 flex items-center justify-center text-xs opacity-60">

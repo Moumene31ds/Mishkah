@@ -1797,6 +1797,28 @@ input[type="range"]::-moz-range-thumb {
   --ramadan-glow: rgba(167, 139, 250, 0.26);
 }
 
+[data-ramadan="true"][data-ramadan-theme="makkah-marble"] {
+  --mishkah-focus-ring: #fde68a;
+  --lg-prism-left: rgba(253, 230, 138, 0.28);
+  --lg-prism-right: rgba(212, 175, 55, 0.26);
+  --lg-active-lens-ring: rgba(253, 230, 138, 0.52);
+  --ramadan-accent: #fde68a;
+  --ramadan-accent-soft: rgba(253, 230, 138, 0.14);
+  --ramadan-accent-border: rgba(212, 175, 55, 0.42);
+  --ramadan-glow: rgba(212, 175, 55, 0.22);
+}
+
+[data-ramadan="true"][data-ramadan-theme="andalus-sapphire"] {
+  --mishkah-focus-ring: #38bdf8;
+  --lg-prism-left: rgba(56, 189, 248, 0.30);
+  --lg-prism-right: rgba(251, 191, 36, 0.26);
+  --lg-active-lens-ring: rgba(56, 189, 248, 0.54);
+  --ramadan-accent: #38bdf8;
+  --ramadan-accent-soft: rgba(56, 189, 248, 0.16);
+  --ramadan-accent-border: rgba(56, 189, 248, 0.44);
+  --ramadan-glow: rgba(56, 189, 248, 0.24);
+}
+
 [data-ramadan="true"][data-theme="light"],
 [data-ramadan="true"].mishkah-light {
   --mishkah-focus-ring: #b45309;
@@ -1889,13 +1911,26 @@ input[type="range"]::-moz-range-thumb {
   animation: ramadan-gold-shimmer 4.5s linear infinite;
 }
 
+@keyframes ramadan-mote-rise {
+  0% { transform: translateY(24px) scale(0.7); opacity: 0; }
+  25% { opacity: 0.72; }
+  75% { opacity: 0.5; }
+  100% { transform: translateY(-110px) scale(1.1); opacity: 0; }
+}
+
+.ramadan-mote {
+  animation: ramadan-mote-rise 8.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ramadan-lantern-sway,
   .ramadan-lantern-sway-alt,
   .ramadan-flame-pulse,
   .ramadan-star-twinkle,
   .ramadan-crescent-float,
-  .ramadan-shimmer-bar {
+  .ramadan-shimmer-bar,
+  .ramadan-mote {
     animation: none !important;
   }
 }

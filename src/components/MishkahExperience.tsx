@@ -247,6 +247,13 @@ const RamadanMegaHubModal = dynamic(
   () => import('@/components/RamadanMegaHubModal').then((m) => m.RamadanMegaHubModal),
   { ssr: false }
 );
+const RamadanIftarMomentOverlay = dynamic(
+  () =>
+    import('@/components/ramadan/RamadanIftarMomentOverlay').then(
+      (m) => m.RamadanIftarMomentOverlay
+    ),
+  { ssr: false }
+);
 import {
   DEFAULT_RAMADAN_STATE,
   getAdminRamadanPreview,
@@ -3666,6 +3673,7 @@ function MishkahWorkspace() {
   const [ramadanState, setRamadanState] = useState<RamadanEditionState>(DEFAULT_RAMADAN_STATE);
   const [ramadanHubTab, setRamadanHubTab] = useState<RamadanHubTab>('today');
   const [adminRamadanPreview, setAdminRamadanPreviewState] = useState(false);
+  const [previewIftarMoment, setPreviewIftarMoment] = useState(false);
 
   useEffect(() => {
     if (!mounted) return;
@@ -5728,6 +5736,20 @@ function MishkahWorkspace() {
           onUpdateRamadanState={handleUpdateRamadanState}
           onOpenQuran={handleOpenQuran}
           isAdminPreviewOnly={isAdminRamadanPreviewOnly}
+          onPreviewIftarMoment={() => {
+            setActiveSheet('none');
+            setPreviewIftarMoment(true);
+          }}
+        />
+      )}
+
+      {isRamadanEditionActive && !isPinScreenVisible && (
+        <RamadanIftarMomentOverlay
+          schedule={schedule}
+          ramadanState={ramadanState}
+          forcePreview={previewIftarMoment}
+          onClosePreview={() => setPreviewIftarMoment(false)}
+          onOpenHub={handleOpenRamadanHub}
         />
       )}
 

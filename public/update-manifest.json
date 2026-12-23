@@ -1,37 +1,43 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-23T17:36:56.000Z",
+  "generatedAt": "2026-12-23T19:43:06.000Z",
   "channels": {
     "stable": {
-      "version": "7.12.0",
-      "versionCode": 7120,
+      "version": "7.13.0",
+      "versionCode": 7130,
       "channel": "stable",
-      "releasedAt": "2026-12-23T17:36:56.000Z",
+      "releasedAt": "2026-12-23T19:43:06.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.12.0 — نسخة رمضان الضخمة (مُفعّلة من لوحة الإدارة فقط)",
-        "fr": "Mishkah v7.12.0 — Édition Géante Ramadan (contrôlée depuis le panneau Admin)",
-        "en": "Mishkah v7.12.0 — Massive Ramadan Edition (Admin-Panel Activated)"
+        "ar": "تحديث مِشكاة v7.13.0 — ترقيات نسخة رمضان الفائقة (مُفعّلة من لوحة الإدارة)",
+        "fr": "Mishkah v7.13.0 — Édition Ramadan Ultra (contrôlée depuis le panneau Admin)",
+        "en": "Mishkah v7.13.0 — Ramadan Edition Ultra Upgrades (Admin-Activated)"
       },
       "summary": {
-        "ar": "تجهيز نسخة رمضان الضخمة بالكامل مع استوديو من 8 تبويبات، إمساكية 30 يوماً فلكية، وتأثيرات الفوانيس والنجوم الرمضانية. تبقى متوقفة افتراضياً لدى المستخدمين ولا تُفعّل إلا من لوحة الإدارة.",
-        "fr": "Édition complète Ramadan avec un studio en 8 onglets, Imsakiyah astronomique sur 30 jours et effets de lanternes et d’étoiles. Désactivée par défaut et activable uniquement depuis le panneau Admin.",
-        "en": "Full Massive Ramadan Edition featuring an 8-tab Ramadan Studio, 30-day astronomical Imsakiyah, and lantern/starlight visual effects. Strictly dormant by default and activated only from the Admin Panel."
+        "ar": "توسعة كبرى لنسخة رمضان بـ 11 تبويباً، 5 ثيمات فاخرة، 12 وساماً، وتيرة ختمة تكيفية، خريطة حرارية ورتب إيمانية، يوميات والترطيب ولوحة نجوم العائلة، دفتر الصدقات السري، سنن العيد والست من شوال، تصدير الإمساكية (CSV/.ics/ملصق HD)، الساعة الذهبية قبل الإفطار، والنسخ الاحتياطي JSON.",
+        "fr": "Évolution majeure Ramadan : 11 onglets, 5 thèmes, 12 badges, rythme Khatmah adaptatif, carte thermique & rang spirituel, hydratation/journal/famille, carnet Sadaqah privé, Aïd & Chawwal, export Imsakiyah (CSV/.ics/affiche PNG), Moment Doré pré-Iftar et sauvegarde JSON.",
+        "en": "Major Ramadan Edition Ultra upgrade: 11-tab Studio, 5 luxury themes, 12 badges, adaptive Khatmah pacing, 30-day heatmap & spiritual ranks, hydration/journal/family star board, private Sadaqah ledger, Eid & Shawwal tracker, CSV/.ics/HD Poster Imsakiyah export, Golden Pre-Iftar Moment overlay, and JSON backup/restore."
       },
       "changelog": [
         {
           "type": "feature",
-          "ar": "استوديو نسخة رمضان الكبرى (8 تبويبات): جدول العبادة اليومي، إمساكية 30 يوماً الفلكية، مخطط الختمة الكبرى، متتبع التراويح والقيام، العشر الأواخر وليلة القدر، 30 دعاء يومياً مع فقه الصيام، حاسبة زكاة الفطر والقضاء والصدقة، ومصمم بطاقات التهنئة PNG والأوسمة.",
-          "fr": "Studio Ramadan en 8 onglets : suivi quotidien, Imsakiyah astronomique 30 jours, planificateur Khatmah, Tarawih & Qiyam, 10 dernières nuits & Al-Qadr, 30 Duas & Fiqh, Zakat Al-Fitr/Qada/Sadaqah, et créateur de cartes PNG + badges.",
-          "en": "8-tab Ramadan Mega Studio: daily worship checklist & heatmap, 30-day astronomical Imsakiyah, Khatmah planner, Taraweeh & Qiyam counter, Last 10 Nights & Laylatul Qadr, 30 Daily Duas & Fiqh, Zakat al-Fitr/Qada/Charity, and PNG greeting card studio + badges."
+          "ar": "استوديو رمضان بـ 11 تبويباً: إضافة اليوميات والماء ولوحة نجوم العائلة، التحليلات والخريطة الحرارية التفاعلية وميزان العبادة السداسي ونظام الرتب (XP)، ودفتر الصدقات السري وتكبيرات وسنن العيد ومتتبع الستّ من شوال.",
+          "fr": "Studio Ramadan à 11 onglets : Journal/Hydratation/Tableau Étoiles Famille, Analyses/Carte thermique/Équilibre 6 axes/Rangs (XP), Carnet Sadaqah privé, Takbeerat & Sounnahs de l’Aïd, et suivi des 6 jours de Chawwal.",
+          "en": "11-tab Ramadan Studio: Journal, 8-Cup Hydration & Family Star Board; Analytics, 30-day interactive Heatmap, 6-axis Worship Balance & Spiritual Ranks (XP); Private Sadaqah Ledger, Eid Takbeerat/Sunnah checklist & 6 Days of Shawwal tracker."
         },
         {
           "type": "feature",
-          "ar": "تأثيرات رمضانية قابلة للتفعيل فقط من لوحة الإدارة: فوانيس متأرجحة ونجوم متلألئة و3 ثيمات (الذهب الملكي، زمرد القبة، ليلة القدر)، مع زر معاينة خاص بالمدير فقط قبل النشر لجميع المستخدمين.",
-          "fr": "Effets visuels Ramadan activables uniquement depuis l’Admin : lanternes animées, étoiles, 3 thèmes (Or Royal, Émeraude, Laylat Al-Qadr) et mode Aperçu Admin privé.",
-          "en": "Admin-gated Ramadan visual effects: swaying SVG lanterns, twinkling stars, 3 themes (Royal Gold, Emerald Lantern, Laylatul Qadr), plus a private Admin-Only Preview toggle."
+          "ar": "تصدير الإمساكية بصيغ CSV وملف تقويم (.ics) وملصق HD (1200×1600)، ومخطط وتيرة ختمة ذكي تكيفي، وبطاقات تهنئة بمقاس مربع وستوري (1080×1920) مع قالبَي مكة والأندلس، والنسخ الاحتياطي والاستعادة JSON.",
+          "fr": "Export Imsakiyah en CSV, calendrier (.ics) et affiche HD (1200×1600), rythme Khatmah adaptatif, cartes 1:1 et Story 9:16 (6 modèles), et sauvegarde/restauration JSON.",
+          "en": "Imsakiyah export to CSV, Calendar (.ics) & HD Poster (1200×1600), adaptive smart Khatmah pacing, square & 9:16 Story greeting cards (6 templates), and JSON backup/restore."
+        },
+        {
+          "type": "feature",
+          "ar": "ثيمان جديدان (رخام المسجد الحرام وياقوت الأندلس)، 4 أوسمة جديدة (12 إجمالاً)، ذرات ضوء ذهبية، وبطاقة الساعة الذهبية قبيل الإفطار (قابلة للمعاينة والتخصيص). تبقى النسخة خاملة افتراضياً ولا تُفعّل إلا من لوحة الإدارة.",
+          "fr": "2 nouveaux thèmes (Marbre de La Mecque, Saphir d’Andalousie), 4 nouveaux badges (12 au total), poussières dorées et carte Moment Doré pré-Iftar. Reste strictement inactive par défaut jusqu’à activation Admin.",
+          "en": "2 new themes (Makkah Marble & Andalus Sapphire), 4 new badges (12 total), rising golden dust motes, and Golden Pre-Iftar Moment overlay. Remains strictly dormant until activated in the Admin Panel."
         }
       ],
       "android": {
@@ -47,39 +53,39 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.12.0",
+        "swVersion": "mishkah-v7.13.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.12.0.zip",
-        "sha256": "c920198645af2eee9694f17372d3e0c6044a86dc676b54c60bbb42cd6e46b53e",
-        "fileSizeBytes": 2137441,
+        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.13.0.zip",
+        "sha256": "a30d9fc5e295ca3fff43aa0c1754704d9e09f64bcafef26bb8678f8316cacc3e",
+        "fileSizeBytes": 2159129,
         "minNativeVersionCode": 710
       }
     },
     "beta": {
-      "version": "7.12.0",
-      "versionCode": 7120,
+      "version": "7.13.0",
+      "versionCode": 7130,
       "channel": "beta",
-      "releasedAt": "2026-12-23T17:36:56.000Z",
+      "releasedAt": "2026-12-23T19:43:06.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v7.12.0)",
-        "fr": "Canal Bêta Mishkah (v7.12.0)",
-        "en": "Mishkah Beta Channel (v7.12.0)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.13.0)",
+        "fr": "Canal Bêta Mishkah (v7.13.0)",
+        "en": "Mishkah Beta Channel (v7.13.0)"
       },
       "summary": {
-        "ar": "أحدث تحديث فوري OTA v7.12.0 — نسخة رمضان الضخمة متوقفة افتراضياً وقابلة للتفعيل من لوحة الإدارة فقط.",
-        "fr": "Dernière mise à jour OTA v7.12.0 — Édition Géante Ramadan désactivée par défaut et contrôlée depuis l’Admin.",
-        "en": "Latest OTA update v7.12.0 — Massive Ramadan Edition dormant by default and activated only from the Admin Panel."
+        "ar": "أحدث تحديث فوري OTA v7.13.0 — ترقيات نسخة رمضان الفائقة (11 تبويباً، 5 ثيمات، 12 وساماً، تصدير الإمساكية، اليوميات والصدقات والعيد). خاملة افتراضياً ومُفعّلة من لوحة الإدارة فقط.",
+        "fr": "Dernière mise à jour OTA v7.13.0 — Édition Ramadan Ultra (11 onglets, 5 thèmes, 12 badges, export Imsakiyah, Journal, Sadaqah & Aïd). Désactivée par défaut.",
+        "en": "Latest OTA update v7.13.0 — Ramadan Edition Ultra (11 tabs, 5 themes, 12 badges, Imsakiyah exports, Journal, Sadaqah & Eid). Dormant until Admin activation."
       },
       "changelog": [
         {
           "type": "feature",
-          "ar": "إضافة استوديو نسخة رمضان الكبرى (8 تبويبات) والتأثيرات البصرية الرمضانية مع تحكم كامل من لوحة الإدارة ومعاينة خاصة بالمدير.",
-          "fr": "Ajout du Studio Ramadan (8 onglets) et des effets visuels avec contrôle complet et aperçu privé depuis le panneau Admin.",
-          "en": "Added the 8-tab Ramadan Mega Studio and visual effects with full Admin-Panel controls and private admin preview."
+          "ar": "إطلاق ترقيات نسخة رمضان الفائقة: 11 تبويباً، 5 ثيمات، 12 وساماً، وتيرة ختمة تكيفية، خريطة حرارية ورتب إيمانية، يوميات وماء ولوحة عائلة، صدقات سرية، عيد وشوال، وتصدير CSV/.ics/ملصق HD.",
+          "fr": "Édition Ramadan Ultra : 11 onglets, 5 thèmes, 12 badges, rythme Khatmah adaptatif, carte thermique, journal/hydratation/famille, Sadaqah, Aïd/Chawwal et exports CSV/.ics/PNG.",
+          "en": "Ramadan Edition Ultra: 11 tabs, 5 themes, 12 badges, adaptive Khatmah pacing, heatmap & ranks, journal/hydration/family board, Sadaqah ledger, Eid/Shawwal, and CSV/.ics/PNG exports."
         }
       ],
       "android": {
@@ -95,13 +101,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.12.0",
+        "swVersion": "mishkah-v7.13.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.12.0.zip",
-        "sha256": "c920198645af2eee9694f17372d3e0c6044a86dc676b54c60bbb42cd6e46b53e",
-        "fileSizeBytes": 2137441,
+        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.13.0.zip",
+        "sha256": "a30d9fc5e295ca3fff43aa0c1754704d9e09f64bcafef26bb8678f8316cacc3e",
+        "fileSizeBytes": 2159129,
         "minNativeVersionCode": 710
       }
     }

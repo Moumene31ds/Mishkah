@@ -1,5 +1,5 @@
-/* Mishkah Offline-First Service Worker v7.12.0 (Lean Shell Precache & Stale-While-Revalidate) */
-const VERSION = 'mishkah-v7.12.0';
+/* Mishkah Offline-First Service Worker v7.13.0 (Lean Shell Precache & Stale-While-Revalidate) */
+const VERSION = 'mishkah-v7.13.0';
 const PRECACHE_NAME = `precache-${VERSION}`;
 const RUNTIME_NAV = `nav-${VERSION}`;
 const RUNTIME_STATIC = `static-${VERSION}`;

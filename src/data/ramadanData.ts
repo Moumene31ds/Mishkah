@@ -1,4 +1,9 @@
-export type RamadanThemeId = 'royal-gold' | 'emerald-lantern' | 'laylatul-qadr';
+export type RamadanThemeId =
+  | 'royal-gold'
+  | 'emerald-lantern'
+  | 'laylatul-qadr'
+  | 'makkah-marble'
+  | 'andalus-sapphire';
 
 export interface RamadanThemePresetMeta {
   id: RamadanThemeId;
@@ -53,6 +58,32 @@ export const RAMADAN_THEME_PRESETS: readonly RamadanThemePresetMeta[] = [
     swatchSecondary: '#fcd34d',
     swatchBg: '#0f0a28',
     accentClass: 'from-indigo-400 via-violet-300 to-amber-200',
+  },
+  {
+    id: 'makkah-marble',
+    nameAr: 'رخام المسجد الحرام',
+    nameFr: 'Marbre de La Mecque',
+    nameEn: 'Makkah Marble',
+    descAr: 'نقاء رخامي مضيء بحواف ذهبية مستوحاة من صحن المطاف المكي',
+    descFr: 'Pureté de marbre lumineux rehaussée d’or du Haram',
+    descEn: 'Luminous marble serenity edged with sacred Haram gold',
+    swatchPrimary: '#fde68a',
+    swatchSecondary: '#d4af37',
+    swatchBg: '#1a1714',
+    accentClass: 'from-amber-200 via-stone-200 to-amber-400',
+  },
+  {
+    id: 'andalus-sapphire',
+    nameAr: 'ياقوت الأندلس',
+    nameFr: 'Saphir d’Andalousie',
+    nameEn: 'Andalus Sapphire',
+    descAr: 'أزرق ياقوتي أندلسي مع نقوش ذهبية مستوحاة من الزليج العريق',
+    descFr: 'Bleu saphir andalou rehaussé de reflets dorés géométriques',
+    descEn: 'Andalusian sapphire night accented with golden zellige glow',
+    swatchPrimary: '#38bdf8',
+    swatchSecondary: '#fbbf24',
+    swatchBg: '#061529',
+    accentClass: 'from-sky-400 via-cyan-300 to-amber-300',
   },
 ];
 
@@ -350,10 +381,20 @@ export const RAMADAN_BADGES: readonly RamadanBadgeMeta[] = [
   { id: 'qadr_seeker', emoji: '✨', titleAr: 'طالب ليلة القدر', titleFr: 'Chercheur d’Al-Qadr', titleEn: 'Qadr Seeker', descAr: '100 تسبيحة «اللهم إنك عفو»', descFr: '100 invocations d’Al-Qadr', descEn: '100× Laylatul Qadr dua' },
   { id: 'sadaqah_giver', emoji: '🤲', titleAr: 'اليد المعطاءة', titleFr: 'Main Généreuse', titleEn: 'Generous Hand', descAr: 'التصدّق في 5 أيام مختلفة', descFr: '5 jours de Sadaqah', descEn: 'Give charity on 5 days' },
   { id: 'ramadan_champion', emoji: '🌙', titleAr: 'همة رمضان العالية', titleFr: 'Champion de Ramadan', titleEn: 'Ramadan Champion', descAr: 'تحقيق 500+ نقطة عبادة', descFr: '500+ points de dévotion', descEn: 'Earn 500+ worship points' },
+  { id: 'streak_7', emoji: '🔥', titleAr: 'ثبات الأسبوع', titleFr: 'Série de 7 jours', titleEn: '7-Day Streak', descAr: 'صيام 7 أيام متتالية', descFr: '7 jours de jeûne consécutifs', descEn: 'Fast 7 consecutive days' },
+  { id: 'hydration_master', emoji: '💧', titleAr: 'صيام صحي', titleFr: 'Hydratation Exemplaire', titleEn: 'Healthy Fasting', descAr: '8 أكواب ماء أو أكثر في 5 أيام', descFr: '8+ verres d’eau sur 5 jours', descEn: 'Log 8+ water cups on 5 days' },
+  { id: 'reflection_scribe', emoji: '✍️', titleAr: 'مدوّن الخواطر', titleFr: 'Journaliste Spirituel', titleEn: 'Reflection Scribe', descAr: 'كتابة 5 خواطر وتدبرات إيمانية', descFr: '5 réflexions spirituelles écrites', descEn: 'Write 5 spiritual reflections' },
+  { id: 'shawwal_planner', emoji: '🌟', titleAr: 'متبع الست من شوال', titleFr: '6 jours de Chawwal', titleEn: 'Shawwal Keeper', descAr: 'إتمام صيام الست من شوال', descFr: 'Accomplir les 6 jours de Chawwal', descEn: 'Complete the 6 days of Shawwal' },
 ];
 
 export interface RamadanCardTemplate {
-  id: 'golden_lantern' | 'haram_crescent' | 'laylatul_qadr' | 'eid_mubarak';
+  id:
+    | 'golden_lantern'
+    | 'haram_crescent'
+    | 'laylatul_qadr'
+    | 'eid_mubarak'
+    | 'makkah_gold'
+    | 'andalus_night';
   nameAr: string;
   nameFr: string;
   nameEn: string;
@@ -409,6 +450,28 @@ export const RAMADAN_CARD_TEMPLATES: readonly RamadanCardTemplate[] = [
     accent: '#fde68a',
     textColor: '#f0f9ff',
   },
+  {
+    id: 'makkah_gold',
+    nameAr: 'هيبة مكة المكرمة',
+    nameFr: 'Majesté de La Mecque',
+    nameEn: 'Makkah Gold',
+    bgStart: '#181410',
+    bgMid: '#30261b',
+    bgEnd: '#0d0a08',
+    accent: '#fde68a',
+    textColor: '#fffbeb',
+  },
+  {
+    id: 'andalus_night',
+    nameAr: 'ليالي الأندلس الياقوتية',
+    nameFr: 'Nuit d’Andalousie',
+    nameEn: 'Andalus Sapphire',
+    bgStart: '#061529',
+    bgMid: '#12325a',
+    bgEnd: '#030b16',
+    accent: '#7dd3fc',
+    textColor: '#f0f9ff',
+  },
 ];
 
 export const RAMADAN_CARD_GREETINGS: readonly string[] = [
@@ -436,4 +499,194 @@ export const ZAKAT_FITR_CURRENCIES: readonly ZakatFitrCurrencyOption[] = [
   { code: 'EUR', labelAr: 'يورو (EUR)', labelEn: 'Euro (EUR)', defaultUnit: 7 },
   { code: 'USD', labelAr: 'دولار أمريكي (USD)', labelEn: 'US Dollar (USD)', defaultUnit: 10 },
   { code: 'GBP', labelAr: 'جنيه إسترليني (GBP)', labelEn: 'British Pound (GBP)', defaultUnit: 5 },
+];
+
+export type RamadanFastingPhaseId =
+  | 'suhoor'
+  | 'morning'
+  | 'midday_clarity'
+  | 'golden_pre_iftar'
+  | 'iftar_gratitude'
+  | 'night_qiyam';
+
+export interface RamadanFastingPhaseMeta {
+  id: RamadanFastingPhaseId;
+  emoji: string;
+  titleAr: string;
+  titleFr: string;
+  titleEn: string;
+  bodyAr: string;
+  bodyFr: string;
+  bodyEn: string;
+  sunnahAr: string;
+  sunnahFr: string;
+  sunnahEn: string;
+}
+
+export const RAMADAN_FASTING_PHASES: readonly RamadanFastingPhaseMeta[] = [
+  {
+    id: 'suhoor',
+    emoji: '🥣',
+    titleAr: 'بركة السحور والأسحار',
+    titleFr: 'Bénédiction du Suhoor',
+    titleEn: 'Blessed Suhoor & Dawn',
+    bodyAr: 'يستقبل الجسد وقود الصيام ويستعد القلب لليوم بالنية الصادقة والاستغفار بالأسحار.',
+    bodyFr: 'Le corps reçoit l’énergie du jeûne et le cœur se prépare avec sincérité.',
+    bodyEn: 'Your body stores steady fuel while your heart awakens with dawn istighfar.',
+    sunnahAr: 'أخّر السحور وتناول تمرات وماءً مع استغفار قبيل الفجر.',
+    sunnahFr: 'Retardez le Suhoor avec des dattes, de l’eau et l’istighfar.',
+    sunnahEn: 'Delay Suhoor, drink water, eat dates, and seek forgiveness before Fajr.',
+  },
+  {
+    id: 'morning',
+    emoji: '🌅',
+    titleAr: 'بداية الصيام والانشراح',
+    titleFr: 'Début du Jeûne & Clarté',
+    titleEn: 'Early Fast & Freshness',
+    bodyAr: 'ينخفض مستوى الأنسولين تدريجياً وتبدأ الطاقة الهادئة وصفاء الذهن في التبلور.',
+    bodyFr: 'La glycémie se stabilise et une énergie calme et lucide s’installe.',
+    bodyEn: 'Blood sugar stabilizes as calm focus and fresh spiritual energy rise.',
+    sunnahAr: 'حافظ على أذكار الصباح وورد القرآن الصباحي بهدوء.',
+    sunnahFr: 'Récitez les Adhkar du matin et votre portion de Coran.',
+    sunnahEn: 'Recite morning Adhkar and begin your calm Quran portion.',
+  },
+  {
+    id: 'midday_clarity',
+    emoji: '☀️',
+    titleAr: 'السكينة والتجديد الخلوي',
+    titleFr: 'Sérénité & Renouvellement',
+    titleEn: 'Midday Renewal & Sabr',
+    bodyAr: 'يتكيّف الجسد مع الصيام ويستثمر مخزون الطاقة، وتتعاظم معاني الصبر والانضباط.',
+    bodyFr: 'Le corps s’adapte au jeûne et puise dans ses réserves avec sérénité.',
+    bodyEn: 'Your body shifts smoothly into reserve fuel, nurturing patience and clarity.',
+    sunnahAr: 'أكثر من التسبيح، وحافظ على هدوء اللسان، ونم قيلولة خفيفة إن أمكن.',
+    sunnahFr: 'Multipliez le dhikr, préservez votre langue et accordez-vous un bref repos.',
+    sunnahEn: 'Keep your tongue moist with dhikr, stay gentle, and take a short rest if able.',
+  },
+  {
+    id: 'golden_pre_iftar',
+    emoji: '🌇',
+    titleAr: 'الساعة الذهبية قبل الإفطار',
+    titleFr: 'L’Heure Dorée avant l’Iftar',
+    titleEn: 'Golden Pre-Iftar Hour',
+    bodyAr: 'أعظم ساعات استجابة الدعاء؛ للصائم عند فطره دعوة لا تُرد بإذن الله.',
+    bodyFr: 'Un moment privilégié où l’invocation du jeûneur est exaucée.',
+    bodyEn: 'One of the most blessed windows for answered supplication before breaking fast.',
+    sunnahAr: 'تفرّغ للدعاء لنفسك وأهلك والأمة وهيّئ التمر والماء للإفطار.',
+    sunnahFr: 'Consacrez ce temps aux invocations et préparez dattes et eau.',
+    sunnahEn: 'Pause distractions for heartfelt dua and prepare dates and water.',
+  },
+  {
+    id: 'iftar_gratitude',
+    emoji: '🌴',
+    titleAr: 'لحظة الإفطار والشكر',
+    titleFr: 'Moment d’Iftar & Gratitude',
+    titleEn: 'Iftar & Gratitude',
+    bodyAr: '«ذهب الظمأ وابتلت العروق وثبت الأجر إن شاء الله» — فرحة الصائم الأولى.',
+    bodyFr: 'La soif s’apaise et la récompense est inscrite, première joie du jeûneur.',
+    bodyEn: 'Thirst fades and reward is confirmed — the fasting believer’s first joy.',
+    sunnahAr: 'أفطر على رطب أو تمر أو ماء، وصلِّ المغرب قبل التوسّع في الطعام.',
+    sunnahFr: 'Rompez avec des dattes ou de l’eau puis priez le Maghrib.',
+    sunnahEn: 'Break fast with dates or water, pray Maghrib, then dine moderately.',
+  },
+  {
+    id: 'night_qiyam',
+    emoji: '✨',
+    titleAr: 'ليالي القرآن والتراويح والقيام',
+    titleFr: 'Nuits de Coran & Qiyam',
+    titleEn: 'Nights of Quran & Qiyam',
+    bodyAr: 'وقت الترطيب المتوازن والصفاء الليلي بين التراويح والقرآن ومناجاة الثلث الأخير.',
+    bodyFr: 'Temps d’hydratation douce, de Tarawih, de Coran et de prière nocturne.',
+    bodyEn: 'Time to rehydrate steadily and embrace Taraweeh, Quran, and late-night prayer.',
+    sunnahAr: 'اشرب الماء على دفعات متباعدة، واجدد النية لصيام الغد.',
+    sunnahFr: 'Hydratez-vous progressivement et renouvelez l’intention pour demain.',
+    sunnahEn: 'Sip water steadily across the evening and renew your intention for tomorrow.',
+  },
+];
+
+export interface RamadanSpiritualRankMeta {
+  level: number;
+  minPoints: number;
+  emoji: string;
+  titleAr: string;
+  titleFr: string;
+  titleEn: string;
+}
+
+export const RAMADAN_SPIRITUAL_RANKS: readonly RamadanSpiritualRankMeta[] = [
+  { level: 1, minPoints: 0, emoji: '🌱', titleAr: 'بذرة خير', titleFr: 'Graine de Bien', titleEn: 'Seed of Goodness' },
+  { level: 2, minPoints: 100, emoji: '🌙', titleAr: 'طالب بركة', titleFr: 'Chercheur de Grâce', titleEn: 'Seeker of Grace' },
+  { level: 3, minPoints: 250, emoji: '🕯️', titleAr: 'سراج الليل', titleFr: 'Lanterne Nocturne', titleEn: 'Night Lantern' },
+  { level: 4, minPoints: 500, emoji: '📖', titleAr: 'أنيس القرآن', titleFr: 'Compagnon du Coran', titleEn: 'Quran Companion' },
+  { level: 5, minPoints: 850, emoji: '🕌', titleAr: 'قائم السحر', titleFr: 'Veilleur de l’Aube', titleEn: 'Dawn Worshipper' },
+  { level: 6, minPoints: 1300, emoji: '✨', titleAr: 'مناجي الأسحار', titleFr: 'Âme Lumineuse', titleEn: 'Radiant Soul' },
+  { level: 7, minPoints: 1900, emoji: '🌟', titleAr: 'همة العشر الأواخر', titleFr: 'Étoile des 10 Nuits', titleEn: 'Last-Ten Star' },
+  { level: 8, minPoints: 2600, emoji: '👑', titleAr: 'نور رمضان', titleFr: 'Lumière de Ramadan', titleEn: 'Light of Ramadan' },
+];
+
+export interface RamadanEidChecklistItem {
+  id: string;
+  emoji: string;
+  labelAr: string;
+  labelFr: string;
+  labelEn: string;
+}
+
+export const RAMADAN_EID_CHECKLIST: readonly RamadanEidChecklistItem[] = [
+  { id: 'zakat_before_eid', emoji: '🌾', labelAr: 'إخراج زكاة الفطر قبل صلاة العيد', labelFr: 'Verser Zakat Al-Fitr avant la prière', labelEn: 'Pay Zakat al-Fitr before Eid prayer' },
+  { id: 'ghusl_eid', emoji: '💧', labelAr: 'الاغتسال والتطيب ولبس أحسن الثياب', labelFr: 'Ghusl, parfum et beaux habits', labelEn: 'Ghusl, perfume & finest attire' },
+  { id: 'eat_odd_dates', emoji: '🌴', labelAr: 'أكل تمرات وتراً قبل الخروج للصلاة', labelFr: 'Manger un nombre impair de dattes', labelEn: 'Eat an odd number of dates before prayer' },
+  { id: 'takbeerat', emoji: '🔊', labelAr: 'التكبير في الطريق إلى المصلى', labelFr: 'Réciter les Takbeerat en chemin', labelEn: 'Recite Takbeerat on the way to prayer' },
+  { id: 'eid_prayer', emoji: '🕌', labelAr: 'شهود صلاة العيد والخطبة', labelFr: 'Accomplir la prière de l’Aïd', labelEn: 'Attend Eid prayer & khutbah' },
+  { id: 'change_route', emoji: '🚶', labelAr: 'مخالفة الطريق عند العودة من المصلى', labelFr: 'Emprunter un autre chemin au retour', labelEn: 'Take a different route returning home' },
+  { id: 'silat_rahim', emoji: '🤝', labelAr: 'صلة الرحم والتهنئة «تقبل الله منا ومنكم»', labelFr: 'Visiter les proches & féliciter', labelEn: 'Connect with family & share greetings' },
+];
+
+export const RAMADAN_EID_TAKBEERAT = {
+  arabic:
+    'اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، لَا إِلَهَ إِلَّا اللَّهُ، اللَّهُ أَكْبَرُ، اللَّهُ أَكْبَرُ، وَلِلَّهِ الْحَمْدُ.',
+  transliteration:
+    'Allahu Akbar, Allahu Akbar, Allahu Akbar, La ilaha illallah, Allahu Akbar, Allahu Akbar, wa lillahil-hamd.',
+  fr: 'Allah est le Plus Grand (×3), il n’y a de divinité qu’Allah, Allah est le Plus Grand (×2), et à Allah appartient la louange.',
+  en: 'Allah is the Greatest (×3), there is no god worthy of worship except Allah, Allah is the Greatest (×2), and to Allah belongs all praise.',
+} as const;
+
+export type RamadanSadaqahCategoryId =
+  | 'iftar'
+  | 'poor'
+  | 'mosque'
+  | 'family'
+  | 'waqf'
+  | 'other';
+
+export interface RamadanSadaqahCategoryMeta {
+  id: RamadanSadaqahCategoryId;
+  emoji: string;
+  labelAr: string;
+  labelFr: string;
+  labelEn: string;
+}
+
+export const RAMADAN_SADAQAH_CATEGORIES: readonly RamadanSadaqahCategoryMeta[] = [
+  { id: 'iftar', emoji: '🌴', labelAr: 'إفطار صائم', labelFr: 'Repas Iftar', labelEn: 'Iftar Meal' },
+  { id: 'poor', emoji: '🤲', labelAr: 'الفقراء والمساكين', labelFr: 'Nécessiteux', labelEn: 'Poor & Needy' },
+  { id: 'mosque', emoji: '🕌', labelAr: 'عمارة المسجد', labelFr: 'Mosquée', labelEn: 'Mosque Care' },
+  { id: 'family', emoji: '❤️', labelAr: 'الأهل والأرحام', labelFr: 'Famille & Proches', labelEn: 'Family Support' },
+  { id: 'waqf', emoji: '💧', labelAr: 'سقيا أو وقف', labelFr: 'Eau & Waqf', labelEn: 'Water / Waqf' },
+  { id: 'other', emoji: '✨', labelAr: 'عمل خير آخر', labelFr: 'Autre don', labelEn: 'Other Charity' },
+];
+
+export interface RamadanHydrationTip {
+  id: string;
+  emoji: string;
+  tipAr: string;
+  tipFr: string;
+  tipEn: string;
+}
+
+export const RAMADAN_HYDRATION_TIPS: readonly RamadanHydrationTip[] = [
+  { id: 'pace', emoji: '⏱️', tipAr: 'وزّع 8 أكواب ماء بين الإفطار والسحور بدل شربها دفعة واحدة.', tipFr: 'Répartissez 8 verres entre l’Iftar et le Suhoor.', tipEn: 'Spread 8 cups steadily between Iftar and Suhoor instead of all at once.' },
+  { id: 'dates_water', emoji: '🌴', tipAr: 'ابدأ بكوب ماء فاتر وتمرة لتنشيط الامتصاص بلطف.', tipFr: 'Commencez par un verre d’eau tiède et une datte.', tipEn: 'Open with room-temperature water and dates for gentle hydration.' },
+  { id: 'caffeine', emoji: '☕', tipAr: 'قلّل القهوة والمشروبات المالحة قبل السحور لتفادي العطش نهاراً.', tipFr: 'Limitez café et sel au Suhoor pour éviter la soif.', tipEn: 'Ease back on caffeine and salty foods at Suhoor to stay hydrated longer.' },
+  { id: 'fruits', emoji: '🍉', tipAr: 'أضف خضراً وفواكه غنية بالماء كالبطيخ والخيار واللبن.', tipFr: 'Privilégiez concombre, pastèque et yaourt.', tipEn: 'Include water-rich foods like cucumber, melon, and yogurt.' },
 ];
