@@ -13,7 +13,11 @@ export interface MuezzinProfile {
   /** Fundamental frequency (Hz) & Maqam ratios used by offline Web Audio harmonic synthesizer */
   baseHz: number;
   maqamRatios: number[];
+  /** True for recordings containing "الصلاة خير من النوم" that must only play for Fajr prayer */
+  fajrOnly?: boolean;
 }
+
+export const DEFAULT_STANDARD_MUEZZIN_ID = 'ali-mulla';
 
 export interface QuranReciterProfile {
   id: string;
@@ -271,8 +275,13 @@ export const MUEZZINS: MuezzinProfile[] = [
     accentHex: '#818cf8',
     baseHz: 242,
     maqamRatios: [1, 1.09, 1.25, 1.333, 1.5, 1.667, 1.85, 2],
+    fajrOnly: true,
   },
 ];
+
+export function isFajrOnlyMuezzinId(id?: string): boolean {
+  return Boolean(id && MUEZZINS.some((m) => m.id === id && m.fajrOnly));
+}
 
 import type { AppLocale } from '@/data/translations';
 

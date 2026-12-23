@@ -30,11 +30,17 @@ const {
   evaluateAlertDeliveryPolicy,
   analyzeNotificationScheduleHealth,
 } = require(path.join(outRoot, 'lib/notificationIntelligence.js'));
+const {
+  DEFAULT_NOTIFICATION_SETTINGS,
+  mergeNotificationSettings,
+  resolvePrayerAdhanSound,
+  buildSmartAlertTimeline,
+} = require(path.join(outRoot, 'lib/notifications.js'));
 
 // ===== Version Sync =====
-test('appVersion matches v7.11.0 release', () => {
-  assert.equal(APP_VERSION, '7.11.0');
-  assert.equal(APP_VERSION_CODE, 7110);
+test('appVersion matches v7.11.1 release', () => {
+  assert.equal(APP_VERSION, '7.11.1');
+  assert.equal(APP_VERSION_CODE, 7111);
 });
 
 // ===== Mirath Engine (Exact BigInt Rational + Extended Fiqh Heirs) =====
@@ -438,4 +444,82 @@ test('NotificationIntelligence: schedule health detects disabled obligatory & cl
   assert.ok(codes.includes('disabled_obligatory'));
   assert.ok(codes.includes('quiet_blocks_fajr'));
   assert.ok(codes.includes('dense_cluster'));
+});
+
+// ===== Fajr-Only Adhan & Exact Timeline Guards =====
+test('Notifications: resolvePrayerAdhanSound restricts Fajr Adhan strictly to Fajr', () => {
+  const settings = mergeNotificationSettings({
+    ...DEFAULT_NOTIFICATION_SETTINGS,
+    muezzinId: 'malek-chebae',
+    fajrSpecialAdhan: true,
+    perPrayer: {
+      ...DEFAULT_NOTIFICATION_SETTINGS.perPrayer,
+      dhuhr: { ...DEFAULT_NOTIFICATION_SETTINGS.perPrayer.dhuhr, customMuezzinId: 'malek-chebae' },
+      asr: { ...DEFAULT_NOTIFICATION_SETTINGS.perPrayer.asr, customMuezzinId: 'malek-chebae' },
+      maghrib: { ...DEFAULT_NOTIFICATION_SETTINGS.perPrayer.maghrib, customMuezzinId: 'malek-chebae' },
+      isha: { ...DEFAULT_NOTIFICATION_SETTINGS.perPrayer.isha, customMuezzinId: 'malek-chebae' },
+    },
+  });
+
+  // Legacy global/non-Fajr malek-chebae must be sanitized
+  assert.equal(settings.muezzinId, 'ali-mulla');
+  assert.equal(settings.fajrSpecialAdhan, true);
+  for (const pk of ['dhuhr', 'asr', 'maghrib', 'isha']) {
+    assert.equal(settings.perPrayer[pk].customMuezzinId, undefined);
+    const resolved = resolvePrayerAdhanSound(pk, settings);
+    assert.equal(resolved.useFajrSpecial, false);
+    assert.notEqual(resolved.rawSoundName, 'adhan_fajr');
+    assert.notEqual(resolved.rawSoundName, 'adhan_malek_chebae');
+    assert.notEqual(resolved.channelId, 'mishkah_adhan_v2_fajr');
+  }
+
+  const fajrResolved = resolvePrayerAdhanSound('fajr', settings);
+  assert.equal(fajrResolved.useFajrSpecial, true);
+  assert.equal(fajrResolved.rawSoundName, 'adhan_fajr');
+  assert.equal(fajrResolved.channelId, 'mishkah_adhan_v2_fajr');
+
+  // Even if someone passes an unsanitized object directly into resolvePrayerAdhanSound
+  const directCheck = resolvePrayerAdhanSound('dhuhr', {
+    muezzinId: 'malek-chebae',
+    fajrSpecialAdhan: true,
+    perPrayer: {
+      ...DEFAULT_NOTIFICATION_SETTINGS.perPrayer,
+      dhuhr: { ...DEFAULT_NOTIFICATION_SETTINGS.perPrayer.dhuhr, customMuezzinId: 'malek-chebae' },
+    },
+  });
+  assert.equal(directCheck.useFajrSpecial, false);
+  assert.equal(directCheck.rawSoundName, 'adhan_ali_mulla');
+});
+
+test('Notifications: buildSmartAlertTimeline assigns Fajr channel ONLY to Fajr Adhan', () => {
+  const now = new Date('2026-12-23T00:00:00Z');
+  const schedule = computePrayerSnapshot({
+    now,
+    latitude: 21.4225,
+    longitude: 39.8262,
+    cityAr: 'مكة المكرمة',
+    timeZone: 'Asia/Riyadh',
+    method: 'UmmAlQura',
+    madhab: 'Shafi',
+  });
+  const settings = mergeNotificationSettings({
+    ...DEFAULT_NOTIFICATION_SETTINGS,
+    enabled: true,
+    muezzinId: 'malek-chebae',
+    fajrSpecialAdhan: true,
+  });
+  const timeline = buildSmartAlertTimeline({
+    schedule,
+    settings,
+    locale: 'ar',
+    horizonDays: 2,
+    nowMs: now.getTime(),
+  });
+
+  const fajrChannelAlerts = timeline.filter((a) => a.channelId === 'mishkah_adhan_v2_fajr');
+  assert.ok(fajrChannelAlerts.length >= 1, 'Expected at least one Fajr Adhan alert');
+  for (const a of fajrChannelAlerts) {
+    assert.equal(a.category, 'adhan');
+    assert.equal(a.prayerKey, 'fajr');
+  }
 });

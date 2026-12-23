@@ -966,7 +966,7 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
                           }}
                           className="flex-1 min-w-0 rounded-xl bg-slate-900/90 border border-white/20 px-2.5 py-2 text-xs text-white font-semibold focus:outline-none focus:border-amber-300"
                         >
-                          {MUEZZINS.map((m) => {
+                          {MUEZZINS.filter((m) => !m.fajrOnly).map((m) => {
                             const locM = getLocalizedMuezzin(m, locale);
                             return (
                               <option key={m.id} value={m.id} className="bg-slate-900">
@@ -1327,7 +1327,7 @@ export const SmartNotificationsModal = React.memo(function SmartNotificationsMod
                               <option value="" className="bg-slate-900">
                                 {L('المؤذن العام الافتراضي', 'Muezzin principal', 'Default Muezzin')}
                               </option>
-                              {MUEZZINS.map((m) => (
+                              {MUEZZINS.filter((m) => pKey === 'fajr' || !m.fajrOnly).map((m) => (
                                 <option key={m.id} value={m.id} className="bg-slate-900">
                                   {getLocalizedMuezzin(m, locale).name}
                                 </option>

@@ -17,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
-import { getLocalizedMuezzin, MUEZZINS, type MuezzinProfile } from '@/data/muezzins';
+import { getLocalizedMuezzin, isFajrOnlyMuezzinId, MUEZZINS, type MuezzinProfile } from '@/data/muezzins';
 import { WORLD_CITIES } from '@/lib/locationEngine';
 import { getLocalizedLocationDisplay } from '@/data/worldCitiesI18n';
 import { useI18n } from '@/lib/i18n';
@@ -240,7 +240,9 @@ export const MuezzinModal = React.memo(function MuezzinModal({
   };
 
   const handlePlayMuezzin = async (m: MuezzinProfile) => {
-    onSelectMuezzin(m.id);
+    if (!m.fajrOnly) {
+      onSelectMuezzin(m.id);
+    }
     if (audioState.isAdhanPlaying && audioState.currentMuezzinId === m.id) {
       audioEngine.stopAdhan();
       setPlaybackNotice(null);
@@ -712,6 +714,8 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                 {(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as FivePrayerKey[]).map((pk) => {
                   const assignedId = notificationSettings.perPrayer[pk]?.customMuezzinId;
                   const isAssignedHere = assignedId === selectedMuezzinId;
+                  const isBlockedFajrOnly =
+                    isFajrOnlyMuezzinId(selectedMuezzinId) && pk !== 'fajr';
                   const assignedMeta = assignedId
                     ? MUEZZINS.find((m) => m.id === assignedId)
                     : null;
@@ -719,7 +723,9 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                     <button
                       key={pk}
                       type="button"
+                      disabled={isBlockedFajrOnly}
                       onClick={() => {
+                        if (isBlockedFajrOnly) return;
                         const nextCustom = isAssignedHere ? undefined : selectedMuezzinId;
                         onUpdateNotificationSettings({
                           ...notificationSettings,
@@ -732,7 +738,7 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                           },
                         });
                       }}
-                      className={`p-2 rounded-xl border text-center transition ${
+                      className={`p-2 rounded-xl border text-center transition disabled:opacity-40 disabled:cursor-not-allowed ${
                         isAssignedHere
                           ? 'bg-emerald-400/20 border-emerald-300/50 text-emerald-100'
                           : assignedId
@@ -769,7 +775,7 @@ export const MuezzinModal = React.memo(function MuezzinModal({
               </div>
               <div className="space-y-2">
                 {MUEZZINS.map((m) => {
-                  const isSelected = m.id === selectedMuezzinId;
+                  const isSelected = m.fajrOnly ? Boolean(isFajrAdhan) : m.id === selectedMuezzinId;
                   const isPlaying =
                     audioState.isAdhanPlaying && audioState.currentMuezzinId === m.id;
                   const locM = getLocalizedMuezzin(m, locale);
@@ -778,18 +784,39 @@ export const MuezzinModal = React.memo(function MuezzinModal({
                       key={m.id}
                       className={`flex items-center justify-between gap-2 rounded-2xl border transition ${
                         isSelected
-                          ? 'bg-white/15 border-amber-300/45'
+                          ? m.fajrOnly
+                            ? 'bg-indigo-400/20 border-indigo-300/45'
+                            : 'bg-white/15 border-amber-300/45'
                           : 'bg-white/5 border-white/10 hover:bg-white/10'
                       }`}
                     >
                       <button
                         type="button"
-                        onClick={() => onSelectMuezzin(m.id)}
+                        onClick={() => {
+                          if (m.fajrOnly) {
+                            if (!isFajrAdhan) {
+                              onToggleFajrAdhan();
+                            } else {
+                              onSelectMuezzin(m.id);
+                            }
+                          } else {
+                            onSelectMuezzin(m.id);
+                          }
+                        }}
                         aria-pressed={isSelected}
                         className="min-w-0 flex-1 p-3.5 text-start cursor-pointer rounded-s-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
                       >
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-bold text-white">{locM.name}</span>
+                          {m.fajrOnly && (
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-300/40 text-indigo-100 font-bold">
+                              {locale === 'fr'
+                                ? 'Fajr uniquement'
+                                : locale === 'en'
+                                  ? 'Fajr Only'
+                                  : 'لصلاة الفجر فقط'}
+                            </span>
+                          )}
                           <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/80">
                             {locM.maqam}
                           </span>

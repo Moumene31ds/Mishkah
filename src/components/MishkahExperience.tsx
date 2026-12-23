@@ -70,7 +70,7 @@ import { HeaderToolsControl } from '@/components/HeaderToolsControl';
 import { ModernBottomDock, type DockTabId } from '@/components/ModernBottomDock';
 import type { EdgeLightingEventPayload } from '@/components/SamsungEdgeLightingOverlay';
 import type { AdhanWakeEvent } from '@/components/AdhanWakeOverlay';
-import { MUEZZINS } from '@/data/muezzins';
+import { isFajrOnlyMuezzinId, MUEZZINS } from '@/data/muezzins';
 import {
   useFoldableState,
   type FoldableModePreference,
@@ -338,6 +338,7 @@ import {
   mergeNotificationSettings,
   registerFlipToSilence,
   requestAndSchedulePrayerNotifications,
+  resolvePrayerAdhanSound,
   resolveVibrationPatternArray,
   scheduleSnoozeAlert,
   type NotificationSettings,
@@ -1440,14 +1441,12 @@ function MishkahWorkspace() {
           if (!quietActive) {
             engageAutoPrayerDnd();
             const rule = notifSettings.perPrayer[safeKey];
-            const isFajr =
-              safeKey === 'fajr' && notifSettings.fajrSpecialAdhan && !rule?.customMuezzinId;
-            const muezzin = audioEngine.getMuezzinById(
-              rule?.customMuezzinId || notifSettings.muezzinId || selectedMuezzinId
-            );
+            const resolvedAdhan = resolvePrayerAdhanSound(safeKey, notifSettings);
+            const muezzin = audioEngine.getMuezzinById(resolvedAdhan.muezzinId);
             if (!rule || rule.mode === 'full_adhan') {
-              void audioEngine.playMuezzinPreview(muezzin, isFajr, true, {
-                fadeInSeconds: isFajr && notifSettings.fajrFadeInWake ? 8 : 0,
+              void audioEngine.playMuezzinPreview(muezzin, resolvedAdhan.useFajrSpecial, true, {
+                fadeInSeconds:
+                  safeKey === 'fajr' && notifSettings.fajrFadeInWake ? 8 : 0,
               });
             } else if (rule.mode === 'short_takbir') {
               void audioEngine.playMuezzinPreview(muezzin, false, false, {
@@ -2293,30 +2292,14 @@ function MishkahWorkspace() {
     });
   }, [audioOverlay.isAdhanPlaying, notifSettings.flipToSilence]);
 
-  // Live Foreground Smart Alert Dispatcher («نبض مِشكاة» Runtime)
+  // Live Foreground Smart Alert Dispatcher («نبض مِشكاة» Runtime) — exact-second scheduling
   useEffect(() => {
     if (!mounted || (!notifSettings.enabled && !preAdhanAlert)) return;
-    const nowMs = now.getTime();
-    const mosqueQuietActiveNow = Boolean(
-      habitProfile.mosqueQuietUntilMs && habitProfile.mosqueQuietUntilMs > nowMs
-    );
 
-    for (const alert of activeTimeline) {
-      const diffMs = nowMs - alert.fireAt.getTime();
-      // Resilient firing window [-1.5s, +90s] so browser timer throttling never misses an alert!
-      if (diffMs < -1500 || diffMs > 90_000) continue;
-      if (firedAlertKeysRef.current.has(alert.eventKey)) continue;
+    let timerId: number | null = null;
+    let cancelled = false;
 
-      // If notifications are globally paused, only allow legacy foreground Pre-Adhan chime if toggled on
-      if (!notifSettings.enabled && alert.category !== 'pre_adhan') continue;
-
-      firedAlertKeysRef.current.add(alert.eventKey);
-      // Keep dedup set bounded
-      if (firedAlertKeysRef.current.size > 120) {
-        const first = firedAlertKeysRef.current.values().next().value;
-        if (first) firedAlertKeysRef.current.delete(first);
-      }
-
+    const fireAlert = (alert: ScheduledSmartAlert, mosqueQuietActiveNow: boolean) => {
       void (async () => {
         // Smart Rescue Skip: if user already logged this prayer today, NEVER nag!
         if (alert.category === 'rescue' && alert.prayerKey) {
@@ -2335,6 +2318,7 @@ function MishkahWorkspace() {
         }
         if (alert.category === 'adhan' && alert.prayerKey) {
           if (notifSettings.fullScreenWakeModal) {
+            const resolvedMuezzinId = resolvePrayerAdhanSound(alert.prayerKey, notifSettings).muezzinId;
             setAdhanSanctuaryPrayer(alert.prayerKey);
             setAdhanSanctuaryDismissed(false);
             setAdhanWakeEvent({
@@ -2344,7 +2328,7 @@ function MishkahWorkspace() {
               clockTime: formatClockAr(alert.fireAt, schedule.coordinates.timeZone),
               hijriDate: formatLocalizedHijriDate(schedule.hijri, locale),
               cityName: schedule.coordinates.cityAr,
-              muezzinName: MUEZZINS.find((m) => m.id === selectedMuezzinId)?.nameAr,
+              muezzinName: MUEZZINS.find((m) => m.id === resolvedMuezzinId)?.nameAr,
               iqamaMinutes: notifSettings.perPrayer[alert.prayerKey]?.iqamaMinutes ?? 15,
               startedAtMs: alert.fireAt.getTime(),
               isFajr: alert.prayerKey === 'fajr',
@@ -2377,16 +2361,13 @@ function MishkahWorkspace() {
         }
 
         // Play exact sound matched to the alert category & user's per-prayer sound mode
-        if (alert.category === 'adhan') {
-          const pRule = alert.prayerKey ? notifSettings.perPrayer[alert.prayerKey] : undefined;
-          const isFajr =
-            alert.prayerKey === 'fajr' && notifSettings.fajrSpecialAdhan && !pRule?.customMuezzinId;
-          const muezzin = audioEngine.getMuezzinById(
-            pRule?.customMuezzinId || notifSettings.muezzinId || selectedMuezzinId
-          );
+        if (alert.category === 'adhan' && alert.prayerKey) {
+          const resolvedAdhan = resolvePrayerAdhanSound(alert.prayerKey, notifSettings);
+          const muezzin = audioEngine.getMuezzinById(resolvedAdhan.muezzinId);
           if (alert.soundMode === 'full_adhan') {
-            void audioEngine.playMuezzinPreview(muezzin, isFajr, true, {
-              fadeInSeconds: isFajr && notifSettings.fajrFadeInWake ? 8 : 0,
+            void audioEngine.playMuezzinPreview(muezzin, resolvedAdhan.useFajrSpecial, true, {
+              fadeInSeconds:
+                alert.prayerKey === 'fajr' && notifSettings.fajrFadeInWake ? 8 : 0,
             });
           } else if (alert.soundMode === 'short_takbir') {
             void audioEngine.playMuezzinPreview(muezzin, false, false, {
@@ -2399,16 +2380,78 @@ function MishkahWorkspace() {
           audioEngine.playPreAdhanAlert();
         }
       })();
-    }
+    };
+
+    const runScheduler = () => {
+      if (cancelled) return;
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        timerId = null;
+      }
+
+      const nowMs = Date.now();
+      const mosqueQuietActiveNow = Boolean(
+        habitProfile.mosqueQuietUntilMs && habitProfile.mosqueQuietUntilMs > nowMs
+      );
+
+      let earliestUpcomingMs = Infinity;
+
+      for (const alert of activeTimeline) {
+        if (firedAlertKeysRef.current.has(alert.eventKey)) continue;
+        // If notifications are globally paused, only allow legacy foreground Pre-Adhan chime if toggled on
+        if (!notifSettings.enabled && alert.category !== 'pre_adhan') continue;
+
+        const fireMs = alert.fireAt.getTime();
+        const diffMs = nowMs - fireMs;
+
+        // Fire precisely at scheduled time (allow small [-150ms, +90s] clock/throttle window; never fire 1.5s early)
+        if (diffMs >= -150 && diffMs <= 90_000) {
+          firedAlertKeysRef.current.add(alert.eventKey);
+          if (firedAlertKeysRef.current.size > 120) {
+            const first = firedAlertKeysRef.current.values().next().value;
+            if (first) firedAlertKeysRef.current.delete(first);
+          }
+          fireAlert(alert, mosqueQuietActiveNow);
+          continue;
+        }
+
+        if (diffMs < -150 && fireMs < earliestUpcomingMs) {
+          earliestUpcomingMs = fireMs;
+        }
+      }
+
+      if (Number.isFinite(earliestUpcomingMs)) {
+        const delayMs = Math.min(2_147_000_000, Math.max(20, earliestUpcomingMs - Date.now()));
+        timerId = window.setTimeout(runScheduler, delayMs);
+      }
+    };
+
+    runScheduler();
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        runScheduler();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      cancelled = true;
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [
     mounted,
-    now,
     activeTimeline,
     notifSettings,
     preAdhanAlert,
     habitProfile.mosqueQuietUntilMs,
     locale,
-    selectedMuezzinId,
+    schedule.coordinates.timeZone,
+    schedule.coordinates.cityAr,
+    schedule.hijri,
     engageAutoPrayerDnd,
     triggerEdgeLighting,
   ]);
@@ -2933,11 +2976,29 @@ function MishkahWorkspace() {
 
   const handleSelectMuezzin = useCallback(
     (id: string) => {
+      if (isFajrOnlyMuezzinId(id)) {
+        persistNotifSettings({
+          ...notifSettings,
+          fajrSpecialAdhan: true,
+          perPrayer: {
+            ...notifSettings.perPrayer,
+            fajr: { ...notifSettings.perPrayer.fajr, customMuezzinId: undefined },
+          },
+        });
+        showToast(
+          L(
+            'تم تفعيل أذان الفجر المخصوص لصلاة الفجر فقط (لن يعمل في باقي الصلوات)',
+            'Adhan spécial Fajr activé uniquement pour le Fajr',
+            'Dedicated Fajr Adhan enabled for Fajr prayer only'
+          )
+        );
+        return;
+      }
       setSelectedMuezzinId(id);
       void setSetting('muezzinId', id);
       persistNotifSettings({ ...notifSettings, muezzinId: id });
     },
-    [notifSettings, persistNotifSettings]
+    [notifSettings, persistNotifSettings, showToast, L]
   );
   const handleToggleFajrAdhan = useCallback(() => {
     persistNotifSettings({ ...notifSettings, fajrSpecialAdhan: !isFajrAdhan });

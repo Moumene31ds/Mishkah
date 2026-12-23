@@ -1,47 +1,41 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-23T15:27:36.000Z",
+  "generatedAt": "2026-12-23T15:48:21.956Z",
   "channels": {
     "stable": {
-      "version": "7.11.0",
-      "versionCode": 7110,
+      "version": "7.11.1",
+      "versionCode": 7111,
       "channel": "stable",
-      "releasedAt": "2026-12-23T15:27:36.000Z",
+      "releasedAt": "2026-12-23T15:48:21.537Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.11.0 — استوديو القراءة، طقوس الأذان التفاعلي والإشعارات التنبؤية",
-        "fr": "Mishkah v7.11.0 — Studio Lecture Coran, Cérémonie d’Adhan & Alertes Prédictives",
-        "en": "Mishkah v7.11.0 — Reading Studio Pro, Interactive Adhan Ceremony & Predictive Alerts"
+        "ar": "تحديث مِشكاة v7.11.1 — إشعارات دقيقة تماماً وأذان الفجر المخصوص للفجر فقط",
+        "fr": "Mishkah v7.11.1 — Notifications exactes à la seconde & Adhan du Fajr strictement réservé",
+        "en": "Mishkah v7.11.1 — Exact-Time Notifications & Fajr-Only Dedicated Adhan"
       },
       "summary": {
-        "ar": "أقوى ترقية متكاملة لثلاث ركائز رئيسية: قارئ المصحف بثيم مديني ووضع الخشوع ومسطرة التتبع وعداد الحسنات، طقوس الأذان التفاعلي مع الترديد ودعاء ما بعد الأذان وعدّاد الإقامة، ورادار صحة جدولة الإشعارات الذكي.",
-        "fr": "Mise à niveau majeure de trois piliers : Studio Lecture Coran (thème Médine, Mode Focus, règle visuelle, Hasanat & série), Cérémonie d’Adhan interactive (répétition Sunnah, invocation, compte à rebours Iqama), et Radar de santé des alertes intelligentes.",
-        "en": "Major flagship upgrade across three core pillars: Reading Studio Pro (Madinah parchment theme, Focus Mode, Ayah Ruler, Hasanat & streak tracker), Interactive Adhan Ceremony (live call-and-response, Post-Adhan Dua, Iqama countdown), and Smart Schedule Health & Conflict Radar."
+        "ar": "تحسين دقة وصول الإشعارات بالمللي ثانية عبر الويب وAndroid وiOS مع تفعيل المنبّه الدقيق (Exact Alarm)، وحصر أذان الفجر المخصوص («الصلاة خير من النوم») في صلاة الفجر فقط ومنعه في باقي الصلوات.",
+        "fr": "Livraison exacte à la milliseconde sur Web, Android et iOS avec alarmes exactes renforcées, et restriction stricte de l’Adhan spécial du Fajr uniquement à la prière du Fajr.",
+        "en": "Millisecond-accurate foreground delivery, hardened exact alarms across Web/Android/iOS, and strict Fajr-only enforcement for the dedicated Fajr Adhan across audio routing and UI pickers."
       },
       "changelog": [
         {
-          "type": "feature",
-          "ar": "استوديو القراءة المتقدم: ثيم المصحف المديني، وضع الخشوع، مسطرة التتبع البصري، تباعد أسطر مرن، تمرير قيام سلس (0.5x–2.5x)، قفل الشاشة، وشريط حي للجلسة والحسنات وسلسلة الأيام.",
-          "fr": "Studio Lecture Coran : thème Médine, Mode Focus sans distraction, règle visuelle, interligne réglable, défilement Qiyam fluide (0.5x–2.5x), Wake Lock et suivi en direct des Hasanat et de la série.",
-          "en": "Reading Studio Pro: Madinah parchment theme, distraction-free Focus Mode, Ayah Focus Ruler, line-height presets, silky rAF Qiyam teleprompter (0.5x–2.5x), Screen Wake Lock, and live session Hasanat & streak telemetry."
+          "type": "fix",
+          "ar": "وصول الإشعارات في وقتها المحدد تماماً: استبدال الفحص الدوري بمجدول دقيق بالمللي ثانية، وتفعيل isExactNotification وallowWhileIdle للتنبيهات الحساسة للوقت، وإضافة USE_EXACT_ALARM وترقية منبّه الغفوة إلى AlarmManager.setAlarmClock على Android.",
+          "fr": "Notifications exactement à l’heure : ordonnanceur milliseconde au premier plan, isExactNotification + allowWhileIdle pour les alertes sensibles au temps, USE_EXACT_ALARM et AlarmManager.setAlarmClock pour le rappel sur Android.",
+          "en": "Exact-time notification delivery: replaced coarse polling with a millisecond-accurate foreground scheduler, enabled isExactNotification and allowWhileIdle for time-sensitive alerts, added Android USE_EXACT_ALARM and upgraded snooze alarms to setAlarmClock."
         },
         {
-          "type": "feature",
-          "ar": "طقوس الأذان التفاعلي: ترديد متزامن مع المؤذن (شامل «الصلاة خير من النوم» للفجر)، دعاء ما بعد الأذان المأثور، عدّاد الإقامة الحي، 4 طوابع صوتية، وتخصيص مؤذن مستقل لكل صلاة.",
-          "fr": "Cérémonie d’Adhan interactive : répétition Sunnah synchronisée (avec formule spéciale du Fajr), invocation après l’Adhan, compte à rebours Iqama, 4 profils acoustiques et muezzin par prière.",
-          "en": "Interactive Adhan Ceremony: synchronized Sunnah call-and-response (including Fajr special phrase), Post-Adhan Dua sanctuary, live Iqama countdown, 4 acoustic profiles, and per-prayer Muezzin assignment."
-        },
-        {
-          "type": "feature",
-          "ar": "ذكاء الإشعارات التنبؤي: رادار صحة الجدولة والتعارضات الزمنية، أذكار ما بعد الصلاة التلقائية (+12 د)، حارس سلسلة القراءة المسائي (20:30)، وسياسة تصعيد ذكية مع تحديث إجراءات Service Worker.",
-          "fr": "Alertes intelligentes prédictives : radar de santé et détection de conflits, Athkar automatiques après la prière (+12m), gardien de série Coran (20:30) et politique d’escalade adaptative.",
-          "en": "Predictive Smart Notifications: Schedule Health & Conflict Radar, automatic Post-Prayer Athkar (+12m), evening Quran Streak Guardian (20:30), escalation policy controls, and upgraded SW actions."
+          "type": "fix",
+          "ar": "حصر أذان الفجر المخصوص في صلاة الفجر فقط: إضافة resolvePrayerAdhanSound() وحماية تلقائية في Android Receiver وiOS ومنع اختياره كمؤذن عام أو للصلوات الأربع الأخرى مع تنظيف الإعدادات القديمة.",
+          "fr": "Adhan du Fajr strictement réservé au Fajr : resolvePrayerAdhanSound(), garde native Android/iOS, nettoyage des anciens réglages et filtrage dans les sélecteurs de muezzin.",
+          "en": "Fajr-only dedicated Adhan enforcement: unified resolvePrayerAdhanSound(), native Android/iOS guards, automatic sanitization of legacy settings, and UI picker restrictions."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.11.0/Mishkah-v7.11.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.11.1/Mishkah-v7.11.1.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
         "sha256": "",
         "fileSizeBytes": 0,
@@ -53,43 +47,43 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.11.0",
+        "swVersion": "mishkah-v7.11.1",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.11.0.zip",
-        "sha256": "2c6ea1e1a63761b2b360467214c9a7d7e6a59049ced18b2b37414f05dcba8e3b",
-        "fileSizeBytes": 2100392,
+        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.11.1.zip",
+        "sha256": "ef8219f07e149bd267eb9dfa2f71d2b22b3f0b481ab564665f431c30bc8dd4f0",
+        "fileSizeBytes": 2101588,
         "minNativeVersionCode": 710
       }
     },
     "beta": {
-      "version": "7.11.0",
-      "versionCode": 7110,
+      "version": "7.11.1",
+      "versionCode": 7111,
       "channel": "beta",
-      "releasedAt": "2026-12-23T15:27:36.000Z",
+      "releasedAt": "2026-12-23T15:48:21.956Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v7.11.0)",
-        "fr": "Canal Bêta Mishkah (v7.11.0)",
-        "en": "Mishkah Beta Channel (v7.11.0)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.11.1)",
+        "fr": "Canal Bêta Mishkah (v7.11.1)",
+        "en": "Mishkah Beta Channel (v7.11.1)"
       },
       "summary": {
-        "ar": "أحدث إصدار تجريبي v7.11.0 — استوديو القراءة المتقدم، طقوس الأذان التفاعلي، ورادار صحة الإشعارات الذكي.",
-        "fr": "Dernière version Bêta v7.11.0 — Studio Lecture Coran, Cérémonie d’Adhan interactive & Radar d’alertes intelligentes.",
-        "en": "Latest Beta build v7.11.0 — Reading Studio Pro, Interactive Adhan Ceremony & Smart Schedule Health Radar."
+        "ar": "أحدث إصدار تجريبي v7.11.1 — إشعارات دقيقة تماماً في وقتها وحصر أذان الفجر المخصوص في صلاة الفجر فقط.",
+        "fr": "Dernière version Bêta v7.11.1 — notifications exactes à la seconde et Adhan du Fajr strictement réservé au Fajr.",
+        "en": "Latest Beta build v7.11.1 — exact-time notification delivery and Fajr-only dedicated Adhan enforcement."
       },
       "changelog": [
         {
-          "type": "feature",
-          "ar": "تطوير شامل لاستوديو القراءة القرآنية وطقوس الأذان التفاعلي ورادار الإشعارات التنبؤية مع تغطية اختبارات 20/20.",
-          "fr": "Refonte complète du Studio Lecture, de la Cérémonie d’Adhan interactive et du Radar d’alertes prédictives (20/20 tests).",
-          "en": "Comprehensive upgrade across Reading Studio Pro, Interactive Adhan Ceremony, and Predictive Notification Intelligence (20/20 tests passing)."
+          "type": "fix",
+          "ar": "جدولة دقيقة للإشعارات ومنبّهات Android الأصلية، وحصر أذان الفجر المخصوص في صلاة الفجر فقط عبر جميع المنصات (نجاح 22/22 اختباراً).",
+          "fr": "Planification exacte des notifications et alarmes natives Android, avec Adhan du Fajr strictement réservé au Fajr sur toutes les plateformes (22/22 tests).",
+          "en": "Exact-time notification scheduling and Android alarms with Fajr-only dedicated Adhan enforcement across all platforms (22/22 tests passing)."
         }
       ],
       "android": {
-        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.11.0/Mishkah-v7.11.0.apk",
+        "apkUrl": "https://github.com/Moumene31ds/Mishkah/releases/download/v7.11.1/Mishkah-v7.11.1.apk",
         "storeUrl": "https://github.com/Moumene31ds/Mishkah/releases/latest",
         "sha256": "",
         "fileSizeBytes": 0,
@@ -101,13 +95,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.11.0",
+        "swVersion": "mishkah-v7.11.1",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.11.0.zip",
-        "sha256": "2c6ea1e1a63761b2b360467214c9a7d7e6a59049ced18b2b37414f05dcba8e3b",
-        "fileSizeBytes": 2100392,
+        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.11.1.zip",
+        "sha256": "ef8219f07e149bd267eb9dfa2f71d2b22b3f0b481ab564665f431c30bc8dd4f0",
+        "fileSizeBytes": 2101588,
         "minNativeVersionCode": 710
       }
     }

@@ -363,10 +363,15 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
             );
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pi);
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pi);
             } else {
-                am.setExact(AlarmManager.RTC_WAKEUP, triggerMs, pi);
+                PendingIntent showIntent = MishkahPrayerWidgetProvider.buildDeepLinkPendingIntent(
+                    context,
+                    SNOOZE_REQ_CODE + 200,
+                    "mishkah://open?action=prayer_entered&prayer=" + prayerKey
+                );
+                AlarmManager.AlarmClockInfo info =
+                    new AlarmManager.AlarmClockInfo(triggerMs, showIntent);
+                am.setAlarmClock(info, pi);
             }
         } catch (Throwable ignored) {
             // Safe fallback
@@ -413,7 +418,11 @@ public class MishkahAlarmReceiver extends BroadcastReceiver {
         } else {
             String cleanSound = (rawSoundName != null && !rawSoundName.isEmpty())
                 ? rawSoundName.replace(".mp3", "").replace(".wav", "").replaceAll("[^a-z0-9_]", "")
-                : ("fajr".equals(prayerKey) ? "adhan_fajr" : "adhan_ali_mulla");
+                : ("fajr".equalsIgnoreCase(prayerKey) ? "adhan_fajr" : "adhan_ali_mulla");
+            if (!"fajr".equalsIgnoreCase(prayerKey)
+                && ("adhan_fajr".equals(cleanSound) || "adhan_malek_chebae".equals(cleanSound))) {
+                cleanSound = "adhan_ali_mulla";
+            }
             int resId = context.getResources().getIdentifier(cleanSound, "raw", context.getPackageName());
             if (resId == 0) {
                 cleanSound = "adhan_ali_mulla";

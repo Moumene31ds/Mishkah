@@ -7,6 +7,7 @@ import {
   type PrayerScheduleSnapshot,
 } from '@/lib/prayerEngine';
 import type { AppLocale } from '@/data/translations';
+import { DEFAULT_STANDARD_MUEZZIN_ID, isFajrOnlyMuezzinId } from '@/data/muezzins';
 import {
   getSetting,
   inferGoldenSpiritualHour,
@@ -337,9 +338,21 @@ export function mergeNotificationSettings(
     maghrib: { ...DEFAULT_PER_PRAYER_RULES.maghrib, ...(saved.perPrayer?.maghrib || {}) },
     isha: { ...DEFAULT_PER_PRAYER_RULES.isha, ...(saved.perPrayer?.isha || {}) },
   };
+  const savedGlobalIsFajrOnly = isFajrOnlyMuezzinId(saved.muezzinId);
+  for (const pk of ['dhuhr', 'asr', 'maghrib', 'isha'] as FivePrayerKey[]) {
+    if (isFajrOnlyMuezzinId(mergedPerPrayer[pk].customMuezzinId)) {
+      mergedPerPrayer[pk].customMuezzinId = undefined;
+    }
+  }
   return {
     ...DEFAULT_NOTIFICATION_SETTINGS,
     ...saved,
+    muezzinId: savedGlobalIsFajrOnly
+      ? DEFAULT_STANDARD_MUEZZIN_ID
+      : saved.muezzinId || DEFAULT_STANDARD_MUEZZIN_ID,
+    fajrSpecialAdhan: savedGlobalIsFajrOnly
+      ? true
+      : (saved.fajrSpecialAdhan ?? DEFAULT_NOTIFICATION_SETTINGS.fajrSpecialAdhan),
     perPrayer: mergedPerPrayer,
     customReminders: Array.isArray(saved.customReminders) ? saved.customReminders : [],
     pauseNonObligatoryUntilMs:
@@ -565,6 +578,70 @@ function getSafeMuezzinChannelIds(muezzinId: string) {
   };
 }
 
+/**
+ * Resolves the exact Adhan audio & notification channel for a given obligatory prayer.
+ * Guarantees that the dedicated Fajr Adhan ("الصلاة خير من النوم" / adhan_fajr / malek-chebae)
+ * is strictly restricted to Fajr prayer and can NEVER play for Dhuhr, Asr, Maghrib, or Isha.
+ */
+export function resolvePrayerAdhanSound(
+  prayerKey: FivePrayerKey,
+  settings: Pick<NotificationSettings, 'muezzinId' | 'fajrSpecialAdhan' | 'perPrayer'>
+): {
+  muezzinId: string;
+  useFajrSpecial: boolean;
+  channelId: string;
+  rawSoundFile: string;
+  rawSoundName: string;
+} {
+  const safeGlobalMuezzin = isFajrOnlyMuezzinId(settings.muezzinId)
+    ? DEFAULT_STANDARD_MUEZZIN_ID
+    : settings.muezzinId || DEFAULT_STANDARD_MUEZZIN_ID;
+  const rawCustom = settings.perPrayer?.[prayerKey]?.customMuezzinId;
+
+  if (prayerKey === 'fajr') {
+    if (rawCustom && !isFajrOnlyMuezzinId(rawCustom)) {
+      const ch = getSafeMuezzinChannelIds(rawCustom);
+      return {
+        muezzinId: rawCustom,
+        useFajrSpecial: false,
+        channelId: ch.adhanChannelId,
+        rawSoundFile: ch.adhanSoundFile,
+        rawSoundName: ch.adhanSoundFile.replace('.mp3', ''),
+      };
+    }
+    if (settings.fajrSpecialAdhan || isFajrOnlyMuezzinId(rawCustom)) {
+      const fajrCh = getSafeMuezzinChannelIds(safeGlobalMuezzin);
+      return {
+        muezzinId: 'malek-chebae',
+        useFajrSpecial: true,
+        channelId: fajrCh.fajrChannelId,
+        rawSoundFile: 'adhan_fajr.mp3',
+        rawSoundName: 'adhan_fajr',
+      };
+    }
+    const ch = getSafeMuezzinChannelIds(safeGlobalMuezzin);
+    return {
+      muezzinId: safeGlobalMuezzin,
+      useFajrSpecial: false,
+      channelId: ch.adhanChannelId,
+      rawSoundFile: ch.adhanSoundFile,
+      rawSoundName: ch.adhanSoundFile.replace('.mp3', ''),
+    };
+  }
+
+  // Non-Fajr prayers: NEVER use Fajr special Adhan or any fajrOnly muezzin
+  const effectiveMuezzin =
+    rawCustom && !isFajrOnlyMuezzinId(rawCustom) ? rawCustom : safeGlobalMuezzin;
+  const ch = getSafeMuezzinChannelIds(effectiveMuezzin);
+  return {
+    muezzinId: effectiveMuezzin,
+    useFajrSpecial: false,
+    channelId: ch.adhanChannelId,
+    rawSoundFile: ch.adhanSoundFile,
+    rawSoundName: ch.adhanSoundFile.replace('.mp3', ''),
+  };
+}
+
 export function resolveToneChannelAndSound(settings: Pick<NotificationSettings, 'alertToneId' | 'customRingtoneUri'>): {
   channelId: string;
   rawSoundFile?: string;
@@ -635,7 +712,6 @@ export function buildSmartAlertTimeline(params: {
   const daysCount = Math.max(1, Math.min(14, params.horizonDays ?? 7));
   const tz = schedule.coordinates.timeZone;
 
-  const { adhanChannelId, fajrChannelId } = getSafeMuezzinChannelIds(settings.muezzinId);
   const customToneMeta = resolveToneChannelAndSound(settings);
 
   // Start 1 day prior so pre-Fajr (00:00–05:00) Tahajjud from yesterday night is still captured
@@ -751,10 +827,7 @@ export function buildSmartAlertTimeline(params: {
       const adhanDate = new Date(p.timeMs);
       const allowDuringQuiet = p.key === 'fajr' && settings.quietAllowFajr;
       if (p.timeMs > nowMs && (!isWithinQuietHours(adhanDate, settings, tz) || allowDuringQuiet)) {
-        const effectiveMuezzin = rule.customMuezzinId || settings.muezzinId;
-        const perPrayerChannels = getSafeMuezzinChannelIds(effectiveMuezzin);
-        const isFajrChannel =
-          p.key === 'fajr' && settings.fajrSpecialAdhan && !rule.customMuezzinId;
+        const resolvedAdhan = resolvePrayerAdhanSound(p.key, settings);
         const resolvedChannelId = isMosqueQuiet
           ? SILENT_CHANNEL_ID
           : rule.mode === 'silent'
@@ -765,9 +838,7 @@ export function buildSmartAlertTimeline(params: {
                 ? customToneMeta.channelId
                 : rule.mode === 'short_takbir'
                   ? TAKBIR_SHORT_CHANNEL_ID
-                  : isFajrChannel
-                    ? fajrChannelId
-                    : perPrayerChannels.adhanChannelId || adhanChannelId;
+                  : resolvedAdhan.channelId;
 
         alerts.push({
           id: nextId(),
@@ -1856,18 +1927,14 @@ export async function requestAndSchedulePrayerNotifications(
               a.fireAt.getTime() > Date.now()
           );
           if (nextAdhanForPrayer && !isMosqueQuietActive) {
-            const pRule = settings.perPrayer[pk];
-            const effMuezzin = pRule?.customMuezzinId || settings.muezzinId;
-            const effSoundFile = getSafeMuezzinChannelIds(effMuezzin).adhanSoundFile;
+            const resolvedAdhan = resolvePrayerAdhanSound(pk, settings);
             const exactSound =
               nextAdhanForPrayer.soundMode === 'short_takbir'
                 ? 'takbir_short'
                 : nextAdhanForPrayer.soundMode === 'crystal_chime' ||
                     nextAdhanForPrayer.soundMode === 'custom_ringtone'
                   ? customToneMeta.nativeSoundSpec
-                  : pk === 'fajr' && settings.fajrSpecialAdhan && !pRule?.customMuezzinId
-                    ? fajrSoundFile.replace('.mp3', '')
-                    : effSoundFile.replace('.mp3', '');
+                  : resolvedAdhan.rawSoundName;
             const armed = scheduleNativeExactPrayerAlarm(pk, nextAdhanForPrayer.fireAt.getTime(), {
               soundRaw: exactSound,
               title: nextAdhanForPrayer.title,
@@ -1893,6 +1960,17 @@ export async function requestAndSchedulePrayerNotifications(
         .map((item) => {
           const isCriticalExact =
             item.category === 'adhan' || item.category === 'suhoor' || item.category === 'tahajjud';
+          const isTimeSensitive =
+            item.category === 'adhan' ||
+            item.category === 'pre_adhan' ||
+            item.category === 'iqama' ||
+            item.category === 'suhoor' ||
+            item.category === 'iftar_prep' ||
+            item.category === 'tahajjud' ||
+            item.category === 'rescue' ||
+            item.category === 'jumuah' ||
+            item.category === 'qadr' ||
+            item.category === 'custom';
           const isSecondarySummary =
             item.category === 'athkar' ||
             item.category === 'duha' ||
@@ -1923,10 +2001,9 @@ export async function requestAndSchedulePrayerNotifications(
             id: item.id,
             title: briefTitle,
             body: item.body,
-            // Never pass allowWhileIdle on secondary reminders (avoids Android's 9-min Doze throttle blocking Adhan!)
-            // Never request exact alarms when OS permission is not granted (prevents unprompted Settings hijack!)
-            schedule: { at: item.fireAt, allowWhileIdle: isCriticalExact },
-            isExactNotification: allowExact && isCriticalExact,
+            // Schedule all alerts with exact timing when permitted so notifications arrive on the exact minute/second.
+            schedule: { at: item.fireAt, allowWhileIdle: isTimeSensitive },
+            isExactNotification: allowExact,
             channelId:
               item.channelId === customToneMeta.channelId && nativeToneChannelOverride
                 ? nativeToneChannelOverride
@@ -1944,17 +2021,14 @@ export async function requestAndSchedulePrayerNotifications(
             ...(isIos && !isSilent
               ? {
                   sound:
-                    item.soundMode === 'short_takbir'
-                      ? 'takbir-short.mp3'
-                      : item.soundMode === 'crystal_chime' || item.soundMode === 'custom_ringtone'
-                        ? customToneMeta.rawSoundFile || 'default'
-                        : item.prayerKey === 'fajr' && settings.fajrSpecialAdhan
-                          ? fajrSoundFile
+                    item.category !== 'adhan'
+                      ? customToneMeta.rawSoundFile || 'default'
+                      : item.soundMode === 'short_takbir'
+                        ? 'takbir-short.mp3'
+                        : item.soundMode === 'crystal_chime' || item.soundMode === 'custom_ringtone'
+                          ? customToneMeta.rawSoundFile || 'default'
                           : item.prayerKey
-                            ? getSafeMuezzinChannelIds(
-                                settings.perPrayer[item.prayerKey as FivePrayerKey]?.customMuezzinId ||
-                                  settings.muezzinId
-                              ).adhanSoundFile
+                            ? resolvePrayerAdhanSound(item.prayerKey, settings).rawSoundFile
                             : 'default',
                 }
               : {}),
@@ -2250,7 +2324,10 @@ export async function sendTestSmartNotification(
           };
         }
       }
-      const { adhanChannelId, adhanSoundFile } = getSafeMuezzinChannelIds(muezzinId);
+      const safeMuezzinId = isFajrOnlyMuezzinId(muezzinId)
+        ? DEFAULT_STANDARD_MUEZZIN_ID
+        : muezzinId;
+      const { adhanChannelId, adhanSoundFile } = getSafeMuezzinChannelIds(safeMuezzinId);
       const toneMeta = resolveToneChannelAndSound(
         toneSettings || { alertToneId: 'crystal_makkah', customRingtoneUri: '' }
       );
