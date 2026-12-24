@@ -19,6 +19,7 @@ import {
   computeFastingJourneyPhase,
   computeKhatmahPacingPlan,
   computeRamadanAnalytics,
+  computeRamadanNightThirds,
   computeRamadanStats,
   type RamadanEditionState,
   type RamadanHubTab,
@@ -34,6 +35,7 @@ interface RamadanHomeBannerProps {
   isAdminPreviewOnly: boolean;
   onOpenHub: (initialTab?: RamadanHubTab) => void;
   onQuickOpenQuran: () => void;
+  onQuickHydrate?: () => void;
 }
 
 export const RamadanHomeBanner = React.memo(function RamadanHomeBanner({
@@ -42,6 +44,7 @@ export const RamadanHomeBanner = React.memo(function RamadanHomeBanner({
   isAdminPreviewOnly,
   onOpenHub,
   onQuickOpenQuran,
+  onQuickHydrate,
 }: RamadanHomeBannerProps) {
   const { locale } = useI18n();
   const isLight = useIsLightMode();
@@ -83,6 +86,17 @@ export const RamadanHomeBanner = React.memo(function RamadanHomeBanner({
       ),
     [schedule.prayers.fajr, ramadanState.imsakOffsetMinutes]
   );
+
+  const nightThirds = useMemo(() => {
+    const maghribMs = schedule.prayers.maghrib.getTime();
+    const fajrMs = schedule.prayers.fajr.getTime();
+    const nextFajrMs = fajrMs > maghribMs ? fajrMs : fajrMs + 24 * 60 * 60 * 1000;
+    return computeRamadanNightThirds({
+      maghribMs,
+      nextFajrMs,
+      nowMs: schedule.timestamp,
+    });
+  }, [schedule.prayers.fajr, schedule.prayers.maghrib, schedule.timestamp]);
 
   const fastingProgressPct = useMemo(() => {
     const start = schedule.prayers.fajr.getTime();
@@ -188,29 +202,47 @@ export const RamadanHomeBanner = React.memo(function RamadanHomeBanner({
               )}
             </div>
 
-            <div className="sm:col-span-5 grid grid-cols-2 gap-2">
+            <div className="sm:col-span-5 grid grid-cols-3 gap-1.5">
               <div
-                className={`rounded-2xl px-3 py-2 border text-center ${
+                className={`rounded-2xl px-2 py-2 border text-center ${
                   isLight ? 'bg-white/65 border-amber-500/20' : 'bg-white/[0.05] border-white/10'
                 }`}
               >
-                <p className={`text-[10px] font-bold ${mutedText}`}>
+                <p className={`text-[9.5px] font-bold ${mutedText}`}>
                   {L('الإمساك', 'Imsak', 'Imsak')}
                 </p>
-                <p className={`font-mono text-sm font-black ${mainText}`}>
+                <p className={`font-mono text-xs sm:text-sm font-black ${mainText}`}>
                   {formatClockAr(imsakDate, schedule.coordinates.timeZone, false)}
                 </p>
               </div>
               <div
-                className={`rounded-2xl px-3 py-2 border text-center ${
+                className={`rounded-2xl px-2 py-2 border text-center ${
                   isLight ? 'bg-white/65 border-amber-500/20' : 'bg-white/[0.05] border-white/10'
                 }`}
               >
-                <p className={`text-[10px] font-bold ${mutedText}`}>
+                <p className={`text-[9.5px] font-bold ${mutedText}`}>
                   {L('الإفطار', 'Iftar', 'Iftar')}
                 </p>
-                <p className={`font-mono text-sm font-black ${accentText}`}>
+                <p className={`font-mono text-xs sm:text-sm font-black ${accentText}`}>
                   {formatClockAr(schedule.prayers.maghrib, schedule.coordinates.timeZone, false)}
+                </p>
+              </div>
+              <div
+                className={`rounded-2xl px-2 py-2 border text-center ${
+                  nightThirds.isLastThirdNow
+                    ? isLight
+                      ? 'bg-violet-100 border-violet-500/40'
+                      : 'bg-violet-500/20 border-violet-300/45'
+                    : isLight
+                      ? 'bg-white/65 border-amber-500/20'
+                      : 'bg-white/[0.05] border-white/10'
+                }`}
+              >
+                <p className={`text-[9.5px] font-bold ${mutedText}`}>
+                  {L('الثلث الأخير', 'Dernier tiers', 'Last 1/3')}
+                </p>
+                <p className={`font-mono text-xs sm:text-sm font-black ${isLight ? 'text-violet-800' : 'text-violet-200'}`}>
+                  {formatClockAr(new Date(nightThirds.lastThirdStartMs), schedule.coordinates.timeZone, false)}
                 </p>
               </div>
             </div>
@@ -245,6 +277,40 @@ export const RamadanHomeBanner = React.memo(function RamadanHomeBanner({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              {onQuickHydrate && (
+                <button
+                  type="button"
+                  onClick={onQuickHydrate}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-400 text-[11px] font-black transition active:scale-95"
+                >
+                  <Droplets className="w-3 h-3" />
+                  {L('+1 ماء', '+1 eau', '+1 water')}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onOpenHub('challenges')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${chipBg}`}
+              >
+                <Flame className="w-3 h-3" />
+                {L('تحدي اليوم', 'Défi', 'Challenge')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenHub('itikaf')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${chipBg}`}
+              >
+                <MoonStar className="w-3 h-3" />
+                {L('الاعتكاف', 'I’tikaf', 'I’tikaf')}
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenHub('tasbih')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${chipBg}`}
+              >
+                <Sparkles className="w-3 h-3" />
+                {L('مسبحة الهلال', 'Tasbih', 'Tasbih')}
+              </button>
               <button
                 type="button"
                 onClick={() => onOpenHub('imsakiyah')}
@@ -263,27 +329,11 @@ export const RamadanHomeBanner = React.memo(function RamadanHomeBanner({
               </button>
               <button
                 type="button"
-                onClick={() => onOpenHub('journal')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${chipBg}`}
-              >
-                <PenLine className="w-3 h-3" />
-                {L('اليوميات والماء', 'Journal', 'Journal')}
-              </button>
-              <button
-                type="button"
                 onClick={() => onOpenHub('analytics')}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${chipBg}`}
               >
                 <BarChart3 className="w-3 h-3" />
                 {L('التحليلات', 'Analyses', 'Analytics')}
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenHub('eid')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${chipBg}`}
-              >
-                <Sparkles className="w-3 h-3" />
-                {L('العيد وشوال', 'Aïd', 'Eid')}
               </button>
               <button
                 type="button"

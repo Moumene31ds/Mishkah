@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Copy, MoonStar, ScrollText, X } from 'lucide-react';
+import { Check, Copy, Droplets, MoonStar, ScrollText, Sparkles, X } from 'lucide-react';
 import { LiquidGlassSurface } from '@/components/LiquidGlassSurface';
 import { audioEngine } from '@/lib/audioEngine';
 import { useI18n } from '@/lib/i18n';
@@ -20,6 +20,8 @@ interface RamadanIftarMomentOverlayProps {
   forcePreview: boolean;
   onClosePreview: () => void;
   onOpenHub: (tab: RamadanHubTab) => void;
+  onQuickHydrate?: () => void;
+  onMarkTodayFasted?: () => void;
 }
 
 export const RamadanIftarMomentOverlay = React.memo(function RamadanIftarMomentOverlay({
@@ -28,6 +30,8 @@ export const RamadanIftarMomentOverlay = React.memo(function RamadanIftarMomentO
   forcePreview,
   onClosePreview,
   onOpenHub,
+  onQuickHydrate,
+  onMarkTodayFasted,
 }: RamadanIftarMomentOverlayProps) {
   const { locale, dir } = useI18n();
   const isLight = useIsLightMode();
@@ -37,6 +41,8 @@ export const RamadanIftarMomentOverlay = React.memo(function RamadanIftarMomentO
 
   const [dismissedDateKey, setDismissedDateKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [fastedLogged, setFastedLogged] = useState(false);
+  const [waterAdded, setWaterAdded] = useState(false);
 
   const phase = computeFastingJourneyPhase({
     isFastingWindow: schedule.ramadanFasting.isFastingWindow,
@@ -46,20 +52,41 @@ export const RamadanIftarMomentOverlay = React.memo(function RamadanIftarMomentO
   });
 
   const todayKey = new Date(schedule.timestamp).toISOString().slice(0, 10);
-  const isAutoWindow =
+  const isPreIftarWindow =
     schedule.ramadanFasting.isFastingWindow &&
     phase.minutesToMaghrib <= (ramadanState.preIftarAlertMinutes || 15) &&
     phase.minutesToMaghrib >= 0 &&
-    dismissedDateKey !== todayKey;
+    dismissedDateKey !== `${todayKey}-iftar`;
 
-  if (!forcePreview && !isAutoWindow) return null;
+  const minutesToFajr = Math.round(
+    (schedule.prayers.fajr.getTime() - schedule.timestamp) / 60_000
+  );
+  const isSuhoorWindow =
+    !schedule.ramadanFasting.isFastingWindow &&
+    ramadanState.suhoorAlertEnabled !== false &&
+    minutesToFajr > 0 &&
+    minutesToFajr <= 45 &&
+    dismissedDateKey !== `${todayKey}-suhoor`;
 
+  const activeMode: 'iftar' | 'suhoor' | null = forcePreview
+    ? 'iftar'
+    : isPreIftarWindow
+      ? 'iftar'
+      : isSuhoorWindow
+        ? 'suhoor'
+        : null;
+
+  if (!activeMode) return null;
+
+  const isIftarMode = activeMode === 'iftar';
   const iftarDua = RAMADAN_ESSENTIAL_DUAS.find((d) => d.id === 'iftar') ?? RAMADAN_ESSENTIAL_DUAS[0];
+  const suhoorText =
+    '«تَسَحَّرُوا فَإِنَّ فِي السَّحُورِ بَرَكَةً» — أُخّروا السحور واشربوا الماء بهدوء قبل الإمساك.';
 
   const handleCopy = () => {
     audioEngine.playSoftUiTap(false);
     try {
-      void navigator.clipboard?.writeText(iftarDua.arabic);
+      void navigator.clipboard?.writeText(isIftarMode ? iftarDua.arabic : suhoorText);
     } catch {
       // ignore
     }
@@ -72,8 +99,23 @@ export const RamadanIftarMomentOverlay = React.memo(function RamadanIftarMomentO
     if (forcePreview) {
       onClosePreview();
     } else {
-      setDismissedDateKey(todayKey);
+      setDismissedDateKey(`${todayKey}-${activeMode}`);
     }
+  };
+
+  const handleIftarCeremony = () => {
+    if (ramadanState.iftarAudioMode !== 'silent') {
+      audioEngine.playSoftUiTap(true);
+    }
+    onMarkTodayFasted?.();
+    setFastedLogged(true);
+  };
+
+  const handleSuhoorWater = () => {
+    audioEngine.playSoftUiTap(true);
+    onQuickHydrate?.();
+    setWaterAdded(true);
+    window.setTimeout(() => setWaterAdded(false), 1500);
   };
 
   return (
@@ -105,7 +147,9 @@ export const RamadanIftarMomentOverlay = React.memo(function RamadanIftarMomentO
             </span>
             <div>
               <p className={`text-[11px] font-black ${isLight ? 'text-amber-800' : 'text-amber-200'}`}>
-                {L('الساعة الذهبية قبيل الإفطار', 'Moment Doré avant l’Iftar', 'Golden Pre-Iftar Moment')}
+                {isIftarMode
+                  ? L('الساعة الذهبية قبيل الإفطار', 'Moment Doré avant l’Iftar', 'Golden Pre-Iftar Moment')
+                  : L('نافذة السحور المبارك والإمساك', 'Fenêtre du Suhoor béni', 'Blessed Suhoor & Imsak Window')}
               </p>
               <p className={`font-mono text-xs font-black ${isLight ? 'text-emerald-700' : 'text-emerald-300'}`}>
                 {schedule.ramadanFasting.formattedCountdown}
@@ -127,32 +171,56 @@ export const RamadanIftarMomentOverlay = React.memo(function RamadanIftarMomentO
         </div>
 
         <p className={`font-serif text-base leading-relaxed ${isLight ? 'text-slate-900' : 'text-amber-50'}`}>
-          {iftarDua.arabic}
+          {isIftarMode ? iftarDua.arabic : suhoorText}
         </p>
-        {!isAr && (
+        {!isAr && isIftarMode && (
           <p className={`text-[11px] leading-relaxed ${isLight ? 'text-slate-600' : 'text-white/75'}`}>
             {isFr ? iftarDua.fr : iftarDua.en}
           </p>
         )}
 
-        <div className="flex items-center justify-between gap-2 pt-1">
-          <button
-            type="button"
-            onClick={handleCopy}
-            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-[11px] font-bold transition ${
-              isLight
-                ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-600/40 text-amber-950'
-                : 'bg-amber-400/20 hover:bg-amber-400/30 border-amber-300/45 text-amber-100'
-            }`}
-          >
-            {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-            {copied ? L('تم النسخ', 'Copié', 'Copied') : L('نسخ الدعاء', 'Copier', 'Copy Dua')}
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isIftarMode && onMarkTodayFasted && (
+              <button
+                type="button"
+                onClick={handleIftarCeremony}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950 text-[11px] font-black shadow hover:brightness-105 transition"
+              >
+                {fastedLogged ? <Check className="w-3 h-3" /> : <Sparkles className="w-3 h-3" />}
+                {fastedLogged
+                  ? L('تقبّل الله صيامك ✓', 'Enregistré ✓', 'Logged ✓')
+                  : L('أفطرتُ الآن', 'J’ai rompu', 'I Broke Fast')}
+              </button>
+            )}
+            {!isIftarMode && onQuickHydrate && (
+              <button
+                type="button"
+                onClick={handleSuhoorWater}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-sky-400 text-slate-950 text-[11px] font-black shadow hover:brightness-105 transition"
+              >
+                <Droplets className="w-3 h-3" />
+                {waterAdded ? L('+1 تم ✓', '+1 ✓', '+1 ✓') : L('+1 كوب ماء', '+1 verre', '+1 Water')}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleCopy}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-[11px] font-bold transition ${
+                isLight
+                  ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-600/40 text-amber-950'
+                  : 'bg-amber-400/20 hover:bg-amber-400/30 border-amber-300/45 text-amber-100'
+              }`}
+            >
+              {copied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+              {copied ? L('نُسخ', 'Copié', 'Copied') : L('نسخ', 'Copier', 'Copy')}
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => {
               onClosePreview();
-              onOpenHub('duas');
+              onOpenHub(isIftarMode ? 'duas' : 'itikaf');
             }}
             className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full border text-[11px] font-bold transition ${
               isLight
@@ -161,7 +229,7 @@ export const RamadanIftarMomentOverlay = React.memo(function RamadanIftarMomentO
             }`}
           >
             <ScrollText className="w-3 h-3" />
-            {L('خزنة الأدعية', 'Duas', 'Dua Vault')}
+            {isIftarMode ? L('خزنة الأدعية', 'Duas', 'Duas') : L('الاعتكاف', 'I’tikaf', 'I’tikaf')}
           </button>
         </div>
       </LiquidGlassSurface>

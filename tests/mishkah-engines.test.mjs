@@ -44,16 +44,24 @@ const {
   computeFastingJourneyPhase,
   computeKhatmahPacingPlan,
   computeRamadanAnalytics,
+  computeRamadanNightThirds,
   generateImsakiyahCsv,
   generateImsakiyahIcs,
   exportRamadanStateJson,
   parseRamadanStateJson,
 } = require(path.join(outRoot, 'lib/ramadanEngine.js'));
+const {
+  QUICK_ONBOARDING_CITIES,
+  SPIRITUAL_INTENTS,
+  ONBOARDING_STARTER_BACKDROPS,
+  sanitizeOnboardingProfile,
+  getTimeAwareGreeting,
+} = require(path.join(outRoot, 'lib/onboardingEngine.js'));
 
 // ===== Version Sync =====
-test('appVersion matches v7.13.1 release', () => {
-  assert.equal(APP_VERSION, '7.13.1');
-  assert.equal(APP_VERSION_CODE, 7131);
+test('appVersion matches v7.14.0 release', () => {
+  assert.equal(APP_VERSION, '7.14.0');
+  assert.equal(APP_VERSION_CODE, 7140);
 });
 
 // ===== Mirath Engine (Exact BigInt Rational + Extended Fiqh Heirs) =====
@@ -720,4 +728,101 @@ test('Ramadan Edition v7.13.0: pacing, fasting phase, analytics, CSV/ICS & backu
   assert.equal(restored.hydrationByDay[1], 8);
   assert.equal(restored.shawwalFastedDays.length, 6);
   assert.equal(parseRamadanStateJson('not json{{{'), null);
+});
+
+test('Onboarding v2.0: cities, intents, profile sanitization & time/Ramadan greetings', () => {
+  assert.equal(QUICK_ONBOARDING_CITIES.length, 12);
+  assert.equal(SPIRITUAL_INTENTS.length, 5);
+  assert.equal(ONBOARDING_STARTER_BACKDROPS.length, 6);
+  for (const c of QUICK_ONBOARDING_CITIES) {
+    assert.ok(Number.isFinite(c.latitude) && Number.isFinite(c.longitude));
+    assert.ok(typeof c.timeZone === 'string' && c.timeZone.includes('/'));
+  }
+
+  const sanitized = sanitizeOnboardingProfile({
+    intents: ['khatmah', 'invalid_intent', 'khatmah', 'hifz'],
+    dailyQuranPages: 20,
+    preferredCityId: 'makkah',
+    preferredBackdropId: 'kaaba-night',
+    preferredMuezzinId: 'ali-mulla',
+  });
+  assert.deepEqual(sanitized.intents, ['khatmah', 'hifz']);
+  assert.equal(sanitized.dailyQuranPages, 20);
+  assert.equal(sanitized.preferredCityId, 'makkah');
+
+  const fallback = sanitizeOnboardingProfile('corrupt');
+  assert.equal(fallback.dailyQuranPages, 10);
+  assert.ok(fallback.intents.length >= 1);
+
+  const ramadanGreet = getTimeAwareGreeting(4, true);
+  assert.ok(ramadanGreet.badgeAr.includes('رمضان'));
+  const morningGreet = getTimeAwareGreeting(8, false);
+  assert.ok(morningGreet.titleAr.includes('صباح'));
+  const eveningGreet = getTimeAwareGreeting(21, false);
+  assert.ok(eveningGreet.titleAr.includes('مساء'));
+});
+
+test('Ramadan Edition v7.14.0: night thirds, 8 themes, challenges, I’tikaf, Tasbih & backup', () => {
+  // Night thirds radar handles standard & wrap-around nextFajr
+  const maghribMs = Date.UTC(2026, 2, 1, 18, 0, 0);
+  const nextFajrMs = Date.UTC(2026, 2, 2, 6, 0, 0); // 12h night
+  const thirdsAtLast = computeRamadanNightThirds({
+    maghribMs,
+    nextFajrMs,
+    nowMs: Date.UTC(2026, 2, 2, 3, 0, 0),
+  });
+  assert.equal(thirdsAtLast.nightDurationMinutes, 720);
+  assert.equal(thirdsAtLast.isNightNow, true);
+  assert.equal(thirdsAtLast.isLastThirdNow, true);
+  assert.equal(thirdsAtLast.lastThirdStartMs, Date.UTC(2026, 2, 2, 2, 0, 0));
+
+  const thirdsReversed = computeRamadanNightThirds({
+    maghribMs,
+    nextFajrMs: Date.UTC(2026, 2, 1, 6, 0, 0), // earlier timestamp wraps +24h
+    nowMs: Date.UTC(2026, 2, 1, 19, 0, 0),
+  });
+  assert.equal(thirdsReversed.nightDurationMinutes, 720);
+  assert.equal(thirdsReversed.isNightNow, true);
+  assert.equal(thirdsReversed.isLastThirdNow, false);
+
+  const megaState = {
+    ...DEFAULT_RAMADAN_STATE,
+    themePreset: 'madinah-noor',
+    completedChallengeDays: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    itikafCompletedBlocks: ['isha_adhkar', 'taraweeh_block', 'quran_block', 'tahajjud_block'],
+    itikafFocusMinutesTotal: 45,
+    tasbihCountsByPreset: { qadr_dua: 300, sahar_istighfar: 250 },
+    tasbihActivePresetId: 'sahar_istighfar',
+    suhoorAlertEnabled: false,
+  };
+
+  const stats = computeRamadanStats(megaState);
+  assert.equal(stats.completedChallengesCount, 10);
+  assert.equal(stats.totalRamadanTasbih, 550);
+  assert.equal(stats.itikafFocusMinutesTotal, 45);
+  assert.ok(stats.unlockedBadgeIds.includes('challenge_hero'));
+  assert.ok(stats.unlockedBadgeIds.includes('itikaf_guardian'));
+  assert.ok(stats.unlockedBadgeIds.includes('tasbih_crescent'));
+
+  const analytics = computeRamadanAnalytics(megaState);
+  assert.ok(analytics.rank.level >= 3);
+
+  const exported = exportRamadanStateJson(megaState);
+  const restored = parseRamadanStateJson(exported);
+  assert.ok(restored !== null);
+  assert.equal(restored.themePreset, 'madinah-noor');
+  assert.equal(restored.completedChallengeDays.length, 10);
+  assert.equal(restored.itikafFocusMinutesTotal, 45);
+  assert.equal(restored.tasbihCountsByPreset.qadr_dua, 300);
+  assert.equal(restored.suhoorAlertEnabled, false);
+
+  // Verify new theme validation accepts aqsa-amber & fajr-velvet
+  assert.equal(
+    parseRamadanStateJson(JSON.stringify({ themePreset: 'aqsa-amber' })).themePreset,
+    'aqsa-amber'
+  );
+  assert.equal(
+    parseRamadanStateJson(JSON.stringify({ themePreset: 'fajr-velvet' })).themePreset,
+    'fajr-velvet'
+  );
 });

@@ -10,6 +10,7 @@ interface RamadanEffectsOverlayProps {
   themePreset: RamadanThemePreset;
   intensity: RamadanEffectsIntensity;
   liteMode?: boolean;
+  isOddLastTen?: boolean;
 }
 
 const THEME_VISUALS: Record<
@@ -45,6 +46,24 @@ const THEME_VISUALS: Record<
     primary: '#38bdf8',
     glow: 'rgba(56, 189, 248, 0.42)',
     star: '#e0f2fe',
+  },
+  'madinah-noor': {
+    aura: 'radial-gradient(ellipse 76% 44% at 50% 0%, rgba(45, 212, 191, 0.20) 0%, rgba(254, 240, 138, 0.08) 46%, transparent 76%)',
+    primary: '#2dd4bf',
+    glow: 'rgba(45, 212, 191, 0.42)',
+    star: '#ccfbf1',
+  },
+  'aqsa-amber': {
+    aura: 'radial-gradient(ellipse 78% 44% at 50% 0%, rgba(245, 158, 11, 0.22) 0%, rgba(34, 211, 238, 0.08) 46%, transparent 76%)',
+    primary: '#f59e0b',
+    glow: 'rgba(245, 158, 11, 0.46)',
+    star: '#fef3c7',
+  },
+  'fajr-velvet': {
+    aura: 'radial-gradient(ellipse 78% 45% at 50% 0%, rgba(244, 114, 182, 0.20) 0%, rgba(252, 211, 77, 0.09) 48%, transparent 78%)',
+    primary: '#f472b6',
+    glow: 'rgba(244, 114, 182, 0.44)',
+    star: '#fce7f3',
   },
 };
 
@@ -206,6 +225,7 @@ export const RamadanEffectsOverlay = React.memo(function RamadanEffectsOverlay({
   themePreset,
   intensity,
   liteMode = false,
+  isOddLastTen = false,
 }: RamadanEffectsOverlayProps) {
   const visual = THEME_VISUALS[themePreset] ?? THEME_VISUALS['royal-gold'];
 
@@ -230,6 +250,35 @@ export const RamadanEffectsOverlay = React.memo(function RamadanEffectsOverlay({
 
       {/* Hairline Shimmering Golden Arabesque Top Bar */}
       <div className="ramadan-shimmer-bar absolute inset-x-0 top-0 h-[2px] opacity-85" />
+
+      {/* Extra Celestial Shimmer on Odd Last-10 Nights */}
+      {isOddLastTen && !liteMode && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-[55vh] opacity-60 pointer-events-none"
+          style={{
+            background:
+              'radial-gradient(ellipse 60% 35% at 50% 6%, rgba(253, 224, 71, 0.16) 0%, rgba(167, 139, 250, 0.12) 48%, transparent 75%)',
+          }}
+        />
+      )}
+
+      {/* Top-Center Delicate Hanging Crescent Medallion */}
+      {showLanterns && !liteMode && (
+        <div
+          className="hidden sm:flex absolute top-0 left-1/2 -translate-x-1/2 flex-col items-center opacity-75 ramadan-crescent-float"
+          style={{ filter: `drop-shadow(0 6px 14px ${visual.glow})` }}
+        >
+          <div className="w-[1px] h-5" style={{ backgroundColor: visual.primary }} />
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M15.5 3.5a8.5 8.5 0 1 0 5 12.2A7 7 0 1 1 15.5 3.5Z"
+              fill={visual.primary}
+              fillOpacity="0.88"
+            />
+          </svg>
+        </div>
+      )}
 
       {/* Hanging Ornate Ramadan Lanterns */}
       {showLanterns && (

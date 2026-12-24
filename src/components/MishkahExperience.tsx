@@ -71,6 +71,7 @@ import { ModernBottomDock, type DockTabId } from '@/components/ModernBottomDock'
 import type { EdgeLightingEventPayload } from '@/components/SamsungEdgeLightingOverlay';
 import type { AdhanWakeEvent } from '@/components/AdhanWakeOverlay';
 import { isFajrOnlyMuezzinId, MUEZZINS } from '@/data/muezzins';
+import { getSacredTemplateById } from '@/data/sacredBackdrops';
 import {
   useFoldableState,
   type FoldableModePreference,
@@ -518,6 +519,8 @@ function MishkahWorkspace() {
     toggleFocusMode,
     gpuProfile,
     setAtmosphere,
+    backgroundConfig,
+    updateBackgroundConfig,
   } = useLiquidGlass();
 
   const [mounted, setMounted] = useState(false);
@@ -646,6 +649,7 @@ function MishkahWorkspace() {
   const [dailyAyahCollapsed, setDailyAyahCollapsed] = useState(true);
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark');
   const [showFirstRunOnboarding, setShowFirstRunOnboarding] = useState(false);
+  const [onboardingReplayMode, setOnboardingReplayMode] = useState(false);
 
   useEffect(() => {
     const cachedUser = readCachedGoogleUserFast();
@@ -3715,6 +3719,73 @@ function MishkahWorkspace() {
     setActiveSheet('ramadan');
   }, []);
 
+  const handleReplayWelcome = useCallback(() => {
+    setOnboardingReplayMode(true);
+    setShowFirstRunOnboarding(true);
+  }, []);
+
+  const handleSelectOnboardingBackdrop = useCallback(
+    (backdropId: string) => {
+      const tpl = getSacredTemplateById(backdropId);
+      if (!tpl) return;
+      updateBackgroundConfig({
+        ...backgroundConfig,
+        mode: 'preset',
+        presetId: tpl.id,
+        imageDataUrl: tpl.imageUrl,
+        hasOriginalBlob: false,
+        aspect: tpl.aspect,
+        dim: tpl.recommendedDim,
+        blur: tpl.recommendedBlur,
+        atmosphereMix: tpl.recommendedAtmoMix,
+        scrimTone: 'auto',
+      });
+    },
+    [backgroundConfig, updateBackgroundConfig]
+  );
+
+  const handleRamadanQuickHydrate = useCallback(() => {
+    const day =
+      scheduleRef.current?.hijri.month === 9
+        ? Math.max(1, Math.min(30, scheduleRef.current.hijri.day))
+        : 1;
+    handleUpdateRamadanState((prev) => {
+      const nextCups = Math.min(12, (prev.hydrationByDay?.[day] ?? 0) + 1);
+      return {
+        ...prev,
+        hydrationByDay: { ...(prev.hydrationByDay || {}), [day]: nextCups },
+      };
+    });
+    showToast(L('💧 تمت إضافة كوب ماء لوردك اليومي', '💧 +1 verre d’eau ajouté', '💧 +1 water cup logged'));
+  }, [handleUpdateRamadanState, showToast, L]);
+
+  const handleRamadanMarkTodayFasted = useCallback(() => {
+    const day =
+      scheduleRef.current?.hijri.month === 9
+        ? Math.max(1, Math.min(30, scheduleRef.current.hijri.day))
+        : 1;
+    handleUpdateRamadanState((prev) => {
+      const currLog = prev.dayLogs?.[day] || {
+        completedItems: [],
+        taraweehRakahs: 0,
+        taraweehAtMosque: false,
+        qiyamRakahs: 0,
+        witrRakahs: 0,
+      };
+      const items = currLog.completedItems.includes('fasting')
+        ? currLog.completedItems
+        : [...currLog.completedItems, 'fasting'];
+      return {
+        ...prev,
+        dayLogs: {
+          ...(prev.dayLogs || {}),
+          [day]: { ...currLog, completedItems: items },
+        },
+      };
+    });
+    showToast(L('🌙 تقبّل الله صيامك — تم تسجيل صيام اليوم', '🌙 Jeûne du jour enregistré', '🌙 Today’s fast logged — may Allah accept'));
+  }, [handleUpdateRamadanState, showToast, L]);
+
   // Sync [data-ramadan] root CSS attributes ONLY when Ramadan Edition is active
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -4218,6 +4289,11 @@ function MishkahWorkspace() {
           themePreset={ramadanState.themePreset}
           intensity={ramadanState.effectsIntensity}
           liteMode={liteMode}
+          isOddLastTen={
+            schedule.hijri.month === 9 &&
+            schedule.hijri.day >= 21 &&
+            schedule.hijri.day % 2 === 1
+          }
         />
       )}
 
@@ -5028,6 +5104,7 @@ function MishkahWorkspace() {
                   onOpenUpdates={handleOpenUpdatesSheet}
                   onPreloadUpdates={handlePreloadUpdates}
                   onOpenIosStudio={handleOpenIosStudioSheet}
+                  onReplayWelcome={handleReplayWelcome}
                   L={L}
                 />
               </div>
@@ -5297,6 +5374,7 @@ function MishkahWorkspace() {
                 isAdminPreviewOnly={isAdminRamadanPreviewOnly}
                 onOpenHub={handleOpenRamadanHub}
                 onQuickOpenQuran={handleOpenQuran}
+                onQuickHydrate={handleRamadanQuickHydrate}
               />
             )}
 
@@ -5751,6 +5829,8 @@ function MishkahWorkspace() {
           forcePreview={previewIftarMoment}
           onClosePreview={() => setPreviewIftarMoment(false)}
           onOpenHub={handleOpenRamadanHub}
+          onQuickHydrate={handleRamadanQuickHydrate}
+          onMarkTodayFasted={handleRamadanMarkTodayFasted}
         />
       )}
 
@@ -5970,7 +6050,7 @@ function MishkahWorkspace() {
           onResetForgottenPin={() => void handleResetForgottenPin()}
         />
       )}
-      {/* First-Run Cinematic Onboarding & Setup (shown strictly once on initial app launch) */}
+      {/* First-Run Cinematic Onboarding & Setup (v2.0 — 6-step interactive studio + replay mode) */}
       {showFirstRunOnboarding && !isPinScreenVisible && !isMaintenanceBlocking && (
         <FirstRunOnboardingOverlay
           themeMode={themeMode}
@@ -5978,7 +6058,27 @@ function MishkahWorkspace() {
           googleUser={googleUser}
           onGoogleUserChanged={setGoogleUser}
           onSyncNow={syncGoogleProfileNow}
-          onComplete={handleCompleteFirstRunOnboarding}
+          isRamadanMode={isRamadanEditionActive}
+          isReplayMode={onboardingReplayMode}
+          onCloseReplay={() => {
+            setShowFirstRunOnboarding(false);
+            setOnboardingReplayMode(false);
+          }}
+          location={location}
+          onSelectLocation={(nextLoc) => {
+            setLocation(nextLoc);
+            void setSetting('location', nextLoc);
+          }}
+          onRequestGps={handleQuickGps}
+          isLocatingGps={isLocatingQuick}
+          selectedBackdropId={backgroundConfig.presetId}
+          onSelectBackdrop={handleSelectOnboardingBackdrop}
+          selectedMuezzinId={selectedMuezzinId}
+          onSelectMuezzin={handleSelectMuezzin}
+          onComplete={(res) => {
+            setOnboardingReplayMode(false);
+            handleCompleteFirstRunOnboarding(res);
+          }}
         />
       )}
     </div>

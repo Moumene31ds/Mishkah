@@ -1820,6 +1820,39 @@ input[type="range"]::-moz-range-thumb {
   --ramadan-glow: rgba(56, 189, 248, 0.24);
 }
 
+[data-ramadan="true"][data-ramadan-theme="madinah-noor"] {
+  --mishkah-focus-ring: #2dd4bf;
+  --lg-prism-left: rgba(45, 212, 191, 0.30);
+  --lg-prism-right: rgba(254, 240, 138, 0.24);
+  --lg-active-lens-ring: rgba(45, 212, 191, 0.54);
+  --ramadan-accent: #2dd4bf;
+  --ramadan-accent-soft: rgba(45, 212, 191, 0.16);
+  --ramadan-accent-border: rgba(45, 212, 191, 0.44);
+  --ramadan-glow: rgba(45, 212, 191, 0.24);
+}
+
+[data-ramadan="true"][data-ramadan-theme="aqsa-amber"] {
+  --mishkah-focus-ring: #f59e0b;
+  --lg-prism-left: rgba(245, 158, 11, 0.32);
+  --lg-prism-right: rgba(34, 211, 238, 0.24);
+  --lg-active-lens-ring: rgba(245, 158, 11, 0.56);
+  --ramadan-accent: #f59e0b;
+  --ramadan-accent-soft: rgba(245, 158, 11, 0.16);
+  --ramadan-accent-border: rgba(245, 158, 11, 0.46);
+  --ramadan-glow: rgba(245, 158, 11, 0.26);
+}
+
+[data-ramadan="true"][data-ramadan-theme="fajr-velvet"] {
+  --mishkah-focus-ring: #f472b6;
+  --lg-prism-left: rgba(244, 114, 182, 0.28);
+  --lg-prism-right: rgba(252, 211, 77, 0.24);
+  --lg-active-lens-ring: rgba(244, 114, 182, 0.52);
+  --ramadan-accent: #f472b6;
+  --ramadan-accent-soft: rgba(244, 114, 182, 0.16);
+  --ramadan-accent-border: rgba(244, 114, 182, 0.44);
+  --ramadan-glow: rgba(244, 114, 182, 0.24);
+}
+
 [data-ramadan="true"][data-theme="light"],
 [data-ramadan="true"].mishkah-light {
   --mishkah-focus-ring: #b45309;
@@ -1936,6 +1969,25 @@ input[type="range"]::-moz-range-thumb {
   will-change: transform, opacity;
 }
 
+@keyframes onboarding-rosette-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.onboarding-rosette {
+  animation: onboarding-rosette-spin 64s linear infinite;
+  will-change: transform;
+}
+
+@keyframes ramadan-tasbih-ripple-expand {
+  0% { transform: scale(0.86); opacity: 0.9; }
+  100% { transform: scale(1.18); opacity: 0; }
+}
+
+.ramadan-tasbih-ripple {
+  animation: ramadan-tasbih-ripple-expand 0.55s ease-out forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ramadan-lantern-sway,
   .ramadan-lantern-sway-alt,
@@ -1943,7 +1995,9 @@ input[type="range"]::-moz-range-thumb {
   .ramadan-star-twinkle,
   .ramadan-crescent-float,
   .ramadan-shimmer-bar::after,
-  .ramadan-mote {
+  .ramadan-mote,
+  .onboarding-rosette,
+  .ramadan-tasbih-ripple {
     animation: none !important;
   }
 }

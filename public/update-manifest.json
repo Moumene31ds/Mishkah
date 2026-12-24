@@ -1,43 +1,43 @@
 {
   "schemaVersion": 1,
   "appId": "app.mishkah.spiritual",
-  "generatedAt": "2026-12-23T20:05:00.000Z",
+  "generatedAt": "2026-12-24T13:29:00.000Z",
   "channels": {
     "stable": {
-      "version": "7.13.1",
-      "versionCode": 7131,
+      "version": "7.14.0",
+      "versionCode": 7140,
       "channel": "stable",
-      "releasedAt": "2026-12-23T20:05:00.000Z",
+      "releasedAt": "2026-12-24T13:29:00.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "تحديث مِشكاة v7.13.1 — استوديو رمضان بملء الشاشة وتوافق كامل مع الوضعين الليلي والنهاري وسلاسة التمرير",
-        "fr": "Mishkah v7.13.1 — Studio Ramadan plein écran, modes clair/sombre complets & défilement fluide",
-        "en": "Mishkah v7.13.1 — Full-Screen Ramadan Studio, Dark/Light Parity & Smooth Scrolling"
+        "ar": "تحديث مِشكاة v7.14.0 — الحزمة الكبرى لنسخة رمضان والواجهة الترحيبية السينمائية v2.0",
+        "fr": "Mishkah v7.14.0 — Édition Majeure Ramadan & Accueil Cinématographique v2.0",
+        "en": "Mishkah v7.14.0 — Massive Ramadan Edition Upgrade & Cinematic Welcome v2.0"
       },
       "summary": {
-        "ar": "تحويل استوديو نسخة رمضان إلى واجهة بملء الشاشة مع مساحة سفلية آمنة لمنع قصّ النصوص، وضمان توافق كامل وعالي التباين في الوضعين الليلي والنهاري عبر جميع التبويبات، ومعالجة تشنج التمرير في الصفحة الرئيسية دون تغيير التصميم.",
-        "fr": "Studio Ramadan en plein écran avec marge inférieure sécurisée, contraste optimisé clair/sombre sur tous les onglets et la carte pré-Iftar, et défilement d’accueil fluide sans changer le design.",
-        "en": "Full-screen Ramadan Edition Studio with safe-area bottom clearance, complete Dark/Light Mode contrast parity across all tabs and the Pre-Iftar overlay, and zero-jank Home Page scrolling with no design changes."
+        "ar": "إطلاق الواجهة الترحيبية التفاعلية v2.0 من 6 خطوات مع إعداد الموقع والمواقيت الفوري والخلفية المقدسة والمؤذن، وتوسعة كبرى لاستوديو رمضان ليضم 14 تبويباً و8 ثيمات فاخرة ورادار الثلث الأخير وتحديات الـ 30 يوماً ومسبحة الهلال وقصة إنجازي الرمضاني.",
+        "fr": "Nouvel accueil interactif v2.0 en 6 étapes (ville & horaires en direct, fond sacré, choix du muezzin), et extension majeure de l’Édition Ramadan : 14 onglets, 8 thèmes, radar du dernier tiers de la nuit, défis 30 jours, Tasbih du croissant et story bilan 9:16.",
+        "en": "Cinematic 6-step Welcome v2.0 with live city prayer preview, sacred backdrop picker, and Muezzin audio taste-test; plus Massive Ramadan Studio expansion with 14 tabs, 8 themes, Islamic night-thirds radar, 30-day challenges, I’tikaf focus timer, Crescent Tasbih, dual Iftar/Suhoor overlay, and 9:16 progress story card."
       },
       "changelog": [
         {
-          "type": "fix",
-          "ar": "استوديو نسخة رمضان أصبح بملء الشاشة بالكامل مع إخفاء الشريط السفلي وإضافة هوامش آمنة في الأسفل لمنع اختفاء أو قصّ النصوص.",
-          "fr": "Le Studio Ramadan s’ouvre désormais en plein écran avec le dock masqué et une marge inférieure sécurisée pour éviter tout texte coupé.",
-          "en": "Ramadan Edition Studio now opens full-screen with the bottom dock hidden and generous safe-area bottom padding so no bottom text is clipped."
+          "type": "feature",
+          "ar": "الواجهة الترحيبية السينمائية v2.0: 6 خطوات تفاعلية (اللغة، جولة حية مع تسبيح تفاعلي، تحديد GPS أو 12 مدينة مع مواقيت فورية، المظهر والخلفية المقدسة، النيات الروحية وتجربة صوت المؤذن، وملخص الانطلاق) مع زر إعادة العرض من الأدوات السريعة.",
+          "fr": "Accueil cinématographique v2.0 en 6 étapes interactives avec démo Tasbih, GPS/12 villes en direct, aperçu de fond sacré, écoute du muezzin et carte récapitulative, relançable depuis les outils rapides.",
+          "en": "Cinematic Welcome v2.0: 6 interactive steps (language, live Tasbih orb demo, GPS or 12 quick cities with instant prayer times, live backdrop preview, spiritual intents + Muezzin sample audio, and launch summary card) plus Replay Welcome Tour in Quick Tools."
+        },
+        {
+          "type": "feature",
+          "ar": "توسعة استوديو نسخة رمضان الكبرى إلى 14 تبويباً: إضافة تحديات الـ 30 يوماً والتغذية النبوية، استوديو الاعتكاف ورادار الثلث الأخير مع مؤقت الخشوع المدمج، ومسبحة الهلال الكريستالية مع 6 أوراد رمضانية و3 أوسمة جديدة.",
+          "fr": "Studio Ramadan étendu à 14 onglets : défis 30 jours & nutrition prophétique, studio d’I’tikaf avec radar du dernier tiers & minuteur de recueillement, Tasbih du croissant (6 adhkar) et 3 nouveaux badges.",
+          "en": "Ramadan Mega Studio expanded to 14 tabs: 30-day challenges & Sunnah nutrition guide, I’tikaf Studio with live night-thirds radar & Khushu’ focus timer, Celestial Crescent Tasbih (6 presets), and 3 new badges."
         },
         {
           "type": "improvement",
-          "ar": "توافق بصري كامل مع الوضعين الليلي والنهاري عبر جميع تبويبات استوديو رمضان الـ 11، التحليلات، اليوميات، العيد وشوال، وبطاقة الساعة الذهبية قبل الإفطار.",
-          "fr": "Compatibilité complète avec les modes sombre et clair sur les 11 onglets du Studio Ramadan, Analyses, Journal, Aïd/Chawwal et la carte pré-Iftar.",
-          "en": "Complete Dark Mode and Light Mode contrast parity across all 11 Ramadan Studio tabs, Analytics, Journal, Eid/Shawwal, and the Golden Pre-Iftar overlay."
-        },
-        {
-          "type": "performance",
-          "ar": "معالجة تشنج وتقطّع التمرير في الصفحة الرئيسية دون أي تغيير في التصميم عبر تتبع فرق التمرير في WebGL وتأجيل قراءة الأبعاد وتحويل التأثيرات إلى تسريع GPU.",
-          "fr": "Correction des saccades de défilement sur l’accueil sans changer le design grâce au suivi scroll-delta WebGL et aux animations accélérées GPU.",
-          "en": "Eliminated Home Page scroll jank without changing the design via WebGL scroll-delta offset tracking, zero forced layouts during scroll, and GPU-composited shimmer animations."
+          "ar": "3 ثيمات رمضانية فاخرة جديدة (نور المدينة، عنبر الأقصى، مخمل السحر)، نافذة طقس مزدوجة للإفطار الذهبي والسحور المبارك، أزرار إجراءات سريعة على البنر الرئيسي، وتصدير بطاقة قصة إنجازي الرمضاني (9:16).",
+          "fr": "3 nouveaux thèmes Ramadan (Lumière de Médine, Ambre d’Al-Aqsa, Velours de l’Aube), carte double Iftar/Suhoor, raccourcis sur la bannière d’accueil et export story bilan 9:16.",
+          "en": "3 new luxury Ramadan themes (Madinah Noor, Aqsa Amber, Fajr Velvet), dual Golden Pre-Iftar & Blessed Suhoor overlay, one-tap banner quick actions, and 9:16 Ramadan Progress Story card export."
         }
       ],
       "android": {
@@ -53,39 +53,39 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.13.1",
+        "swVersion": "mishkah-v7.14.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.13.1.zip",
-        "sha256": "90fe9316bc8fee8716f08493d9f3c8e6d4c6dff822b0ce52a81ab7c1aab5852e",
-        "fileSizeBytes": 2161575,
+        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.14.0.zip",
+        "sha256": "e8fe983a61281dd76b056122a5ba641c2e1c94f14360c8e2ed8bfed4a88889d9",
+        "fileSizeBytes": 2183888,
         "minNativeVersionCode": 710
       }
     },
     "beta": {
-      "version": "7.13.1",
-      "versionCode": 7131,
+      "version": "7.14.0",
+      "versionCode": 7140,
       "channel": "beta",
-      "releasedAt": "2026-12-23T20:05:00.000Z",
+      "releasedAt": "2026-12-24T13:29:00.000Z",
       "minSupportedVersion": "5.0.0",
       "mandatory": false,
       "title": {
-        "ar": "قناة مِشكاة التجريبية (Beta v7.13.1)",
-        "fr": "Canal Bêta Mishkah (v7.13.1)",
-        "en": "Mishkah Beta Channel (v7.13.1)"
+        "ar": "قناة مِشكاة التجريبية (Beta v7.14.0)",
+        "fr": "Canal Bêta Mishkah (v7.14.0)",
+        "en": "Mishkah Beta Channel (v7.14.0)"
       },
       "summary": {
-        "ar": "أحدث تحديث فوري OTA v7.13.1 — استوديو رمضان بملء الشاشة وتوافق كامل مع الوضعين الليلي والنهاري ومعالجة تشنج التمرير في الصفحة الرئيسية.",
-        "fr": "Dernière mise à jour OTA v7.13.1 — Studio Ramadan plein écran, modes clair/sombre complets & défilement fluide.",
-        "en": "Latest OTA update v7.13.1 — Full-screen Ramadan Studio, complete Dark/Light parity, and smooth Home Page scrolling."
+        "ar": "أحدث تحديث فوري OTA v7.14.0 — الحزمة الكبرى لنسخة رمضان (14 تبويباً و8 ثيمات ورادار الثلث الأخير) والواجهة الترحيبية السينمائية v2.0.",
+        "fr": "Dernière mise à jour OTA v7.14.0 — Édition Majeure Ramadan (14 onglets, 8 thèmes) et Accueil Cinématographique v2.0.",
+        "en": "Latest OTA update v7.14.0 — Massive Ramadan Mega Edition (14 tabs, 8 themes, night-thirds radar) and Cinematic Welcome v2.0."
       },
       "changelog": [
         {
-          "type": "fix",
-          "ar": "استوديو رمضان بملء الشاشة مع مساحة سفلية آمنة، توافق كامل مع الوضعين الليلي والنهاري، ومعالجة تشنج التمرير في الصفحة الرئيسية دون تغيير التصميم.",
-          "fr": "Studio Ramadan plein écran, contraste clair/sombre optimisé sur tous les onglets, et défilement fluide sur la page d’accueil.",
-          "en": "Full-screen Ramadan Studio with safe-area clearance, complete Dark/Light Mode parity, and zero-jank Home Page scrolling."
+          "type": "feature",
+          "ar": "الواجهة الترحيبية v2.0 (6 خطوات تفاعلية مع مواقيت فورية وتجربة المؤذن وخلفيات مقدسة) + توسعة رمضان الكبرى (تحديات 30 يوماً، استوديو الاعتكاف، مسبحة الهلال، 3 ثيمات جديدة، وقصة إنجازي 9:16).",
+          "fr": "Accueil v2.0 en 6 étapes + extension majeure Ramadan (défis 30j, I’tikaf, Tasbih du croissant, 3 nouveaux thèmes et story bilan 9:16).",
+          "en": "Welcome v2.0 (6 interactive steps with live prayer preview & Muezzin sample) + Massive Ramadan expansion (30-day challenges, I’tikaf studio, Crescent Tasbih, 3 new themes, and 9:16 progress story card)."
         }
       ],
       "android": {
@@ -101,13 +101,13 @@
         "pwaRefreshSupported": true
       },
       "web": {
-        "swVersion": "mishkah-v7.13.1",
+        "swVersion": "mishkah-v7.14.0",
         "forceReload": false
       },
       "ota": {
-        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.13.1.zip",
-        "sha256": "90fe9316bc8fee8716f08493d9f3c8e6d4c6dff822b0ce52a81ab7c1aab5852e",
-        "fileSizeBytes": 2161575,
+        "bundleUrl": "https://raw.githubusercontent.com/Moumene31ds/Mishkah/main/public/ota/mishkah-ota-v7.14.0.zip",
+        "sha256": "e8fe983a61281dd76b056122a5ba641c2e1c94f14360c8e2ed8bfed4a88889d9",
+        "fileSizeBytes": 2183888,
         "minNativeVersionCode": 710
       }
     }

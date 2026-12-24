@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
   Sun,
   Tv,
   Zap,
@@ -50,6 +51,7 @@ export interface HeaderToolsControlProps {
   onOpenUpdates: () => void;
   onPreloadUpdates: () => void;
   onOpenIosStudio: () => void;
+  onReplayWelcome?: () => void;
   L: (ar: string, fr: string, en: string) => string;
 }
 
@@ -89,6 +91,7 @@ export const HeaderToolsControl = memo(function HeaderToolsControl({
   onOpenUpdates,
   onPreloadUpdates,
   onOpenIosStudio,
+  onReplayWelcome,
   L,
 }: HeaderToolsControlProps) {
   const [open, setOpen] = useState(false);
@@ -377,6 +380,20 @@ export const HeaderToolsControl = memo(function HeaderToolsControl({
               >
                 <Smartphone className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                 <span className="truncate">iOS Studio</span>
+              </button>
+            )}
+
+            {onReplayWelcome && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onReplayWelcome();
+                }}
+                className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/35 text-[11px] font-bold text-amber-100 transition-colors touch-manipulation"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span className="truncate">{L('جولة الترحيب', 'Bienvenue', 'Welcome Tour')}</span>
               </button>
             )}
           </div>

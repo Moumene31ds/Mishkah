@@ -11,6 +11,7 @@ import {
   Coins,
   Copy,
   Download,
+  Flame,
   Heart,
   Image as ImageIcon,
   Minus,
@@ -28,6 +29,9 @@ import {
 import { RamadanAnalyticsAndHeatmapPanel } from '@/components/ramadan/RamadanAnalyticsAndHeatmapPanel';
 import { RamadanJournalAndHydrationPanel } from '@/components/ramadan/RamadanJournalAndHydrationPanel';
 import { RamadanEidAndSunnahPanel } from '@/components/ramadan/RamadanEidAndSunnahPanel';
+import { RamadanChallengesAndSunnahPanel } from '@/components/ramadan/RamadanChallengesAndSunnahPanel';
+import { RamadanItikafAndNightPanel } from '@/components/ramadan/RamadanItikafAndNightPanel';
+import { RamadanCelestialTasbihPanel } from '@/components/ramadan/RamadanCelestialTasbihPanel';
 import { audioEngine } from '@/lib/audioEngine';
 import { useI18n, formatLocalizedNumber } from '@/lib/i18n';
 import { useIsLightMode } from '@/lib/motionSystem';
@@ -54,6 +58,7 @@ import {
 } from '@/data/ramadanData';
 import {
   computeKhatmahPacingPlan,
+  computeRamadanAnalytics,
   computeRamadanImsakiyah30Days,
   computeRamadanStats,
   computeZakatFitrTotal,
@@ -61,6 +66,7 @@ import {
   generateImsakiyahIcs,
   renderImsakiyahPosterDataUrl,
   renderRamadanGreetingCardDataUrl,
+  renderRamadanStoryCardDataUrl,
   type RamadanDayLog,
   type RamadanEditionState,
   type RamadanEffectsIntensity,
@@ -469,6 +475,9 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
 
   const TABS: Array<{ id: RamadanHubTab; label: string; Icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'today', label: L('اليوم والعبادة', 'Aujourd’hui', 'Today'), Icon: Sun },
+    { id: 'challenges', label: L('تحديات 30 يوماً', 'Défis 30j', '30 Challenges'), Icon: Flame },
+    { id: 'itikaf', label: L('الاعتكاف والثلث الأخير', 'I’tikaf & Nuit', 'I’tikaf & Night'), Icon: MoonStar },
+    { id: 'tasbih', label: L('مسبحة الهلال', 'Tasbih', 'Crescent Tasbih'), Icon: Sparkles },
     { id: 'imsakiyah', label: L('الإمساكية 30 يوم', 'Imsakiyah', 'Imsakiyah'), Icon: CalendarDays },
     { id: 'khatmah', label: L('الختمة الكبرى', 'Khatmah', 'Khatmah'), Icon: BookOpen },
     { id: 'taraweeh', label: L('التراويح والقيام', 'Tarawih', 'Taraweeh'), Icon: MoonStar },
@@ -853,9 +862,53 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                       {L('معاينة لحظة الإفطار', 'Aperçu Iftar', 'Preview Iftar Moment')}
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioEngine.playSoftUiTap(false);
+                      onUpdateRamadanState((prev) => ({
+                        ...prev,
+                        suhoorAlertEnabled: prev.suhoorAlertEnabled === false ? true : false,
+                      }));
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border font-bold transition ${
+                      ramadanState.suhoorAlertEnabled !== false ? pillActiveCls : pillInactiveCls
+                    }`}
+                  >
+                    <MoonStar className="w-3.5 h-3.5" />
+                    {ramadanState.suhoorAlertEnabled !== false
+                      ? L('نافذة السحور: مفعّلة', 'Suhoor: ON', 'Suhoor Window: ON')
+                      : L('نافذة السحور: متوقفة', 'Suhoor: OFF', 'Suhoor Window: OFF')}
+                  </button>
                 </div>
               </div>
             </div>
+          )}
+
+          {/* ============ TAB 1.5: 30-DAY CHALLENGES & SUNNAH NUTRITION ============ */}
+          {activeTab === 'challenges' && (
+            <RamadanChallengesAndSunnahPanel
+              ramadanState={ramadanState}
+              currentDay={selectedDay}
+              onUpdateRamadanState={onUpdateRamadanState}
+            />
+          )}
+
+          {/* ============ TAB 1.6: I'TIKAF & LAST-THIRD NIGHT STUDIO ============ */}
+          {activeTab === 'itikaf' && (
+            <RamadanItikafAndNightPanel
+              schedule={schedule}
+              ramadanState={ramadanState}
+              onUpdateRamadanState={onUpdateRamadanState}
+            />
+          )}
+
+          {/* ============ TAB 1.7: CELESTIAL CRESCENT TASBIH ============ */}
+          {activeTab === 'tasbih' && (
+            <RamadanCelestialTasbihPanel
+              ramadanState={ramadanState}
+              onUpdateRamadanState={onUpdateRamadanState}
+            />
           )}
 
           {/* ============ TAB 2: 30-DAY IMSAKIYAH ============ */}
@@ -1907,6 +1960,34 @@ export const RamadanMegaHubModal = React.memo(function RamadanMegaHubModal({
                     >
                       <Share2 className="w-4 h-4" />
                       {L('مشاركة البطاقة', 'Partager', 'Share')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioEngine.playSoftUiTap(true);
+                        const analytics = computeRamadanAnalytics(ramadanState);
+                        const url = renderRamadanStoryCardDataUrl({
+                          themePreset: ramadanState.themePreset,
+                          userName: cardSender.trim() || undefined,
+                          cityAr: location.cityAr,
+                          ramadanDay: selectedDay,
+                          stats,
+                          rankTitleAr: analytics.rank.titleAr,
+                          rankEmoji: analytics.rank.emoji,
+                          fastingStreak: analytics.currentFastingStreak,
+                        });
+                        if (!url) return;
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `mishkah-ramadan-story-day${selectedDay}.png`;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border font-black transition ${pillActiveCls}`}
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      {L('قصة إنجازي الرمضاني (9:16)', 'Story Bilan (9:16)', 'My Progress Story (9:16)')}
                     </button>
                   </div>
                 </div>

@@ -3,7 +3,10 @@ export type RamadanThemeId =
   | 'emerald-lantern'
   | 'laylatul-qadr'
   | 'makkah-marble'
-  | 'andalus-sapphire';
+  | 'andalus-sapphire'
+  | 'madinah-noor'
+  | 'aqsa-amber'
+  | 'fajr-velvet';
 
 export interface RamadanThemePresetMeta {
   id: RamadanThemeId;
@@ -84,6 +87,45 @@ export const RAMADAN_THEME_PRESETS: readonly RamadanThemePresetMeta[] = [
     swatchSecondary: '#fbbf24',
     swatchBg: '#061529',
     accentClass: 'from-sky-400 via-cyan-300 to-amber-300',
+  },
+  {
+    id: 'madinah-noor',
+    nameAr: 'نور المدينة المنورة',
+    nameFr: 'Lumière de Médine',
+    nameEn: 'Madinah Noor',
+    descAr: 'سكينة خضراء لؤلؤية مستوحاة من أروقة المسجد النبوي الشريف',
+    descFr: 'Douceur émeraude et perle inspirée de la Mosquée du Prophète',
+    descEn: 'Soft emerald and pearl luminescence inspired by Al-Masjid an-Nabawi',
+    swatchPrimary: '#2dd4bf',
+    swatchSecondary: '#fef08a',
+    swatchBg: '#051f1c',
+    accentClass: 'from-teal-300 via-emerald-300 to-amber-200',
+  },
+  {
+    id: 'aqsa-amber',
+    nameAr: 'عنبر الأقصى',
+    nameFr: 'Ambre d’Al-Aqsa',
+    nameEn: 'Aqsa Amber',
+    descAr: 'بريق عنبري ذهبي مع لمسات فيروزية تحاكي قبة الصخرة المشرفة',
+    descFr: 'Or ambré et turquoise inspirés du Dôme du Rocher',
+    descEn: 'Golden amber glow woven with Dome of the Rock turquoise accents',
+    swatchPrimary: '#f59e0b',
+    swatchSecondary: '#22d3ee',
+    swatchBg: '#1c1205',
+    accentClass: 'from-amber-400 via-orange-300 to-cyan-300',
+  },
+  {
+    id: 'fajr-velvet',
+    nameAr: 'مخمل السحر',
+    nameFr: 'Velours de l’Aube',
+    nameEn: 'Fajr Velvet',
+    descAr: 'شفق فجري مخملي يجمع بين البنفسجي الهادئ ودفء الوردي الذهبي',
+    descFr: 'Crépuscule d’aube mêlant prune douce et reflets rose doré',
+    descEn: 'Velvet pre-dawn horizon blending soft plum with warm rose-gold',
+    swatchPrimary: '#f472b6',
+    swatchSecondary: '#fcd34d',
+    swatchBg: '#190b22',
+    accentClass: 'from-pink-400 via-purple-300 to-amber-200',
   },
 ];
 
@@ -385,6 +427,9 @@ export const RAMADAN_BADGES: readonly RamadanBadgeMeta[] = [
   { id: 'hydration_master', emoji: '💧', titleAr: 'صيام صحي', titleFr: 'Hydratation Exemplaire', titleEn: 'Healthy Fasting', descAr: '8 أكواب ماء أو أكثر في 5 أيام', descFr: '8+ verres d’eau sur 5 jours', descEn: 'Log 8+ water cups on 5 days' },
   { id: 'reflection_scribe', emoji: '✍️', titleAr: 'مدوّن الخواطر', titleFr: 'Journaliste Spirituel', titleEn: 'Reflection Scribe', descAr: 'كتابة 5 خواطر وتدبرات إيمانية', descFr: '5 réflexions spirituelles écrites', descEn: 'Write 5 spiritual reflections' },
   { id: 'shawwal_planner', emoji: '🌟', titleAr: 'متبع الست من شوال', titleFr: '6 jours de Chawwal', titleEn: 'Shawwal Keeper', descAr: 'إتمام صيام الست من شوال', descFr: 'Accomplir les 6 jours de Chawwal', descEn: 'Complete the 6 days of Shawwal' },
+  { id: 'challenge_hero', emoji: '🏆', titleAr: 'بطل التحديات الرمضانية', titleFr: 'Héros des Défis', titleEn: 'Challenge Hero', descAr: 'إتمام 10 تحديات إيمانية يومية', descFr: 'Compléter 10 défis quotidiens', descEn: 'Complete 10 daily Ramadan challenges' },
+  { id: 'itikaf_guardian', emoji: '🕯️', titleAr: 'حارس الاعتكاف والسحر', titleFr: 'Gardien d’I’tikaf', titleEn: 'I’tikaf Guardian', descAr: 'إتمام 4 محطات اعتكاف أو 30 دقيقة خشوع', descFr: '4 étapes d’I’tikaf ou 30 min de recueillement', descEn: 'Complete 4 I’tikaf blocks or 30 Khushu’ mins' },
+  { id: 'tasbih_crescent', emoji: '📿', titleAr: 'ذاكر الهلال', titleFr: 'Cœur en Zikr', titleEn: 'Crescent Remembrancer', descAr: 'إتمام 500 تسبيحة في مسبحة الهلال', descFr: '500 rappels au Tasbih du Croissant', descEn: 'Reach 500 counts in Crescent Tasbih' },
 ];
 
 export interface RamadanCardTemplate {
@@ -689,4 +734,172 @@ export const RAMADAN_HYDRATION_TIPS: readonly RamadanHydrationTip[] = [
   { id: 'dates_water', emoji: '🌴', tipAr: 'ابدأ بكوب ماء فاتر وتمرة لتنشيط الامتصاص بلطف.', tipFr: 'Commencez par un verre d’eau tiède et une datte.', tipEn: 'Open with room-temperature water and dates for gentle hydration.' },
   { id: 'caffeine', emoji: '☕', tipAr: 'قلّل القهوة والمشروبات المالحة قبل السحور لتفادي العطش نهاراً.', tipFr: 'Limitez café et sel au Suhoor pour éviter la soif.', tipEn: 'Ease back on caffeine and salty foods at Suhoor to stay hydrated longer.' },
   { id: 'fruits', emoji: '🍉', tipAr: 'أضف خضراً وفواكه غنية بالماء كالبطيخ والخيار واللبن.', tipFr: 'Privilégiez concombre, pastèque et yaourt.', tipEn: 'Include water-rich foods like cucumber, melon, and yogurt.' },
+];
+
+// ============================================================================
+// v7.14.0 Massive Ramadan Mega Edition Datasets
+// ============================================================================
+
+export type RamadanChallengeCategory =
+  | 'worship'
+  | 'charity'
+  | 'family'
+  | 'quran'
+  | 'character';
+
+export interface RamadanChallengeItem {
+  day: number;
+  category: RamadanChallengeCategory;
+  emoji: string;
+  xp: number;
+  titleAr: string;
+  titleFr: string;
+  titleEn: string;
+  descAr: string;
+  descFr: string;
+  descEn: string;
+}
+
+export const RAMADAN_30_CHALLENGES: readonly RamadanChallengeItem[] = [
+  { day: 1, category: 'worship', emoji: '🌙', xp: 40, titleAr: 'نية خالصة لرمضان', titleFr: 'Intention sincère', titleEn: 'Pure Ramadan Intention', descAr: 'جدّد نيتك اليوم واكتب 3 أهداف روحية تريد تحقيقها هذا الشهر.', descFr: 'Renouvelez votre intention et écrivez 3 objectifs spirituels.', descEn: 'Renew your intention and write 3 spiritual goals for this month.' },
+  { day: 2, category: 'quran', emoji: '📖', xp: 35, titleAr: 'صفحة بتدبّر', titleFr: 'Une page méditée', titleEn: 'Reflective Page', descAr: 'اقرأ صفحة من القرآن الكريم مع قراءة تفسيرها الميسّر بهدوء.', descFr: 'Lisez une page du Coran avec son tafsir simplifié.', descEn: 'Read one Quran page alongside its simple Tafsir reflection.' },
+  { day: 3, category: 'family', emoji: '📞', xp: 35, titleAr: 'صلة رحم مبكرة', titleFr: 'Lien familial', titleEn: 'Reach Out to Kin', descAr: 'اتصل بأحد أقاربك واسأل عن حاله وبارك له بالشهر الفضيل.', descFr: 'Appelez un proche pour prendre de ses nouvelles et le féliciter.', descEn: 'Call a relative today, check on them, and share warm wishes.' },
+  { day: 4, category: 'charity', emoji: '💧', xp: 40, titleAr: 'سقيا أو إطعام', titleFr: 'Offrir à boire ou manger', titleEn: 'Share Water or Food', descAr: 'تصدّق بوجبة إفطار أو عبوات ماء لصائم أو عامل محتاج.', descFr: 'Offrez de l’eau ou un repas d’Iftar à une personne dans le besoin.', descEn: 'Gift water or an Iftar meal to a fasting person or worker.' },
+  { day: 5, category: 'character', emoji: '🤍', xp: 35, titleAr: 'يوم بلا شكوى', titleFr: 'Journée sans plainte', titleEn: 'Complaint-Free Day', descAr: 'استبدل كل شكوى أو تذمر اليوم بالحمد لله والاستغفار.', descFr: 'Remplacez chaque plainte aujourd’hui par la gratitude.', descEn: 'Replace every complaint today with gratitude and Istighfar.' },
+  { day: 6, category: 'worship', emoji: '🕌', xp: 45, titleAr: 'التبكير للصلاة', titleFr: 'Arriver tôt à la prière', titleEn: 'Early to Prayer', descAr: 'استعد للوضوء والصلاة قبل الأذان بخمس دقائق على الأقل.', descFr: 'Préparez-vous pour la prière au moins 5 minutes avant l’Adhan.', descEn: 'Perform wudu and prepare at least 5 minutes before Adhan.' },
+  { day: 7, category: 'quran', emoji: '🎧', xp: 30, titleAr: 'سماع سورة كاملة', titleFr: 'Écouter une sourate', titleEn: 'Full Surah Listening', descAr: 'استمع إلى سورة الرحمن أو يس كاملة بخشوع دون تشتيت.', descFr: 'Écoutez une sourate entière avec présence du cœur.', descEn: 'Listen attentively to an entire Surah without distractions.' },
+  { day: 8, category: 'character', emoji: '🤫', xp: 40, titleAr: 'صيام اللسان', titleFr: 'Jeûne de la langue', titleEn: 'Guard Your Tongue', descAr: 'تجنّب الغيبة والجدال واللغو، وأكثر من الكلمة الطيبة.', descFr: 'Évitez médisance et débats ; multipliez les paroles douces.', descEn: 'Avoid gossip and arguments; speak only kindly all day.' },
+  { day: 9, category: 'charity', emoji: '🎁', xp: 45, titleAr: 'صدقة السر', titleFr: 'Aumône secrète', titleEn: 'Secret Charity', descAr: 'أخرج صدقة لا يعلم بها أحد غير الله، ولو كانت يسيرة.', descFr: 'Donnez une aumône discrète que seul Allah connaît.', descEn: 'Give a quiet charity today known only to Allah.' },
+  { day: 10, category: 'family', emoji: '🍽️', xp: 40, titleAr: 'المساعدة في الإفطار', titleFr: 'Aider pour l’Iftar', titleEn: 'Help Prepare Iftar', descAr: 'ساعد أهلك في إعداد الإفطار أو ترتيب المائدة بابتسامة.', descFr: 'Aidez votre famille à préparer ou ranger l’Iftar avec le sourire.', descEn: 'Help your family prepare or clear Iftar with a smile.' },
+  { day: 11, category: 'worship', emoji: '🌅', xp: 45, titleAr: 'صلاة الضحى', titleFr: 'Prière d’Ad-Duha', titleEn: 'Duha Prayer', descAr: 'صلّ ركعتي الضحى لتؤدي صدقة جميع مفاصل جسمك.', descFr: 'Accomplissez deux rak’ahs de Duha comme aumône quotidienne.', descEn: 'Pray two rak’ahs of Duha as charity for every joint.' },
+  { day: 12, category: 'character', emoji: '🕊️', xp: 50, titleAr: 'العفو والصفح', titleFr: 'Pardonner sincèrement', titleEn: 'Forgive Someone', descAr: 'اعفُ في قلبك عمّن أساء إليك رجاء عفو الله في رمضان.', descFr: 'Pardonnez dans votre cœur à quelqu’un en espérant le pardon d’Allah.', descEn: 'Forgive someone sincerely in your heart seeking Allah’s pardon.' },
+  { day: 13, category: 'quran', emoji: '🌟', xp: 40, titleAr: 'حفظ 3 آيات', titleFr: 'Mémoriser 3 versets', titleEn: 'Memorize 3 Ayahs', descAr: 'احفظ 3 آيات من سورة قصيرة أو من أواخر سورة البقرة.', descFr: 'Mémorisez 3 versets d’une sourate que vous aimez.', descEn: 'Memorize 3 verses and recite them in your evening prayer.' },
+  { day: 14, category: 'charity', emoji: '👕', xp: 45, titleAr: 'فرز ما لا تحتاجه', titleFr: 'Trier pour donner', titleEn: 'Declutter to Give', descAr: 'اجمع ملابس أو أغراضاً صالحة لتتصدق بها لمن يفرح بها.', descFr: 'Rassemblez des vêtements ou objets utiles à offrir.', descEn: 'Gather clean clothes or items to donate before Eid.' },
+  { day: 15, category: 'worship', emoji: '📿', xp: 45, titleAr: 'ألف صلاة على النبي ﷺ', titleFr: 'Salawat en abondance', titleEn: 'Abundant Salawat', descAr: 'أكثر اليوم من الصلاة الإبراهيمية أو «اللهم صل وسلم على نبينا محمد».', descFr: 'Multipliez les prières sur le Prophète ﷺ aujourd’hui.', descEn: 'Send abundant Salawat upon the Prophet ﷺ throughout the day.' },
+  { day: 16, category: 'family', emoji: '💌', xp: 35, titleAr: 'رسالة امتنان', titleFr: 'Message de gratitude', titleEn: 'Gratitude Note', descAr: 'أرسل رسالة شكر وتقدير لوالديك أو معلم أو صديق وفيّ.', descFr: 'Envoyez un message de reconnaissance à un parent ou ami.', descEn: 'Send a heartfelt thank-you message to a parent, mentor, or friend.' },
+  { day: 17, category: 'quran', emoji: '🌙', xp: 45, titleAr: 'تدبّر سورة القدر', titleFr: 'Méditer Sourate Al-Qadr', titleEn: 'Reflect on Surah Al-Qadr', descAr: 'اقرأ سورة القدر واستعد بقلبك للعشر الأواخر المباركة.', descFr: 'Méditez Sourate Al-Qadr en préparant les 10 dernières nuits.', descEn: 'Read Surah Al-Qadr and prepare your heart for the Last Ten.' },
+  { day: 18, category: 'character', emoji: '📵', xp: 45, titleAr: 'ساعة بلا هاتف', titleFr: '1h sans écran', titleEn: 'One Screen-Free Hour', descAr: 'اترك الهاتف ساعة كاملة للقرآن والذكر والجلوس مع الأهل.', descFr: 'Coupez les écrans 1h pour le Coran, le zikr et la famille.', descEn: 'Spend one full hour away from screens for Quran and family.' },
+  { day: 19, category: 'charity', emoji: '🪙', xp: 45, titleAr: 'خطة زكاة الفطر', titleFr: 'Planifier Zakat Al-Fitr', titleEn: 'Plan Zakat al-Fitr', descAr: 'احسب زكاة الفطر لعائلتك وحدد الجهة الموثوقة لإخراجها.', descFr: 'Calculez Zakat Al-Fitr de votre foyer et préparez son versement.', descEn: 'Calculate your family’s Zakat al-Fitr and plan timely payment.' },
+  { day: 20, category: 'worship', emoji: '✨', xp: 55, titleAr: 'شدّ المئزر للعشر', titleFr: 'Entrer dans les 10 nuits', titleEn: 'Enter the Last Ten', descAr: 'رتّب غرفتك وجدول ليلك لاستقبال أعظم عشر ليالٍ في السنة.', descFr: 'Organisez votre soirée pour accueillir les 10 nuits sacrées.', descEn: 'Clear your schedule and prepare wholeheartedly for the Last Ten.' },
+  { day: 21, category: 'worship', emoji: '🌌', xp: 60, titleAr: 'قيام الليلة الوترية 21', titleFr: 'Nuit impaire 21', titleEn: 'Odd Night 21 Qiyam', descAr: 'تحرّ ليلة القدر بالدعاء الجامع «اللهم إنك عفو تحب العفو فاعف عنا».', descFr: 'Veillez la 21e nuit avec l’invocation d’Al-Qadr.', descEn: 'Revive night 21 with Qiyam and the Laylatul Qadr supplication.' },
+  { day: 22, category: 'charity', emoji: '🍞', xp: 50, titleAr: 'هدية للمحتاجين', titleFr: 'Don des 10 nuits', titleEn: 'Last-Ten Charity', descAr: 'تصدّق ولو بدينار أو درهم واحد في كل ليلة من العشر الأواخر.', descFr: 'Donnez même une petite somme chaque nuit des 10 dernières.', descEn: 'Give even a small daily charity so it lands on Laylatul Qadr.' },
+  { day: 23, category: 'worship', emoji: '🌌', xp: 60, titleAr: 'قيام الليلة الوترية 23', titleFr: 'Nuit impaire 23', titleEn: 'Odd Night 23 Qiyam', descAr: 'خصّص 20 دقيقة مناجاة في الثلث الأخير من الليل.', descFr: 'Consacrez 20 minutes de prière dans le dernier tiers de la nuit.', descEn: 'Dedicate 20 quiet minutes of Dua in the last third of the night.' },
+  { day: 24, category: 'quran', emoji: '📖', xp: 50, titleAr: 'مراجعة الختمة', titleFr: 'Point sur la Khatmah', titleEn: 'Khatmah Sprint', descAr: 'أكمل ما فاتك من الأجزاء أو ساعد قريباً على إتمام ورده.', descFr: 'Rattrapez votre retard de lecture ou encouragez un proche.', descEn: 'Catch up on your remaining Juz or encourage a family member.' },
+  { day: 25, category: 'worship', emoji: '🌌', xp: 60, titleAr: 'قيام الليلة الوترية 25', titleFr: 'Nuit impaire 25', titleEn: 'Odd Night 25 Qiyam', descAr: 'اطلب المغفرة لك ولوالديك وللمسلمين جميعاً بالأسحار.', descFr: 'Demandez pardon pour vous, vos parents et toute la communauté.', descEn: 'Seek forgiveness for yourself, your parents, and the Ummah.' },
+  { day: 26, category: 'family', emoji: '🎉', xp: 40, titleAr: 'إدخال السرور للعيد', titleFr: 'Préparer la joie de l’Aïd', titleEn: 'Spread Eid Joy', descAr: 'فكّر في هدية بسيطة تُفرح طفلاً أو جاراَ بقدوم العيد.', descFr: 'Préparez un petit cadeau qui réjouira un enfant ou un voisin.', descEn: 'Prepare a small gift to bring Eid joy to a child or neighbor.' },
+  { day: 27, category: 'worship', emoji: '👑', xp: 75, titleAr: 'ليلة السابع والعشرين', titleFr: 'La 27e nuit bénie', titleEn: 'Blessed 27th Night', descAr: 'اجتهد في القيام والتلاوة والاستغفار وصدقة هذه الليلة المباركة.', descFr: 'Redoublez d’efforts en prière, lecture, zikr et aumône cette nuit.', descEn: 'Pour your heart into Qiyam, Quran, charity, and Dua tonight.' },
+  { day: 28, category: 'character', emoji: '🤲', xp: 50, titleAr: 'قائمة أدعية خالصة', titleFr: 'Liste d’invocations', titleEn: 'Final Dua List', descAr: 'راجع قائمة أدعيتك في اليوميات وألحّ بها قبل غروب الشمس.', descFr: 'Relisez vos invocations personnelles avant le coucher du soleil.', descEn: 'Revisit your Dua journal and supplicate sincerely before Maghrib.' },
+  { day: 29, category: 'worship', emoji: '🌌', xp: 60, titleAr: 'ختام الليالي الوترية 29', titleFr: 'Dernière nuit impaire 29', titleEn: 'Odd Night 29 Vigil', descAr: 'اسأل الله القبول وحسن الختام والثبات بعد رمضان.', descFr: 'Demandez à Allah l’acceptation et la constance après Ramadan.', descEn: 'Ask Allah for acceptance of your deeds and steadfastness after.' },
+  { day: 30, category: 'family', emoji: '🌟', xp: 50, titleAr: 'شكر النعمة والتكبير', titleFr: 'Gratitude & Takbeerat', titleEn: 'Gratitude & Eid Takbeer', descAr: 'احمد الله على بلوغ تمام الشهر وأخرج زكاة الفطر وخطّط لست شوال.', descFr: 'Remerciez Allah, versez Zakat Al-Fitr et planifiez Shawwal.', descEn: 'Thank Allah for completing Ramadan and plan your 6 Shawwal days.' },
+];
+
+export interface RamadanItikafBlock {
+  id: string;
+  emoji: string;
+  timeHintAr: string;
+  timeHintFr: string;
+  timeHintEn: string;
+  durationMin: number;
+  titleAr: string;
+  titleFr: string;
+  titleEn: string;
+  descAr: string;
+  descFr: string;
+  descEn: string;
+}
+
+export const RAMADAN_ITIKAF_TIMELINE: readonly RamadanItikafBlock[] = [
+  { id: 'isha_adhkar', emoji: '🕌', timeHintAr: 'بعد العشاء', timeHintFr: 'Après Isha', timeHintEn: 'After Isha', durationMin: 15, titleAr: 'العشاء وأذكار ما بعد الصلاة', titleFr: 'Isha & Adhkar', titleEn: 'Isha & Post-Prayer Adhkar', descAr: 'استقبال الليل بطمأنينة وتجديد نية القيام والاعتكاف.', descFr: 'Accueillir la nuit avec sérénité et renouveler l’intention.', descEn: 'Enter the night calmly and renew your intention for Qiyam.' },
+  { id: 'taraweeh_block', emoji: '✨', timeHintAr: 'الليل المبكر', timeHintFr: 'Début de nuit', timeHintEn: 'Early Night', durationMin: 45, titleAr: 'صلاة التراويح بخشوع', titleFr: 'Tarawih avec présence', titleEn: 'Focused Taraweeh', descAr: 'إطالة الركوع والسجود وتدبّر آيات الإمام.', descFr: 'Prolonger les inclinaisons et méditer la récitation.', descEn: 'Unrushed bowing and prostration while reflecting on verses.' },
+  { id: 'quran_block', emoji: '📖', timeHintAr: 'منتصف الليل الأول', timeHintFr: 'Milieu de soirée', timeHintEn: 'Mid-Evening', durationMin: 30, titleAr: 'خلوة التلاوة والتدبر', titleFr: 'Retraite coranique', titleEn: 'Quran Reflection Session', descAr: 'قراءة ورد مخصص من المصحف دون مقاطعات أو هاتف.', descFr: 'Lecture calme sans notifications ni interruptions.', descEn: 'Quiet Mushaf reading away from notifications and distractions.' },
+  { id: 'rest_block', emoji: '🌿', timeHintAr: 'استراحة قصيرة', timeHintFr: 'Pause réparatrice', timeHintEn: 'Restful Break', durationMin: 30, titleAr: 'راحة وتجديد النشاط', titleFr: 'Repos & hydratation', titleEn: 'Hydrate & Recharge', descAr: 'قليل من الماء أو قسط من الراحة لتستعيد نشاطك للثلث الأخير.', descFr: 'Un peu d’eau et de repos avant le dernier tiers.', descEn: 'Drink water and rest gently to recharge for the last third.' },
+  { id: 'tahajjud_block', emoji: '🌌', timeHintAr: 'الثلث الأخير', timeHintFr: 'Dernier tiers', timeHintEn: 'Last Third', durationMin: 45, titleAr: 'التهجد وطول السجود', titleFr: 'Tahajjud & prosternation', titleEn: 'Tahajjud & Deep Sujood', descAr: 'أشرف ساعات المناجاة حين يتنزّل ربنا جلّ جلاله.', descFr: 'L’heure privilégiée de la prière nocturne et des invocations.', descEn: 'The most sacred hour for quiet prayer and heartfelt Dua.' },
+  { id: 'sahar_istighfar', emoji: '📿', timeHintAr: 'وقت السحر', timeHintFr: 'Heure du Sahar', timeHintEn: 'Pre-Dawn Sahar', durationMin: 15, titleAr: 'الاستغفار بالأسحار', titleFr: 'Istighfar à l’aube', titleEn: 'Sahar Istighfar', descAr: '«وَبِالْأَسْحَارِ هُمْ يَسْتَغْفِرُونَ» — 100 استغفار ودعاء ليلة القدر.', descFr: '100 demandes de pardon et l’invocation d’Al-Qadr.', descEn: '100× Istighfar and Laylatul Qadr supplications before Suhoor.' },
+  { id: 'suhoor_block', emoji: '🥣', timeHintAr: 'قبل الفجر', timeHintFr: 'Avant Fajr', timeHintEn: 'Before Fajr', durationMin: 20, titleAr: 'السحور المبارك والماء', titleFr: 'Suhoor béni & eau', titleEn: 'Blessed Suhoor & Water', descAr: 'تأخير السحور اقتداءً بالسنة مع شرب الماء بهدوء.', descFr: 'Retarder le Suhoor selon la Sunnah et bien s’hydrater.', descEn: 'Delay Suhoor per the Sunnah with calm hydration.' },
+  { id: 'fajr_ishraq', emoji: '🌅', timeHintAr: 'الفجر → الشروق', timeHintFr: 'Fajr → Lever du soleil', timeHintEn: 'Fajr → Sunrise', durationMin: 20, titleAr: 'الفجر وأذكار الصباح والشروق', titleFr: 'Fajr, Adhkar & Ishraq', titleEn: 'Fajr, Morning Adhkar & Ishraq', descAr: 'ختام الليلة بأذكار الصباح وصلاة ركعتين بعد الشروق.', descFr: 'Clôturer avec les Adhkar du matin et 2 rak’ahs après le lever.', descEn: 'Seal the night with morning Adhkar and 2 Ishraq rak’ahs.' },
+];
+
+export type RamadanNutritionCategory = 'suhoor' | 'iftar' | 'energy';
+
+export interface RamadanNutritionTip {
+  id: string;
+  category: RamadanNutritionCategory;
+  emoji: string;
+  titleAr: string;
+  titleFr: string;
+  titleEn: string;
+  bodyAr: string;
+  bodyFr: string;
+  bodyEn: string;
+}
+
+export const RAMADAN_SUNNAH_NUTRITION: readonly RamadanNutritionTip[] = [
+  { id: 'sunnah_dates', category: 'iftar', emoji: '🌴', titleAr: 'البدء بالتمر والماء', titleFr: 'Dattes et eau', titleEn: 'Break Fast with Dates & Water', bodyAr: 'اقتداءً بالنبي ﷺ؛ تمنح التمرات سكريات طبيعية سريعة ولطيفة على المعدة.', bodyFr: 'Selon la Sunnah, les dattes apportent une énergie douce et rapide.', bodyEn: 'Following the Sunnah, dates provide gentle natural glucose after fasting.' },
+  { id: 'pause_maghrib', category: 'iftar', emoji: '🕌', titleAr: 'فاصل صلاة المغرب', titleFr: 'Pause prière du Maghrib', titleEn: 'Pause for Maghrib Prayer', bodyAr: 'أفطر على التمر والماء والشوربة الخفيفة ثم صلِّ المغرب لتهيئة الهضم.', bodyFr: 'Mangez léger puis priez le Maghrib pour préparer la digestion.', bodyEn: 'Have dates, water, and warm soup, pray Maghrib, then dine calmly.' },
+  { id: 'light_soup', category: 'iftar', emoji: '🥣', titleAr: 'شوربة دافئة وخفيفة', titleFr: 'Soupe chaude et légère', titleEn: 'Warm Nourishing Soup', bodyAr: 'تُعوّض السوائل والأملاح وتمنع الثقل والخمول عند صلاة التراويح.', bodyFr: 'Réhydrate doucement et évite la lourdeur avant le Tarawih.', bodyEn: 'Restores warmth and electrolytes without sluggishness before Taraweeh.' },
+  { id: 'slow_carbs', category: 'suhoor', emoji: '🌾', titleAr: 'كربوهيدرات بطيئة الامتصاص', titleFr: 'Glucides lents au Suhoor', titleEn: 'Slow-Release Suhoor Carbs', bodyAr: 'الشوفان، الخبز الكامل، والبقوليات تحافظ على طاقتك وثباتك لساعات طويلة.', bodyFr: 'Avoine, pain complet et légumineuses assurent une énergie durable.', bodyEn: 'Oats, whole grains, and legumes deliver steady energy through the day.' },
+  { id: 'protein_suhoor', category: 'suhoor', emoji: '🥚', titleAr: 'بروتين ودهون صحية', titleFr: 'Protéines & bons lipides', titleEn: 'Balanced Protein & Fats', bodyAr: 'البيض، الزبادي اليوناني، والمكسرات النيئة تُطيل الشعور بالشبع.', bodyFr: 'Œufs, yaourt et noix prolongent naturellement la satiété.', bodyEn: 'Eggs, yogurt, and raw nuts keep hunger steady and minds focused.' },
+  { id: 'delay_suhoor', category: 'suhoor', emoji: '⏰', titleAr: 'تأخير السحور سنة مباركة', titleFr: 'Retarder le Suhoor', titleEn: 'Delay Suhoor (Sunnah)', bodyAr: '«لا تزال أمتي بخير ما عجّلوا الفطر وأخّروا السحور» — يقوّي بدنك للعبادة.', bodyFr: 'Retarder le Suhoor optimise l’hydratation et suit la Sunnah.', bodyEn: 'Delaying Suhoor near Fajr follows the Sunnah and sustains hydration.' },
+  { id: 'avoid_salt', category: 'energy', emoji: '🧂', titleAr: 'تقليل الملح والمقليات', titleFr: 'Limiter sel et fritures', titleEn: 'Minimize Excess Salt & Sugar', bodyAr: 'الأطعمة شديدة الملوحة والحلاوة تزيد العطش والهبوط منتصف النهار.', bodyFr: 'Le sel et le sucre excessifs provoquent soif et fatigue.', bodyEn: 'Salty and overly sugary dishes trigger midday thirst and energy crashes.' },
+  { id: 'power_nap', category: 'energy', emoji: '😴', titleAr: 'قيلولة قصيرة (20 دقيقة)', titleFr: 'Sieste courte (20 min)', titleEn: 'Qaylulah Power Nap', bodyAr: 'قيلولة خفيفة بعد الظهر تجدّد التركيز وتعينك على قيام الليل والتراويح.', bodyFr: 'Une micro-sieste après Dhuhr recharge l’énergie pour la nuit.', bodyEn: 'A brief 20-minute Qaylulah nap restores alertness for Taraweeh and Qiyam.' },
+];
+
+export interface RamadanTasbihPreset {
+  id: string;
+  defaultTarget: 33 | 100 | 300;
+  arabic: string;
+  transliteration: string;
+  fr: string;
+  en: string;
+}
+
+export const RAMADAN_TASBIH_PRESETS: readonly RamadanTasbihPreset[] = [
+  {
+    id: 'qadr_dua',
+    defaultTarget: 100,
+    arabic: 'اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي',
+    transliteration: 'Allahumma innaka ‘Afuwwun tuhibbul-‘afwa fa‘fu ‘anni',
+    fr: 'Ô Allah, Tu es Pardonneur et Tu aimes pardonner, alors pardonne-moi.',
+    en: 'O Allah, You are Pardoning and love to pardon, so pardon me.',
+  },
+  {
+    id: 'sahar_istighfar',
+    defaultTarget: 100,
+    arabic: 'أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ وَأَتُوبُ إِلَيْهِ',
+    transliteration: 'Astaghfirullah al-‘Azim wa atubu ilayh',
+    fr: 'Je demande pardon à Allah le Tout-Puissant et je me repens vers Lui.',
+    en: 'I seek forgiveness from Allah the Almighty and repent to Him.',
+  },
+  {
+    id: 'baqiyat',
+    defaultTarget: 33,
+    arabic: 'سُبْحَانَ اللَّهِ، وَالْحَمْدُ لِلَّهِ، وَلَا إِلَهَ إِلَّا اللَّهُ، وَاللَّهُ أَكْبَرُ',
+    transliteration: 'SubhanAllah, walhamdulillah, wa la ilaha illallah, wallahu Akbar',
+    fr: 'Gloire à Allah, louange à Allah, nul dieu qu’Allah, Allah est le Plus Grand.',
+    en: 'Glory be to Allah, all praise is due to Allah, none is worthy of worship but Allah, Allah is Greatest.',
+  },
+  {
+    id: 'salawat',
+    defaultTarget: 100,
+    arabic: 'اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى نَبِيِّنَا مُحَمَّدٍ',
+    transliteration: 'Allahumma salli wa sallim wa barik ‘ala nabiyyina Muhammad',
+    fr: 'Ô Allah, accorde prières, paix et bénédictions à notre Prophète Muhammad.',
+    en: 'O Allah, send peace, salutations, and blessings upon our Prophet Muhammad.',
+  },
+  {
+    id: 'tawheed',
+    defaultTarget: 100,
+    arabic: 'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',
+    transliteration: 'La ilaha illallahu wahdahu la sharika lah, lahul-mulku wa lahul-hamdu wa huwa ‘ala kulli shay’in qadir',
+    fr: 'Nul dieu qu’Allah Seul sans associé ; à Lui la royauté et la louange.',
+    en: 'None has the right to be worshipped but Allah alone, with no partner; to Him belong sovereignty and praise.',
+  },
+  {
+    id: 'eid_takbeer',
+    defaultTarget: 33,
+    arabic: 'اللَّهُ أَكْبَرُ كَبِيرًا، وَالْحَمْدُ لِلَّهِ كَثِيرًا، وَسُبْحَانَ اللَّهِ بُكْرَةً وَأَصِيلًا',
+    transliteration: 'Allahu Akbaru kabira, walhamdulillahi kathira, wa subhanAllahi bukratan wa asila',
+    fr: 'Allah est infiniment Grand, louange abondante à Allah, gloire à Lui matin et soir.',
+    en: 'Allah is Great in majesty, abundant praise be to Allah, glory to Him morning and evening.',
+  },
 ];

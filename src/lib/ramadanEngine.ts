@@ -26,6 +26,9 @@ export type RamadanHubTab =
   | 'khatmah'
   | 'taraweeh'
   | 'qadr'
+  | 'challenges'
+  | 'itikaf'
+  | 'tasbih'
   | 'journal'
   | 'analytics'
   | 'duas'
@@ -113,6 +116,13 @@ export interface RamadanEditionState {
   eidChecklistDone: string[];
   preIftarAlertMinutes: 5 | 10 | 15 | 30;
   iftarAudioMode: 'cannon_dua' | 'soft_chime' | 'silent';
+  // v7.14.0 Massive Ramadan Mega Edition Extensions
+  completedChallengeDays: number[]; // 1..30
+  itikafCompletedBlocks: string[];
+  itikafFocusMinutesTotal: number;
+  tasbihCountsByPreset: Record<string, number>;
+  tasbihActivePresetId: string;
+  suhoorAlertEnabled: boolean;
 }
 
 export interface ImsakiyahDayRow {
@@ -140,6 +150,9 @@ export interface RamadanComputedStats {
   totalTaraweehRakahs: number;
   taraweehNights: number;
   qadrCounterTotal: number;
+  completedChallengesCount: number;
+  totalRamadanTasbih: number;
+  itikafFocusMinutesTotal: number;
   unlockedBadgeIds: string[];
 }
 
@@ -194,6 +207,12 @@ export const DEFAULT_RAMADAN_STATE: RamadanEditionState = {
   eidChecklistDone: [],
   preIftarAlertMinutes: 15,
   iftarAudioMode: 'soft_chime',
+  completedChallengeDays: [],
+  itikafCompletedBlocks: [],
+  itikafFocusMinutesTotal: 0,
+  tasbihCountsByPreset: {},
+  tasbihActivePresetId: 'qadr_dua',
+  suhoorAlertEnabled: true,
 };
 
 /**
@@ -243,6 +262,9 @@ function sanitizeRamadanState(parsed: unknown): RamadanEditionState | null {
     parsed.themePreset === 'laylatul-qadr' ||
     parsed.themePreset === 'makkah-marble' ||
     parsed.themePreset === 'andalus-sapphire' ||
+    parsed.themePreset === 'madinah-noor' ||
+    parsed.themePreset === 'aqsa-amber' ||
+    parsed.themePreset === 'fajr-velvet' ||
     parsed.themePreset === 'royal-gold'
       ? parsed.themePreset
       : 'royal-gold';
@@ -354,6 +376,17 @@ function sanitizeRamadanState(parsed: unknown): RamadanEditionState | null {
         }))
     : [];
 
+  // Sanitize v7.14.0 tasbihCountsByPreset
+  const tasbihCountsByPreset: Record<string, number> = {};
+  if (isPlainObject(parsed.tasbihCountsByPreset)) {
+    for (const [k, v] of Object.entries(parsed.tasbihCountsByPreset)) {
+      const count = Math.max(0, Math.min(100_000, Math.round(Number(v) || 0)));
+      if (k && k.length <= 40 && count > 0) {
+        tasbihCountsByPreset[k] = count;
+      }
+    }
+  }
+
   return {
     themePreset,
     effectsIntensity,
@@ -434,6 +467,28 @@ function sanitizeRamadanState(parsed: unknown): RamadanEditionState | null {
       : [],
     preIftarAlertMinutes,
     iftarAudioMode,
+    completedChallengeDays: Array.isArray(parsed.completedChallengeDays)
+      ? Array.from(
+          new Set(
+            parsed.completedChallengeDays
+              .map((n) => Number(n))
+              .filter((n) => Number.isInteger(n) && n >= 1 && n <= 30)
+          )
+        ).sort((a, b) => a - b)
+      : [],
+    itikafCompletedBlocks: Array.isArray(parsed.itikafCompletedBlocks)
+      ? Array.from(
+          new Set(parsed.itikafCompletedBlocks.filter((id): id is string => typeof id === 'string' && id.length <= 48))
+        )
+      : [],
+    itikafFocusMinutesTotal: Math.max(0, Math.min(10_000, Math.round(Number(parsed.itikafFocusMinutesTotal) || 0))),
+    tasbihCountsByPreset,
+    tasbihActivePresetId:
+      typeof parsed.tasbihActivePresetId === 'string' && parsed.tasbihActivePresetId.length <= 40
+        ? parsed.tasbihActivePresetId
+        : 'qadr_dua',
+    suhoorAlertEnabled:
+      typeof parsed.suhoorAlertEnabled === 'boolean' ? parsed.suhoorAlertEnabled : true,
   };
 }
 
@@ -550,6 +605,26 @@ export function computeRamadanStats(state: RamadanEditionState): RamadanComputed
 
   if ((state.shawwalFastedDays || []).length >= 6) unlockedBadgeIds.push('shawwal_planner');
 
+  // v7.14.0 badges
+  const completedChallengesCount = Array.isArray(state.completedChallengeDays)
+    ? state.completedChallengeDays.length
+    : 0;
+  if (completedChallengesCount >= 10) unlockedBadgeIds.push('challenge_hero');
+
+  const itikafFocusMinutesTotal = Math.max(0, Number(state.itikafFocusMinutesTotal) || 0);
+  const itikafBlocksDone = Array.isArray(state.itikafCompletedBlocks)
+    ? state.itikafCompletedBlocks.length
+    : 0;
+  if (itikafBlocksDone >= 4 || itikafFocusMinutesTotal >= 30) {
+    unlockedBadgeIds.push('itikaf_guardian');
+  }
+
+  const totalRamadanTasbih = Object.values(state.tasbihCountsByPreset || {}).reduce(
+    (sum, n) => sum + Math.max(0, Number(n) || 0),
+    0
+  );
+  if (totalRamadanTasbih >= 500) unlockedBadgeIds.push('tasbih_crescent');
+
   return {
     daysFasted,
     suhoorDays,
@@ -559,6 +634,9 @@ export function computeRamadanStats(state: RamadanEditionState): RamadanComputed
     totalTaraweehRakahs,
     taraweehNights,
     qadrCounterTotal,
+    completedChallengesCount,
+    totalRamadanTasbih,
+    itikafFocusMinutesTotal,
     unlockedBadgeIds,
   };
 }
@@ -1066,10 +1144,20 @@ export function computeRamadanAnalytics(state: RamadanEditionState): RamadanAnal
     });
   }
 
-  // Add bonus XP from juz, hydration goals, reflections, qadr dhikr
+  // Add bonus XP from juz, challenges, itikaf, tasbih, qadr dhikr
+  const challengeCount = Array.isArray(state.completedChallengeDays)
+    ? state.completedChallengeDays.length
+    : 0;
+  const crescentTasbihTotal = Object.values(state.tasbihCountsByPreset || {}).reduce(
+    (sum, n) => sum + Math.max(0, Number(n) || 0),
+    0
+  );
   const totalXP =
     totalPoints +
     (state.khatmah?.completedJuz?.length || 0) * 15 +
+    challengeCount * 40 +
+    Math.min(400, Math.floor((state.itikafFocusMinutesTotal || 0) / 15) * 20) +
+    Math.min(400, Math.floor(crescentTasbihTotal / 33) * 10) +
     Math.min(500, Math.floor((state.qadrCounterTotal || 0) / 10) * 5);
 
   let currentRank = RAMADAN_SPIRITUAL_RANKS[0];
@@ -1229,6 +1317,9 @@ export function renderImsakiyahPosterDataUrl(
     'laylatul-qadr': { bg1: '#110b2e', bg2: '#060414', accent: '#c4b5fd', rowAlt: 'rgba(196,181,253,0.09)' },
     'makkah-marble': { bg1: '#1d1914', bg2: '#0d0b09', accent: '#fde68a', rowAlt: 'rgba(253,230,138,0.08)' },
     'andalus-sapphire': { bg1: '#071b34', bg2: '#030c18', accent: '#38bdf8', rowAlt: 'rgba(56,189,248,0.09)' },
+    'madinah-noor': { bg1: '#05221e', bg2: '#021210', accent: '#2dd4bf', rowAlt: 'rgba(45,212,191,0.08)' },
+    'aqsa-amber': { bg1: '#211405', bg2: '#0d0802', accent: '#f59e0b', rowAlt: 'rgba(245,158,11,0.09)' },
+    'fajr-velvet': { bg1: '#1d0d27', bg2: '#0b0410', accent: '#f472b6', rowAlt: 'rgba(244,114,182,0.09)' },
   };
   const p = palettes[themePreset] ?? palettes['royal-gold'];
 
@@ -1330,4 +1421,191 @@ export function parseRamadanStateJson(raw: string): RamadanEditionState | null {
   } catch {
     return null;
   }
+}
+
+// ============================================================================
+// v7.14.0 Night Thirds Radar & 9:16 Ramadan Story Card Canvas Generator
+// ============================================================================
+
+export interface RamadanNightThirdsResult {
+  nightDurationMinutes: number;
+  firstThirdEndMs: number;
+  midnightMs: number;
+  lastThirdStartMs: number;
+  isNightNow: boolean;
+  isLastThirdNow: boolean;
+  nightProgressPct: number;
+}
+
+/**
+ * Computes Islamic night boundaries (First Third, Midnight, Last Third)
+ * strictly between Maghrib and the next Fajr.
+ */
+export function computeRamadanNightThirds(params: {
+  maghribMs: number;
+  nextFajrMs: number;
+  nowMs: number;
+}): RamadanNightThirdsResult {
+  const dayMs = 24 * 60 * 60 * 1000;
+  const start = Number.isFinite(params.maghribMs) ? params.maghribMs : params.nowMs;
+  let end = Number.isFinite(params.nextFajrMs) ? params.nextFajrMs : start + 10 * 60 * 60 * 1000;
+
+  while (end <= start) {
+    end += dayMs;
+  }
+  const durationMs = end - start;
+  const firstThirdEndMs = Math.round(start + durationMs / 3);
+  const midnightMs = Math.round(start + durationMs / 2);
+  const lastThirdStartMs = Math.round(start + (durationMs * 2) / 3);
+
+  const isNightNow = params.nowMs >= start && params.nowMs < end;
+  const isLastThirdNow = params.nowMs >= lastThirdStartMs && params.nowMs < end;
+  const nightProgressPct = isNightNow
+    ? Math.max(0, Math.min(100, Math.round(((params.nowMs - start) / durationMs) * 100)))
+    : params.nowMs >= end
+      ? 100
+      : 0;
+
+  return {
+    nightDurationMinutes: Math.round(durationMs / 60_000),
+    firstThirdEndMs,
+    midnightMs,
+    lastThirdStartMs,
+    isNightNow,
+    isLastThirdNow,
+    nightProgressPct,
+  };
+}
+
+export function renderRamadanStoryCardDataUrl(options: {
+  themePreset: RamadanThemePreset;
+  userName?: string;
+  cityAr: string;
+  ramadanDay: number;
+  stats: RamadanComputedStats;
+  rankTitleAr: string;
+  rankEmoji: string;
+  fastingStreak: number;
+}): string | null {
+  if (typeof document === 'undefined') return null;
+
+  const palettes: Record<RamadanThemePreset, { top: string; mid: string; bot: string; accent: string }> = {
+    'royal-gold': { top: '#251908', mid: '#120d05', bot: '#060402', accent: '#fbbf24' },
+    'emerald-lantern': { top: '#062c21', mid: '#031712', bot: '#010b08', accent: '#34d399' },
+    'laylatul-qadr': { top: '#1d1247', mid: '#0d0924', bot: '#050310', accent: '#c4b5fd' },
+    'makkah-marble': { top: '#27221b', mid: '#14110e', bot: '#080706', accent: '#fde68a' },
+    'andalus-sapphire': { top: '#082545', mid: '#041428', bot: '#020912', accent: '#38bdf8' },
+    'madinah-noor': { top: '#07302a', mid: '#031b18', bot: '#010c0a', accent: '#2dd4bf' },
+    'aqsa-amber': { top: '#2e1a05', mid: '#180d03', bot: '#0a0501', accent: '#f59e0b' },
+    'fajr-velvet': { top: '#2a1236', mid: '#14081b', bot: '#08030b', accent: '#f472b6' },
+  };
+  const pal = palettes[options.themePreset] ?? palettes['royal-gold'];
+
+  const W = 1080;
+  const H = 1920;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, pal.top);
+  grad.addColorStop(0.55, pal.mid);
+  grad.addColorStop(1, pal.bot);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  const glow = ctx.createRadialGradient(W / 2, 340, 20, W / 2, 340, 460);
+  glow.addColorStop(0, `${pal.accent}44`);
+  glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, 900);
+
+  ctx.strokeStyle = `${pal.accent}99`;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(48, 48, W - 96, H - 96);
+  ctx.strokeStyle = `${pal.accent}33`;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(66, 66, W - 132, H - 132);
+
+  ctx.save();
+  ctx.fillStyle = pal.accent;
+  ctx.beginPath();
+  ctx.arc(W / 2, 290, 92, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = pal.top;
+  ctx.beginPath();
+  ctx.arc(W / 2 + 34, 270, 82, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.textAlign = 'center';
+  ctx.direction = 'rtl';
+
+  ctx.fillStyle = pal.accent;
+  ctx.font = '700 66px Amiri, Cairo, serif';
+  ctx.fillText('إنجازي الرمضاني', W / 2, 490);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.82)';
+  ctx.font = '600 32px Cairo, sans-serif';
+  const subtitle = options.userName
+    ? `${options.userName} • اليوم ${options.ramadanDay} رمضان • ${options.cityAr}`
+    : `اليوم ${options.ramadanDay} من رمضان المبارك • ${options.cityAr}`;
+  ctx.fillText(subtitle, W / 2, 555);
+
+  ctx.fillStyle = `${pal.accent}24`;
+  ctx.fillRect(W / 2 - 260, 620, 520, 96);
+  ctx.strokeStyle = `${pal.accent}88`;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(W / 2 - 260, 620, 520, 96);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 38px Cairo, sans-serif';
+  ctx.fillText(`${options.rankEmoji}  الرتبة: ${options.rankTitleAr}`, W / 2, 682);
+
+  const cells = [
+    { label: 'أيام الصيام', value: `${options.stats.daysFasted} / 30` },
+    { label: 'أجزاء الختمة', value: `${options.stats.completedJuzCount} / 30` },
+    { label: 'ركعات التراويح', value: `${options.stats.totalTaraweehRakahs}` },
+    { label: 'التحديات المنجزة', value: `${options.stats.completedChallengesCount} / 30` },
+    { label: 'سلسلة الثبات', value: `${options.fastingStreak} أيام` },
+    { label: 'مسبحة الهلال', value: `${options.stats.totalRamadanTasbih}` },
+  ];
+
+  const cardW = 430;
+  const cardH = 220;
+  const startY = 810;
+  const gapX = 56;
+  const gapY = 44;
+
+  cells.forEach((cell, idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const x = W / 2 - cardW - gapX / 2 + col * (cardW + gapX);
+    const y = startY + row * (cardH + gapY);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillRect(x, y, cardW, cardH);
+    ctx.strokeStyle = `${pal.accent}44`;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, cardW, cardH);
+
+    ctx.fillStyle = pal.accent;
+    ctx.font = '700 62px Cairo, sans-serif';
+    ctx.fillText(cell.value, x + cardW / 2, y + 108);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.78)';
+    ctx.font = '600 28px Cairo, sans-serif';
+    ctx.fillText(cell.label, x + cardW / 2, y + 168);
+  });
+
+  ctx.fillStyle = 'rgba(255,255,255,0.72)';
+  ctx.font = '600 30px Amiri, serif';
+  ctx.fillText('«تَقَبَّلَ اللَّهُ مِنَّا وَمِنْكُمْ صَالِحَ الْأَعْمَالِ»', W / 2, 1710);
+
+  ctx.fillStyle = pal.accent;
+  ctx.font = '700 26px Cairo, sans-serif';
+  ctx.fillText('مِشكاة • رفيقك الروحي', W / 2, 1795);
+
+  return canvas.toDataURL('image/png');
 }
